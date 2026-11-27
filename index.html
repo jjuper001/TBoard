@@ -63,6 +63,18 @@
     <div class="wrap">TTT 카페 · GitHub Pages + Supabase</div>
   </footer>
 
+  <dialog id="password-dialog" class="dialog">
+    <form method="dialog" id="password-form">
+      <h2 class="dialog-title" id="password-title">비밀번호 확인</h2>
+      <p class="dialog-desc">글이나 댓글을 쓸 때 정한 비밀번호를 입력해 주세요.</p>
+      <input type="password" id="password-input" class="input" autocomplete="off" aria-label="비밀번호" required>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="password-cancel">취소</button>
+        <button type="submit" class="btn btn-primary">확인</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="vendor/supabase-2.119.0.js"></script>

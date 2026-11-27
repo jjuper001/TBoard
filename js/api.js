@@ -19,11 +19,13 @@ export const LIMITS = {
   comment: 1000,
   passwordMin: 6, // Supabase Auth 기본 최소 길이
   passwordMax: 72,
+  guestPasswordMin: 4, // 비회원 글·댓글 비밀번호 (서버 규칙과 같게)
+  guestPasswordMax: 50,
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const LIST_COLUMNS = 'id, board, title, author, user_id, views, created_at, comments(count)';
+const LIST_COLUMNS = 'id, board, title, author, is_guest, user_id, views, created_at, comments(count)';
 
 export function boardName(slug) {
   return BOARDS.find((b) => b.slug === slug)?.name ?? slug;
@@ -57,6 +59,15 @@ export function normalizeEmail(value) {
 export function requireBoard(slug) {
   if (!BOARDS.some((b) => b.slug === slug)) throw new Error('게시판을 선택해 주세요.');
   return slug;
+}
+
+// 비회원 이름·비밀번호 검사
+export function validateGuest({ name, password }) {
+  const pw = String(password ?? '');
+  if (pw.length < LIMITS.guestPasswordMin || pw.length > LIMITS.guestPasswordMax) {
+    throw new Error(`비밀번호는 ${LIMITS.guestPasswordMin}~${LIMITS.guestPasswordMax}자로 입력해 주세요.`);
+  }
+  return { name: requireText(name, '이름', LIMITS.name), password: pw };
 }
 
 export function validatePost({ board, title, content }) {
@@ -115,6 +126,7 @@ function summarize(row, now) {
 export function createApi(client, { now = () => new Date() } = {}) {
   let cachedUser; // undefined = 아직 모름, null = 로그아웃
 
+  // 로그인한 회원 정보: { id, email, name }
   async function loadProfile(authUser) {
     if (!authUser) return null;
     const profile = unwrap(
@@ -252,7 +264,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const post = unwrap(
         await client
           .from('posts')
-          .select('*, comments(id, user_id, author, content, created_at)')
+          .select('*, comments(id, user_id, author, is_guest, content, created_at)')
           .eq('id', postId)
           .order('id', { referencedTable: 'comments', ascending: true })
           .maybeSingle()
@@ -263,9 +275,12 @@ export function createApi(client, { now = () => new Date() } = {}) {
         ...post,
         isNew: isNew(post.created_at, now()),
         canEdit: Boolean(user && post.user_id === user.id),
+        // 비회원 글은 로그인과 관계없이 비밀번호를 알면 수정·삭제할 수 있다
+        guestEditable: Boolean(post.is_guest),
         comments: (post.comments ?? []).map((c) => ({
           ...c,
           canDelete: Boolean(user && c.user_id === user.id),
+          guestDeletable: Boolean(c.is_guest),
         })),
       };
     },
@@ -288,6 +303,50 @@ export function createApi(client, { now = () => new Date() } = {}) {
       await api.requireLogin();
       const data = unwrap(await client.from('posts').delete().eq('id', Number(id)).select('id'));
       if (!data.length) throw new Error('내가 쓴 글만 삭제할 수 있습니다.');
+    },
+
+    // ── 비회원 글 (이름 + 비밀번호, 서버 함수로만 처리) ──
+    async guestCreatePost({ name, password, ...input }) {
+      const guest = validateGuest({ name, password });
+      const row = validatePost(input);
+      return unwrap(await client.rpc('guest_create_post', {
+        p_board: row.board, p_title: row.title, p_content: row.content,
+        p_name: guest.name, p_password: guest.password,
+      }));
+    },
+
+    // 수정 화면에 들어가기 전에 비밀번호 확인
+    async guestCheckPostPassword(id, password) {
+      const ok = unwrap(await client.rpc('guest_check_post_password', {
+        p_id: Number(id), p_password: String(password ?? ''),
+      }));
+      if (!ok) throw new Error('비밀번호가 맞지 않습니다.');
+    },
+
+    async guestUpdatePost(id, { password, ...input }) {
+      const row = validatePost(input);
+      unwrap(await client.rpc('guest_update_post', {
+        p_id: Number(id), p_password: String(password ?? ''),
+        p_board: row.board, p_title: row.title, p_content: row.content,
+      }));
+    },
+
+    async guestDeletePost(id, password) {
+      unwrap(await client.rpc('guest_delete_post', { p_id: Number(id), p_password: String(password ?? '') }));
+    },
+
+    async guestAddComment(postId, { name, password, content }) {
+      const guest = validateGuest({ name, password });
+      const text = requireText(content, '댓글', LIMITS.comment);
+      return unwrap(await client.rpc('guest_create_comment', {
+        p_post_id: Number(postId), p_content: text, p_name: guest.name, p_password: guest.password,
+      }));
+    },
+
+    async guestDeleteComment(commentId, password) {
+      unwrap(await client.rpc('guest_delete_comment', {
+        p_id: Number(commentId), p_password: String(password ?? ''),
+      }));
     },
 
     // ── 댓글 ──────────────────────────────────────────────

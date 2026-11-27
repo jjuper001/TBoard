@@ -148,6 +148,19 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .error { color: var(--danger); font-size: 13px; margin: 0; min-height: 1.5em; }
 
+/* ── 비밀번호 입력 창 ─────────────────── */
+.dialog { border: none; border-radius: 10px; padding: 24px; width: min(360px, calc(100vw - 32px)); box-shadow: 0 10px 40px rgba(0,0,0,.2); }
+.dialog::backdrop { background: rgba(0,0,0,.35); }
+.dialog-title { font-size: 17px; margin: 0 0 4px; }
+.dialog-desc { color: var(--text-sub); margin: 0 0 14px; font-size: 13px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 16px; }
+
+/* ── 비회원 아이콘 ────────────────────── */
+.guest-mark { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-right: 4px; border-radius: 50%; background: #eef0f2; color: #8a8f96; vertical-align: -3px; flex: none; }
+.guest-mark svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.comment-form-row .writer-info { display: flex; align-items: center; margin-right: 4px; }
+
 /* ── 알림 ─────────────────────────────── */
 .toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); background: #333; color: #fff; padding: 10px 18px; border-radius: 20px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: calc(100vw - 32px); text-align: center; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -159,6 +172,11 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 .auth-switch { text-align: center; color: var(--text-sub); font-size: 13px; margin-top: 16px; }
 .auth-switch a { color: var(--brand); font-weight: 700; }
 .btn-block { width: 100%; height: 42px; }
+.guest-box { margin-top: 24px; padding-top: 20px; border-top: 1px dashed var(--line-strong); }
+.guest-title { font-size: 15px; margin: 0 0 4px; }
+.guest-help { color: var(--text-sub); font-size: 12px; margin: 0 0 10px; }
+.guest-form { display: flex; gap: 6px; }
+.guest-form .input { flex: 1; }
 .writer-info { color: var(--text-sub); font-size: 13px; }
 .writer-info strong { color: var(--text); }
 .comment-login { display: block; margin-top: 14px; padding: 18px; text-align: center; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); color: var(--text-sub); }
@@ -192,6 +210,7 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
   .post-table thead, .col-no, .col-author, .col-date, .col-views,
   .post-table td:not(.col-title) { display: none; }
   .post-table td.col-title { padding: 12px 2px; }
+  .post-table td.empty { display: table-cell; } /* 글이 없을 때 안내는 모바일에서도 보이게 */
   .post-meta-mobile { display: block; color: var(--text-sub); font-size: 12px; margin-top: 3px; }
   .form-row { grid-template-columns: 1fr; }
   .comments { padding: 14px; }
