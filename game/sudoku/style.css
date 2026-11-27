@@ -118,3 +118,56 @@ a { color: inherit; }
   position: fixed; left: 16px; right: 16px; bottom: 16px; margin: 0 auto; max-width: 488px; padding: 10px 14px;
   border-radius: 10px; background: var(--ink); color: var(--bg); font-size: .85rem; text-align: center;
 }
+
+/* ── 같이 하기 (협동) ── */
+.level-coop { --tone: var(--ink); grid-template-columns: 1fr auto; }
+.level-coop .level-count { font-size: 1.4rem; }
+.coop-lobby { display: grid; gap: 14px; margin-top: 8px; }
+.coop-intro { margin: 0; color: var(--muted); line-height: 1.5; }
+.field { display: grid; gap: 6px; font-size: .9rem; color: var(--muted); }
+.coop-lobby input {
+  font: inherit; font-size: 1.05rem; padding: 10px 12px; border-radius: 10px; min-width: 0;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+}
+.box { display: grid; gap: 10px; padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.box h2 { margin: 0; font-size: 1rem; }
+.level-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.level-pick button, .join button, .box .primary, .share, #next {
+  font: inherit; padding: 10px 0; border-radius: 10px; cursor: pointer; border: 1px solid var(--line); background: var(--bg);
+}
+.level-pick button { color: var(--tone); font-weight: 700; }
+.join { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.join input { text-transform: uppercase; letter-spacing: .2em; }
+.join button, .box .primary, #next { padding: 10px 18px; background: var(--accent); border-color: var(--accent); color: #fff; }
+.coop-msg { margin: 0; min-height: 1.2em; color: var(--wrong); font-size: .9rem; }
+.bar .code { letter-spacing: .1em; }
+.share { padding: 6px 8px; font-size: .75rem; justify-self: end; color: var(--accent); }
+
+.coop { gap: 10px; }
+.coop-status { margin: 0; font-size: .85rem; color: var(--muted); text-align: center; min-height: 1.2em; }
+.coop-status.bad { color: var(--wrong); }
+.players { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.players li {
+  position: relative; display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+  background: var(--panel); border: 1px solid var(--line); font-size: .85rem;
+}
+.players li.away { opacity: .45; }
+.players .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.players .pscore { color: var(--c); font-variant-numeric: tabular-nums; }
+.pop { position: absolute; right: 6px; top: -4px; font-size: .8rem; font-weight: 700; pointer-events: none; animation: pop .9s ease-out forwards; }
+.pop.up { color: #2b8a3e; } .pop.down { color: var(--wrong); }
+@keyframes pop { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-18px); } }
+.cell.pending { color: var(--muted); opacity: .6; }
+.cell.miss { animation: miss .45s; }
+@keyframes miss {
+  0%, 100% { transform: none; background: var(--panel); }
+  20%, 60% { transform: translateX(-4px); background: #f9d6d2; }
+  40%, 80% { transform: translateX(4px); background: #f9d6d2; }
+}
+.coop .cell:not(.given) { font-weight: 600; }
+.tools-2 { grid-template-columns: repeat(2, 1fr); }
+.ranking { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; min-width: 220px; }
+.ranking li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 12px; border-radius: 10px; background: var(--peer); }
+.ranking b { color: var(--c); }
+#next[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .pop, .cell.miss { animation: none; } }
