@@ -27,7 +27,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .topbar { background: var(--surface); border-bottom: 1px solid var(--line); font-size: 12px; }
 .topbar-inner { display: flex; justify-content: space-between; gap: 12px; height: 34px; align-items: center; }
 .topbar-home { font-weight: 700; color: var(--brand); }
-.topbar-note { color: var(--text-sub); }
 .topbar-right { display: flex; align-items: center; gap: 14px; }
 .auth-nav { display: flex; align-items: center; gap: 4px; }
 .auth-nav a, .auth-nav button { border: none; background: none; padding: 2px 6px; cursor: pointer; color: #444; font-size: 12px; }
@@ -167,11 +166,10 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 .tag-me { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: var(--brand); border-radius: 3px; padding: 0 5px; line-height: 18px; margin-left: 4px; }
 
 .footer { border-top: 1px solid var(--line); background: var(--surface); color: var(--text-sub); font-size: 12px; padding: 20px 0; text-align: center; }
-.loading { color: var(--text-sub); }
+.loading { color: var(--text-sub); padding: 40px 0; text-align: center; }
 
 /* ── 모바일 ───────────────────────────── */
 @media (max-width: 760px) {
-  .topbar-note { display: none; }
   .auth-card { margin: 4px auto; }
   .banner { padding: 22px 0 20px; }
   .banner-title { font-size: 22px; }
@@ -198,3 +196,4 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
   .form-row { grid-template-columns: 1fr; }
   .comments { padding: 14px; }
 }
+.content[aria-busy="true"] { opacity: 0.6; transition: opacity .15s; }

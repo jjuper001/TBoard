@@ -1,5 +1,6 @@
 // 화면 그리기와 주소(#/...) 처리
-import { BoardStore, BOARDS, LIMITS, boardName, memoryStorage } from './store.js';
+import { createApi, BOARDS, LIMITS, boardName } from './api.js';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 const view = document.getElementById('view');
 const PAGE_SIZE = 15;
@@ -32,21 +33,14 @@ function toast(message) {
   toast.timer = setTimeout(() => el.classList.remove('show'), 2400);
 }
 
-function openStorage() {
+// 버튼을 누른 뒤 서버 응답을 기다리는 동안 다시 누르지 못하게 한다
+async function withBusy(button, fn) {
+  if (button) button.disabled = true;
   try {
-    const key = '__ttt_test__';
-    localStorage.setItem(key, '1');
-    localStorage.removeItem(key);
-    return { storage: localStorage, persistent: true };
-  } catch {
-    return { storage: memoryStorage(), persistent: false };
+    return await fn();
+  } finally {
+    if (button) button.disabled = false;
   }
-}
-
-async function loadSeed() {
-  const res = await fetch('data/seed.json', { cache: 'no-store' });
-  if (!res.ok) throw new Error('seed.json을 불러오지 못했습니다.');
-  return res.json();
 }
 
 // ── 주소 해석 ───────────────────────────────────────────
@@ -82,8 +76,7 @@ function loginHref(next = location.hash || '#/') {
 }
 
 // ── 상단 회원 메뉴 / 사이드바 ───────────────────────────
-function renderAuthNav(store) {
-  const user = store.currentUser();
+function renderAuthNav(user) {
   const nav = document.getElementById('auth-nav');
   const { name } = parseRoute();
   const here = name === 'login' || name === 'signup' ? '#/' : location.hash || '#/';
@@ -92,31 +85,34 @@ function renderAuthNav(store) {
        <button type="button" id="btn-logout">로그아웃</button>`
     : `<a href="${loginHref(here)}">로그인</a><span class="sep">|</span>
        <a href="#/signup?next=${encodeURIComponent(here)}">회원가입</a>`;
-  nav.querySelector('#btn-logout')?.addEventListener('click', () => {
-    store.logout();
-    toast('로그아웃했어요.');
+  nav.querySelector('#btn-logout')?.addEventListener('click', async (e) => {
+    try {
+      await withBusy(e.currentTarget, () => api.logout());
+      toast('로그아웃했어요.');
+    } catch (err) {
+      toast(err.message);
+    }
     render();
   });
 }
 
-function renderSidebar(store, activeBoard) {
-  const counts = store.boardCounts();
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+function renderSidebar(stats, activeBoard) {
+  const counts = stats?.boards ?? {};
   const item = (slug, name, count, extra = '') => `
     <li class="${extra}">
       <a href="${boardHref(slug)}" class="${slug === activeBoard ? 'active' : ''}">
-        <span>${esc(name)}</span><span class="count">${count}</span>
+        <span>${esc(name)}</span><span class="count">${count ?? ''}</span>
       </a>
     </li>`;
   document.getElementById('board-menu').innerHTML =
-    item('all', '전체글보기', total, 'menu-all') +
-    BOARDS.map((b) => item(b.slug, b.name, counts[b.slug])).join('');
+    item('all', '전체글보기', stats?.posts, 'menu-all') +
+    BOARDS.map((b) => item(b.slug, b.name, stats ? counts[b.slug] ?? 0 : '')).join('');
 
-  const s = store.stats();
+  const num = (n) => (stats ? n : '-');
   document.getElementById('cafe-stats').innerHTML = `
-    <div><dt>회원</dt><dd>${s.users}</dd></div>
-    <div><dt>전체글</dt><dd>${s.posts}</dd></div>
-    <div><dt>댓글</dt><dd>${s.comments}</dd></div>`;
+    <div><dt>회원</dt><dd>${num(stats?.users)}</dd></div>
+    <div><dt>전체글</dt><dd>${num(stats?.posts)}</dd></div>
+    <div><dt>댓글</dt><dd>${num(stats?.comments)}</dd></div>`;
 
   const write = document.querySelector('.btn-write');
   write.href = activeBoard && activeBoard !== 'all' ? `#/write?board=${activeBoard}` : '#/write';
@@ -134,11 +130,11 @@ function postRow(post, { showBoard, notice = false }) {
         ${post.commentCount ? `<span class="comment-count">[${post.commentCount}]</span>` : ''}
         ${post.isNew ? '<span class="badge-new" title="새 글">N</span>' : ''}
         <div class="post-meta-mobile">
-          ${notice ? '<span class="tag-notice">공지</span> ' : ''}${esc(post.author)} · ${formatListDate(post.createdAt)} · 조회 ${post.views}
+          ${notice ? '<span class="tag-notice">공지</span> ' : ''}${esc(post.author)} · ${formatListDate(post.created_at)} · 조회 ${post.views}
         </div>
       </td>
       <td class="col-author">${esc(post.author)}</td>
-      <td class="col-date">${formatListDate(post.createdAt)}</td>
+      <td class="col-date">${formatListDate(post.created_at)}</td>
       <td class="col-views">${post.views}</td>
     </tr>`;
 }
@@ -159,10 +155,11 @@ function pagination(slug, page, totalPages, q) {
   return `<nav class="pagination" aria-label="페이지">${html}</nav>`;
 }
 
-function renderList(store, slug, params) {
+async function renderList(slug, params, isCurrent) {
   const board = slug === 'all' || BOARDS.some((b) => b.slug === slug) ? slug : 'all';
   const q = params.get('q') ?? '';
-  const result = store.listPosts({ board, q, page: params.get('page'), pageSize: PAGE_SIZE });
+  const result = await api.listPosts({ board, q, page: params.get('page'), pageSize: PAGE_SIZE });
+  if (!isCurrent()) return board;
   const title = board === 'all' ? '전체글보기' : boardName(board);
   const showBoard = board === 'all';
 
@@ -208,25 +205,25 @@ function renderList(store, slug, params) {
 }
 
 // ── 글 보기 ─────────────────────────────────────────────
-function renderPost(store, id) {
-  // 같은 글을 새로고침할 때마다 조회수가 오르지 않도록 세션당 한 번만 센다
+async function renderPost(id, isCurrent) {
+  // 같은 글을 새로고침할 때마다 조회수가 오르지 않도록 브라우저 탭마다 한 번만 센다
   const seenKey = `ttt-seen-${id}`;
   let countView = true;
   try {
     countView = !sessionStorage.getItem(seenKey);
-    sessionStorage.setItem(seenKey, '1');
   } catch { /* 무시 */ }
 
-  const post = store.getPost(id, { countView });
-  const user = store.currentUser();
+  const [post, user] = await Promise.all([api.getPost(id, { countView }), api.currentUser()]);
+  try { sessionStorage.setItem(seenKey, '1'); } catch { /* 무시 */ }
+  if (!isCurrent()) return post.board;
 
   const comments = post.comments.map((c) => `
     <li class="comment">
       <div class="avatar" aria-hidden="true">${esc(c.author.slice(0, 1))}</div>
       <div>
-        <div class="comment-author">${esc(c.author)}${c.userId !== null && c.userId === post.userId ? ' <span class="tag-notice">작성자</span>' : ''}</div>
+        <div class="comment-author">${esc(c.author)}${c.user_id === post.user_id ? ' <span class="tag-notice">작성자</span>' : ''}</div>
         <p class="comment-text">${esc(c.content)}</p>
-        <div class="comment-date">${formatFullDate(c.createdAt)}</div>
+        <div class="comment-date">${formatFullDate(c.created_at)}</div>
       </div>
       ${c.canDelete ? `<button class="btn btn-small btn-ghost" type="button" data-delete-comment="${c.id}">삭제</button>` : '<span></span>'}
     </li>`).join('');
@@ -246,7 +243,7 @@ function renderPost(store, id) {
       <h1 class="post-title">${esc(post.title)}</h1>
       <div class="post-info">
         <span class="post-author"><span class="avatar" aria-hidden="true">${esc(post.author.slice(0, 1))}</span>${esc(post.author)}${post.canEdit ? '<span class="tag-me">내 글</span>' : ''}</span>
-        <span>${formatFullDate(post.createdAt)}${post.updatedAt ? ' (수정됨)' : ''}</span>
+        <span>${formatFullDate(post.created_at)}${post.updated_at ? ' (수정됨)' : ''}</span>
         <span>조회 ${post.views}</span>
         <span>댓글 ${post.comments.length}</span>
       </div>
@@ -269,10 +266,10 @@ function renderPost(store, id) {
       ${commentForm}
     </section>`;
 
-  view.querySelector('#btn-delete-post')?.addEventListener('click', () => {
+  view.querySelector('#btn-delete-post')?.addEventListener('click', async (e) => {
     if (!confirm('이 글을 삭제할까요? 댓글도 함께 지워져요.')) return;
     try {
-      store.deletePost(post.id);
+      await withBusy(e.currentTarget, () => api.deletePost(post.id));
       toast('글을 삭제했어요.');
       location.hash = boardHref(post.board);
     } catch (err) {
@@ -281,10 +278,10 @@ function renderPost(store, id) {
   });
 
   view.querySelectorAll('[data-delete-comment]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       if (!confirm('이 댓글을 삭제할까요?')) return;
       try {
-        store.deleteComment(post.id, btn.dataset.deleteComment);
+        await withBusy(btn, () => api.deleteComment(btn.dataset.deleteComment));
         toast('댓글을 삭제했어요.');
         render();
       } catch (err) {
@@ -293,13 +290,14 @@ function renderPost(store, id) {
     });
   });
 
-  view.querySelector('#comment-form')?.addEventListener('submit', (e) => {
+  view.querySelector('#comment-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.currentTarget));
+    const form = e.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
     try {
-      store.addComment(post.id, data);
-      render();
+      await withBusy(form.querySelector('button[type=submit]'), () => api.addComment(post.id, data));
       toast('댓글을 등록했어요.');
+      render();
     } catch (err) {
       view.querySelector('#comment-error').textContent = err.message;
     }
@@ -310,8 +308,9 @@ function renderPost(store, id) {
 }
 
 // ── 글쓰기 / 수정 ───────────────────────────────────────
-function renderForm(store, { editId, board }) {
-  const user = store.currentUser();
+async function renderForm({ editId, board }, isCurrent) {
+  const user = await api.currentUser();
+  if (!isCurrent()) return 'all';
   if (!user) {
     toast('글을 쓰려면 로그인해 주세요.');
     location.replace(loginHref());
@@ -319,7 +318,8 @@ function renderForm(store, { editId, board }) {
   }
 
   const editing = editId !== undefined;
-  const post = editing ? store.getPost(editId) : null;
+  const post = editing ? await api.getPost(editId) : null;
+  if (!isCurrent()) return 'all';
   if (editing && !post.canEdit) throw new Error('내가 쓴 글만 수정할 수 있습니다.');
   const selected = post?.board ?? (BOARDS.some((b) => b.slug === board) ? board : 'free');
 
@@ -353,21 +353,24 @@ function renderForm(store, { editId, board }) {
       </div>
     </form>`;
 
-  view.querySelector('#post-form').addEventListener('submit', (e) => {
+  const form = view.querySelector('#post-form');
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.currentTarget));
+    const data = Object.fromEntries(new FormData(form));
     const errorEl = view.querySelector('#form-error');
     errorEl.textContent = '';
     try {
-      if (editing) {
-        store.updatePost(post.id, data);
-        toast('글을 수정했어요.');
-        location.hash = `#/post/${post.id}`;
-      } else {
-        const id = store.createPost(data);
-        toast('글을 등록했어요.');
-        location.hash = `#/post/${id}`;
-      }
+      await withBusy(form.querySelector('button[type=submit]'), async () => {
+        if (editing) {
+          await api.updatePost(post.id, data);
+          toast('글을 수정했어요.');
+          location.hash = `#/post/${post.id}`;
+        } else {
+          const id = await api.createPost(data);
+          toast('글을 등록했어요.');
+          location.hash = `#/post/${id}`;
+        }
+      });
     } catch (err) {
       errorEl.textContent = err.message;
     }
@@ -379,19 +382,16 @@ function renderForm(store, { editId, board }) {
 }
 
 // ── 회원가입 / 로그인 ───────────────────────────────────
-const AUTH_NOTICE = `<p class="auth-notice">연습용 회원 기능이에요. 계정은 <strong>이 브라우저에만</strong> 저장되어 다른 기기에서는 로그인할 수 없어요.
-  실제로 쓰는 비밀번호는 넣지 마세요.</p>`;
-
-function renderSignup(store, params) {
+async function renderSignup(params, isCurrent) {
   const next = safeNext(params.get('next'));
-  if (store.currentUser()) {
+  if (await api.currentUser()) {
     location.replace(next);
     return 'all';
   }
+  if (!isCurrent()) return 'all';
   view.innerHTML = `
     <div class="auth-card">
       <h1 class="write-title">회원가입</h1>
-      ${AUTH_NOTICE}
       <form class="form-grid" id="signup-form" novalidate>
         <div class="field">
           <label for="s-email">이메일 <span class="hint">로그인 아이디로 써요</span></label>
@@ -425,16 +425,21 @@ function renderSignup(store, params) {
       errorEl.textContent = '비밀번호와 비밀번호 확인이 다릅니다.';
       return;
     }
-    const button = form.querySelector('button[type=submit]');
-    button.disabled = true;
     try {
-      const user = await store.signup(data);
-      toast(`${user.name}님, 가입을 환영해요!`);
+      const result = await withBusy(form.querySelector('button[type=submit]'), () => api.signup(data));
+      if (result.needsConfirmation) {
+        view.innerHTML = `
+          <div class="auth-card empty">
+            <p>가입 확인 메일을 보냈어요.<br>메일의 링크를 누른 뒤 로그인해 주세요.</p>
+            <a class="btn" href="${loginHref(next)}">로그인하러 가기</a>
+          </div>`;
+        return;
+      }
+      toast(`${result.user.name}님, 가입을 환영해요!`);
       location.hash = next;
       render(); // 같은 주소일 때도 화면을 새로 그린다
     } catch (err) {
       errorEl.textContent = err.message;
-      button.disabled = false;
     }
   });
 
@@ -443,16 +448,16 @@ function renderSignup(store, params) {
   return 'all';
 }
 
-function renderLogin(store, params) {
+async function renderLogin(params, isCurrent) {
   const next = safeNext(params.get('next'));
-  if (store.currentUser()) {
+  if (await api.currentUser()) {
     location.replace(next);
     return 'all';
   }
+  if (!isCurrent()) return 'all';
   view.innerHTML = `
     <div class="auth-card">
       <h1 class="write-title">로그인</h1>
-      ${AUTH_NOTICE}
       <form class="form-grid" id="login-form" novalidate>
         <div class="field">
           <label for="l-email">이메일</label>
@@ -475,7 +480,7 @@ function renderLogin(store, params) {
     const errorEl = view.querySelector('#login-error');
     errorEl.textContent = '';
     try {
-      const user = await store.login(data);
+      const user = await withBusy(form.querySelector('button[type=submit]'), () => api.login(data));
       toast(`${user.name}님, 반가워요!`);
       location.hash = next;
       render();
@@ -490,37 +495,52 @@ function renderLogin(store, params) {
 }
 
 // ── 시작 ────────────────────────────────────────────────
-let store;
+let api;
+let renderSeq = 0;
 
-function render() {
+async function render() {
+  // 서버 응답을 기다리는 사이 다른 화면으로 이동하면 늦게 온 응답은 버린다
+  const seq = ++renderSeq;
+  const isCurrent = () => seq === renderSeq;
   const { name, arg, params } = parseRoute();
+
+  // 화면 전환 중 표시 (이전 화면이 남아 있으면 잠깐 흐리게)
+  view.setAttribute('aria-busy', 'true');
+  const statsPromise = api.stats().catch(() => null);
+  const userPromise = api.currentUser().catch(() => null);
+
   let active = 'all';
   try {
-    if (name === 'post') active = renderPost(store, arg);
-    else if (name === 'write') active = renderForm(store, { board: params.get('board') });
-    else if (name === 'edit') active = renderForm(store, { editId: arg });
-    else if (name === 'login') active = renderLogin(store, params);
-    else if (name === 'signup') active = renderSignup(store, params);
-    else active = renderList(store, name === 'board' ? arg ?? 'all' : 'all', params);
+    if (name === 'post') active = await renderPost(arg, isCurrent);
+    else if (name === 'write') active = await renderForm({ board: params.get('board') }, isCurrent);
+    else if (name === 'edit') active = await renderForm({ editId: arg }, isCurrent);
+    else if (name === 'login') active = await renderLogin(params, isCurrent);
+    else if (name === 'signup') active = await renderSignup(params, isCurrent);
+    else active = await renderList(name === 'board' ? arg ?? 'all' : 'all', params, isCurrent);
   } catch (err) {
-    view.innerHTML = `
-      <div class="empty">
-        <p>${esc(err.message)}</p>
-        <a class="btn" href="#/">전체글보기로 가기</a>
-      </div>`;
+    if (isCurrent()) {
+      view.innerHTML = `
+        <div class="empty">
+          <p>${esc(err.message)}</p>
+          <a class="btn" href="#/">전체글보기로 가기</a>
+        </div>`;
+    }
   }
-  renderAuthNav(store);
-  renderSidebar(store, active);
-  window.scrollTo(0, 0);
+  if (!isCurrent()) return;
+  view.removeAttribute('aria-busy');
+  renderAuthNav(await userPromise);
+  renderSidebar(await statsPromise, active);
+  if (isCurrent()) window.scrollTo(0, 0);
 }
 
-async function start() {
-  const { storage, persistent } = openStorage();
-  store = await BoardStore.load(storage, loadSeed);
-  if (!persistent) {
-    document.querySelector('.topbar-note').textContent =
-      '이 브라우저는 저장소를 쓸 수 없어 새로고침하면 사라져요';
+function start() {
+  if (!window.supabase?.createClient) {
+    view.innerHTML = '<div class="empty"><p>필요한 파일을 불러오지 못했어요. 새로고침해 주세요.</p></div>';
+    return;
   }
+  const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  api = createApi(client);
+  api.onAuthChange(render); // 다른 탭에서 로그인·로그아웃해도 화면을 맞춘다
   window.addEventListener('hashchange', render);
   render();
 }
