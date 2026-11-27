@@ -21,14 +21,20 @@ h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: .02em; }
   border: 1px solid var(--line); background: var(--panel); color: var(--ink);
 }
 .mode button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+/* 판 크기, 이을 개수 */
+.opt { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 6px 0; }
+.opt > span { font-size: .8rem; color: var(--muted); min-width: 4.5em; text-align: right; }
+.opt .mode { margin: 0; gap: 4px; flex-wrap: wrap; justify-content: flex-start; }
+.opt .mode button { padding: 4px 10px; font-size: .85rem; }
+.rule { margin: 8px 0 0; font-size: .8rem; color: var(--muted); }
 #status { min-height: 1.5em; font-weight: 600; margin: 8px 0 14px; }
 .board {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: clamp(4px, 2vw, 8px);
   background: var(--line); padding: 8px; border-radius: 14px;
 }
 .cell {
   aspect-ratio: 1; border: 0; border-radius: 8px; background: var(--panel);
-  font-size: clamp(2.4rem, 14vw, 3.6rem); font-weight: 800; cursor: pointer; color: var(--ink);
+  font-size: calc(min(14vw, 3.6rem) * 3 / var(--n, 3)); font-weight: 800; padding: 0; min-width: 0; cursor: pointer; color: var(--ink);
   transition: background .15s;
 }
 .cell:disabled { cursor: default; }
