@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "nextPostId": 9,
+  "nextCommentId": 6,
+  "posts": [
+    {
+      "id": 1,
+      "board": "notice",
+      "title": "[필독] TTT 카페 이용 안내",
+      "content": "안녕하세요, TTT 카페에 오신 것을 환영합니다!\n\n- 글을 쓸 때 입력한 비밀번호로 수정·삭제할 수 있어요.\n- 이 게시판은 GitHub Pages에서 동작하는 정적 사이트라, 글은 각자의 브라우저에 저장돼요.\n- 왼쪽 메뉴의 \"데이터 (JSON)\"에서 내보내기·가져오기로 백업할 수 있어요.\n\n샘플 글의 비밀번호는 1234 입니다.",
+      "author": "운영자",
+      "passwordHash": "2e9b12adc783306d:9893d74a609a73306a7aa3d9cee76cf789c4a9c57793ba876a8f0ec55e0264d6",
+      "views": 42,
+      "createdAt": "2026-11-20T00:00:00.000Z",
+      "updatedAt": null,
+      "comments": []
+    },
+    {
+      "id": 2,
+      "board": "free",
+      "title": "가입 인사 드려요 :)",
+      "content": "오늘 처음 가입했어요. 잘 부탁드립니다!",
+      "author": "초록잎",
+      "passwordHash": "d4c78775105380d3:46f80c2db519c1cf2c6c5cebb061716c6938bcbfe5722292691ed6ba9a588039",
+      "views": 17,
+      "createdAt": "2026-11-20T05:18:00.000Z",
+      "updatedAt": null,
+      "comments": [
+        {
+          "id": 1,
+          "author": "운영자",
+          "content": "환영합니다! 자주 놀러 오세요.",
+          "passwordHash": "bb3653acde590847:95ba3fad139edd4764c63397b2a8bfed0b2ea3a54d44d6c6cefc644a582ff517",
+          "createdAt": "2026-11-21T18:24:00.000Z"
+        },
+        {
+          "id": 2,
+          "author": "걷는사람",
+          "content": "반가워요~",
+          "passwordHash": "b7b7423a2916c173:cdb932e71008a9260634d01d66c3f31cc864fcc5745f211bde330cb1e0561c49",
+          "createdAt": "2026-11-21T23:42:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "board": "qna",
+      "title": "글을 다른 컴퓨터에서도 볼 수 있나요?",
+      "content": "집에서 쓴 글을 회사에서 보고 싶은데 방법이 있을까요?",
+      "author": "궁금이",
+      "passwordHash": "eb75019e3e7854c5:8b1270eb9d16466ce71aef1e5efabc2f4f762cbd59213e6a614a5bad5a329625",
+      "views": 23,
+      "createdAt": "2026-11-20T10:36:00.000Z",
+      "updatedAt": null,
+      "comments": [
+        {
+          "id": 3,
+          "author": "운영자",
+          "content": "왼쪽 메뉴에서 JSON 내보내기를 한 다음, 다른 컴퓨터에서 가져오기를 하면 돼요.",
+          "passwordHash": "3b6ec43ba3794503:f1ce2cbc52bdc95b15a5e670de51ec48d2d120712f1063c89e7b86f28aa7e017",
+          "createdAt": "2026-11-22T05:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "board": "free",
+      "title": "주말에 다녀온 산책길 추천",
+      "content": "집 근처 호수공원 한 바퀴 돌았는데 단풍이 아직 남아 있더라고요.\n날씨 좋을 때 한번 가보세요.",
+      "author": "걷는사람",
+      "passwordHash": "98ca98eec6ff5130:c3fce7cc6339094a78c62b0f6c03be4221947925f9984fd89e7dbc4e62261ce8",
+      "views": 9,
+      "createdAt": "2026-11-20T15:54:00.000Z",
+      "updatedAt": null,
+      "comments": []
+    },
+    {
+      "id": 5,
+      "board": "review",
+      "title": "키보드 한 달 사용 후기",
+      "content": "저소음 적축으로 바꾸고 한 달 썼습니다.\n\n장점: 조용하고 손목이 덜 아파요.\n단점: 처음엔 오타가 좀 늘었어요.\n\n전체적으로 만족합니다.",
+      "author": "타자왕",
+      "passwordHash": "5ccaa2e7aa313338:ebfecbc871f0f054ad464a30dea05ad3a8f057838302e91628ca070f5d7f6af1",
+      "views": 31,
+      "createdAt": "2026-11-20T21:12:00.000Z",
+      "updatedAt": null,
+      "comments": []
+    },
+    {
+      "id": 6,
+      "board": "free",
+      "title": "오늘 점심 메뉴 추천 받아요",
+      "content": "김치찌개 vs 돈까스… 골라주세요!",
+      "author": "배고파",
+      "passwordHash": "adf373a560f65e40:51f70ab985b18b8dc8d623fa937b41777be9c2fe9869231cffae7bad927482e2",
+      "views": 12,
+      "createdAt": "2026-11-21T02:30:00.000Z",
+      "updatedAt": null,
+      "comments": [
+        {
+          "id": 4,
+          "author": "초록잎",
+          "content": "김치찌개요!",
+          "passwordHash": "546ed4b003489438:cfaba56c9e437f309f6573f70755634ceeba9c4f656a26dd614cfe31e7300292",
+          "createdAt": "2026-11-22T10:18:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "board": "notice",
+      "title": "게시판 이용 규칙",
+      "content": "1. 서로 존중하는 말투를 써 주세요.\n2. 광고·도배 글은 삭제될 수 있어요.\n3. 개인정보(전화번호, 주소 등)는 올리지 마세요.",
+      "author": "운영자",
+      "passwordHash": "16ac3829ebaca4d7:3ca4092bbdea221ea581bfae8655ca82efb6bac580f3f9645dc06182e31d1b89",
+      "views": 28,
+      "createdAt": "2026-11-21T07:48:00.000Z",
+      "updatedAt": null,
+      "comments": []
+    },
+    {
+      "id": 8,
+      "board": "qna",
+      "title": "비밀번호를 잊어버렸어요",
+      "content": "글 비밀번호를 잊어버렸는데 어떻게 지우나요?",
+      "author": "깜빡이",
+      "passwordHash": "e9626dd34163e9b3:f8100bbee90df25c9863b661b793b87076a04f44db6a082e8aa7ac06f41c588a",
+      "views": 6,
+      "createdAt": "2026-11-21T13:06:00.000Z",
+      "updatedAt": null,
+      "comments": [
+        {
+          "id": 5,
+          "author": "운영자",
+          "content": "정적 게시판이라 비밀번호를 되찾을 수는 없어요. 대신 \"초기화\"를 누르면 처음 상태로 돌아가요.",
+          "passwordHash": "ee87ef851a433ce8:edcbdc8c2c9c9c6b3f17c10c329b4dc5716f9fa08666546da40d9bd2c6a1cdeb",
+          "createdAt": "2026-11-22T15:36:00.000Z"
+        }
+      ]
+    }
+  ]
+}

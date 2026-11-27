@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TTT 카페</title>
+  <meta name="description" content="카페 스타일 간단 게시판">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f8a5b'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'%3ET%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="cafe-header">
+    <div class="topbar">
+      <div class="wrap topbar-inner">
+        <a class="topbar-home" href="#/">TTT 카페</a>
+        <span class="topbar-note">브라우저 저장 방식 · 글은 이 기기에만 저장돼요</span>
+      </div>
+    </div>
+    <div class="banner">
+      <div class="wrap">
+        <a class="banner-title" href="#/">TTT 카페</a>
+        <p class="banner-desc">함께 이야기 나누는 작은 커뮤니티</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap layout">
+    <aside class="sidebar">
+      <section class="side-box cafe-info">
+        <div class="cafe-avatar" aria-hidden="true">T</div>
+        <div>
+          <strong class="cafe-name">TTT 카페</strong>
+          <p class="cafe-since">since 2026.11</p>
+        </div>
+        <dl class="cafe-stats" id="cafe-stats"></dl>
+      </section>
+
+      <a class="btn btn-primary btn-write" href="#/write">카페 글쓰기</a>
+
+      <nav class="side-box menu" aria-label="게시판 메뉴">
+        <ul id="board-menu"></ul>
+      </nav>
+
+      <section class="side-box backup">
+        <h2 class="side-title">데이터 (JSON)</h2>
+        <p class="side-help">글은 브라우저에 저장돼요. 백업하거나 다른 기기로 옮길 때 사용하세요.</p>
+        <div class="backup-buttons">
+          <button type="button" class="btn btn-small" id="btn-export">내보내기</button>
+          <label class="btn btn-small" for="file-import">가져오기</label>
+          <input type="file" id="file-import" accept="application/json,.json" hidden>
+          <button type="button" class="btn btn-small btn-ghost" id="btn-reset">초기화</button>
+        </div>
+      </section>
+    </aside>
+
+    <main class="content" id="view" tabindex="-1">
+      <p class="loading">불러오는 중…</p>
+    </main>
+  </div>
+
+  <footer class="footer">
+    <div class="wrap">TTT 카페 · GitHub Pages로 운영되는 정적 게시판</div>
+  </footer>
+
+  <dialog id="password-dialog" class="dialog">
+    <form method="dialog" id="password-form">
+      <h2 class="dialog-title" id="password-title">비밀번호 확인</h2>
+      <p class="dialog-desc">글을 쓸 때 입력한 비밀번호를 입력해 주세요.</p>
+      <input type="password" id="password-input" class="input" autocomplete="off" required>
+      <div class="dialog-actions">
+        <button type="button" class="btn" value="cancel" id="password-cancel">취소</button>
+        <button type="submit" class="btn btn-primary" value="ok">확인</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
