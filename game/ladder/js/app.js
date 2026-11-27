@@ -4,9 +4,9 @@
 //   '#coop'       같이 하기 로비: 입장(회원/비회원) → 방 만들기, 방 코드로 들어가기
 //   '#room-ABCD'  같이 하기 방
 import {
-  LadderRoom, makeLadder, MIN_LANES, MAX_LANES, RESULT_MAX, DEFAULT_LANES, defaultResults,
+  LadderRoom, makeLadder, MIN_LANES, MAX_LANES, RESULT_MAX, DEFAULT_LANES, defaultResults, numberWins, fitResults,
 } from './ladder.js';
-import { drawBoard } from './board.js';
+import { drawBoard, pickResult } from './board.js';
 import { COLORS, MAX_PLAYERS, NAME_MAX, makeRoomCode, isRoomCode, esc, cleanText } from '../../common/util.js';
 import { createSession } from '../../common/session.js';
 import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js';
@@ -73,7 +73,7 @@ function drawSoloSetup(s) {
     <li style="--c:${COLORS[i % COLORS.length]}">
       <span class="num">${i + 1}</span>
       <input data-name="${i}" maxlength="${NAME_MAX}" placeholder="참가자 ${i + 1}" value="${esc(s.names[i] ?? '')}" aria-label="${i + 1}번 이름">
-      <input data-result="${i}" maxlength="${RESULT_MAX}" placeholder="결과" value="${esc(s.results[i] ?? '꽝')}" aria-label="${i + 1}번 결과">
+      <button class="rbtn" data-result="${i}" aria-label="${i + 1}번 결과 바꾸기">${esc(s.results[i] ?? '꽝')}</button>
     </li>`).join('');
   app.innerHTML = `
     ${header('혼자 하기', '#')}
@@ -84,22 +84,33 @@ function drawSoloSetup(s) {
         <b>${s.lanes}명</b>
         <button data-step="1" aria-label="한 명 더하기">+</button>
       </div>
-      <p class="hint">위쪽 이름과 아래쪽 결과를 적어요. 결과는 순서와 상관없이 섞여요.</p>
+      <p class="hint">이름을 적고, 결과 칸을 눌러 당첨 · 꽝 · 직접 입력 중에 골라요. 결과는 사다리로 섞여요.</p>
       <div class="cols-head"><span></span><span>이름</span><span>결과</span></div>
       <ol class="solo-list">${rows}</ol>
       <button class="primary big" id="go">사다리 만들기</button>
     </main>`;
   const read = () => {
     s.names = [...app.querySelectorAll('[data-name]')].map((el) => el.value);
-    s.results = [...app.querySelectorAll('[data-result]')].map((el) => el.value);
   };
+  app.querySelector('.solo-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-result]');
+    if (!b) return;
+    const i = Number(b.dataset.result);
+    const picked = await pickResult(`${i + 1}번 결과`, s.results[i]);
+    if (picked === null) return;
+    read();
+    s.results[i] = picked;
+    s.results = numberWins(s.results);
+    saveSolo(s);
+    drawSoloSetup(s);
+  });
   app.querySelector('.stepper').addEventListener('click', (e) => {
     const b = e.target.closest('[data-step]');
     if (!b) return;
     read();
     const lanes = Math.max(MIN_LANES, Math.min(MAX_LANES, s.lanes + Number(b.dataset.step)));
     if (lanes === s.lanes) return;
-    s.results = Array.from({ length: lanes }, (_, i) => s.results[i] ?? '꽝');
+    s.results = fitResults(s.results, lanes);
     s.lanes = lanes;
     saveSolo(s);
     drawSoloSetup(s);
@@ -136,7 +147,7 @@ function drawSoloPlay(s, seed) {
     onTop: (lane) => reveal(lane),
   });
   async function reveal(lane) {
-    const end = await board.drawPath(lane, COLORS[lane % COLORS.length]);
+    const end = await board.drawPath(lane, COLORS[lane % COLORS.length], true, names[lane]);
     if (ends[lane] !== null) return;
     ends[lane] = end;
     addWho(end, names[lane], COLORS[lane % COLORS.length]);
@@ -299,12 +310,9 @@ function openRoomView(code, me, creating) {
     const host = session.amHost();
     const mine = g.laneOf(me.id);
     if (g.phase === 'setup') {
-      // 방장이 결과를 적는 중에 다시 그려도 적던 글자와 커서를 지킨다
-      const typing = document.activeElement?.classList.contains('rinput')
-        ? { i: document.activeElement.dataset.r, v: document.activeElement.value, at: document.activeElement.selectionStart }
-        : null;
       $('#hint').textContent = g.players[me.id]
-        ? (mine >= 0 ? '자리를 골랐어요. 다시 누르면 취소돼요.' : '위에서 내 자리를 골라 주세요.') + (host ? ' 아래 결과를 정하고 시작을 눌러요.' : '')
+        ? (mine >= 0 ? '자리를 골랐어요. 다시 누르면 취소돼요.' : '위에서 내 자리를 골라요. 안 고르면 시작할 때 남은 자리에 무작위로 들어가요.') +
+          (host ? ' 아래 결과 칸을 눌러 당첨·꽝을 정해요.' : '')
         : '';
       board = drawBoard($('#board'), {
         lanes: g.lanes,
@@ -312,36 +320,31 @@ function openRoomView(code, me, creating) {
         cover: host ? '시작을 누르면 사다리가 나타나요' : '방장이 시작하면 사다리가 나타나요',
         top: g.picks.map((id, i) => id
           ? { html: esc(nameOf(id)), color: color(id), cls: id === me.id ? 'mine' : 'taken' }
-          : { html: '<span class="empty">+ 선택</span>', cls: 'free', title: `${i + 1}번 자리 고르기` }),
-        bottom: g.results.map((r, i) => ({
-          html: host
-            ? `<input class="rinput" data-r="${i}" maxlength="${RESULT_MAX}" value="${esc(r)}" aria-label="${i + 1}번 결과">`
-            : `<span class="rlabel">${esc(r)}</span>`,
-        })),
+          : { html: `<span class="empty">${i + 1}번</span>`, cls: 'free', title: `${i + 1}번 자리 고르기` }),
+        bottom: g.results.map((r) => ({ html: `<span class="rlabel">${esc(r)}</span>`, cls: host ? 'editable' : '' })),
+        // 방장만: 결과 칸을 누르면 당첨 / 꽝 / 직접 입력
+        onBottom: host ? async (lane) => {
+          const picked = await pickResult(`${lane + 1}번 결과`, g.results[lane]);
+          const now = session.game;
+          if (picked === null || !now || now.phase !== 'setup' || lane >= now.lanes) return;
+          const results = now.results.slice();
+          results[lane] = picked;
+          session.request({ type: 'config', lanes: now.lanes, results });
+        } : null,
         onTop: (lane) => {
           if (!g.players[me.id]) return;
           if (g.picks[lane] === me.id) session.request({ type: 'pick', lane: null });
           else if (!g.picks[lane]) session.request({ type: 'pick', lane });
         },
       });
-      if (host && typing) {
-        const el = $('#board').querySelector(`.rinput[data-r="${typing.i}"]`);
-        if (el) { el.value = typing.v; el.focus(); el.setSelectionRange(typing.at, typing.at); }
-      }
-      if (host) {
-        $('#board').querySelectorAll('.rinput').forEach((el) => el.addEventListener('change', () => {
-          const results = [...$('#board').querySelectorAll('.rinput')].map((x) => x.value);
-          session.request({ type: 'config', lanes: g.lanes, results });
-        }));
-      }
     } else {
       $('#hint').textContent = mine >= 0 && !g.revealed[mine] ? '내 이름을 누르면 길이 나타나요.' : '';
       board = drawBoard($('#board'), {
         lanes: g.lanes,
         ladder: g.ladder,
-        top: g.picks.map((id) => id
+        top: g.picks.map((id, i) => id
           ? { html: esc(nameOf(id)), color: color(id), cls: id === me.id ? 'mine' : 'taken' }
-          : { html: '<span class="empty">—</span>', cls: 'free' }),
+          : { html: `<span class="empty">${i + 1}번</span>`, cls: 'free' }),
         bottom: g.results.map((r) => ({ html: `<span class="rlabel">${esc(r)}</span><span class="who"></span>` })),
         onTop: (lane) => {
           if (!g.picks[lane] || g.revealed[lane]) return;
@@ -365,7 +368,7 @@ function openRoomView(code, me, creating) {
     if (!board || g.phase !== 'play') return;
     g.revealed.forEach((on, lane) => {
       if (!on || !g.picks[lane] || board.drawn.has(lane)) return;
-      board.drawPath(lane, color(g.picks[lane]), true).then(() => {
+      board.drawPath(lane, color(g.picks[lane]), true, nameOf(g.picks[lane])).then(() => {
         addWho(lane);
         renderSummary();
       });
@@ -408,7 +411,7 @@ function openRoomView(code, me, creating) {
             <button data-a="minus" aria-label="줄 빼기" ${g.lanes <= MIN_LANES ? 'disabled' : ''}>−</button><b>${g.lanes}줄</b>
             <button data-a="plus" aria-label="줄 더하기" ${g.lanes >= MAX_LANES ? 'disabled' : ''}>+</button></div>
           <button data-a="fit" ${g.order.length < MIN_LANES ? 'disabled' : ''}>참가자 수(${g.order.length}명)에 맞추기</button>
-          <button data-a="start" class="primary big" ${g.picks.some(Boolean) ? '' : 'disabled'}>시작</button>`;
+          <button data-a="start" class="primary big" ${g.picks.some(Boolean) || g.order.some((id) => session.online(id)) ? '' : 'disabled'}>시작</button>`;
       }
     } else {
       if (mine >= 0 && !g.revealed[mine]) html += '<button data-a="mine" class="primary big">내 결과 보기</button>';
@@ -430,7 +433,7 @@ function openRoomView(code, me, creating) {
     if (a === 'minus') config(g.lanes - 1);
     if (a === 'plus') config(g.lanes + 1);
     if (a === 'fit') config(Math.max(MIN_LANES, Math.min(MAX_LANES, g.order.length)));
-    if (a === 'start') session.request({ type: 'start' });
+    if (a === 'start') session.request({ type: 'start', present: session.peers.map((p) => p.id) });
     if (a === 'mine') session.request({ type: 'reveal', lane: g.laneOf(me.id) });
     if (a === 'all') session.request({ type: 'revealAll' });
     if (a === 'again') session.request({ type: 'again' });

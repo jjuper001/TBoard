@@ -14,6 +14,39 @@ export function defaultResults(lanes) {
   return Array.from({ length: lanes }, (_, i) => (i === 0 ? '당첨' : '꽝'));
 }
 
+export const WIN = '당첨';
+export const LOSE = '꽝';
+const isWin = (t) => /^당첨\d*$/.test(t);
+
+/** 당첨이 여러 개면 왼쪽부터 당첨1, 당첨2… 하나면 그냥 당첨 */
+export function numberWins(results) {
+  const wins = results.filter(isWin).length;
+  let n = 0;
+  return results.map((t) => (isWin(t) ? (wins > 1 ? `${WIN}${++n}` : WIN) : t));
+}
+
+/** 결과 목록을 줄 수에 맞추기 (모자라면 꽝으로 채움) + 당첨 번호 */
+export function fitResults(results, lanes) {
+  return numberWins(Array.from({ length: lanes }, (_, i) => cleanText(results?.[i], RESULT_MAX) ?? LOSE));
+}
+
+/**
+ * 시작할 때 자리를 안 고른 사람들을 남은 자리에 무작위로 배치. 같은 seed면 같은 결과.
+ * 자리가 모자라면 줄 수를 늘린다(최대 MAX_LANES). 돌려줌: { lanes, picks }
+ */
+export function assignSeats(picks, waiting, seed) {
+  const lanes = Math.min(MAX_LANES, Math.max(picks.length, picks.filter(Boolean).length + waiting.length));
+  const out = Array.from({ length: lanes }, (_, i) => picks[i] ?? null);
+  const random = rng(seed ^ 0x5bd1e995);
+  const free = out.map((p, i) => (p ? -1 : i)).filter((i) => i >= 0);
+  for (let i = free.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [free[i], free[j]] = [free[j], free[i]];
+  }
+  waiting.forEach((id, k) => { if (k < free.length) out[free[k]] = id; });
+  return { lanes, picks: out };
+}
+
 /** 세로줄 수에 맞는 가로 칸(높이) 수 */
 export const rowsFor = (lanes) => Math.min(24, 8 + lanes * 2);
 
@@ -81,7 +114,8 @@ function isValidEvent(e) {
     case 'join': return cleanName(e.name) === e.name && typeof e.member === 'boolean';
     case 'pick': return e.lane === null || Number.isInteger(e.lane);
     case 'config': return isLanes(e.lanes) && isResults(e.results, e.lanes);
-    case 'start': return isSeed(e.seed);
+    case 'start': return isSeed(e.seed) && isLanes(e.lanes) && isResults(e.results, e.lanes) &&
+      Array.isArray(e.picks) && e.picks.length === e.lanes && e.picks.every((p) => p === null || isId(p));
     case 'reveal': return Number.isInteger(e.lane);
     case 'revealAll': case 'again': return true;
     default: return false;
@@ -161,14 +195,18 @@ export class LadderRoom {
       }
       case 'config': {
         if (!fromHost || this.phase !== 'setup' || !isLanes(req.lanes)) return null;
-        const results = Array.from({ length: req.lanes }, (_, i) =>
-          cleanText(req.results?.[i], RESULT_MAX) ?? (i === 0 ? '당첨' : '꽝'));
+        const results = fitResults(req.results, req.lanes);
         return this.#emit({ type: 'config', player: id, lanes: req.lanes, results });
       }
       case 'start': {
-        if (!fromHost || this.phase !== 'setup' || this.picks.every((p) => p === null)) return null;
+        // req.present: 지금 방에 있는 사람 id 목록 (방장 화면이 알려 줌). 없으면 참가자 전원
+        if (!fromHost || this.phase !== 'setup') return null;
+        const present = Array.isArray(req.present) ? req.present : this.order;
+        const waiting = this.order.filter((p) => present.includes(p) && this.laneOf(p) < 0);
+        if (this.picks.every((p) => p === null) && waiting.length === 0) return null;
         const seed = Number.isInteger(req.seed) ? req.seed >>> 0 : Math.floor(Math.random() * 2 ** 32);
-        return this.#emit({ type: 'start', player: id, seed });
+        const { lanes, picks } = assignSeats(this.picks, waiting, seed);
+        return this.#emit({ type: 'start', player: id, seed, lanes, results: fitResults(this.results, lanes), picks });
       }
       case 'reveal': {
         if (this.phase !== 'play' || !isLane(req.lane, this.lanes) || this.revealed[req.lane]) return null;
@@ -184,6 +222,13 @@ export class LadderRoom {
       default:
         return null;
     }
+  }
+
+  #grow(lanes) {
+    this.results = fitResults(this.results, lanes);
+    this.picks = Array.from({ length: lanes }, (_, i) => this.picks[i] ?? null);
+    this.revealed = Array(lanes).fill(false);
+    this.lanes = lanes;
   }
 
   #emit(event) {
@@ -203,6 +248,8 @@ export class LadderRoom {
         else {
           this.players[e.player] = { name: e.name, color: COLORS[this.order.length % COLORS.length], member: e.member };
           this.order.push(e.player);
+          // 준비 중에 사람이 줄 수보다 많아지면 줄을 늘린다 (최대 20)
+          if (this.phase === 'setup' && this.order.length > this.lanes && this.lanes < MAX_LANES) this.#grow(Math.min(MAX_LANES, this.order.length));
         }
         break;
       case 'pick': {
@@ -222,7 +269,11 @@ export class LadderRoom {
         break;
       }
       case 'start':
+        if (e.picks.some((p) => p !== null && !this.players[p])) return 'gap';
         this.phase = 'play';
+        this.lanes = e.lanes;
+        this.results = e.results.slice();
+        this.picks = e.picks.slice();
         this.seed = e.seed;
         this.ladder = makeLadder(this.lanes, e.seed);
         this.revealed = Array(this.lanes).fill(false);
@@ -239,6 +290,7 @@ export class LadderRoom {
         this.seed = null;
         this.ladder = null;
         this.revealed = Array(this.lanes).fill(false);
+        if (this.order.length > this.lanes) this.#grow(Math.min(MAX_LANES, this.order.length));
         break;
     }
     this.seq = e.seq;

@@ -1,26 +1,29 @@
 // 사다리 그리기 (혼자 하기·같이 하기 공용)
 // - 위: 출발점 버튼, 가운데: SVG 사다리(또는 가림막), 아래: 결과
-// - 길은 SVG 선으로, 공개할 때 위에서 아래로 그려지는 애니메이션
-import { trace } from './ladder.js';
+// - 공개할 때: 이름표가 줄을 따라 천천히 내려가고 지나간 길이 그려진다 (1.5~3초)
+// - 결과 고르기 창: 당첨 / 꽝 / 직접 입력
+import { trace, WIN, LOSE, RESULT_MAX } from './ladder.js';
 import { esc } from '../../common/util.js';
 
 const LANE_W = 100; // SVG 안에서 줄 간격
 const ROW_H = 40;   // SVG 안에서 높이 한 칸
 
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const x = (lane) => lane * LANE_W + LANE_W / 2;
+const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2); // 천천히 시작해서 천천히 멈춤
 
 /**
  * container에 사다리판을 그린다.
  * opts: {
  *   lanes, ladder (null이면 가림막), cover (가림막 글),
  *   top: [{ html, color, cls, title }]   출발점 버튼 내용
- *   bottom: [{ html }]                   결과
- *   onTop(lane)                          출발점 버튼을 눌렀을 때
+ *   bottom: [{ html, cls }]              결과
+ *   onTop(lane), onBottom(lane)          버튼을 눌렀을 때
  * }
- * 돌려주는 것: { drawPath(lane, color, animate) → Promise<end>, drawn: Set }
+ * 돌려주는 것: { drawPath(lane, color, animate, label) → Promise<end>, drawn: Set }
  */
 export function drawBoard(container, opts) {
-  const { lanes, ladder, cover = '', top, bottom, onTop } = opts;
+  const { lanes, ladder, cover = '', top, bottom, onTop, onBottom } = opts;
   const W = lanes * LANE_W;
   const H = ladder ? (ladder.rows + 1) * ROW_H : 400;
   container.innerHTML = `
@@ -47,7 +50,7 @@ export function drawBoard(container, opts) {
             </div>`}
         </div>
         <div class="lrow lbottom">
-          ${bottom.map((b, i) => `<div class="lresult" data-lane="${i}">${b.html}</div>`).join('')}
+          ${bottom.map((b, i) => `<${onBottom ? 'button' : 'div'} class="lresult ${b.cls ?? ''}" data-lane="${i}">${b.html}</${onBottom ? 'button' : 'div'}>`).join('')}
         </div>
       </div>
     </div>`;
@@ -56,42 +59,127 @@ export function drawBoard(container, opts) {
     const b = e.target.closest('[data-lane]');
     if (b && onTop) onTop(Number(b.dataset.lane));
   });
+  if (onBottom) {
+    container.querySelector('.lbottom').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-lane]');
+      if (b) onBottom(Number(b.dataset.lane));
+    });
+  }
 
+  const mid = container.querySelector('.lmid');
   const paths = container.querySelector('.paths');
   const drawn = new Set();
 
-  /** lane번 출발점의 길을 그린다. 애니메이션이 끝나면 도착점 번호로 끝나는 Promise */
-  function drawPath(lane, color, animate = true) {
+  /**
+   * lane번 출발점의 길을 그린다. animate면 이름표(label)가 줄을 따라 내려가며 길이 그려진다.
+   * 끝나면 도착점 번호로 끝나는 Promise
+   */
+  function drawPath(lane, color, animate = true, label = '') {
     if (!ladder || drawn.has(lane)) return Promise.resolve(trace(ladder, lane).end);
     drawn.add(lane);
     const { end, points } = trace(ladder, lane);
+    const user = points.map(([l, h]) => [x(l), h * ROW_H]); // SVG 좌표
     const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-    line.setAttribute('points', points.map(([l, h]) => `${x(l)},${h * ROW_H}`).join(' '));
     line.style.stroke = color;
     paths.appendChild(line);
     const result = container.querySelector(`.lresult[data-lane="${end}"]`);
-    const slot = container.querySelector(`.lslot[data-lane="${lane}"]`);
-    slot?.classList.add('shown');
-    if (!animate || reduceMotion()) {
-      result?.classList.add('hit');
-      return Promise.resolve(end);
-    }
-    const len = line.getTotalLength();
-    const ms = Math.min(2600, 900 + points.length * 70);
-    line.style.strokeDasharray = `${len}`;
-    line.style.strokeDashoffset = `${len}`;
-    line.getBoundingClientRect(); // 시작 위치를 먼저 그리게
-    line.style.transition = `stroke-dashoffset ${ms}ms cubic-bezier(.45,.05,.55,.95)`;
-    line.style.strokeDashoffset = '0';
-    return new Promise((resolve) => setTimeout(() => {
+    container.querySelector(`.lslot[data-lane="${lane}"]`)?.classList.add('shown');
+    const finish = () => {
+      line.setAttribute('points', user.map((p) => p.join(',')).join(' '));
       result?.classList.remove('hit');
       void result?.offsetWidth;
       result?.classList.add('hit');
-      resolve(end);
-    }, ms));
+      return end;
+    };
+    if (!animate || reduceMotion()) return Promise.resolve(finish());
+
+    // 화면 크기 기준으로 길이를 재서 일정한 속도로 내려가게 (가로·세로 배율이 달라서)
+    const rect = mid.getBoundingClientRect();
+    const sx = rect.width / W, sy = rect.height / H;
+    const seg = [0];
+    for (let k = 1; k < user.length; k++) {
+      seg.push(seg[k - 1] + Math.hypot((user[k][0] - user[k - 1][0]) * sx, (user[k][1] - user[k - 1][1]) * sy));
+    }
+    const total = seg.at(-1) || 1;
+    const ms = Math.min(3000, 1500 + points.length * 35);
+
+    const marker = document.createElement('span');
+    marker.className = 'lmarker';
+    marker.style.setProperty('--c', color);
+    marker.textContent = label ? [...label][0] : '';
+    mid.appendChild(marker);
+
+    // 진행 거리 d까지의 점들 (마지막 점은 선분 위 중간 지점)
+    function upTo(d) {
+      let k = 1;
+      while (k < seg.length - 1 && seg[k] < d) k++;
+      const t = seg[k] === seg[k - 1] ? 1 : Math.min(1, (d - seg[k - 1]) / (seg[k] - seg[k - 1]));
+      const p = [user[k - 1][0] + (user[k][0] - user[k - 1][0]) * t, user[k - 1][1] + (user[k][1] - user[k - 1][1]) * t];
+      return { pts: [...user.slice(0, k), p], p };
+    }
+
+    return new Promise((resolve) => {
+      const start = performance.now();
+      function frame(now) {
+        const t = Math.min(1, (now - start) / ms);
+        const { pts, p } = upTo(ease(t) * total);
+        line.setAttribute('points', pts.map((q) => q.join(',')).join(' '));
+        marker.style.left = `${p[0] * (mid.clientWidth / W)}px`;
+        marker.style.top = `${p[1] * (mid.clientHeight / H)}px`;
+        if (t < 1) requestAnimationFrame(frame);
+        else {
+          marker.classList.add('arrive');
+          setTimeout(() => marker.remove(), 500);
+          resolve(finish());
+        }
+      }
+      requestAnimationFrame(frame);
+    });
   }
 
   return { drawPath, drawn };
 }
 
-const x = (lane) => lane * LANE_W + LANE_W / 2;
+/**
+ * 결과 고르기 창: 당첨 / 꽝 / 직접 입력. 고른 글자를 돌려준다 (취소하면 null)
+ */
+export function pickResult(title, current = '') {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'rpick';
+    dlg.innerHTML = `
+      <form method="dialog">
+        <h2>${esc(title)}</h2>
+        <div class="rchoices">
+          <button value="win" class="rwin">🎉 ${WIN}</button>
+          <button value="lose" class="rlose">💨 ${LOSE}</button>
+        </div>
+        <div class="rcustom">
+          <input name="text" maxlength="${RESULT_MAX}" placeholder="직접 입력 (예: 커피 쏘기)" value="${esc(/^당첨\d*$|^꽝$/.test(current) ? '' : current)}" aria-label="직접 입력">
+          <button value="custom">확인</button>
+        </div>
+        <button value="cancel" class="rcancel">닫기</button>
+      </form>`;
+    document.body.appendChild(dlg);
+    let picked = null;
+    dlg.querySelector('form').addEventListener('submit', (e) => {
+      const v = e.submitter?.value ?? 'custom';
+      if (v === 'win') picked = WIN;
+      else if (v === 'lose') picked = LOSE;
+      else if (v === 'custom') picked = dlg.querySelector('input').value.trim().slice(0, RESULT_MAX) || null;
+    });
+    dlg.addEventListener('close', () => {
+      dlg.remove();
+      resolve(picked);
+    });
+    // 입력칸에서 엔터를 누르면 "확인" (그냥 두면 첫 버튼인 당첨으로 처리됨)
+    dlg.querySelector('input').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      picked = e.target.value.trim().slice(0, RESULT_MAX) || null;
+      dlg.close();
+    });
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // 바깥을 누르면 닫기
+    dlg.showModal();
+  });
+}

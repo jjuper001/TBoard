@@ -111,8 +111,39 @@ a { color: inherit; }
 .lresult .who { font-size: .75rem; font-weight: 700; min-height: 1em; }
 .lresult.hit { animation: hit .6s; border-color: var(--accent); }
 @keyframes hit { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
-.rinput { width: 100%; font: inherit; font-weight: 700; text-align: center; padding: 4px 2px; border: 0; border-bottom: 1px dashed var(--muted); background: none; color: var(--ink); }
+button.lresult { font: inherit; color: inherit; cursor: pointer; }
+.lresult.editable { border-style: dashed; border-color: var(--muted); }
+.lresult.editable:active { transform: scale(.95); }
+/* 아래 결과가 당첨이면 눈에 띄게 */
+.lresult .rlabel { word-break: keep-all; }
+/* 내려가는 이름표 */
+.lmarker {
+  position: absolute; left: 0; top: 0; z-index: 2; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--c); color: #fff; font-size: .75rem; font-weight: 800;
+  border: 2px solid var(--panel); box-shadow: 0 2px 8px rgb(0 0 0 / .25); pointer-events: none;
+}
+.lmarker.arrive { animation: arrive .5s ease-out forwards; }
+@keyframes arrive { to { transform: scale(1.6); opacity: 0; } }
+/* 결과 고르기 창 */
+.rpick { border: 0; border-radius: 18px; padding: 20px; width: min(340px, 92vw); background: var(--panel); color: var(--ink); }
+.rpick::backdrop { background: rgb(0 0 0 / .45); }
+.rpick form { display: grid; gap: 12px; }
+.rpick h2 { margin: 0; font-size: 1.1rem; text-align: center; }
+.rchoices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rchoices button, .rcustom button, .rcancel { font: inherit; font-weight: 700; padding: 14px 0; border-radius: 12px; border: 1px solid var(--line); cursor: pointer; }
+.rwin { background: #fff4d6; border-color: #e0b000 !important; color: #8a6400; }
+.rlose { background: var(--soft); color: var(--muted); }
+.rcustom { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.rcustom input { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); min-width: 0; }
+.rcustom button { padding: 10px 16px; background: var(--accent); border-color: var(--accent); color: #fff; }
+.rcancel { background: none; border: 0 !important; color: var(--muted); font-weight: 400; padding: 6px 0 !important; }
+@media (prefers-color-scheme: dark) { .rwin { background: #3d3511; color: #f0c040; } }
+.solo-list .rbtn {
+  font: inherit; font-weight: 700; padding: 10px 12px; border-radius: 10px; cursor: pointer; text-align: left;
+  border: 1px dashed var(--muted); background: var(--bg); color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .lmid { position: relative; height: clamp(300px, 52vh, 480px); }
+.lslot .empty { color: var(--muted); }
 .lsvg { width: 100%; height: 100%; display: block; }
 .lsvg line { stroke: var(--rail); stroke-width: 4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .lsvg polyline { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
