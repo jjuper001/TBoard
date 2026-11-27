@@ -66,6 +66,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .menu .count { color: var(--text-sub); font-size: 12px; font-weight: 400; }
 .menu .menu-all { border-bottom: 1px solid var(--line); margin-bottom: 4px; padding-bottom: 4px; }
 .menu .menu-all a { font-weight: 700; }
+.menu-title { margin: 0; padding: 12px 16px 0; font-size: 12px; font-weight: 700; color: var(--text-sub); }
 
 
 /* ── 버튼 / 입력 ──────────────────────── */
@@ -184,6 +185,8 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
   .menu li { flex: none; }
   .menu a { padding: 6px 12px; border-radius: 16px; gap: 6px; }
   .menu .menu-all { border: none; margin: 0; padding: 0; }
+  .game-menu { order: 1; align-self: stretch; }
+  .menu-title { display: none; }
   .btn-write { order: 2; height: 40px; }
   .content { padding: 16px; }
   .search { width: 100%; }

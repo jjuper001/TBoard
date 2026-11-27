@@ -1,0 +1,40 @@
+/* TGame 틱택토 디자인 (다크 모드, 모바일 포함) */
+:root {
+  --bg: #f5f3ef; --panel: #ffffff; --ink: #1f2328; --muted: #6b7280;
+  --line: #d6d3cc; --x: #d9480f; --o: #1971c2; --win: #fff3bf;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #16181c; --panel: #1f2228; --ink: #e8e6e3; --muted: #9aa0a6;
+          --line: #353a42; --x: #ff8a4c; --o: #63a4ff; --win: #3d3511; }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  background: var(--bg); color: var(--ink); padding: 16px;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { width: 100%; max-width: 380px; text-align: center; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: .02em; }
+.mode { display: flex; gap: 8px; justify-content: center; margin: 12px 0; }
+.mode button, .reset {
+  font: inherit; font-size: .9rem; padding: 6px 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+}
+.mode button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+#status { min-height: 1.5em; font-weight: 600; margin: 8px 0 14px; }
+.board {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  background: var(--line); padding: 8px; border-radius: 14px;
+}
+.cell {
+  aspect-ratio: 1; border: 0; border-radius: 8px; background: var(--panel);
+  font-size: clamp(2.4rem, 14vw, 3.6rem); font-weight: 800; cursor: pointer; color: var(--ink);
+  transition: background .15s;
+}
+.cell:disabled { cursor: default; }
+.cell.X { color: var(--x); } .cell.O { color: var(--o); }
+.cell.win { background: var(--win); }
+.cell:focus-visible { outline: 3px solid var(--o); outline-offset: -3px; }
+.score { display: flex; justify-content: space-around; margin: 16px 0; color: var(--muted); font-size: .9rem; }
+.score b { display: block; font-size: 1.4rem; color: var(--ink); }
+.home { color: var(--muted); text-decoration: none; margin-right: 4px; }
