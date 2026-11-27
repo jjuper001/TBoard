@@ -146,10 +146,14 @@ a { color: inherit; }
 .coop { gap: 10px; }
 .coop-status { margin: 0; font-size: .85rem; color: var(--muted); text-align: center; min-height: 1.2em; }
 .coop-status.bad { color: var(--wrong); }
-.players { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+/* 참가자가 많으면 한 줄로 두고 옆으로 밀어서 보기 (적으면 가운데 정렬) */
+.players { list-style: none; margin: 0; padding: 4px 0 2px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.players::-webkit-scrollbar { display: none; }
+.players li:first-child { margin-left: auto; }
+.players li:last-child { margin-right: auto; }
 .players li {
   position: relative; display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
-  background: var(--panel); border: 1px solid var(--line); font-size: .85rem;
+  background: var(--panel); border: 1px solid var(--line); font-size: .85rem; flex: none; white-space: nowrap;
 }
 .players li.away { opacity: .45; }
 .players .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
@@ -166,7 +170,7 @@ a { color: inherit; }
 }
 .coop .cell:not(.given) { font-weight: 600; }
 .tools-2 { grid-template-columns: repeat(2, 1fr); }
-.ranking { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; min-width: 220px; }
+.ranking { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; min-width: 220px; max-height: 50vh; overflow-y: auto; }
 .ranking li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 12px; border-radius: 10px; background: var(--peer); }
 .ranking b { color: var(--c); }
 #next[hidden] { display: none; }

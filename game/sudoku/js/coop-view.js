@@ -1,35 +1,25 @@
 // 협동 스도쿠 화면
-//   '#coop'       로비: 이름, 방 만들기(난이도), 방 코드로 들어가기
-//   '#room-ABCD'  방: 같이 채우는 판, 참가자 점수, 결과
+//   '#coop'       로비: 입장(회원/비회원) → 방 만들기(난이도), 방 코드로 들어가기
+//   '#room-ABCD'  방: 입장(로그인돼 있으면 바로) → 같이 채우는 판, 참가자 점수, 결과
 import { LEVELS, PEERS } from './sudoku.js';
-import { CoopGame, POINTS, makeRoomCode, isRoomCode, cleanName, isValidSnapshot } from './coop.js';
-import { openRoom, isLocalMode } from './net.js';
+import { CoopGame, POINTS, MAX_PLAYERS } from './coop.js';
+import { makeRoomCode, isRoomCode, esc } from '../../common/util.js';
+import { createSession } from '../../common/session.js';
+import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js';
 
-const NAME_KEY = 'tgame-sudoku-name';
-const ID_KEY = 'tgame-sudoku-id';
 const CREATE_KEY = 'tgame-sudoku-create';
 const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
-
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const levelName = (key) => LEVELS.find((l) => l.key === key)?.name ?? key;
-
-// 저장소는 막혀 있을 수 있어서 모두 try로 감싼다
-function read(storage, key) { try { return storage.getItem(key); } catch { return null; } }
-function write(storage, key, value) { try { value == null ? storage.removeItem(key) : storage.setItem(key, value); } catch {} }
-
-const savedName = () => cleanName(read(localStorage, NAME_KEY));
-
-// 탭마다 다른 id. 새로고침해도 같은 id라서 점수가 이어진다
-function myId() {
-  let id = read(sessionStorage, ID_KEY);
-  if (!id) {
-    id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-    write(sessionStorage, ID_KEY, id);
-  }
-  return id;
-}
-
 const roomLink = (code) => `${location.origin}${location.pathname}${location.search}#room-${code}`;
+const rerender = () => dispatchEvent(new HashChangeEvent('hashchange'));
+
+function readCreate() {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(CREATE_KEY));
+    sessionStorage.removeItem(CREATE_KEY);
+    return v;
+  } catch { return null; }
+}
 
 // ── 로비 ──
 export function showLobby(app) {
@@ -38,108 +28,79 @@ export function showLobby(app) {
       <a class="back" href="#" aria-label="난이도 선택">‹</a>
       <h1>같이 하기</h1><span></span>
     </header>
-    <main class="coop-lobby">
-      <p class="coop-intro">한 판을 여럿이 같이 채워요. 맞는 숫자를 먼저 넣으면 <b>+${POINTS.hit}점</b>, 틀리면 <b>${POINTS.miss}점</b>.</p>
-      <label class="field">내 이름
-        <input id="name" maxlength="12" autocomplete="nickname" placeholder="예: 철수" value="${esc(savedName() ?? '')}">
-      </label>
-      <section class="box">
-        <h2>방 만들기</h2>
-        <div class="level-pick">
-          ${LEVELS.map((l) => `<button data-level="${l.key}" class="level-${l.key}">${l.name}</button>`).join('')}
-        </div>
-      </section>
-      <section class="box">
-        <h2>방 들어가기</h2>
-        <form class="join" id="join">
-          <input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="방 코드 4글자" aria-label="방 코드">
-          <button>들어가기</button>
-        </form>
-      </section>
-      <p class="coop-msg" id="msg" role="alert"></p>
-    </main>`;
+    <main class="coop-lobby" id="lobby"></main>`;
+  const main = app.querySelector('#lobby');
+  const stop = resolveIdentity(main, {
+    title: '같이 하기',
+    subtitle: `한 판을 최대 ${MAX_PLAYERS}명이 같이 채워요`,
+    onReady: (me) => drawLobby(main, me),
+  });
+  return { save() {}, stop };
+}
 
-  const nameInput = app.querySelector('#name');
-  const codeInput = app.querySelector('#code');
-  const msg = app.querySelector('#msg');
-
-  function takeName() {
-    const name = cleanName(nameInput.value);
-    if (!name) {
-      msg.textContent = '이름을 먼저 적어 주세요.';
-      nameInput.focus();
-      return null;
-    }
-    write(localStorage, NAME_KEY, name);
-    return name;
-  }
-
-  app.querySelector('.level-pick').addEventListener('click', (e) => {
+function drawLobby(main, me) {
+  main.innerHTML = `
+    <p class="coop-intro">한 판을 최대 ${MAX_PLAYERS}명이 같이 채워요. 맞는 숫자를 먼저 넣으면 <b>+${POINTS.hit}점</b>, 틀리면 <b>${POINTS.miss}점</b>.</p>
+    <section class="box">
+      <h2>방 만들기</h2>
+      <div class="level-pick">
+        ${LEVELS.map((l) => `<button data-level="${l.key}" class="level-${l.key}">${l.name}</button>`).join('')}
+      </div>
+    </section>
+    <section class="box">
+      <h2>방 들어가기</h2>
+      <form class="join" id="join">
+        <input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="방 코드 4글자" aria-label="방 코드">
+        <button>들어가기</button>
+      </form>
+    </section>
+    <p class="coop-msg" id="msg" role="alert"></p>`;
+  main.prepend(identityBar(me, rerender));
+  const codeInput = main.querySelector('#code');
+  main.querySelector('.level-pick').addEventListener('click', (e) => {
     const b = e.target.closest('[data-level]');
-    if (!b || !takeName()) return;
+    if (!b) return;
     const code = makeRoomCode();
-    write(sessionStorage, CREATE_KEY, JSON.stringify({ code, level: b.dataset.level }));
+    try { sessionStorage.setItem(CREATE_KEY, JSON.stringify({ code, level: b.dataset.level })); } catch {}
     location.hash = `room-${code}`;
   });
   codeInput.addEventListener('input', () => { codeInput.value = codeInput.value.toUpperCase(); });
-  app.querySelector('#join').addEventListener('submit', (e) => {
+  main.querySelector('#join').addEventListener('submit', (e) => {
     e.preventDefault();
-    if (!takeName()) return;
     const code = codeInput.value.trim().toUpperCase();
     if (!isRoomCode(code)) {
-      msg.textContent = '방 코드 4글자를 확인해 주세요.';
+      main.querySelector('#msg').textContent = '방 코드 4글자를 확인해 주세요.';
       codeInput.focus();
       return;
     }
     location.hash = `room-${code}`;
   });
-  return null;
 }
 
 // ── 방 ──
 export function showRoom(app, code) {
-  // 링크로 바로 들어왔는데 이름이 없으면 이름부터 받는다
-  if (!savedName()) {
-    app.innerHTML = `
-      <header class="bar"><a class="back" href="#coop" aria-label="같이 하기">‹</a><h1>방 ${esc(code)}</h1><span></span></header>
-      <main class="coop-lobby">
-        <form class="box" id="name-form">
-          <label class="field">내 이름 <input id="name" maxlength="12" autocomplete="nickname" placeholder="예: 철수" required></label>
-          <button class="primary">들어가기</button>
-        </form>
-      </main>`;
-    const input = app.querySelector('#name');
-    input.focus();
-    app.querySelector('#name-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const name = cleanName(input.value);
-      if (!name) return;
-      write(localStorage, NAME_KEY, name);
-      dispatchEvent(new HashChangeEvent('hashchange')); // 다시 그리기
-    });
-    return null;
-  }
-
-  let intent = null;
-  try { intent = JSON.parse(read(sessionStorage, CREATE_KEY)); } catch {}
+  const intent = readCreate();
   const creating = intent?.code === code ? intent.level : null;
-  write(sessionStorage, CREATE_KEY, null);
+  app.innerHTML = `
+    <header class="bar"><a class="back" href="#coop" aria-label="같이 하기">‹</a><h1>방 <span class="code">${esc(code)}</span></h1><span></span></header>
+    <main class="coop-lobby" id="entry"></main>`;
+  let room = null;
+  const stop = resolveIdentity(app.querySelector('#entry'), {
+    title: `방 ${code} 입장`,
+    subtitle: '같이 하는 스도쿠',
+    onReady: (me) => { room = openRoomView(app, code, me, creating); },
+  });
+  return {
+    save() {},
+    stop() { stop(); room?.stop(); },
+  };
+}
 
-  const me = { id: myId(), name: savedName(), joinedAt: Date.now() };
-  let conn = null;
-  let closed = false;
-  let status = 'connecting';
-  let peers = [me];
-  let game = null;
+function openRoomView(app, code, me, creating) {
   let selected = null;
   let noteMode = false;
   let notes = Array(81).fill(0);
   const pending = new Map(); // 칸 → { d, at }: 방장의 채점을 기다리는 숫자
-  let waitTimer = null;
-  let tries = 0;
-
-  const amHost = () => peers[0]?.id === me.id;
-  const online = (id) => peers.some((p) => p.id === id);
 
   app.innerHTML = `
     <header class="bar">
@@ -178,10 +139,38 @@ export function showRoom(app, code) {
   const notesBtn = app.querySelector('[data-tool="notes"]');
   const dialog = app.querySelector('#result');
 
+  const session = createSession({
+    channel: `tgame-sudoku:${code}`,
+    me,
+    Game: CoopGame,
+    create: () => (creating ? CoopGame.create(creating, CoopGame.randomStage()) : null),
+    hooks: {
+      onEvent: afterEvent,
+      onState: (prev) => {
+        const game = session.game;
+        if (!prev || prev.round !== game.round) {
+          notes = Array(81).fill(0);
+          pending.clear();
+          selected = null;
+          if (dialog.open) dialog.close();
+        } else {
+          for (const i of pending.keys()) if (game.values[i]) pending.delete(i);
+        }
+        render();
+        if (game.done) showResult();
+      },
+      onNack: (req) => {
+        if (req?.type === 'try') { pending.delete(req.i); render(); }
+      },
+      onChange: () => { if (dialog.open) updateNext(); render(); },
+    },
+  });
+
   // ── 그리기 ──
   function render() {
+    const game = session.game;
     statusEl.textContent = statusText();
-    statusEl.classList.toggle('bad', status === 'offline');
+    statusEl.classList.toggle('bad', session.status === 'offline');
     renderPlayers();
     const focus = selected === null || !game ? 0 : game.values[selected];
     cells.forEach((cell, i) => {
@@ -214,21 +203,27 @@ export function showRoom(app, code) {
   }
 
   function statusText() {
-    if (status === 'offline') return '연결이 끊겼어요. 잠시 뒤 다시 들어와 주세요.';
-    if (status === 'connecting') return '연결하는 중…';
-    if (!game) return tries >= 5 ? '방을 찾을 수 없어요. 코드를 확인하거나 새 방을 만들어 주세요.' : '방 정보를 받는 중…';
-    const others = peers.length - 1;
+    const game = session.game;
+    if (session.status === 'offline') return '연결이 끊겼어요. 잠시 뒤 다시 들어와 주세요.';
+    if (session.status === 'connecting') return '연결하는 중…';
+    if (!game) return session.lost ? '방을 찾을 수 없어요. 코드를 확인하거나 새 방을 만들어 주세요.' : '방 정보를 받는 중…';
+    if (!game.players[me.id] && game.full) return `방이 가득 찼어요 (${MAX_PLAYERS}명). 구경만 할 수 있어요.`;
+    // 참가자 중 지금 접속한 사람 (나 빼고), 참가자가 아닌 접속자는 구경꾼
+    const others = game.order.filter((id) => id !== me.id && session.online(id)).length;
+    const watchers = session.peers.filter((p) => !game.players[p.id]).length;
     return `${levelName(game.level)} · ${game.stage}단계 · ${game.round}번째 판` +
-      (others ? ` · ${others}명과 함께` : ' · 친구에게 방 코드나 링크를 보내 주세요');
+      (others ? ` · ${others}명과 함께` : ' · 친구에게 방 코드나 링크를 보내 주세요') +
+      (watchers ? ` · 구경 ${watchers}명` : '');
   }
 
   function renderPlayers() {
+    const game = session.game;
     if (!game) { playersEl.innerHTML = ''; return; }
-    const host = peers[0]?.id;
+    const host = session.peers[0]?.id;
     playersEl.innerHTML = game.ranking().map((p) => `
-      <li class="${online(p.id) ? '' : 'away'}" style="--c:${p.color}" data-id="${esc(p.id)}">
+      <li class="${session.online(p.id) ? '' : 'away'}" style="--c:${p.color}" data-id="${esc(p.id)}">
         <span class="dot"></span>
-        <span class="pname">${esc(p.name)}${p.id === me.id ? ' (나)' : ''}${p.id === host ? ' <span title="방장">👑</span>' : ''}</span>
+        <span class="pname">${esc(p.name)}${memberMark(p)}${p.id === me.id ? ' (나)' : ''}${p.id === host ? ' <span title="방장">👑</span>' : ''}</span>
         <b class="pscore">${p.score}</b>
       </li>`).join('');
   }
@@ -253,31 +248,15 @@ export function showRoom(app, code) {
 
   function showResult() {
     if (dialog.open) return;
-    app.querySelector('#ranking').innerHTML = game.ranking().map((p, k) =>
-      `<li style="--c:${p.color}"><span>${['🥇', '🥈', '🥉'][k] ?? `${k + 1}.`} ${esc(p.name)}${p.id === me.id ? ' (나)' : ''}</span><b>${p.score}점</b></li>`).join('');
+    app.querySelector('#ranking').innerHTML = session.game.ranking().map((p, k) =>
+      `<li style="--c:${p.color}"><span>${['🥇', '🥈', '🥉'][k] ?? `${k + 1}.`} ${esc(p.name)}${memberMark(p)}${p.id === me.id ? ' (나)' : ''}</span><b>${p.score}점</b></li>`).join('');
     updateNext();
     dialog.showModal();
   }
 
   function updateNext() {
-    app.querySelector('#next').hidden = !amHost();
-    app.querySelector('#next-note').textContent = amHost() ? '' : '방장이 다음 판을 시작하면 이어서 해요.';
-  }
-
-  // ── 메시지 ──
-  const send = (msg) => conn?.send(msg);
-
-  function ensureJoined() {
-    if (!game || game.players[me.id]?.name === me.name) return;
-    if (amHost()) broadcast(game.join(me.id, me.name));
-    else send({ type: 'join', name: me.name });
-  }
-
-  // 방장이 만든 이벤트를 모두에게 보내고 내 화면에도 반영
-  function broadcast(ev) {
-    if (!ev) return;
-    send({ type: 'ev', ev });
-    afterEvent(ev);
+    app.querySelector('#next').hidden = !session.amHost();
+    app.querySelector('#next-note').textContent = session.amHost() ? '' : '방장이 다음 판을 시작하면 이어서 해요.';
   }
 
   function afterEvent(ev) {
@@ -297,91 +276,7 @@ export function showRoom(app, code) {
     } else {
       render();
     }
-    if (game.done) showResult();
-  }
-
-  function loadState(snap) {
-    const newRound = !game || snap.round !== game.round;
-    game = CoopGame.fromSnapshot(snap);
-    if (newRound) {
-      notes = Array(81).fill(0);
-      pending.clear();
-      selected = null;
-      if (dialog.open) dialog.close();
-    } else {
-      for (const i of pending.keys()) if (game.values[i]) pending.delete(i);
-    }
-    ensureJoined();
-    render();
-    if (game.done) showResult();
-  }
-
-  // 방장 쪽에서 시도 하나 처리 (내 시도도 같은 길로)
-  function judge(from, i, d) {
-    const ev = game.judge(from, i, d);
-    if (ev) broadcast(ev);
-    else if (from === me.id) { pending.delete(i); render(); }
-    else send({ type: 'late', to: from, i });
-  }
-
-  function onMessage(msg) {
-    if (!msg || typeof msg.type !== 'string' || typeof msg.from !== 'string') return;
-    switch (msg.type) {
-      case 'need': // 누군가 전체 상태를 달라고 함
-        if (amHost() && game) send({ type: 'state', snap: game.snapshot() });
-        break;
-      case 'state':
-        if (isValidSnapshot(msg.snap) && (!game || game.isNewer(msg.snap))) loadState(msg.snap);
-        break;
-      case 'join':
-        if (amHost() && game) broadcast(game.join(msg.from, msg.name));
-        break;
-      case 'try':
-        if (amHost() && game) judge(msg.from, msg.i, msg.d);
-        break;
-      case 'late': // 다른 사람이 먼저 채운 칸
-        if (msg.to === me.id) { pending.delete(msg.i); render(); }
-        break;
-      case 'ev': {
-        if (!game) { send({ type: 'need' }); break; }
-        const r = game.apply(msg.ev);
-        if (r === 'ok') afterEvent(msg.ev);
-        else if (r === 'gap') send({ type: 'need' });
-        break;
-      }
-    }
-  }
-
-  function onPeers(list) {
-    const wasHost = amHost();
-    peers = list.some((p) => p.id === me.id) ? list : [...list, me];
-    if (game && amHost() && !wasHost) ensureJoined(); // 방장이 나가서 내가 이어받음
-    if (dialog.open) updateNext();
-    render();
-  }
-
-  function onStatus(s) {
-    status = s;
-    if (s === 'online' && !game) start();
-    render();
-  }
-
-  // 연결된 뒤: 방을 만든 사람이면 새 판, 아니면 방장에게 상태 요청 (2초마다, 5번까지)
-  function start() {
-    if (creating) {
-      game = CoopGame.create(creating, CoopGame.randomStage());
-      ensureJoined();
-      render();
-      return;
-    }
-    const ask = () => {
-      if (game || closed) return;
-      if (tries >= 5) { render(); return; }
-      tries++;
-      send({ type: 'need' });
-      waitTimer = setTimeout(ask, 2000);
-    };
-    ask();
+    if (session.game.done) showResult();
   }
 
   // 방장 채점이 3초 안에 안 오면(방장이 나갔을 때 등) 기다리던 숫자를 지우고 상태를 다시 받는다
@@ -389,22 +284,22 @@ export function showRoom(app, code) {
     const now = Date.now();
     let changed = false;
     for (const [i, p] of pending) if (now - p.at > 3000) { pending.delete(i); changed = true; }
-    if (changed) { send({ type: 'need' }); render(); }
+    if (changed) { session.resync(); render(); }
   }, 1000);
 
   // ── 입력 ──
   function input(d) {
+    const game = session.game;
     if (!game || selected === null || game.values[selected] || pending.has(selected)) return;
     if (noteMode) {
       notes[selected] ^= 1 << d;
       render();
       return;
     }
-    if (!game.players[me.id]) { ensureJoined(); return; }
+    if (!game.players[me.id]) return; // 구경꾼
     pending.set(selected, { d, at: Date.now() });
     render();
-    if (amHost()) judge(me.id, selected, d);
-    else send({ type: 'try', i: selected, d });
+    session.request({ type: 'try', i: selected, d });
   }
 
   function move(dr, dc) {
@@ -431,10 +326,9 @@ export function showRoom(app, code) {
     render();
   });
   app.querySelector('#next').addEventListener('click', () => {
-    if (!amHost() || !game) return;
-    game = CoopGame.create(game.level, CoopGame.randomStage(), game);
-    loadState(game.snapshot());
-    send({ type: 'state', snap: game.snapshot() });
+    const game = session.game;
+    if (!session.amHost() || !game) return;
+    session.replace(CoopGame.create(game.level, CoopGame.randomStage(), game));
   });
   app.querySelector('#share').addEventListener('click', async (e) => {
     const link = roomLink(code);
@@ -457,22 +351,13 @@ export function showRoom(app, code) {
     e.preventDefault();
   }
   document.addEventListener('keydown', onKey);
-
   render();
-  openRoom(code, me, { onMessage, onPeers, onStatus })
-    .then((c) => { if (closed) c.close(); else conn = c; })
-    .catch(() => { status = 'offline'; render(); });
 
   return {
-    save() {},
     stop() {
-      closed = true;
-      clearTimeout(waitTimer);
       clearInterval(sweeper);
       document.removeEventListener('keydown', onKey);
-      conn?.close();
+      session.close();
     },
   };
 }
-
-export { isLocalMode };

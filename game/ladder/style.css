@@ -1,0 +1,131 @@
+/* TGame 사다리 디자인 (다크 모드, 모바일 포함) */
+:root {
+  --bg: #f6f3ec; --panel: #ffffff; --ink: #1f2328; --muted: #7a7468; --line: #ddd7cb;
+  --rail: #b9b1a2; --accent: #2f6fd0; --accent-soft: #dbe7fb; --wrong: #d23f31; --soft: #efeae0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181c; --panel: #20232a; --ink: #e8e6e3; --muted: #9aa0a6; --line: #343944;
+    --rail: #5a606b; --accent: #6ea4ff; --accent-soft: #23324a; --wrong: #ff6b5e; --soft: #262a32;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+  font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+#app { max-width: 560px; margin: 0 auto; padding: 0 16px 32px; }
+button { font: inherit; color: inherit; }
+a { color: inherit; }
+
+.bar { display: grid; grid-template-columns: 44px 1fr 72px; align-items: center; height: 56px; }
+.bar h1 { margin: 0; font-size: 1.15rem; text-align: center; }
+.bar .code { letter-spacing: .1em; }
+.back { font-size: 2rem; line-height: 1; text-decoration: none; color: var(--muted); padding: 4px 8px; }
+.share { justify-self: end; padding: 6px 8px; font-size: .75rem; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--accent); cursor: pointer; }
+
+/* 처음 화면 */
+.home { display: grid; gap: 12px; }
+.hero svg { width: 100%; height: 130px; }
+.hero line { stroke: var(--rail); stroke-width: 4; stroke-linecap: round; }
+.hero-path { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 400; stroke-dashoffset: 400; animation: hero 2.4s .3s ease-in-out infinite; }
+@keyframes hero { 0% { stroke-dashoffset: 400; } 60%, 85% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+.mode-card {
+  display: flex; align-items: center; gap: 16px; padding: 18px; text-decoration: none;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px; transition: transform .12s;
+}
+.mode-card:active { transform: scale(.98); }
+.mode-card .emoji { font-size: 2rem; }
+.mode-card b { display: block; font-size: 1.15rem; }
+.mode-card small { color: var(--muted); }
+
+/* 준비 화면 */
+.setup { display: grid; gap: 14px; }
+.box { display: grid; gap: 10px; padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+.box h2 { margin: 0; font-size: 1rem; }
+.hint { margin: 0; color: var(--muted); font-size: .85rem; text-align: center; min-height: 1.2em; }
+.msg { margin: 0; min-height: 1.2em; color: var(--wrong); font-size: .85rem; }
+.primary { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important; font-weight: 700; }
+.big { padding: 13px 0 !important; font-size: 1.05rem; border-radius: 12px !important; }
+.join { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.join input, .solo-list input {
+  font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); min-width: 0;
+}
+.join input { text-transform: uppercase; letter-spacing: .2em; }
+.join button, .actions button, #go, #create {
+  font: inherit; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); cursor: pointer;
+}
+.join button { background: var(--accent); border-color: var(--accent); color: #fff; }
+.stepper { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.stepper > span { color: var(--muted); font-size: .9rem; }
+.stepper button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); font-size: 1.3rem; cursor: pointer; }
+.stepper button:disabled { opacity: .35; }
+.stepper b { min-width: 3.5em; text-align: center; font-size: 1.1rem; }
+.cols-head, .solo-list li { display: grid; grid-template-columns: 28px 1fr 1fr; gap: 8px; align-items: center; }
+.cols-head { font-size: .8rem; color: var(--muted); padding: 0 2px; }
+.solo-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.solo-list .num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: #fff; font-size: .8rem; font-weight: 700; }
+
+/* 게임 화면 */
+.play { display: grid; gap: 10px; }
+.status { margin: 0; font-size: .85rem; color: var(--muted); text-align: center; }
+.status.bad { color: var(--wrong); }
+.players { list-style: none; margin: 0; padding: 2px 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.players::-webkit-scrollbar { display: none; }
+.players li:first-child { margin-left: auto; }
+.players li:last-child { margin-right: auto; }
+.players li {
+  flex: none; display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+  background: var(--panel); border: 1px solid var(--line); font-size: .85rem;
+}
+.players li.away { opacity: .45; }
+.players .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.players small { color: var(--c); font-weight: 700; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.actions:empty { display: none; }
+.actions .big { flex: 1 1 100%; }
+.actions .stepper { flex: 1 1 100%; }
+
+/* 사다리판: 줄이 많으면 옆으로 밀어서 보기 (줄마다 최소 64px) */
+.lscroll { overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: thin; }
+.lboard { min-width: calc(var(--n) * 64px); display: grid; gap: 6px; }
+.lrow { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 4px; }
+.lslot, .lresult {
+  min-width: 0; min-height: 44px; padding: 6px 4px; border-radius: 12px; text-align: center; font-size: .85rem;
+  overflow: hidden; text-overflow: ellipsis; word-break: keep-all;
+}
+.lslot {
+  cursor: pointer; border: 2px solid var(--c, var(--line)); background: var(--panel); font-weight: 700; color: var(--c, var(--ink));
+  transition: transform .12s, box-shadow .2s;
+}
+.lslot:active { transform: scale(.95); }
+.lslot.free { border-style: dashed; color: var(--muted); font-weight: 400; }
+.lslot.mine { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent); }
+.lslot.shown { background: color-mix(in srgb, var(--c) 14%, var(--panel)); }
+.lslot .empty { font-size: .8rem; }
+.lresult { display: grid; gap: 2px; align-content: center; background: var(--panel); border: 1px solid var(--line); }
+.lresult .rlabel { font-weight: 700; }
+.lresult .who { font-size: .75rem; font-weight: 700; min-height: 1em; }
+.lresult.hit { animation: hit .6s; border-color: var(--accent); }
+@keyframes hit { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }
+.rinput { width: 100%; font: inherit; font-weight: 700; text-align: center; padding: 4px 2px; border: 0; border-bottom: 1px dashed var(--muted); background: none; color: var(--ink); }
+.lmid { position: relative; height: clamp(300px, 52vh, 480px); }
+.lsvg { width: 100%; height: 100%; display: block; }
+.lsvg line { stroke: var(--rail); stroke-width: 4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.lsvg polyline { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.lcover { position: relative; height: 100%; }
+.lcover .ghost { opacity: .35; }
+.lcover p {
+  position: absolute; inset: 0; margin: auto; height: fit-content; width: fit-content; max-width: 80%;
+  padding: 12px 18px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line);
+  color: var(--muted); text-align: center; font-size: .9rem; box-shadow: 0 6px 20px rgb(0 0 0 / .08);
+}
+.summary { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; animation: rise .4s ease-out; }
+.summary[hidden] { display: none; }
+.summary li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--c); }
+.summary b { color: var(--c); }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hero-path, .lresult.hit, .summary { animation: none; } .hero-path { stroke-dashoffset: 0; } }

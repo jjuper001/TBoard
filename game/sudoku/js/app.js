@@ -6,7 +6,7 @@
 import { LEVELS, STAGES, PEERS, Board, stagePuzzle, toText } from './sudoku.js';
 import * as records from './storage.js';
 import { showLobby, showRoom } from './coop-view.js';
-import { isRoomCode } from './coop.js';
+import { isRoomCode } from '../../common/util.js';
 
 const app = document.getElementById('app');
 const byKey = Object.fromEntries(LEVELS.map((l) => [l.key, l]));

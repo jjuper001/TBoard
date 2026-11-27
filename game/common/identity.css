@@ -1,0 +1,41 @@
+/* 입장 화면 (게임 공용). 각 게임의 색 변수(--panel, --ink, --muted, --line, --accent, --bg, --wrong)를 그대로 쓴다 */
+.id-card {
+  display: grid; gap: 12px; padding: 22px 18px; margin-top: 8px; text-align: center;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / .06);
+}
+.id-title { margin: 0; font-size: 1.3rem; }
+.id-sub { margin: -4px 0 0; color: var(--muted); font-size: .9rem; }
+.id-wait { margin: 12px 0; color: var(--muted); }
+.id-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--bg); border-radius: 12px; }
+.id-tabs button {
+  font: inherit; font-weight: 600; padding: 9px 0; border: 0; border-radius: 9px; cursor: pointer;
+  background: none; color: var(--muted);
+}
+.id-tabs button[aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 4px rgb(0 0 0 / .1); }
+.id-form { display: grid; gap: 8px; }
+.id-form[hidden] { display: none; }
+.id-form input {
+  font: inherit; font-size: 1rem; padding: 12px 14px; border-radius: 12px; min-width: 0;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+}
+.id-form input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.id-go {
+  font: inherit; font-weight: 700; font-size: 1.05rem; padding: 13px 0; border: 0; border-radius: 12px; cursor: pointer;
+  background: var(--accent); color: #fff; transition: transform .1s;
+}
+.id-go:active { transform: scale(.98); }
+.id-go:disabled { opacity: .6; }
+.id-note { margin: 0; font-size: .8rem; color: var(--muted); line-height: 1.5; }
+.id-note a { color: var(--accent); }
+.id-error { margin: 0; min-height: 1.2em; color: var(--wrong); font-size: .9rem; }
+
+.id-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+}
+.id-me { font-weight: 600; }
+.id-bar button { font: inherit; font-size: .8rem; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer; }
+.badge { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 999px; font-size: .7rem; font-weight: 600; background: var(--bg); color: var(--muted); vertical-align: 2px; }
+.badge.member { background: var(--accent); color: #fff; }
+.mark { color: var(--accent); font-size: .75em; }
