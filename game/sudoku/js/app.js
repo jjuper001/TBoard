@@ -98,7 +98,7 @@ function showGame(key, stage) {
         <button data-tool="undo">${icon('undo')}실행취소</button>
         <button data-tool="erase">${icon('erase')}지우기</button>
         <button data-tool="notes">${icon('notes')}메모 <b class="toggle"></b></button>
-        <button data-tool="hint">${icon('hint')}힌트</button>
+        <button data-tool="hint">${icon('hint')}힌트 <b class="toggle hint-left"></b></button>
       </div>
       <div class="pad">
         ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-d="${d}">${d}<small></small></button>`).join('')}
@@ -118,15 +118,17 @@ function showGame(key, stage) {
   const timer = app.querySelector('.timer');
   const undoBtn = app.querySelector('[data-tool="undo"]');
   const notesBtn = app.querySelector('[data-tool="notes"]');
+  const hintBtn = app.querySelector('[data-tool="hint"]');
   const dialog = app.querySelector('dialog');
 
   function render() {
     const focus = selected === null ? 0 : board.values[selected];
+    const conflicts = board.conflicts();
     cells.forEach((cell, i) => {
       const v = board.values[i];
       const cls = cell.classList;
       cls.toggle('given', board.isGiven(i));
-      cls.toggle('wrong', board.isWrong(i));
+      cls.toggle('wrong', conflicts.has(i));
       cls.toggle('selected', i === selected);
       cls.toggle('peer', selected !== null && PEERS[selected].includes(i));
       cls.toggle('same', focus !== 0 && v === focus);
@@ -146,6 +148,8 @@ function showGame(key, stage) {
     undoBtn.disabled = !board.canUndo;
     notesBtn.classList.toggle('active', noteMode);
     notesBtn.querySelector('.toggle').textContent = noteMode ? 'ON' : 'OFF';
+    hintBtn.disabled = board.hintsLeft === 0;
+    hintBtn.querySelector('.hint-left').textContent = `${board.hintsLeft}번 남음`;
     timer.textContent = time(board.elapsed);
   }
 
@@ -178,7 +182,10 @@ function showGame(key, stage) {
     if (name === 'undo') board.undo();
     if (name === 'erase' && selected !== null) board.erase(selected);
     if (name === 'notes') noteMode = !noteMode;
-    if (name === 'hint') selected = board.hint(selected);
+    if (name === 'hint') {
+      const filled = board.hint(selected);
+      if (filled >= 0) selected = filled;
+    }
     changed();
   }
 

@@ -9,6 +9,7 @@ export const LEVELS = [
   { key: 'expert', name: '최상급', clues: 24, label: '24~27개' },
 ];
 export const STAGES = 100; // 난이도마다 단계 수
+export const HINTS = 2; // 한 판에 쓸 수 있는 힌트 수
 
 const ALL = 0x3fe; // 1~9 비트 (비트 d가 1이면 숫자 d 사용 가능)
 
@@ -146,17 +147,33 @@ export class Board {
     this.values = save ? save.values.slice() : puzzle.slice();
     this.notes = save ? save.notes.slice() : Array(81).fill(0); // 비트 d가 1이면 메모 d
     this.elapsed = save?.elapsed ?? 0; // 걸린 시간 (초)
+    this.hintsUsed = save?.hintsUsed ?? 0; // 쓴 힌트 수 (실행취소해도 돌려받지 않음)
   }
 
   isGiven(i) { return this.#givens[i] !== 0; }
-  isWrong(i) { return this.values[i] !== 0 && this.values[i] !== this.#answer[i]; }
+  get hintsLeft() { return Math.max(0, HINTS - this.hintsUsed); }
+
+  /**
+   * 규칙이 어긋난 칸들 (정답과 비교하지 않음).
+   * 내가 넣은 숫자가 같은 행·열·상자의 다른 숫자와 같으면 그 칸을 표시한다.
+   * 내가 넣은 숫자끼리 겹치면 양쪽 모두, 처음부터 있던 숫자와 겹치면 내가 넣은 쪽만 표시된다.
+   */
+  conflicts() {
+    const set = new Set();
+    for (let i = 0; i < 81; i++) {
+      const v = this.values[i];
+      if (!v || this.isGiven(i)) continue;
+      if (PEERS[i].some((j) => this.values[j] === v)) set.add(i);
+    }
+    return set;
+  }
   hasNote(i, d) { return (this.notes[i] & (1 << d)) !== 0; }
   get solved() { return this.values.every((v, i) => v === this.#answer[i]); }
   get canUndo() { return this.#history.length > 0; }
 
-  /** 숫자 d가 정답 자리에 몇 개 더 들어가야 하는지 */
+  /** 숫자 d를 몇 개 더 놓을 수 있는지 (판에 놓인 개수 기준. 정답 여부는 알려 주지 않음) */
   remaining(d) {
-    return 9 - this.values.filter((v, i) => v === d && v === this.#answer[i]).length;
+    return Math.max(0, 9 - this.values.filter((v) => v === d).length);
   }
 
   setValue(i, d) {
@@ -164,8 +181,8 @@ export class Board {
     this.#save();
     this.values[i] = d;
     this.notes[i] = 0;
-    // 맞는 숫자를 넣으면 같은 행·열·상자의 같은 메모를 지운다
-    if (d === this.#answer[i]) for (const j of PEERS[i]) this.notes[j] &= ~(1 << d);
+    // 같은 행·열·상자의 같은 메모를 지운다 (맞든 틀리든 지워서 정답 여부가 드러나지 않게)
+    for (const j of PEERS[i]) this.notes[j] &= ~(1 << d);
   }
 
   toggleNote(i, d) {
@@ -181,12 +198,18 @@ export class Board {
     this.notes[i] = 0;
   }
 
-  /** 칸 i에 정답을 넣는다. i가 이미 맞으면 아직 안 맞은 첫 칸에 넣는다. 채운 칸 번호를 돌려준다 */
+  /**
+   * 칸 i에 정답을 넣는다. i가 이미 맞으면 아직 안 맞은 첫 칸에 넣는다.
+   * 채운 칸 번호를 돌려준다. 힌트를 다 썼거나 채울 칸이 없으면 -1
+   */
   hint(i) {
+    if (this.hintsLeft === 0) return -1;
     const target = i != null && this.values[i] !== this.#answer[i]
       ? i
       : this.values.findIndex((v, j) => v !== this.#answer[j]);
-    if (target >= 0) this.setValue(target, this.#answer[target]);
+    if (target < 0) return -1;
+    this.setValue(target, this.#answer[target]);
+    this.hintsUsed++;
     return target;
   }
 
@@ -196,7 +219,7 @@ export class Board {
   }
 
   toSave() {
-    return { values: this.values.slice(), notes: this.notes.slice(), elapsed: this.elapsed };
+    return { values: this.values.slice(), notes: this.notes.slice(), elapsed: this.elapsed, hintsUsed: this.hintsUsed };
   }
 
   #save() {
