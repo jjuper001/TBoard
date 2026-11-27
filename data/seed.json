@@ -8,42 +8,42 @@
       "id": 1,
       "email": "admin@example.com",
       "name": "운영자",
-      "passwordHash": "67b834d60e2ea699:6aefa0bd543ee9c75b1bbad5ae0859e325c56775555432303e7a36eb1264c7fd",
+      "passwordHash": "a1d97e01710b4201:9bbafd69cfb90e3b8503f1b4706021c30839ec43d7aa90a8534f5134d4c20341",
       "createdAt": "2026-11-20T00:00:00.000Z"
     },
     {
       "id": 2,
       "email": "leaf@example.com",
       "name": "초록잎",
-      "passwordHash": "03e978b2b60c6941:f1ffeae1f21f04c8abcb0db8e7ec3f9d7aad545c548242559c77697c33a985ea",
+      "passwordHash": "15bab27bb1bc3fba:bb1edba1c116469d7fb855e2a99b23e107d5fa5729d503b3ca7489e5dc6f48de",
       "createdAt": "2026-11-20T02:06:00.000Z"
     },
     {
       "id": 3,
       "email": "curious@example.com",
       "name": "궁금이",
-      "passwordHash": "dcf473a50d15741a:c2a9b101f9235219d362c9a39f04f59d3cca1d39a6eb5a707863de2d23cc37dd",
+      "passwordHash": "f9359afcedf7a36e:85e8351d2efa6e8e1a56eab2265ce4e27e679588bfdcae635ebc7656d0e74b3f",
       "createdAt": "2026-11-20T04:12:00.000Z"
     },
     {
       "id": 4,
       "email": "walker@example.com",
       "name": "걷는사람",
-      "passwordHash": "caba773cfb6a287e:bb9ad6d85dfaabd60e89df2f5b967871f45daca91aa2c32a957598fa6bf06582",
+      "passwordHash": "6c6fed9d6ee6fd4a:3591292f9e63fde1f1323155efee86dfa5d67cc516ae1f2d5fc110c5663e73f2",
       "createdAt": "2026-11-20T06:18:00.000Z"
     },
     {
       "id": 5,
       "email": "typer@example.com",
       "name": "타자왕",
-      "passwordHash": "efd7fad839d8597d:c52484900edaf97c2613b0a587ab75fbcd596251f0e7f8ce873184cbcff032cd",
+      "passwordHash": "3a08cdfd0863f6aa:fe77fc1b80ec8824d3b0dac3511c29269801952d7e585a2d132bebad2be0c9f2",
       "createdAt": "2026-11-20T08:24:00.000Z"
     },
     {
       "id": 6,
       "email": "hungry@example.com",
       "name": "배고파",
-      "passwordHash": "f6517c10b2031cda:f4cb52cfc7166e0042706194f590648dad474c034dea090b7be7fa2db70bdb11",
+      "passwordHash": "15333cf6c98bb767:28b827380d3cdbe3afeaef2cb6cc331fcb084ee5746d0a027c4931227a7465b1",
       "createdAt": "2026-11-20T10:30:00.000Z"
     }
   ],
@@ -52,7 +52,7 @@
       "id": 1,
       "board": "notice",
       "title": "[필독] TTT 카페 이용 안내",
-      "content": "안녕하세요, TTT 카페에 오신 것을 환영합니다!\n\n- 글과 댓글은 회원가입 후 로그인해야 쓸 수 있어요.\n- 내가 쓴 글과 댓글만 수정·삭제할 수 있어요.\n- 이 게시판은 GitHub Pages에서 동작하는 정적 사이트라, 회원 정보와 글은 각자의 브라우저에 저장돼요.\n- 왼쪽 메뉴의 \"데이터 (JSON)\"에서 내보내기·가져오기로 백업할 수 있어요.\n\n샘플 계정: admin@example.com / 1234",
+      "content": "안녕하세요, TTT 카페에 오신 것을 환영합니다!\n\n- 글과 댓글은 회원가입 후 로그인해야 쓸 수 있어요.\n- 내가 쓴 글과 댓글만 수정·삭제할 수 있어요.\n- 이 게시판은 GitHub Pages에서 동작하는 정적 사이트라, 회원 정보와 글은 각자의 브라우저에 저장돼요.\n\n샘플 계정: admin@example.com / 1234",
       "userId": 1,
       "author": "운영자",
       "views": 42,
@@ -102,7 +102,7 @@
           "id": 3,
           "userId": 1,
           "author": "운영자",
-          "content": "왼쪽 메뉴에서 JSON 내보내기를 한 다음, 다른 컴퓨터에서 가져오기를 하면 돼요.",
+          "content": "회원과 글은 이 브라우저에만 저장돼서 다른 컴퓨터에서는 볼 수 없어요.",
           "createdAt": "2026-11-21T09:36:00.000Z"
         }
       ]
@@ -178,7 +178,7 @@
           "id": 5,
           "userId": 1,
           "author": "운영자",
-          "content": "연습용 회원 기능이라 비밀번호를 되찾을 수는 없어요. 대신 \"초기화\"를 누르면 처음 상태로 돌아가요.",
+          "content": "연습용 회원 기능이라 비밀번호를 되찾을 수는 없어요. 다른 이메일로 새로 가입해 주세요.",
           "createdAt": "2026-11-21T13:48:00.000Z"
         }
       ]

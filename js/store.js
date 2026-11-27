@@ -424,33 +424,6 @@ export class BoardStore {
     post.comments = post.comments.filter((c) => c !== comment);
     this.save();
   }
-
-  // ── JSON 백업 ─────────────────────────────────────────
-  exportJSON() {
-    return JSON.stringify(this.data, null, 2);
-  }
-
-  importJSON(text) {
-    let parsed;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      throw new Error('JSON 파일을 읽을 수 없습니다. 파일 내용을 확인해 주세요.');
-    }
-    this.data = validateData(parsed);
-    this.save();
-    if (!this.currentUser()) this.logout(); // 가져온 데이터에 없는 회원이면 로그아웃
-  }
-
-  async reset(loadSeed) {
-    try {
-      this.data = validateData(await loadSeed());
-    } catch {
-      this.data = emptyData();
-    }
-    this.save();
-    this.logout();
-  }
 }
 
 // localStorage를 쓸 수 없는 환경(사생활 보호 모드 등)용 임시 저장소

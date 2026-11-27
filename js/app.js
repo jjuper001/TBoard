@@ -489,45 +489,6 @@ function renderLogin(store, params) {
   return 'all';
 }
 
-// ── 백업 (JSON 내보내기 / 가져오기 / 초기화) ───────────
-function setupBackup(store) {
-  document.getElementById('btn-export').addEventListener('click', () => {
-    const d = new Date();
-    const name = `ttt-board-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`;
-    const url = URL.createObjectURL(new Blob([store.exportJSON()], { type: 'application/json' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: name });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast(`${name} 파일로 내보냈어요.`);
-  });
-
-  const fileInput = document.getElementById('file-import');
-  fileInput.addEventListener('change', async () => {
-    const file = fileInput.files?.[0];
-    fileInput.value = '';
-    if (!file) return;
-    if (!confirm('지금 있는 회원과 글을 모두 지우고 이 파일의 내용으로 바꿀까요?')) return;
-    try {
-      store.importJSON(await file.text());
-      toast('JSON 파일을 불러왔어요.');
-      location.hash = '#/';
-      render();
-    } catch (err) {
-      toast(err.message);
-    }
-  });
-
-  document.getElementById('btn-reset').addEventListener('click', async () => {
-    if (!confirm('이 브라우저에 저장된 회원과 글을 모두 지우고 기본 상태로 되돌릴까요?')) return;
-    await store.reset(loadSeed);
-    toast('기본 상태로 되돌렸어요.');
-    location.hash = '#/';
-    render();
-  });
-}
-
 // ── 시작 ────────────────────────────────────────────────
 let store;
 
@@ -556,7 +517,6 @@ function render() {
 async function start() {
   const { storage, persistent } = openStorage();
   store = await BoardStore.load(storage, loadSeed);
-  setupBackup(store);
   if (!persistent) {
     document.querySelector('.topbar-note').textContent =
       '이 브라우저는 저장소를 쓸 수 없어 새로고침하면 사라져요';

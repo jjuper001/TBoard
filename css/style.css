@@ -67,11 +67,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .menu .menu-all { border-bottom: 1px solid var(--line); margin-bottom: 4px; padding-bottom: 4px; }
 .menu .menu-all a { font-weight: 700; }
 
-/* 백업 */
-.backup { padding: 14px 16px; }
-.side-title { font-size: 13px; margin: 0 0 4px; }
-.side-help { margin: 0 0 10px; color: var(--text-sub); font-size: 12px; }
-.backup-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* ── 버튼 / 입력 ──────────────────────── */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 34px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); cursor: pointer; white-space: nowrap; }
@@ -179,13 +174,12 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
   .auth-card { margin: 4px auto; }
   .banner { padding: 22px 0 20px; }
   .banner-title { font-size: 22px; }
-  /* 사이드바를 풀어서 메뉴 → 글쓰기 → 본문 → 백업 순서로 배치 */
+  /* 사이드바를 풀어서 메뉴 → 글쓰기 → 본문 순서로 배치 */
   .layout { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
   .sidebar { display: contents; }
   .cafe-info { display: none; }
   .menu { order: 1; }
   .content { order: 3; min-height: 300px; }
-  .backup { order: 4; }
   .menu ul { display: flex; overflow-x: auto; padding: 6px; gap: 4px; scrollbar-width: none; }
   .menu li { flex: none; }
   .menu a { padding: 6px 12px; border-radius: 16px; gap: 6px; }
