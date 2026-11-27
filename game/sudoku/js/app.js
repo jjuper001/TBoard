@@ -7,6 +7,7 @@ import { LEVELS, STAGES, PEERS, Board, stagePuzzle, toText } from './sudoku.js';
 import * as records from './storage.js';
 import { showLobby, showRoom } from './coop-view.js';
 import { isRoomCode } from '../../common/util.js';
+import { makeTapper, toggleGuide } from './guide.js';
 
 const app = document.getElementById('app');
 const byKey = Object.fromEntries(LEVELS.map((l) => [l.key, l]));
@@ -92,6 +93,7 @@ function showGame(key, stage) {
   const prevBest = records.bestTime(id);
   let selected = null;
   let noteMode = false;
+  let guide = 0; // 가이드 숫자: 판에서 같은 숫자를 강조 (0이면 없음)
 
   app.innerHTML = `
     <header class="bar">
@@ -131,7 +133,7 @@ function showGame(key, stage) {
   const dialog = app.querySelector('dialog');
 
   function render() {
-    const focus = selected === null ? 0 : board.values[selected];
+    const focus = guide;
     const conflicts = board.conflicts();
     cells.forEach((cell, i) => {
       const v = board.values[i];
@@ -151,8 +153,10 @@ function showGame(key, stage) {
     });
     pad.forEach((b, k) => {
       const left = board.remaining(k + 1);
-      b.disabled = left === 0;
-      b.querySelector('small').textContent = left || '';
+      b.disabled = left === 0; // 다 놓은 숫자는 흐리게 (자리는 그대로)
+      b.classList.toggle('guide', guide === k + 1);
+      b.setAttribute('aria-pressed', String(guide === k + 1));
+      b.querySelector('small').textContent = left;
     });
     undoBtn.disabled = !board.canUndo;
     notesBtn.classList.toggle('active', noteMode);
@@ -174,18 +178,45 @@ function showGame(key, stage) {
     const { best, ok } = records.markSolved(id, board.elapsed);
     checkSaved(ok);
     selected = null;
+    guide = 0;
     render();
     dialog.querySelector('.done-time').textContent = `기록 ${time(board.elapsed)}` +
       (prevBest !== undefined ? ` · 최고 ${time(best)}` : '');
     dialog.showModal();
   }
 
+  // 숫자 입력. 고른 칸이 없거나 처음부터 있던 칸이면 가이드 숫자만 바꾼다
   function input(d) {
-    if (selected === null) return;
+    if (selected === null || board.isGiven(selected)) {
+      guide = toggleGuide(guide, d);
+      render();
+      return;
+    }
     if (noteMode) board.toggleNote(selected, d);
-    else board.setValue(selected, d);
+    else {
+      board.setValue(selected, d);
+      guide = d;
+    }
     changed();
   }
+
+  // 칸 한 번 누르기: 고르기 (이미 고른 칸이면 해제). 숫자가 있는 칸이면 그 숫자가 가이드
+  function tapCell(i) {
+    if (selected === i) selected = null;
+    else {
+      selected = i;
+      if (board.values[i]) guide = board.values[i];
+    }
+    render();
+  }
+
+  // 칸 두 번 누르기: 빈칸이고 가이드 숫자가 있으면 그 숫자를 넣는다
+  function doubleCell(i) {
+    selected = i;
+    if (!board.values[i] && guide) input(guide);
+    else render();
+  }
+  const tapper = makeTapper(tapCell, doubleCell);
 
   function tool(name) {
     if (name === 'undo') board.undo();
@@ -193,7 +224,10 @@ function showGame(key, stage) {
     if (name === 'notes') noteMode = !noteMode;
     if (name === 'hint') {
       const filled = board.hint(selected);
-      if (filled >= 0) selected = filled;
+      if (filled >= 0) {
+        selected = filled;
+        guide = board.values[filled];
+      }
     }
     changed();
   }
@@ -203,15 +237,14 @@ function showGame(key, stage) {
     const r = (Math.floor(i / 9) + dr + 9) % 9;
     const c = ((i % 9) + dc + 9) % 9;
     selected = r * 9 + c;
+    if (board.values[selected]) guide = board.values[selected];
     cells[selected].focus();
     render();
   }
 
   app.querySelector('.board').addEventListener('click', (e) => {
     const cell = e.target.closest('.cell');
-    if (!cell) return;
-    selected = Number(cell.dataset.i);
-    render();
+    if (cell) tapper(Number(cell.dataset.i));
   });
   app.querySelector('.pad').addEventListener('click', (e) => {
     const b = e.target.closest('[data-d]');
@@ -232,6 +265,7 @@ function showGame(key, stage) {
     else if (['Backspace', 'Delete', '0'].includes(e.key)) tool('erase');
     else if (e.key === 'n' || e.key === 'N') tool('notes');
     else if (ARROWS[e.key]) move(...ARROWS[e.key]);
+    else if (e.key === 'Escape') { selected = null; render(); }
     else return;
     e.preventDefault();
   }

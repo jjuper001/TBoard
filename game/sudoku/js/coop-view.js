@@ -6,6 +6,7 @@ import { CoopGame, POINTS, MAX_PLAYERS } from './coop.js';
 import { makeRoomCode, isRoomCode, esc } from '../../common/util.js';
 import { createSession } from '../../common/session.js';
 import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js';
+import { makeTapper, toggleGuide } from './guide.js';
 
 const CREATE_KEY = 'tgame-sudoku-create';
 const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
@@ -99,6 +100,7 @@ export function showRoom(app, code) {
 function openRoomView(app, code, me, creating) {
   let selected = null;
   let noteMode = false;
+  let guide = 0; // 가이드 숫자: 판에서 같은 숫자를 강조 (0이면 없음)
   let notes = Array(81).fill(0);
   const pending = new Map(); // 칸 → { d, at }: 방장의 채점을 기다리는 숫자
 
@@ -152,6 +154,7 @@ function openRoomView(app, code, me, creating) {
           notes = Array(81).fill(0);
           pending.clear();
           selected = null;
+          guide = 0;
           if (dialog.open) dialog.close();
         } else {
           for (const i of pending.keys()) if (game.values[i]) pending.delete(i);
@@ -172,7 +175,7 @@ function openRoomView(app, code, me, creating) {
     statusEl.textContent = statusText();
     statusEl.classList.toggle('bad', session.status === 'offline');
     renderPlayers();
-    const focus = selected === null || !game ? 0 : game.values[selected];
+    const focus = guide;
     cells.forEach((cell, i) => {
       const v = game ? game.values[i] : 0;
       const wait = pending.get(i);
@@ -195,8 +198,10 @@ function openRoomView(app, code, me, creating) {
     });
     pad.forEach((b, k) => {
       const left = game ? 9 - game.values.filter((v) => v === k + 1).length : 9;
-      b.disabled = !game || left === 0;
-      b.querySelector('small').textContent = left || '';
+      b.disabled = !game || left === 0; // 다 놓은 숫자는 흐리게 (자리는 그대로)
+      b.classList.toggle('guide', guide === k + 1);
+      b.setAttribute('aria-pressed', String(guide === k + 1));
+      b.querySelector('small').textContent = left;
     });
     notesBtn.classList.toggle('active', noteMode);
     notesBtn.querySelector('.toggle').textContent = noteMode ? 'ON' : 'OFF';
@@ -288,9 +293,16 @@ function openRoomView(app, code, me, creating) {
   }, 1000);
 
   // ── 입력 ──
+  // 숫자 입력. 고른 칸이 없거나 이미 찬 칸이면 가이드 숫자만 바꾼다
   function input(d) {
     const game = session.game;
-    if (!game || selected === null || game.values[selected] || pending.has(selected)) return;
+    if (!game) return;
+    if (selected === null || game.values[selected]) {
+      guide = toggleGuide(guide, d);
+      render();
+      return;
+    }
+    if (pending.has(selected)) return;
     if (noteMode) {
       notes[selected] ^= 1 << d;
       render();
@@ -298,22 +310,41 @@ function openRoomView(app, code, me, creating) {
     }
     if (!game.players[me.id]) return; // 구경꾼
     pending.set(selected, { d, at: Date.now() });
+    guide = d;
     render();
     session.request({ type: 'try', i: selected, d });
   }
 
+  // 칸 한 번 누르기: 고르기 (이미 고른 칸이면 해제). 숫자가 있는 칸이면 그 숫자가 가이드
+  function tapCell(i) {
+    const v = session.game?.values[i];
+    if (selected === i) selected = null;
+    else {
+      selected = i;
+      if (v) guide = v;
+    }
+    render();
+  }
+
+  // 칸 두 번 누르기: 빈칸이고 가이드 숫자가 있으면 그 숫자를 넣는다
+  function doubleCell(i) {
+    selected = i;
+    if (session.game && !session.game.values[i] && guide) input(guide);
+    else render();
+  }
+  const tapper = makeTapper(tapCell, doubleCell);
+
   function move(dr, dc) {
     const i = selected ?? 40;
     selected = ((Math.floor(i / 9) + dr + 9) % 9) * 9 + (((i % 9) + dc + 9) % 9);
+    if (session.game?.values[selected]) guide = session.game.values[selected];
     cells[selected].focus();
     render();
   }
 
   app.querySelector('.board').addEventListener('click', (e) => {
     const cell = e.target.closest('.cell');
-    if (!cell) return;
-    selected = Number(cell.dataset.i);
-    render();
+    if (cell) tapper(Number(cell.dataset.i));
   });
   app.querySelector('.pad').addEventListener('click', (e) => {
     const b = e.target.closest('[data-d]');
@@ -347,6 +378,7 @@ function openRoomView(app, code, me, creating) {
     else if (['Backspace', 'Delete', '0'].includes(e.key)) { if (selected !== null) notes[selected] = 0; render(); }
     else if (e.key === 'n' || e.key === 'N') { noteMode = !noteMode; render(); }
     else if (ARROWS[e.key]) move(...ARROWS[e.key]);
+    else if (e.key === 'Escape') { selected = null; render(); }
     else return;
     e.preventDefault();
   }
