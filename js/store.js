@@ -1,9 +1,12 @@
 // 게시판 데이터 저장소
-// - 모든 데이터는 하나의 JSON 객체로 관리하고 storage(localStorage 등)에 저장한다.
+// - 모든 데이터(회원, 글, 댓글)는 하나의 JSON 객체로 관리하고 storage(localStorage 등)에 저장한다.
+// - 로그인 상태(현재 회원 id)는 별도 키에 저장한다.
 // - 화면(app.js)과 테스트(tests/)가 같이 쓰므로 DOM에 의존하지 않는다.
+// - 브라우저 전용 연습용 회원 기능이다. 계정은 그 브라우저에만 존재한다.
 
 export const STORAGE_KEY = 'ttt-board-v1';
-export const DATA_VERSION = 1;
+export const SESSION_KEY = 'ttt-board-session';
+export const DATA_VERSION = 2;
 
 export const BOARDS = [
   { slug: 'notice', name: '공지사항' },
@@ -15,16 +18,25 @@ export const BOARDS = [
 export const LIMITS = {
   title: 100,
   content: 10000,
-  author: 20,
+  name: 20,
+  email: 100,
   comment: 1000,
   passwordMin: 4,
   passwordMax: 50,
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function emptyData() {
-  return { version: DATA_VERSION, nextPostId: 1, nextCommentId: 1, posts: [] };
+  return {
+    version: DATA_VERSION,
+    nextUserId: 1,
+    nextPostId: 1,
+    nextCommentId: 1,
+    users: [],
+    posts: [],
+  };
 }
 
 export function boardName(slug) {
@@ -66,19 +78,67 @@ function requirePassword(value) {
   return pw;
 }
 
+export function normalizeEmail(value) {
+  const email = String(value ?? '').trim().toLowerCase();
+  if (!email) throw new Error('이메일을 입력해 주세요.');
+  if (email.length > LIMITS.email || !EMAIL_RE.test(email)) {
+    throw new Error('올바른 이메일 형식이 아닙니다.');
+  }
+  return email;
+}
+
 function requireBoard(slug) {
   if (!BOARDS.some((b) => b.slug === slug)) throw new Error('게시판을 선택해 주세요.');
   return slug;
 }
 
-// 가져온 JSON이 올바른 형식인지 검사한다.
-export function validateData(data) {
+// ── JSON 형식 검사 / 옛 형식 변환 ───────────────────────
+// version 1(글마다 비밀번호) → version 2(회원제)로 바꾼다.
+// 옛 글은 주인이 없는 글(userId: null)이 되어 읽기만 가능하다.
+function migrateV1(data) {
+  return {
+    version: DATA_VERSION,
+    nextUserId: 1,
+    nextPostId: data.nextPostId,
+    nextCommentId: data.nextCommentId,
+    users: [],
+    posts: (Array.isArray(data.posts) ? data.posts : []).map(({ passwordHash, ...p }) => ({
+      ...p,
+      userId: null,
+      comments: (Array.isArray(p.comments) ? p.comments : []).map(
+        ({ passwordHash: _, ...c }) => ({ ...c, userId: null })
+      ),
+    })),
+  };
+}
+
+const isOwnerId = (v) => v === null || Number.isInteger(v);
+
+// 가져온 JSON이 올바른 형식인지 검사하고, 빠진 값은 채워서 돌려준다.
+export function validateData(input) {
   const fail = (msg) => {
     throw new Error(`올바른 게시판 JSON이 아닙니다: ${msg}`);
   };
-  if (!data || typeof data !== 'object') fail('객체가 아님');
+  if (!input || typeof input !== 'object') fail('객체가 아님');
+  const data = input.version === 1 ? migrateV1(input) : input;
   if (data.version !== DATA_VERSION) fail(`version은 ${DATA_VERSION}이어야 함`);
+  if (!Array.isArray(data.users)) fail('users 배열이 없음');
   if (!Array.isArray(data.posts)) fail('posts 배열이 없음');
+
+  const userIds = new Set();
+  const emails = new Set();
+  let maxUser = 0;
+  for (const u of data.users) {
+    if (!Number.isInteger(u?.id) || userIds.has(u.id)) fail('회원 id가 없거나 중복됨');
+    for (const key of ['email', 'name', 'passwordHash', 'createdAt']) {
+      if (typeof u[key] !== 'string') fail(`회원 ${u.id}의 ${key} 값이 없음`);
+    }
+    if (emails.has(u.email.toLowerCase())) fail(`이메일 중복 (${u.email})`);
+    userIds.add(u.id);
+    emails.add(u.email.toLowerCase());
+    maxUser = Math.max(maxUser, u.id);
+  }
+
   const postIds = new Set();
   let maxPost = 0;
   let maxComment = 0;
@@ -86,24 +146,35 @@ export function validateData(data) {
     if (!Number.isInteger(p?.id) || postIds.has(p.id)) fail('글 id가 없거나 중복됨');
     postIds.add(p.id);
     maxPost = Math.max(maxPost, p.id);
-    for (const key of ['board', 'title', 'content', 'author', 'passwordHash', 'createdAt']) {
+    for (const key of ['board', 'title', 'content', 'author', 'createdAt']) {
       if (typeof p[key] !== 'string') fail(`${p.id}번 글의 ${key} 값이 없음`);
     }
     if (!BOARDS.some((b) => b.slug === p.board)) fail(`${p.id}번 글의 게시판(${p.board})이 없음`);
+    if (!isOwnerId(p.userId ?? null)) fail(`${p.id}번 글의 userId가 잘못됨`);
     if (!Array.isArray(p.comments)) fail(`${p.id}번 글의 comments 배열이 없음`);
     for (const c of p.comments) {
       if (!Number.isInteger(c?.id)) fail('댓글 id가 없음');
       maxComment = Math.max(maxComment, c.id);
-      for (const key of ['content', 'author', 'passwordHash', 'createdAt']) {
+      for (const key of ['content', 'author', 'createdAt']) {
         if (typeof c[key] !== 'string') fail(`댓글 ${c.id}의 ${key} 값이 없음`);
       }
+      if (!isOwnerId(c.userId ?? null)) fail(`댓글 ${c.id}의 userId가 잘못됨`);
     }
   }
+
   return {
     version: DATA_VERSION,
+    nextUserId: Math.max(Number(data.nextUserId) || 1, maxUser + 1),
     nextPostId: Math.max(Number(data.nextPostId) || 1, maxPost + 1),
     nextCommentId: Math.max(Number(data.nextCommentId) || 1, maxComment + 1),
-    posts: data.posts.map((p) => ({ views: 0, updatedAt: null, ...p })),
+    users: data.users.map((u) => ({ ...u, email: u.email.toLowerCase() })),
+    posts: data.posts.map((p) => ({
+      views: 0,
+      updatedAt: null,
+      ...p,
+      userId: p.userId ?? null,
+      comments: p.comments.map((c) => ({ ...c, userId: c.userId ?? null })),
+    })),
   };
 }
 
@@ -140,12 +211,78 @@ export class BoardStore {
     this.storage.setItem(STORAGE_KEY, JSON.stringify(this.data));
   }
 
+  // ── 회원 ──────────────────────────────────────────────
+  publicUser(user) {
+    if (!user) return null;
+    const { passwordHash, ...rest } = user;
+    return rest;
+  }
+
+  // 현재 로그인한 회원 (없으면 null)
+  currentUser() {
+    const id = Number(this.storage.getItem(SESSION_KEY));
+    return this.publicUser(this.data.users.find((u) => u.id === id));
+  }
+
+  requireLogin() {
+    const user = this.currentUser();
+    if (!user) throw new Error('로그인이 필요합니다.');
+    return user;
+  }
+
+  async signup({ email, name, password }) {
+    const normalized = normalizeEmail(email);
+    const user = {
+      id: this.data.nextUserId,
+      email: normalized,
+      name: requireText(name, '이름', LIMITS.name),
+      passwordHash: await hashPassword(requirePassword(password)),
+      createdAt: this.now().toISOString(),
+    };
+    // 해시 계산(await) 뒤에 중복을 확인해야 동시에 두 번 눌러도 안전하다
+    if (this.data.users.some((u) => u.email === normalized)) {
+      throw new Error('이미 가입된 이메일입니다.');
+    }
+    this.data.nextUserId += 1;
+    this.data.users.push(user);
+    this.save();
+    this.storage.setItem(SESSION_KEY, String(user.id)); // 가입하면 바로 로그인
+    return this.publicUser(user);
+  }
+
+  async login({ email, password }) {
+    const fail = () => {
+      throw new Error('이메일 또는 비밀번호가 맞지 않습니다.');
+    };
+    let normalized;
+    try {
+      normalized = normalizeEmail(email);
+    } catch {
+      fail();
+    }
+    const user = this.data.users.find((u) => u.email === normalized);
+    if (!user || !(await verifyPassword(password, user.passwordHash))) fail();
+    this.storage.setItem(SESSION_KEY, String(user.id));
+    return this.publicUser(user);
+  }
+
+  logout() {
+    this.storage.removeItem(SESSION_KEY);
+  }
+
+  // 현재 회원이 이 글/댓글의 주인인가
+  isOwner(item) {
+    const user = this.currentUser();
+    return Boolean(user && item.userId !== null && item.userId === user.id);
+  }
+
+  // ── 목록 / 통계 ───────────────────────────────────────
   isNew(post) {
     return this.now() - new Date(post.createdAt) < DAY_MS;
   }
 
   summary(post) {
-    const { passwordHash, comments, content, ...rest } = post;
+    const { comments, content, ...rest } = post;
     return { ...rest, commentCount: comments.length, isNew: this.isNew(post) };
   }
 
@@ -157,8 +294,7 @@ export class BoardStore {
 
   stats() {
     const comments = this.data.posts.reduce((n, p) => n + p.comments.length, 0);
-    const today = this.data.posts.filter((p) => this.isNew(p)).length;
-    return { posts: this.data.posts.length, comments, today };
+    return { users: this.data.users.length, posts: this.data.posts.length, comments };
   }
 
   // board: 게시판 slug 또는 'all'
@@ -196,35 +332,44 @@ export class BoardStore {
     };
   }
 
+  // ── 글 ────────────────────────────────────────────────
   findPost(id) {
     const post = this.data.posts.find((p) => p.id === Number(id));
     if (!post) throw new Error('글을 찾을 수 없습니다. 삭제되었을 수 있어요.');
     return post;
   }
 
-  // 화면에 보여줄 글 (비밀번호 해시는 빼고 돌려준다)
+  // 화면에 보여줄 글 (현재 회원이 수정·삭제할 수 있는지도 함께 알려준다)
   getPost(id, { countView = false } = {}) {
     const post = this.findPost(id);
     if (countView) {
       post.views += 1;
       this.save();
     }
-    const { passwordHash, ...rest } = post;
     return {
-      ...rest,
+      ...post,
       isNew: this.isNew(post),
-      comments: post.comments.map(({ passwordHash: _, ...c }) => c),
+      canEdit: this.isOwner(post),
+      comments: post.comments.map((c) => ({ ...c, canDelete: this.isOwner(c) })),
     };
   }
 
-  async createPost({ board, title, content, author, password }) {
+  ownPost(id) {
+    this.requireLogin();
+    const post = this.findPost(id);
+    if (!this.isOwner(post)) throw new Error('내가 쓴 글만 수정·삭제할 수 있습니다.');
+    return post;
+  }
+
+  createPost({ board, title, content }) {
+    const user = this.requireLogin();
     const post = {
       id: this.data.nextPostId,
       board: requireBoard(board),
       title: requireText(title, '제목', LIMITS.title),
       content: requireText(content, '내용', LIMITS.content),
-      author: requireText(author, '작성자', LIMITS.author),
-      passwordHash: await hashPassword(requirePassword(password)),
+      userId: user.id,
+      author: user.name,
       views: 0,
       createdAt: this.now().toISOString(),
       updatedAt: null,
@@ -236,36 +381,32 @@ export class BoardStore {
     return post.id;
   }
 
-  async checkPostPassword(id, password) {
-    const post = this.findPost(id);
-    if (!(await verifyPassword(password, post.passwordHash))) {
-      throw new Error('비밀번호가 맞지 않습니다.');
-    }
-    return post;
-  }
-
-  async updatePost(id, { board, title, content, password }) {
-    const post = await this.checkPostPassword(id, password);
-    post.board = requireBoard(board ?? post.board);
-    post.title = requireText(title, '제목', LIMITS.title);
-    post.content = requireText(content, '내용', LIMITS.content);
-    post.updatedAt = this.now().toISOString();
+  updatePost(id, { board, title, content }) {
+    const post = this.ownPost(id);
+    const next = {
+      board: requireBoard(board ?? post.board),
+      title: requireText(title, '제목', LIMITS.title),
+      content: requireText(content, '내용', LIMITS.content),
+    };
+    Object.assign(post, next, { updatedAt: this.now().toISOString() });
     this.save();
   }
 
-  async deletePost(id, password) {
-    const post = await this.checkPostPassword(id, password);
+  deletePost(id) {
+    const post = this.ownPost(id);
     this.data.posts = this.data.posts.filter((p) => p !== post);
     this.save();
   }
 
-  async addComment(postId, { author, content, password }) {
+  // ── 댓글 ──────────────────────────────────────────────
+  addComment(postId, { content }) {
+    const user = this.requireLogin();
     const post = this.findPost(postId);
     const comment = {
       id: this.data.nextCommentId,
-      author: requireText(author, '작성자', LIMITS.author),
+      userId: user.id,
+      author: user.name,
       content: requireText(content, '댓글', LIMITS.comment),
-      passwordHash: await hashPassword(requirePassword(password)),
       createdAt: this.now().toISOString(),
     };
     this.data.nextCommentId += 1;
@@ -274,17 +415,17 @@ export class BoardStore {
     return comment.id;
   }
 
-  async deleteComment(postId, commentId, password) {
+  deleteComment(postId, commentId) {
+    this.requireLogin();
     const post = this.findPost(postId);
     const comment = post.comments.find((c) => c.id === Number(commentId));
     if (!comment) throw new Error('댓글을 찾을 수 없습니다.');
-    if (!(await verifyPassword(password, comment.passwordHash))) {
-      throw new Error('비밀번호가 맞지 않습니다.');
-    }
+    if (!this.isOwner(comment)) throw new Error('내가 쓴 댓글만 삭제할 수 있습니다.');
     post.comments = post.comments.filter((c) => c !== comment);
     this.save();
   }
 
+  // ── JSON 백업 ─────────────────────────────────────────
   exportJSON() {
     return JSON.stringify(this.data, null, 2);
   }
@@ -298,6 +439,7 @@ export class BoardStore {
     }
     this.data = validateData(parsed);
     this.save();
+    if (!this.currentUser()) this.logout(); // 가져온 데이터에 없는 회원이면 로그아웃
   }
 
   async reset(loadSeed) {
@@ -307,6 +449,7 @@ export class BoardStore {
       this.data = emptyData();
     }
     this.save();
+    this.logout();
   }
 }
 

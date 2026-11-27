@@ -13,7 +13,10 @@
     <div class="topbar">
       <div class="wrap topbar-inner">
         <a class="topbar-home" href="#/">TTT 카페</a>
-        <span class="topbar-note">브라우저 저장 방식 · 글은 이 기기에만 저장돼요</span>
+        <div class="topbar-right">
+          <span class="topbar-note">브라우저 저장 방식 · 이 기기에만 저장돼요</span>
+          <nav class="auth-nav" id="auth-nav" aria-label="회원 메뉴"></nav>
+        </div>
       </div>
     </div>
     <div class="banner">
@@ -43,7 +46,7 @@
 
       <section class="side-box backup">
         <h2 class="side-title">데이터 (JSON)</h2>
-        <p class="side-help">글은 브라우저에 저장돼요. 백업하거나 다른 기기로 옮길 때 사용하세요.</p>
+        <p class="side-help">회원과 글은 이 브라우저에 저장돼요. 백업하거나 다른 기기로 옮길 때 사용하세요.</p>
         <div class="backup-buttons">
           <button type="button" class="btn btn-small" id="btn-export">내보내기</button>
           <label class="btn btn-small" for="file-import">가져오기</label>
@@ -61,18 +64,6 @@
   <footer class="footer">
     <div class="wrap">TTT 카페 · GitHub Pages로 운영되는 정적 게시판</div>
   </footer>
-
-  <dialog id="password-dialog" class="dialog">
-    <form method="dialog" id="password-form">
-      <h2 class="dialog-title" id="password-title">비밀번호 확인</h2>
-      <p class="dialog-desc">글을 쓸 때 입력한 비밀번호를 입력해 주세요.</p>
-      <input type="password" id="password-input" class="input" autocomplete="off" required>
-      <div class="dialog-actions">
-        <button type="button" class="btn" value="cancel" id="password-cancel">취소</button>
-        <button type="submit" class="btn btn-primary" value="ok">확인</button>
-      </div>
-    </form>
-  </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
