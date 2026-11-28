@@ -86,7 +86,9 @@ a { color: inherit; }
 /* 같이 하기: 누가 틀린 숫자 (틀린 사람 색 + 사선) */
 .notes .bad {
   color: var(--c); font-weight: 800;
-  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--c) calc(50% - 1px), var(--c) calc(50% + .5px), transparent calc(50% + .5px));
+  /* 사선은 숫자 크기만큼만(칸 전체가 아니라 가운데 60%), 가늘고 반투명하게 → 숫자가 잘 보이게 */
+  background: linear-gradient(to top right, transparent calc(50% - .5px), color-mix(in srgb, var(--c) 70%, transparent) calc(50% - .5px),
+    color-mix(in srgb, var(--c) 70%, transparent) calc(50% + .5px), transparent calc(50% + .5px)) center / 60% 60% no-repeat;
 }
 .pad button.nope small { text-decoration: line-through; }
 
