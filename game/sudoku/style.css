@@ -3,7 +3,7 @@
   --bg: #f6f3ec; --panel: #ffffff; --ink: #1f2328; --muted: #7a7468; --line: #ddd7cb;
   --thick: #4a463f; --accent: #2f6fd0; --accent-soft: #dbe7fb; --peer: #efeae0;
   --same: #c9dbf7; --wrong: #d23f31; --given: #1f2328; --entry: #2f6fd0;
-  --done: #2f6fd0; --playing: #e0a400;
+  --done: #2f6fd0; --playing: #e0a400; --miss-zone: #f6c9c4;
   --t-easy: #3a9d5d; --t-normal: #2f6fd0; --t-hard: #d9480f; --t-expert: #8b3fd0;
 }
 @media (prefers-color-scheme: dark) {
@@ -11,7 +11,7 @@
     --bg: #16181c; --panel: #20232a; --ink: #e8e6e3; --muted: #9aa0a6; --line: #343944;
     --thick: #8a909a; --accent: #6ea4ff; --accent-soft: #23324a; --peer: #262a32;
     --same: #2c4266; --wrong: #ff6b5e; --given: #e8e6e3; --entry: #8ab6ff;
-    --done: #6ea4ff; --playing: #f0c040;
+    --done: #6ea4ff; --playing: #f0c040; --miss-zone: #5a2a26;
   }
 }
 * { box-sizing: border-box; }
@@ -171,13 +171,21 @@ a { color: inherit; }
   20%, 60% { transform: translateX(-4px); background: #f9d6d2; }
   40%, 80% { transform: translateX(4px); background: #f9d6d2; }
 }
+/* 틀렸을 때 같은 행·열·상자가 붉은빛으로 두 번 깜빡 */
+.cell.miss-zone { animation: miss-zone .7s ease-out; }
+@keyframes miss-zone {
+  0%, 50%, 100% { background: var(--panel); }
+  20%, 70% { background: var(--miss-zone); }
+}
+/* 방금 틀린 숫자 버튼: 0.5초 동안 흐리게 (눌리지 않음) */
+.pad button.cool { opacity: .35; transform: scale(.94); transition: opacity .1s, transform .1s; }
 .coop .cell:not(.given) { font-weight: 600; }
 .tools-2 { grid-template-columns: repeat(2, 1fr); }
 .ranking { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; min-width: 220px; max-height: 50vh; overflow-y: auto; }
 .ranking li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 12px; border-radius: 10px; background: var(--peer); }
 .ranking b { color: var(--c); }
 #next[hidden] { display: none; }
-@media (prefers-reduced-motion: reduce) { .pop, .cell.miss { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pop { animation: none; } }
 
 /* ── 대기실 (같이 하기) ── */
 .primary-btn {

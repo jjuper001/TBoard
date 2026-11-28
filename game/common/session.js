@@ -16,8 +16,10 @@
 //   apply(ev) → 'ok' | 'old' | 'gap'
 import { openRoom } from './room.js';
 
-// leader(): (선택) 방장으로 삼고 싶은 사람 id. 같이 하기 방의 방장을 게임 안 방장으로도 쓰려고
-export function createSession({ channel, me, Game, create = null, open = openRoom, hooks = {}, leader = null }) {
+// leader(): (선택) 판정 담당으로 삼고 싶은 사람 id
+// autoCreate(): (선택) 아무도 없는 방이면 새 상태를 만든다 (방 이름으로 들어왔는데 처음인 경우)
+//   여기서 "방장"은 요청 순서만 정하는 판정 담당이고 화면에 보이는 권한은 없다. 방장 기능은 제재가 필요해지면 그때 만든다
+export function createSession({ channel, me, Game, create = null, open = openRoom, hooks = {}, leader = null, autoCreate = null }) {
   const { onEvent = () => {}, onState = () => {}, onNack = () => {}, onChange = () => {} } = hooks;
   // 새 판을 만드는 사람은 들어온 시각을 앞당겨 항상 첫 방장이 되게 한다
   // (여럿이 같은 순간에 들어오면 판이 없는 사람이 방장이 되어 서로 기다리며 멈출 수 있음)
@@ -30,6 +32,7 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
   let game = null;
   let tries = 0;
   let timer = null;
+  let autoMade = false; // 빈 방이라 내가 자동으로 만들었는지
 
   const BEAT_MS = 3000;   // 방장 신호 간격
   const SILENT_MS = 8000; // 이만큼 소식이 없으면 방장이 나간 것으로 본다
@@ -102,7 +105,10 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
         if (amHost() && game) send({ type: 'state', snap: game.snapshot() });
         break;
       case 'state':
-        if (Game.isValidSnapshot(msg.snap) && (!game || game.isNewer(msg.snap))) loadState(msg.snap);
+        if (!Game.isValidSnapshot(msg.snap)) break;
+        // 두 사람이 동시에 빈 방을 만들었으면, 내가 만든 것을 버리고 판정 담당의 것을 따른다
+        if (autoMade && !amHost() && msg.from === hostId()) { autoMade = false; loadState(msg.snap); break; }
+        if (!game || game.isNewer(msg.snap)) loadState(msg.snap);
         break;
       case 'req':
         if (amHost() && game && msg.req && typeof msg.req === 'object') {
@@ -178,7 +184,16 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
     }
     const ask = () => {
       if (game || closed) return;
-      if (tries >= 5) { onChange(); return; }
+      // 한 번 물어봤는데 답이 없고, 지금 있는 사람 중 내가 첫 번째면 → 빈 방이므로 내가 만든다
+      if (autoCreate && tries >= 1 && amHost()) {
+        game = autoCreate();
+        autoMade = true;
+        onState(null);
+        ensureJoined();
+        send({ type: 'state', snap: game.snapshot() });
+        return;
+      }
+      if (tries >= 5 && !autoCreate) { onChange(); return; }
       tries++;
       send({ type: 'need' });
       timer = setTimeout(ask, 2000);
@@ -197,7 +212,7 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
     get peers() { return peers; },
     get status() { return status; },
     /** 방을 못 찾았는지 (상태 요청을 5번 했는데 응답 없음) */
-    get lost() { return !game && tries >= 5; },
+    get lost() { return !game && tries >= 5 && !autoCreate; },
     amHost,
     hostId,
     online: (id) => peers.some((p) => p.id === id),

@@ -182,10 +182,11 @@ function showGame(key, stage) {
     dialog.showModal();
   }
 
-  // 숫자 입력. 고른 칸이 없거나 처음부터 있던 칸이면 가이드 숫자만 바꾼다
+  // 숫자 입력. 고른 칸이 없거나 처음부터 있던 칸이면 가이드 숫자만 바꾸고 선택은 푼다
   function input(d) {
     if (selected === null || board.isGiven(selected)) {
       guide = toggleGuide(guide, d);
+      selected = null;
       render();
       return;
     }

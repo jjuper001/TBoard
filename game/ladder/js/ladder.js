@@ -127,8 +127,8 @@ function isValidEvent(e) {
     case 'config': return isLanes(e.lanes) && isResults(e.results, e.lanes);
     case 'start': return isSeed(e.seed) && isLanes(e.lanes) && isResults(e.results, e.lanes) &&
       Array.isArray(e.picks) && e.picks.length === e.lanes && e.picks.every((p) => p === null || isId(p));
-    case 'reveal': return Number.isInteger(e.lane);
-    case 'revealSeq': return Array.isArray(e.order) && e.order.length > 0 && e.order.every(Number.isInteger);
+    case 'reveal': return Number.isInteger(e.lane) && (e.auto === undefined || typeof e.auto === 'boolean');
+    case 'auto': return true;
     case 'revealAll': case 'again': return true;
     case 'redraw': return isSeed(e.seed);
     default: return false;
@@ -137,7 +137,7 @@ function isValidEvent(e) {
 
 export class LadderRoom {
   constructor({
-    seq = 0, phase = 'setup', lanes = DEFAULT_LANES, results, picks, seed = null, revealed,
+    seq = 0, phase = 'setup', lanes = DEFAULT_LANES, results, picks, seed = null, revealed, auto = false,
     players = {}, order = [],
   } = {}) {
     this.seq = seq;
@@ -147,6 +147,7 @@ export class LadderRoom {
     this.picks = picks ? picks.slice() : Array(lanes).fill(null); // 줄마다 고른 사람 id
     this.seed = seed;
     this.revealed = revealed ? revealed.slice() : Array(lanes).fill(false);
+    this.auto = auto; // 결과 보기 진행 중 (판정 담당이 한 명씩 차례로 내려보냄)
     this.players = structuredClone(players); // id → { name, color, member }
     this.order = order.slice();
     this.ladder = seed === null ? null : makeLadder(lanes, seed);
@@ -161,6 +162,7 @@ export class LadderRoom {
     if (!Array.isArray(s.picks) || s.picks.length !== s.lanes) return false;
     if (!Array.isArray(s.revealed) || s.revealed.length !== s.lanes || !s.revealed.every((x) => typeof x === 'boolean')) return false;
     if (s.phase === 'play' ? !isSeed(s.seed) : s.seed !== null) return false;
+    if (s.auto !== undefined && typeof s.auto !== 'boolean') return false;
     if (!Array.isArray(s.order) || s.order.length > MAX_PLAYERS || !s.order.every(isId)) return false;
     if (!s.players || typeof s.players !== 'object' || !s.order.every((id) => isValidPlayer(s.players[id]))) return false;
     return s.picks.every((p) => p === null || s.order.includes(p));
@@ -169,7 +171,7 @@ export class LadderRoom {
   snapshot() {
     return {
       seq: this.seq, phase: this.phase, lanes: this.lanes, results: this.results.slice(),
-      picks: this.picks.slice(), seed: this.seed, revealed: this.revealed.slice(),
+      picks: this.picks.slice(), seed: this.seed, revealed: this.revealed.slice(), auto: this.auto,
       players: structuredClone(this.players), order: this.order.slice(),
     };
   }
@@ -237,18 +239,17 @@ export class LadderRoom {
         if (!known || this.phase !== 'play' || !isLane(req.lane, this.lanes) || this.revealed[req.lane]) return null;
         return this.#emit({ type: 'reveal', player: id, lane: req.lane });
       }
-      // 결과 보기: 남은 사람을 무작위 순서로 한 명씩 (한 명이 다 내려가면 0.5초 뒤 다음 사람)
-      // 순서는 여기서 한 번 정해 이벤트에 담는다 → 모든 화면이 같은 순서로 내려감
-      case 'revealSeq': {
-        if (!known || this.phase !== 'play') return null;
-        const order = this.remaining;
-        if (!order.length) return null;
-        const random = rng(Number.isInteger(req.seed) ? req.seed : Math.floor(Math.random() * 2 ** 32));
-        for (let i = order.length - 1; i > 0; i--) {
-          const j = Math.floor(random() * (i + 1));
-          [order[i], order[j]] = [order[j], order[i]];
-        }
-        return this.#emit({ type: 'revealSeq', player: id, order });
+      // 결과 보기: 한 명씩 차례로 (auto를 켜면 판정 담당 화면이 한 명이 다 내려간 뒤 0.5초마다 revealNext를 보냄)
+      // 그때그때 남은 사람 중에서 고르므로, 중간에 이름을 누르거나 동시 보기를 눌러도 자연스럽게 이어짐
+      case 'revealSeq':
+        if (!known || this.phase !== 'play' || this.auto || !this.remaining.length) return null;
+        return this.#emit({ type: 'auto', player: id });
+      case 'revealNext': {
+        if (!known || this.phase !== 'play' || !this.auto) return null;
+        const left = this.remaining;
+        if (!left.length) return null;
+        const r = typeof req.random === 'number' && req.random >= 0 && req.random < 1 ? req.random : Math.random();
+        return this.#emit({ type: 'reveal', player: id, lane: left[Math.floor(r * left.length)], auto: true });
       }
       case 'revealAll':
         if (!known || this.phase !== 'play' || this.allRevealed) return null;
@@ -321,26 +322,30 @@ export class LadderRoom {
         this.seed = e.seed;
         this.ladder = makeLadder(this.lanes, e.seed);
         this.revealed = Array(this.lanes).fill(false);
+        this.auto = false;
         break;
       case 'reveal':
         if (!isLane(e.lane, this.lanes)) return 'gap';
         this.revealed[e.lane] = true;
+        if (this.allRevealed) this.auto = false;
+        break;
+      case 'auto':
+        if (this.phase !== 'play') return 'gap';
+        this.auto = true;
         break;
       case 'revealAll':
         this.revealed = Array(this.lanes).fill(true);
-        break;
-      case 'revealSeq':
-        // 상태로는 한꺼번에 공개 (나중에 들어온 사람은 결과를 바로 봄). 화면이 순서대로 애니메이션
-        if (!e.order.every((l) => isLane(l, this.lanes))) return 'gap';
-        for (const l of e.order) this.revealed[l] = true;
+        this.auto = false;
         break;
       case 'redraw':
         if (!this.canRedraw) return 'gap';
+        this.auto = false;
         this.seed = e.seed;
         this.ladder = makeLadder(this.lanes, e.seed);
         break;
       case 'again':
         this.phase = 'setup';
+        this.auto = false;
         this.seed = null;
         this.ladder = null;
         this.revealed = Array(this.lanes).fill(false);

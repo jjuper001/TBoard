@@ -37,11 +37,14 @@
 }
 .done-actions button.secondary { background: var(--peer); color: var(--ink); }
 .done-actions button[hidden] { display: none; }
-/* 머리줄 오른쪽: 대기실로(↩) + 링크 복사 */
+/* 머리줄: 뒤로 가기(‹)는 버튼 */
+.bar button.back { border: 0; background: none; cursor: pointer; font: inherit; font-size: 2rem; line-height: 1; color: var(--muted); padding: 4px 8px; }
 .bar { grid-template-columns: 44px 1fr auto; }
-.bar-side { display: flex; align-items: center; gap: 6px; justify-self: end; }
-.to-wait {
-  width: 34px; height: 30px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
-  color: var(--ink); font-size: 1.05rem; cursor: pointer; line-height: 1;
+/* 처음 화면 방 이름 입력, 대기실 방 이름 */
+.room-form { display: grid; gap: 8px; }
+.room-form input {
+  font: inherit; font-size: 1.05rem; padding: 12px 14px; border-radius: 12px; text-align: center;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink);
 }
-.to-wait[hidden] { display: none; }
+.room-name { margin: -8px 0 0; color: var(--muted); font-size: .85rem; }
+.room-name b { color: var(--ink); }

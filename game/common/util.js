@@ -20,6 +20,18 @@ export function makeRoomCode(random = Math.random) {
 }
 export const isRoomCode = (s) => typeof s === 'string' && new RegExp(`^[${CODE_CHARS}]{4}$`).test(s);
 
+export const ROOM_NAME_MAX = 30;
+/**
+ * 방 이름 정리 (링크의 # 뒤 글자): 한글·영문·숫자·-·_ 만, 30자까지. 영문은 대문자로(대소문자가 달라도 같은 방)
+ * 쓸 수 없으면 null
+ */
+export function cleanRoomName(raw) {
+  let s = String(raw ?? '');
+  try { s = decodeURIComponent(s); } catch {}
+  s = s.normalize('NFC').replace(/[^\p{L}\p{N}_-]/gu, '').slice(0, ROOM_NAME_MAX).toUpperCase();
+  return s || null;
+}
+
 export const NAME_MAX = 20; // TTT 카페 회원 이름 길이와 같게
 
 /** 이름 정리: 공백 정리, 20자까지. 비면 null */

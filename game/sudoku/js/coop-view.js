@@ -157,11 +157,24 @@ export function mountSudoku(root, { channel, me, level = null, leader = null }) 
     setTimeout(() => tag.remove(), 900);
   }
 
+  // 틀렸을 때: 그 칸은 흔들리고, 같은 행·열·3×3 상자가 붉은빛으로 두 번 깜빡인다
   function shake(i) {
-    const cell = cells[i];
-    cell.classList.remove('miss');
-    void cell.offsetWidth; // 애니메이션 다시 시작
-    cell.classList.add('miss');
+    for (const j of [i, ...PEERS[i]]) {
+      const cell = cells[j];
+      cell.classList.remove('miss', 'miss-zone');
+      void cell.offsetWidth; // 애니메이션 다시 시작
+      cell.classList.add(j === i ? 'miss' : 'miss-zone');
+    }
+  }
+
+  // 방금 틀린 숫자는 0.5초 동안 입력 막기: 숫자 → 풀리는 시각. 숫자판 버튼도 그동안 흐리게
+  const BLOCK_MS = 500;
+  const blocked = {};
+  function block(d) {
+    blocked[d] = Date.now() + BLOCK_MS;
+    const btn = pad[d - 1];
+    btn.classList.add('cool');
+    setTimeout(() => { btn.classList.remove('cool'); }, BLOCK_MS);
   }
 
   // 시작하면 "시작!" 글자가 잠깐 떠오른다
@@ -197,6 +210,7 @@ export function mountSudoku(root, { channel, me, level = null, leader = null }) 
       if (ev.player === me.id) {
         pending.delete(ev.i);
         shake(ev.i);
+        block(ev.d);
       }
       render();
       popScore(ev.player, POINTS.miss);
@@ -229,11 +243,14 @@ export function mountSudoku(root, { channel, me, level = null, leader = null }) 
     const game = session.game;
     if (!game) return;
     if (selected === null || game.values[selected]) {
+      // 고른 칸이 없거나 이미 찬 칸이면 가이드 숫자만 바꾸고 선택은 푼다
       guide = toggleGuide(guide, d);
+      selected = null;
       render();
       return;
     }
     if (pending.has(selected)) return;
+    if (!noteMode && Date.now() < (blocked[d] ?? 0)) return; // 방금 틀린 숫자는 0.5초 동안 막음 (연타 감점 방지)
     if (noteMode) {
       notes[selected] ^= 1 << d;
       render();

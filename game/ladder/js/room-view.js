@@ -1,7 +1,7 @@
 // 같이 하는 사다리 화면 (같이 하기 방 play/ 안에 들어가는 부품)
 // mountLadder(root, { channel, me, creating, leader })
 //   channel: 이번 게임의 동기화 채널, creating: 내가 시작한 사람이면 true (새 판을 만듦)
-//   대기실로 돌아가기는 같이 하기 방 맨 위의 화살표 버튼 (play/js/app.js)
+//   대기실로 돌아가기는 같이 하기 방 맨 위의 뒤로 가기(‹) 버튼 (play/js/app.js)
 import { LadderRoom, MIN_LANES, MAX_LANES } from './ladder.js';
 import { drawBoard, pickResult } from './board.js';
 import { MAX_PLAYERS, esc } from '../../common/util.js';
@@ -17,9 +17,13 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
       <div id="board"></div>
       <div class="actions" id="actions"></div>
       <ol class="summary" id="summary" hidden></ol>
+      <div class="actions after" id="after"></div>
     </div>`;
   const $ = (sel) => root.querySelector(sel);
   let board = null;
+  // 판(사다리판)을 새로 그릴 때마다 1씩 늘어남. 예전 판의 애니메이션·자동 진행이 새 판에 끼어들지 않게
+  let epoch = 0;
+  const animating = new Map(); // 줄 → 내려가는 애니메이션이 끝나는 Promise
 
   const session = createSession({
     channel,
@@ -30,11 +34,11 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
     hooks: {
       onEvent: (ev) => {
         const g = session.game;
-        if (ev.type === 'revealSeq') {
-          runSequence(ev.order);
+        if (ev.type === 'auto') {
           renderActions();
-          renderStatus();
+          drive();
         } else if (ev.type === 'reveal' || ev.type === 'revealAll') {
+          if (ev.auto) lastAuto = ev.lane;
           animateRevealed();
           renderActions();
           renderStatus();
@@ -45,8 +49,9 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
           renderAll();
         }
       },
-      onState: () => renderAll(),
-      onChange: () => { renderStatus(); renderPlayers(); renderActions(); },
+      onState: () => { renderAll(); drive(); },
+      // 판정 담당이 바뀌면(나간 경우) 내가 이어서 자동 진행
+      onChange: () => { renderStatus(); renderPlayers(); renderActions(); drive(); },
     },
   });
 
@@ -93,6 +98,8 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
 
   function renderBoard() {
     const g = session.game;
+    epoch += 1;
+    animating.clear();
     if (!g) { $('#board').innerHTML = ''; return; }
     const can = !!g.players[me.id]; // 참가자면 누구나 설정·시작 (구경꾼은 보기만)
     const mine = g.laneOf(me.id);
@@ -143,8 +150,10 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
         },
       });
       // 이미 공개된 길은 바로 그린다
+      doneLanes.clear();
       g.revealed.forEach((on, lane) => {
-        if (on && !queued.has(lane)) {
+        if (on) {
+          doneLanes.add(lane);
           board.drawPath(lane, laneColor(lane), false);
           addWho(lane);
         }
@@ -153,33 +162,46 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
     }
   }
 
-  // 결과 보기: 정해진 순서대로 한 명씩 내려가고, 다 내려가면 0.5초 뒤 다음 사람
-  const queued = new Set(); // 순서를 기다리는 줄 (동시 공개 애니메이션에서 빼려고)
-  async function runSequence(order) {
-    order.forEach((l) => queued.add(l));
-    for (const lane of order) {
-      const g = session.game;
-      if (!board || !g || g.phase !== 'play') break;
-      if (board.drawn.has(lane)) { queued.delete(lane); continue; } // 그사이 이름을 눌러 이미 내려감
-      queued.delete(lane);
-      await board.drawPath(lane, laneColor(lane), true, laneName(lane));
-      addWho(lane);
-      renderSummary();
-      await new Promise((r) => setTimeout(r, 500));
+  // 결과 보기 자동 진행: 판정 담당 화면만 돌린다. 한 명이 다 내려가면 0.5초 뒤 남은 사람 중 다음 한 명
+  //   (그사이 이름을 누르거나 동시 보기를 누르면 남은 사람이 줄어들 뿐 자연스럽게 이어짐)
+  let driving = false;
+  let lastAuto = -1; // 자동 진행으로 마지막에 내려보낸 줄
+  async function drive() {
+    if (driving) return;
+    driving = true;
+    const ep = epoch;
+    try {
+      while (true) {
+        const g = session.game;
+        if (!g || !g.auto || g.phase !== 'play' || ep !== epoch || !session.amHost()) break;
+        const before = g.seq;
+        session.request({ type: 'revealNext' });
+        const now = session.game;
+        if (!now || now.seq === before) break; // 더 내려갈 사람이 없음
+        await (animating.get(lastAuto) ?? Promise.resolve());
+        if (ep !== epoch) break;
+        await new Promise((r) => setTimeout(r, 500));
+      }
+    } finally {
+      driving = false;
     }
-    order.forEach((l) => queued.delete(l));
   }
+  const doneLanes = new Set(); // 애니메이션이 끝난 줄
 
-  // 새로 공개된 줄을 애니메이션으로 그린다 (순서를 기다리는 줄은 빼고)
+  // 새로 공개된 줄을 애니메이션으로 그린다 (여러 줄이면 동시에)
   function animateRevealed() {
     const g = session.game;
     if (!board || g.phase !== 'play') return;
+    const ep = epoch;
     g.revealed.forEach((on, lane) => {
-      if (!on || board.drawn.has(lane) || queued.has(lane)) return;
-      board.drawPath(lane, laneColor(lane), true, laneName(lane)).then(() => {
+      if (!on || board.drawn.has(lane)) return;
+      const done = board.drawPath(lane, laneColor(lane), true, laneName(lane)).then(() => {
+        if (ep !== epoch) return; // 그사이 판이 바뀜 (다시 하기 등)
+        doneLanes.add(lane);
         addWho(lane);
         renderSummary();
       });
+      animating.set(lane, done);
     });
     $('#hint').textContent = playHint();
   }
@@ -212,33 +234,35 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
   function renderActions() {
     const g = session.game;
     const el = $('#actions');
-    if (!g) { el.innerHTML = ''; return; }
+    if (!g) { el.innerHTML = ''; $('#after').innerHTML = ''; return; }
     const can = !!g.players[me.id]; // 참가자면 누구나 (구경꾼은 버튼 없음)
     let html = '';
     if (g.phase === 'setup') {
       if (can) {
         html = `
-          <div class="stepper"><span>줄 수</span>
-            <button data-a="minus" aria-label="줄 빼기" ${g.lanes <= MIN_LANES ? 'disabled' : ''}>−</button><b>${g.lanes}줄</b>
-            <button data-a="plus" aria-label="줄 더하기" ${g.lanes >= MAX_LANES ? 'disabled' : ''}>+</button>
+          <div class="stepper"><span>참가자 수</span>
+            <button data-a="minus" aria-label="참가자 수 빼기" ${g.lanes <= MIN_LANES ? 'disabled' : ''}>−</button><b>${g.lanes}</b>
+            <button data-a="plus" aria-label="참가자 수 더하기" ${g.lanes >= MAX_LANES ? 'disabled' : ''}>+</button>
             <button data-a="fit" class="fit" title="참가자 수에 맞추기" aria-label="참가자 수(${g.order.length}명)에 맞추기" ${g.order.length < MIN_LANES ? 'disabled' : ''}>👥 ${g.order.length}</button></div>
           <button data-a="start" class="primary big" ${g.picks.some(Boolean) || g.order.some((id) => session.online(id)) ? '' : 'disabled'}>시작</button>`;
       }
     } else {
       // 결과 보기: 남은 사람 중 무작위 한 명 / 동시 보기: 남은 사람 모두 (참가자 누구나)
       if (can && !g.allRevealed) {
+        // 결과 보기 진행 중에도 동시 보기는 누를 수 있다 (남은 사람이 한꺼번에)
         html += `<div class="reveal-btns">
-          <button data-a="one" class="primary big">결과 보기</button>
+          <button data-a="one" class="primary big" ${g.auto ? 'disabled' : ''}>${g.auto ? '결과 보는 중…' : '결과 보기'}</button>
           <button data-a="all" class="primary big">동시 보기</button></div>`;
       }
       // 아직 아무도 결과를 확인하지 않았으면 사다리를 새로 그릴 수 있다
       if (can && g.canRedraw) html += '<button data-a="redraw">다시 그리기</button>';
-      if (can) html += '<button data-a="again">다시 하기</button>';
     }
     el.innerHTML = html;
+    // 다시 하기는 몇 줄 아래, 결과 목록이 나오면 그 밑에
+    $('#after').innerHTML = g.phase === 'play' && can ? '<button data-a="again">다시 하기</button>' : '';
   }
 
-  $('#actions').addEventListener('click', (e) => {
+  const onAction = (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     const g = session.game;
     if (!a || !g) return;
@@ -253,7 +277,9 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
     if (a === 'redraw') session.request({ type: 'redraw' });
     if (a === 'all') session.request({ type: 'revealAll' });
     if (a === 'again') session.request({ type: 'again' });
-  });
+  };
+  $('#actions').addEventListener('click', onAction);
+  $('#after').addEventListener('click', onAction);
 
   renderAll();
   return {

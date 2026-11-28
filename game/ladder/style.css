@@ -167,3 +167,5 @@ button.lresult { font: inherit; color: inherit; cursor: pointer; }
 /* 줄 수 옆 작은 참가자 수 버튼 */
 .stepper .fit { width: auto; height: 30px; padding: 0 10px; border-radius: 999px; font-size: .8rem; }
 .lslot.free.open { cursor: pointer; }
+/* 다시 하기: 다른 버튼과 떨어뜨려 아래에 (결과 목록이 나오면 그 밑) */
+.actions.after { margin-top: 28px; }
