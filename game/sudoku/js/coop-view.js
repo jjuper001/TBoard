@@ -1,7 +1,7 @@
 // 협동 스도쿠 화면 (같이 하기 방 play/ 안에 들어가는 부품)
-// mountSudoku(root, { channel, me, level, canBack, onBack })
+// mountSudoku(root, { channel, me, level, leader })
 //   channel: 이번 게임의 동기화 채널, level: 내가 시작한 사람이면 난이도(새 판을 만듦), 아니면 null
-//   canBack(): 같이 하기 방의 참가자인지 (방장 개념 없음), onBack(): "대기실로"를 눌렀을 때
+//   대기실로 돌아가기는 같이 하기 방 맨 위의 화살표 버튼 (play/js/app.js)
 import { PEERS, LEVELS } from './sudoku.js';
 import { CoopGame, POINTS, MAX_PLAYERS } from './coop.js';
 import { esc } from '../../common/util.js';
@@ -12,7 +12,7 @@ import { makeTapper, toggleGuide } from './guide.js';
 const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 const levelName = (key) => LEVELS.find((l) => l.key === key)?.name ?? key;
 
-export function mountSudoku(root, { channel, me, level = null, canBack = () => false, onBack = () => {}, leader = null }) {
+export function mountSudoku(root, { channel, me, level = null, leader = null }) {
   let selected = null;
   let noteMode = false;
   let guide = 0; // 가이드 숫자: 판에서 같은 숫자를 강조 (0이면 없음)
@@ -42,7 +42,6 @@ export function mountSudoku(root, { channel, me, level = null, canBack = () => f
       <ol class="ranking" id="ranking"></ol>
       <p class="done-time" id="next-note"></p>
       <div class="done-actions">
-        <button class="secondary" id="to-wait">대기실로</button>
         <button id="next">다음 판</button>
       </div>
     </dialog>`;
@@ -184,7 +183,6 @@ export function mountSudoku(root, { channel, me, level = null, canBack = () => f
   function updateNext() {
     const can = !!session.game?.players[me.id]; // 참가자면 누구나
     $('#next').hidden = !can;
-    $('#to-wait').hidden = !canBack();
     $('#next-note').textContent = can ? '' : '누군가 다음 판을 시작하면 이어서 봐요.';
   }
 
@@ -293,7 +291,6 @@ export function mountSudoku(root, { channel, me, level = null, canBack = () => f
     // 같은 난이도·새 단계로 다음 판 (참가자 누구나)
     session.request({ type: 'next', stage: CoopGame.randomStage() });
   });
-  $('#to-wait').addEventListener('click', () => onBack());
 
   function onKey(e) {
     if (dialog.open || e.altKey || e.metaKey || e.ctrlKey) return;

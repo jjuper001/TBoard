@@ -184,14 +184,14 @@ export class LadderRoom {
   /** 다시 그릴 수 있는지: 게임 중이고 아직 아무도 결과를 확인하지 않았을 때 */
   get canRedraw() { return this.phase === 'play' && !this.revealed.some(Boolean); }
 
-  /** 사람이 있는데 아직 공개 안 된 줄 번호들 */
+  /** 아직 공개 안 된 줄 번호들 (사람이 없는 줄 포함) */
   get remaining() {
-    return this.picks.map((p, i) => (p !== null && !this.revealed[i] ? i : -1)).filter((i) => i >= 0);
+    return this.revealed.map((on, i) => (on ? -1 : i)).filter((i) => i >= 0);
   }
 
-  /** 고른 사람이 있는 줄이 모두 공개됐는지 */
+  /** 모든 줄이 공개됐는지 (사람이 없는 줄 포함) */
   get allRevealed() {
-    return this.phase === 'play' && this.picks.every((p, i) => p === null || this.revealed[i]);
+    return this.phase === 'play' && this.revealed.every(Boolean);
   }
 
   // ── 판정 담당(화면에 안 보이는 정리 역할)이 부름: 요청을 판정해 이벤트를 만들고 적용한 뒤 돌려준다 (안 되면 null)
@@ -233,8 +233,8 @@ export class LadderRoom {
       }
       // 공개는 참가자 누구나. 무작위로 누구를 내릴지는 판정 담당이 정해서 모두 같은 화면
       case 'reveal': {
-        if (!known || this.phase !== 'play' || !isLane(req.lane, this.lanes)) return null;
-        if (!this.picks[req.lane] || this.revealed[req.lane]) return null;
+        // 사람이 없는 줄도 공개할 수 있다 (줄 번호 이름표가 내려감)
+        if (!known || this.phase !== 'play' || !isLane(req.lane, this.lanes) || this.revealed[req.lane]) return null;
         return this.#emit({ type: 'reveal', player: id, lane: req.lane });
       }
       // 결과 보기: 남은 사람을 무작위 순서로 한 명씩 (한 명이 다 내려가면 0.5초 뒤 다음 사람)
@@ -327,11 +327,11 @@ export class LadderRoom {
         this.revealed[e.lane] = true;
         break;
       case 'revealAll':
-        this.picks.forEach((p, i) => { if (p !== null) this.revealed[i] = true; });
+        this.revealed = Array(this.lanes).fill(true);
         break;
       case 'revealSeq':
         // 상태로는 한꺼번에 공개 (나중에 들어온 사람은 결과를 바로 봄). 화면이 순서대로 애니메이션
-        if (!e.order.every((l) => isLane(l, this.lanes) && this.picks[l] !== null)) return 'gap';
+        if (!e.order.every((l) => isLane(l, this.lanes))) return 'gap';
         for (const l of e.order) this.revealed[l] = true;
         break;
       case 'redraw':

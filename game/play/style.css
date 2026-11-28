@@ -37,6 +37,11 @@
 }
 .done-actions button.secondary { background: var(--peer); color: var(--ink); }
 .done-actions button[hidden] { display: none; }
-.hostbar { display: flex; justify-content: flex-end; margin-bottom: -4px; }
-.hostbar[hidden] { display: none; }
-.hostbar button { font: inherit; font-size: .8rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); cursor: pointer; }
+/* 머리줄 오른쪽: 대기실로(↩) + 링크 복사 */
+.bar { grid-template-columns: 44px 1fr auto; }
+.bar-side { display: flex; align-items: center; gap: 6px; justify-self: end; }
+.to-wait {
+  width: 34px; height: 30px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--ink); font-size: 1.05rem; cursor: pointer; line-height: 1;
+}
+.to-wait[hidden] { display: none; }

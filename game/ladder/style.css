@@ -164,3 +164,6 @@ button.lresult { font: inherit; color: inherit; cursor: pointer; }
 .reveal-btns { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .reveal-btns button { margin: 0; }
 .actions button[hidden] { display: none; }
+/* 줄 수 옆 작은 참가자 수 버튼 */
+.stepper .fit { width: auto; height: 30px; padding: 0 10px; border-radius: 999px; font-size: .8rem; }
+.lslot.free.open { cursor: pointer; }

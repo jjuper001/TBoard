@@ -1,7 +1,7 @@
 // 같이 하기 방(대기실)의 규칙 (네트워크·DOM 없음, 테스트에서도 import)
 // - 대기실(phase 'wait'): 참가자 누구나 게임(스도쿠·사다리)과 스도쿠 난이도를 고르고 시작 (방장 개념 없음)
 // - 진행(phase 'play'): 게임마다 따로 동기화 채널을 연다 → gameChannel(code, room)
-// - 누구나 "대기실로"를 누르면 다시 대기실 (참가자 유지)
+// - 누구나 맨 위 화살표(↩)를 누르면 다시 대기실 (참가자 유지)
 import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js';
 import { LEVELS } from '../../sudoku/js/sudoku.js';
 

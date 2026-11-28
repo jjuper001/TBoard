@@ -72,7 +72,7 @@ function showRoom(code) {
     creating = sessionStorage.getItem(CREATE_KEY) === code;
     sessionStorage.removeItem(CREATE_KEY);
   } catch {}
-  app.innerHTML = `${header('<button class="share" id="share">🔗 링크 복사</button>')}<main class="lobby" id="entry"></main>`;
+  app.innerHTML = `${header(`<span class="bar-side"><button class="to-wait" id="to-wait" hidden title="대기실로 돌아가기" aria-label="대기실로 돌아가기">↩</button><button class="share" id="share">🔗 링크 복사</button></span>`)}<main class="lobby" id="entry"></main>`;
   app.querySelector('#share').addEventListener('click', (e) => copyLink(code, e.currentTarget));
   let room = null;
   const stop = resolveIdentity(app.querySelector('#entry'), {
@@ -99,13 +99,13 @@ function openRoom(code, me, creating) {
   const main = app.querySelector('#entry');
   main.innerHTML = `
     <section class="wait-room room-wait" id="wait"></section>
-    <div class="hostbar" id="hostbar" hidden><button data-a="back">↩ 대기실로 돌아가기</button></div>
     <div id="game"></div>`;
   const waitEl = main.querySelector('#wait');
-  const hostbar = main.querySelector('#hostbar');
-  hostbar.addEventListener('click', () => {
+  // 맨 위 "링크 복사" 옆 화살표: 게임 중에 누르면 모두 대기실로 (참가자 누구나)
+  const toWait = app.querySelector('#to-wait');
+  toWait.onclick = () => {
     if (confirm('게임을 끝내고 모두 대기실로 돌아갈까요?')) meta.request({ type: 'back' });
-  });
+  };
   const gameEl = main.querySelector('#game');
   let game = null;        // 지금 띄운 게임 화면 { stop, refresh? }
   let gameRound = 0;      // 띄운 게임의 판 번호
@@ -139,8 +139,6 @@ function openRoom(code, me, creating) {
       const opts = {
         channel: gameChannel(code, m),
         me,
-        canBack: isPlayer,
-        onBack: () => meta.request({ type: 'back' }),
         // 게임 안 판정 담당(화면엔 안 보임): 시작을 누른 사람(게임 자료를 만든 사람). 그 사람이 나가면 방의 판정 담당
         leader: () => (meta.game && meta.alive(meta.game.starter) ? meta.game.starter : meta.hostId()),
       };
@@ -154,7 +152,7 @@ function openRoom(code, me, creating) {
       gameEl.innerHTML = '';
     }
     waitEl.hidden = playing;
-    hostbar.hidden = !(playing && isPlayer()); // 게임 중 참가자 누구나
+    toWait.hidden = !(playing && isPlayer()); // 게임 중 참가자 누구나
     if (!playing) renderWait();
   }
 
