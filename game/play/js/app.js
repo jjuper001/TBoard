@@ -1,4 +1,4 @@
-// 같이 하기 방 (스도쿠·사다리 공통 대기실)
+// 같이 하기 방 (스도쿠·사다리·퀸즈 공통 대기실)
 //   ''       입장(회원/비회원) → 새 방 만들기
 //   '#이름'   방: # 뒤 글자가 방 이름. 같은 이름으로 들어온 사람끼리 모이고, 아무도 없으면 그 이름으로 방이 새로 생김
 //            입장 → 대기실(게임·난이도 고르기, 초대 링크) → 게임
@@ -10,6 +10,8 @@ import { createSession } from '../../common/session.js';
 import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js';
 import { mountSudoku } from '../../sudoku/js/coop-view.js';
 import { mountLadder } from '../../ladder/js/room-view.js';
+import { mountQueens } from '../../queens/js/coop-view.js';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js';
 
 const app = document.getElementById('app');
 const CHOICE_KEY = 'tgame-room-choice';   // 마지막으로 고른 게임·난이도 (localStorage)
@@ -53,7 +55,7 @@ function showLobby() {
   const main = app.querySelector('#lobby');
   const stop = resolveIdentity(main, {
     title: '같이 하기',
-    subtitle: `스도쿠 · 사다리 타기 · 최대 ${MAX_PLAYERS}명`,
+    subtitle: `스도쿠 · 사다리 타기 · 퀸즈 · 최대 ${MAX_PLAYERS}명`,
     onReady: (me) => {
       main.innerHTML = `
         <section class="box">
@@ -152,9 +154,10 @@ function openRoom(code, me) {
         // 게임 안 판정 담당(화면엔 안 보임): 시작을 누른 사람(게임 자료를 만든 사람). 그 사람이 나가면 방의 판정 담당
         leader: () => (meta.game && meta.alive(meta.game.starter) ? meta.game.starter : meta.hostId()),
       };
-      game = m.kind === 'sudoku'
-        ? mountSudoku(gameEl, { ...opts, level: startedByMe === m.round ? m.level : null })
-        : mountLadder(gameEl, { ...opts, creating: startedByMe === m.round });
+      const mine = startedByMe === m.round; // 내가 시작한 판이면 내가 게임 상태를 처음 만든다
+      if (m.kind === 'sudoku') game = mountSudoku(gameEl, { ...opts, level: mine ? m.level : null });
+      else if (m.kind === 'queens') game = mountQueens(gameEl, { ...opts, level: mine ? m.level : null });
+      else game = mountLadder(gameEl, { ...opts, creating: mine });
     } else if (!playing && game) {
       game.stop();
       game = null;
@@ -193,10 +196,10 @@ function openRoom(code, me) {
             <span class="emoji" aria-hidden="true">${g.emoji}</span><b>${g.name}</b><small>${g.desc}</small>
           </button>`).join('')}
       </div>
-      ${m.kind === 'sudoku' ? `
+      ${m.kind === 'sudoku' || m.kind === 'queens' ? `
         <h3>난이도</h3>
         <div class="level-pick" role="group" aria-label="난이도">
-          ${LEVELS.map((l) => `<button data-level="${l.key}" class="level-${l.key}" aria-pressed="${l.key === m.level}" ${can ? '' : 'disabled'}>${l.name}</button>`).join('')}
+          ${(m.kind === 'queens' ? QUEENS_LEVELS : LEVELS).map((l) => `<button data-level="${l.key}" class="level-${l.key}" aria-pressed="${l.key === m.level}" ${can ? '' : 'disabled'}>${l.name}${l.size ? `<small>${l.label}</small>` : ''}</button>`).join('')}
         </div>` : ''}
       ${can
         ? `<button class="primary-btn big" data-a="start">시작하기 (${online.length}명)</button>

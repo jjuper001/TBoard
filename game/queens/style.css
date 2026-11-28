@@ -1,0 +1,79 @@
+/* TGame 퀸즈 (스도쿠 style.css 위에 덧붙임: 상단 바·난이도·단계·도구·완료 창은 스도쿠와 같이 씀) */
+:root {
+  /* 색 구역 9개: 밝은 파스텔 (어두운 화면에서도 판은 밝게 두고 글자는 진하게) */
+  --r0: #b9a3e3; --r1: #ffc992; --r2: #96beff; --r3: #b3dfa0; --r4: #dfdfdf;
+  --r5: #ff9b85; --r6: #e6f388; --r7: #c9bfa6; --r8: #f0a8cc;
+  --q-ink: #1f2328; --q-edge: #1f2328; --q-bad: #d23f31;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --r0: #a48fd0; --r1: #e8b27c; --r2: #7fa8e8; --r3: #9cc98a; --r4: #c4c4c4;
+    --r5: #e8846f; --r6: #cfdc72; --r7: #b3a98f; --r8: #d991b5;
+    --q-edge: #0e0f12;
+  }
+}
+
+.q-rule { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.6; text-align: center; }
+.q-rule b { color: var(--ink); }
+.q-count { margin: 0; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.q-count.bad { color: var(--wrong); }
+.q-help { margin: 0; text-align: center; color: var(--muted); font-size: .8rem; }
+.tools-3 { grid-template-columns: repeat(3, 1fr); }
+
+/* 판 */
+.qboard {
+  display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); grid-template-rows: repeat(var(--n), minmax(0, 1fr)); aspect-ratio: 1;
+  border: 3px solid var(--q-edge); border-radius: 8px; overflow: hidden; background: var(--q-edge);
+  touch-action: none; user-select: none; -webkit-user-select: none; /* 끌어도 화면이 밀리지 않게 */
+}
+.qcell {
+  position: relative; border: 0; padding: 0; min-width: 0; min-height: 0; overflow: hidden; cursor: pointer; display: grid; place-items: center;
+  background: var(--rc); color: var(--q-ink); touch-action: none;
+  box-shadow: inset -1px -1px 0 rgb(0 0 0 / .18); /* 얇은 칸 선 */
+}
+.qcell.er { box-shadow: inset -3px 0 0 var(--q-edge), inset 0 -1px 0 rgb(0 0 0 / .18); }
+.qcell.eb { box-shadow: inset 0 -3px 0 var(--q-edge), inset -1px 0 0 rgb(0 0 0 / .18); }
+.qcell.er.eb { box-shadow: inset -3px 0 0 var(--q-edge), inset 0 -3px 0 var(--q-edge); }
+.qcell:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 1; }
+.r0 { --rc: var(--r0); } .r1 { --rc: var(--r1); } .r2 { --rc: var(--r2); }
+.r3 { --rc: var(--r3); } .r4 { --rc: var(--r4); } .r5 { --rc: var(--r5); }
+.r6 { --rc: var(--r6); } .r7 { --rc: var(--r7); } .r8 { --rc: var(--r8); }
+
+.qcell .x { font-size: clamp(.7rem, 3.6vw, 1.1rem); opacity: .55; line-height: 1; }
+.qcell .crown { width: 62%; height: 62%; fill: currentColor; }
+.qcell.queen .crown { animation: q-pop .22s ease-out; }
+@keyframes q-pop { from { transform: scale(.4); } 70% { transform: scale(1.12); } to { transform: none; } }
+
+/* 규칙 위반: 빨간 빗금 + 빨간 퀸 */
+.qcell.wrong {
+  color: var(--q-bad);
+  background: repeating-linear-gradient(135deg, var(--rc) 0 6px, rgb(210 63 49 / .45) 6px 9px);
+}
+
+/* 다 풀었을 때 판이 차례로 반짝 */
+.qboard.win .qcell { animation: q-win .6s ease-out both; animation-delay: calc(var(--d, 0) * 1ms); }
+.qboard.win .qcell.queen .crown { color: #a77800; }
+@keyframes q-win { 40% { filter: brightness(1.25); transform: scale(.94); } }
+
+/* ── 같이 하기 ── */
+/* 놓인 퀸 때문에 퀸을 놓을 수 없는 칸: 흐리게 */
+/* 구역 색은 그대로 두고 살짝 어둡게 + 흐린 ✕ (내가 ✕를 안 쳤어도) */
+.qcell.dim { filter: brightness(.9); }
+.qcell.dim:not(.cross)::before { content: "✕"; font-size: clamp(.6rem, 3vw, .9rem); opacity: .28; }
+/* 퀸을 놓은 사람 색 테두리 */
+.qcell.owned::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; border: 3px solid var(--owner); pointer-events: none; }
+.qcell.pending { opacity: .55; }
+.qcell.miss { animation: q-miss .45s; }
+@keyframes q-miss {
+  0%, 100% { transform: none; }
+  20%, 60% { transform: translateX(-4px); background: #f9d6d2; }
+  40%, 80% { transform: translateX(4px); background: #f9d6d2; }
+}
+/* 틀렸을 때 같은 행·열·구역이 붉은빛으로 두 번 깜빡 */
+.qcell.miss-zone { animation: q-zone .7s ease-out; }
+@keyframes q-zone { 20%, 70% { background: var(--miss-zone); } }
+.qboard.cool { opacity: .8; }
+
+@media (prefers-reduced-motion: reduce) {
+  .qcell.queen .crown, .qboard.win .qcell { animation: none; }
+}

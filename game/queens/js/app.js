@@ -1,0 +1,200 @@
+// 퀸즈 화면: 주소(#)에 따라 난이도 선택 → 단계 목록 → 게임 화면을 그린다
+//   ''            난이도 선택
+//   '#normal'     보통 단계 목록
+//   '#normal-12'  보통 12단계 게임
+import { LEVELS, STAGES, EMPTY, QUEEN, Board, stagePuzzle, toText, levelOf } from './queens.js';
+import * as records from './storage.js';
+import { boardHTML, paint, attachInput } from './board-view.js';
+
+const app = document.getElementById('app');
+let active = null; // 진행 중인 게임 { save, stop }
+
+const time = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+const ICONS = {
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  erase: '<path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
+  hint: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5A6 6 0 1 0 7.5 11.5c.8.8 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+};
+const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
+// 저장 실패 알림 (한 번만)
+let warned = false;
+function checkSaved(ok) {
+  if (ok || warned) return;
+  warned = true;
+  const note = document.createElement('p');
+  note.className = 'warn';
+  note.textContent = '이 브라우저에서는 기록을 저장할 수 없어요. (시크릿 모드이거나 저장 공간이 가득 참)';
+  document.body.appendChild(note);
+}
+
+function route() {
+  active?.stop();
+  active = null;
+  const [key, n] = location.hash.slice(1).split('-');
+  const stage = Number(n);
+  if (levelOf(key) && Number.isInteger(stage) && stage >= 1 && stage <= STAGES) showGame(key, stage);
+  else if (levelOf(key)) showList(key);
+  else showLevels();
+  scrollTo(0, 0);
+}
+
+function showLevels() {
+  app.innerHTML = `
+    <header class="bar">
+      <a class="back" href="../" aria-label="게임 목록">‹</a>
+      <h1>퀸즈</h1><span></span>
+    </header>
+    <main class="levels">
+      <p class="q-rule">각 <b>행</b>·<b>열</b>·<b>색 구역</b>에 👑를 하나씩. 퀸끼리는 <b>닿으면 안 돼요</b> (대각선 포함).<br>
+        한 번 누르면 ✕, 두 번 누르면 👑. 끌면 ✕를 여러 칸에.</p>
+      ${LEVELS.map(({ key, name, label }) => {
+        const done = records.stageStates(key, STAGES).filter((s) => s === 'done').length;
+        return `
+          <a class="level level-${key}" href="#${key}">
+            <span class="level-name">${name}<small>${label} 판</small></span>
+            <span class="level-count">${done} / ${STAGES}</span>
+            <span class="meter"><span style="width:${done}%"></span></span>
+          </a>`;
+      }).join('')}
+      <a class="level level-coop" href="../play/">
+        <span class="level-name">👥 같이 하기<small>친구와 한 판을 같이 풀고 점수 대결</small></span>
+        <span class="level-count">›</span>
+      </a>
+    </main>`;
+}
+
+function showList(key) {
+  const states = records.stageStates(key, STAGES);
+  app.innerHTML = `
+    <header class="bar">
+      <a class="back" href="#" aria-label="난이도 선택">‹</a>
+      <h1>${levelOf(key).name} · ${levelOf(key).label}</h1>
+      <span class="side">${states.filter((s) => s === 'done').length} / ${STAGES}</span>
+    </header>
+    <main class="stages">
+      ${states.map((s, k) => `<a class="stage ${s ?? ''}" href="#${key}-${k + 1}">${k + 1}</a>`).join('')}
+    </main>`;
+}
+
+function showGame(key, stage) {
+  const puzzle = stagePuzzle(key, stage);
+  const { size: n, regions } = puzzle;
+  const id = records.id(key, stage);
+  const text = toText(regions);
+  const board = new Board(puzzle, records.getSave(id, text));
+  const prevBest = records.bestTime(id);
+
+  app.innerHTML = `
+    <header class="bar">
+      <a class="back" href="#${key}" aria-label="단계 목록">‹</a>
+      <h1>${levelOf(key).name} · ${stage}단계</h1>
+      <span class="side timer"></span>
+    </header>
+    <main class="play queens">
+      <p class="q-count" id="count"></p>
+      ${boardHTML(regions, n)}
+      <div class="tools tools-3">
+        <button data-tool="undo">${icon('undo')}실행취소</button>
+        <button data-tool="clear">${icon('erase')}모두 지우기</button>
+        <button data-tool="hint">${icon('hint')}힌트 <b class="toggle hint-left"></b></button>
+      </div>
+      <p class="q-help">한 번 누르면 ✕ · 두 번 누르면 👑 · 끌면 ✕를 여러 칸에</p>
+    </main>
+    <dialog class="done">
+      <h2>완료! 👑</h2>
+      <p class="done-time"></p>
+      <div class="done-actions">
+        <a class="secondary" href="#${key}">목록</a>
+        ${stage < STAGES ? `<a href="#${key}-${stage + 1}" autofocus>다음 단계</a>` : ''}
+      </div>
+    </dialog>`;
+
+  const boardEl = app.querySelector('.qboard');
+  const cells = [...boardEl.querySelectorAll('.qcell')];
+  const timer = app.querySelector('.timer');
+  const countEl = app.querySelector('#count');
+  const undoBtn = app.querySelector('[data-tool="undo"]');
+  const hintBtn = app.querySelector('[data-tool="hint"]');
+  const dialog = app.querySelector('dialog');
+
+  function render() {
+    const bad = board.conflicts();
+    paint(cells, n, (i) => ({ mark: board.marks[i], wrong: bad.has(i) }));
+    countEl.textContent = `👑 ${board.queens} / ${n}`;
+    countEl.classList.toggle('bad', bad.size > 0);
+    undoBtn.disabled = !board.canUndo;
+    hintBtn.disabled = board.hintsLeft === 0;
+    hintBtn.querySelector('.hint-left').textContent = `${board.hintsLeft}번 남음`;
+    timer.textContent = time(board.elapsed);
+  }
+
+  const save = () => board.solved || checkSaved(records.writeSave(id, text, board.toSave()));
+
+  function changed() {
+    if (!board.solved) {
+      save();
+      render();
+      return;
+    }
+    clearInterval(ticker);
+    const { best, ok } = records.markSolved(id, board.elapsed);
+    checkSaved(ok);
+    render();
+    boardEl.classList.add('win');
+    dialog.querySelector('.done-time').textContent = `기록 ${time(board.elapsed)}` +
+      (prevBest !== undefined ? ` · 최고 ${time(best)}` : '');
+    setTimeout(() => dialog.showModal(), 700); // 이긴 판이 반짝이는 것을 잠깐 보여 준 뒤
+  }
+
+  attachInput(boardEl, {
+    tap: (i) => { if (!board.solved) { board.cycle(i); changed(); } },
+    // 빈칸에서 끌기 시작하면 ✕ 칠하기, ✕에서 시작하면 ✕ 지우기 (퀸에서 시작하면 끌기 없음)
+    dragStart: (i) => {
+      if (board.solved || board.marks[i] === QUEEN) return null;
+      board.begin();
+      return board.marks[i] === EMPTY ? 'mark' : 'unmark';
+    },
+    dragOver: (i, mode) => { board.drag(i, mode); render(); },
+    dragEnd: () => changed(),
+  });
+
+  app.querySelector('.tools').addEventListener('click', (e) => {
+    const tool = e.target.closest('[data-tool]')?.dataset.tool;
+    if (!tool || board.solved) return;
+    if (tool === 'undo') board.undo();
+    if (tool === 'clear') board.clear();
+    if (tool === 'hint') board.hint();
+    changed();
+  });
+
+  function onKey(e) {
+    if (dialog.open || e.altKey || e.metaKey) return;
+    if (e.ctrlKey && e.key === 'z') { board.undo(); changed(); e.preventDefault(); }
+  }
+  document.addEventListener('keydown', onKey);
+
+  // 화면이 가려진 동안(다른 앱, 다른 탭)은 시간이 흐르지 않는다
+  const ticker = setInterval(() => {
+    if (document.hidden || dialog.open) return;
+    board.elapsed += 1;
+    timer.textContent = time(board.elapsed);
+    if (board.elapsed % 10 === 0) save();
+  }, 1000);
+
+  active = {
+    save,
+    stop() {
+      clearInterval(ticker);
+      document.removeEventListener('keydown', onKey);
+      save();
+    },
+  };
+  render();
+}
+
+addEventListener('hashchange', route);
+document.addEventListener('visibilitychange', () => document.hidden && active?.save());
+route();
+
