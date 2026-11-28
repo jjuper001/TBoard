@@ -2,11 +2,9 @@
 //   ''            난이도 선택
 //   '#normal'     보통 단계 목록
 //   '#normal-12'  보통 12단계 게임
-//   '#coop', '#room-ABCD'  같이 하기 (coop-view.js)
+//   '#coop', '#room-…'     같이 하기는 통합 방(../play/)으로 보냄
 import { LEVELS, STAGES, PEERS, Board, stagePuzzle, toText } from './sudoku.js';
 import * as records from './storage.js';
-import { showLobby, showRoom } from './coop-view.js';
-import { isRoomCode } from '../../common/util.js';
 import { makeTapper, toggleGuide } from './guide.js';
 
 const app = document.getElementById('app');
@@ -41,9 +39,8 @@ function route() {
   active = null;
   const [key, n] = location.hash.slice(1).split('-');
   const stage = Number(n);
-  if (key === 'coop') active = showLobby(app);
-  else if (key === 'room' && isRoomCode(n)) active = showRoom(app, n);
-  else if (byKey[key] && Number.isInteger(stage) && stage >= 1 && stage <= STAGES) showGame(key, stage);
+  if (key === 'coop' || key === 'room') { location.replace('../play/' + location.search); return; }
+  if (byKey[key] && Number.isInteger(stage) && stage >= 1 && stage <= STAGES) showGame(key, stage);
   else if (byKey[key]) showList(key);
   else showLevels();
   scrollTo(0, 0);
@@ -65,7 +62,7 @@ function showLevels() {
             <span class="meter"><span style="width:${done}%"></span></span>
           </a>`;
       }).join('')}
-      <a class="level level-coop" href="#coop">
+      <a class="level level-coop" href="../play/">
         <span class="level-name">👥 같이 하기<small>친구와 한 판을 같이 채우고 점수 대결</small></span>
         <span class="level-count">›</span>
       </a>

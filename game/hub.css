@@ -20,3 +20,4 @@ h1 { margin: 0; font-size: 1.8rem; }
 .emoji { font-size: 2rem; }
 .card b { display: block; font-size: 1.15rem; }
 .card small { color: var(--muted); }
+.card-play { border-color: #2f6fd0; box-shadow: 0 0 0 1px #2f6fd0 inset; }

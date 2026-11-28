@@ -178,3 +178,42 @@ a { color: inherit; }
 .ranking b { color: var(--c); }
 #next[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .pop, .cell.miss { animation: none; } }
+
+/* ── 대기실 (같이 하기) ── */
+.primary-btn {
+  font: inherit; font-weight: 700; padding: 12px 0; border-radius: 12px; border: 0; cursor: pointer;
+  background: var(--accent); color: #fff; width: 100%;
+}
+.primary-btn.big { padding: 15px 0; font-size: 1.1rem; }
+.primary-btn:active { transform: scale(.98); }
+.wait-room {
+  display: grid; gap: 14px; padding: 22px 18px; text-align: center;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 18px; animation: rise .35s ease-out;
+}
+.wait-room[hidden], .playarea[hidden] { display: none; }
+.wait-room h2 { margin: 0; font-size: 1.3rem; }
+.wait-info { margin: 0; color: var(--muted); }
+.wait-info b { color: var(--tone); }
+.wait-room .level-pick button[aria-pressed="true"] { background: var(--tone); border-color: var(--tone); color: #fff; }
+.stage-pick { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.stage-pick > span { color: var(--muted); font-size: .9rem; }
+.stage-pick button { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); font-size: 1.2rem; cursor: pointer; }
+.stage-pick button:disabled { opacity: .35; }
+.stage-pick .dice { width: auto; padding: 0 12px; border-radius: 999px; font-size: .85rem; }
+.stage-pick b { min-width: 2.5em; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.wait-note { margin: 4px 0; color: var(--muted); }
+.wait-share { margin: 0; font-size: .85rem; color: var(--muted); }
+.playarea { position: relative; display: grid; gap: 10px; }
+.go {
+  position: absolute; left: 50%; top: 32%; z-index: 3; margin: 0; padding: 10px 26px; border-radius: 999px;
+  background: var(--accent); color: #fff; font-size: 1.6rem; font-weight: 800; pointer-events: none;
+  opacity: 0; transform: translate(-50%, -50%) scale(.6);
+}
+.go.show { animation: go 1.1s ease-out forwards; }
+@keyframes go {
+  20% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+  60% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -80%) scale(1); }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .go.show, .wait-room { animation: none; } }

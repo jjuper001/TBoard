@@ -1,151 +1,67 @@
-// 협동 스도쿠 화면
-//   '#coop'       로비: 입장(회원/비회원) → 방 만들기(난이도), 방 코드로 들어가기
-//   '#room-ABCD'  방: 입장(로그인돼 있으면 바로) → 같이 채우는 판, 참가자 점수, 결과
-import { LEVELS, PEERS } from './sudoku.js';
+// 협동 스도쿠 화면 (같이 하기 방 play/ 안에 들어가는 부품)
+// mountSudoku(root, { channel, me, level, canBack, onBack })
+//   channel: 이번 게임의 동기화 채널, level: 내가 시작한 사람이면 난이도(새 판을 만듦), 아니면 null
+//   canBack(): 같이 하기 방의 방장인지, onBack(): "대기실로"를 눌렀을 때
+import { PEERS, LEVELS } from './sudoku.js';
 import { CoopGame, POINTS, MAX_PLAYERS } from './coop.js';
-import { makeRoomCode, isRoomCode, esc } from '../../common/util.js';
+import { esc } from '../../common/util.js';
 import { createSession } from '../../common/session.js';
-import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js';
+import { memberMark } from '../../common/identity.js';
 import { makeTapper, toggleGuide } from './guide.js';
 
-const CREATE_KEY = 'tgame-sudoku-create';
 const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 const levelName = (key) => LEVELS.find((l) => l.key === key)?.name ?? key;
-const roomLink = (code) => `${location.origin}${location.pathname}${location.search}#room-${code}`;
-const rerender = () => dispatchEvent(new HashChangeEvent('hashchange'));
 
-function readCreate() {
-  try {
-    const v = JSON.parse(sessionStorage.getItem(CREATE_KEY));
-    sessionStorage.removeItem(CREATE_KEY);
-    return v;
-  } catch { return null; }
-}
-
-// ── 로비 ──
-export function showLobby(app) {
-  app.innerHTML = `
-    <header class="bar">
-      <a class="back" href="#" aria-label="난이도 선택">‹</a>
-      <h1>같이 하기</h1><span></span>
-    </header>
-    <main class="coop-lobby" id="lobby"></main>`;
-  const main = app.querySelector('#lobby');
-  const stop = resolveIdentity(main, {
-    title: '같이 하기',
-    subtitle: `한 판을 최대 ${MAX_PLAYERS}명이 같이 채워요`,
-    onReady: (me) => drawLobby(main, me),
-  });
-  return { save() {}, stop };
-}
-
-function drawLobby(main, me) {
-  main.innerHTML = `
-    <p class="coop-intro">한 판을 최대 ${MAX_PLAYERS}명이 같이 채워요. 맞는 숫자를 먼저 넣으면 <b>+${POINTS.hit}점</b>, 틀리면 <b>${POINTS.miss}점</b>.</p>
-    <section class="box">
-      <h2>방 만들기</h2>
-      <div class="level-pick">
-        ${LEVELS.map((l) => `<button data-level="${l.key}" class="level-${l.key}">${l.name}</button>`).join('')}
-      </div>
-    </section>
-    <section class="box">
-      <h2>방 들어가기</h2>
-      <form class="join" id="join">
-        <input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="방 코드 4글자" aria-label="방 코드">
-        <button>들어가기</button>
-      </form>
-    </section>
-    <p class="coop-msg" id="msg" role="alert"></p>`;
-  main.prepend(identityBar(me, rerender));
-  const codeInput = main.querySelector('#code');
-  main.querySelector('.level-pick').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-level]');
-    if (!b) return;
-    const code = makeRoomCode();
-    try { sessionStorage.setItem(CREATE_KEY, JSON.stringify({ code, level: b.dataset.level })); } catch {}
-    location.hash = `room-${code}`;
-  });
-  codeInput.addEventListener('input', () => { codeInput.value = codeInput.value.toUpperCase(); });
-  main.querySelector('#join').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const code = codeInput.value.trim().toUpperCase();
-    if (!isRoomCode(code)) {
-      main.querySelector('#msg').textContent = '방 코드 4글자를 확인해 주세요.';
-      codeInput.focus();
-      return;
-    }
-    location.hash = `room-${code}`;
-  });
-}
-
-// ── 방 ──
-export function showRoom(app, code) {
-  const intent = readCreate();
-  const creating = intent?.code === code ? intent.level : null;
-  app.innerHTML = `
-    <header class="bar"><a class="back" href="#coop" aria-label="같이 하기">‹</a><h1>방 <span class="code">${esc(code)}</span></h1><span></span></header>
-    <main class="coop-lobby" id="entry"></main>`;
-  let room = null;
-  const stop = resolveIdentity(app.querySelector('#entry'), {
-    title: `방 ${code} 입장`,
-    subtitle: '같이 하는 스도쿠',
-    onReady: (me) => { room = openRoomView(app, code, me, creating); },
-  });
-  return {
-    save() {},
-    stop() { stop(); room?.stop(); },
-  };
-}
-
-function openRoomView(app, code, me, creating) {
+export function mountSudoku(root, { channel, me, level = null, canBack = () => false, onBack = () => {}, leader = null }) {
   let selected = null;
   let noteMode = false;
   let guide = 0; // 가이드 숫자: 판에서 같은 숫자를 강조 (0이면 없음)
   let notes = Array(81).fill(0);
   const pending = new Map(); // 칸 → { d, at }: 방장의 채점을 기다리는 숫자
 
-  app.innerHTML = `
-    <header class="bar">
-      <a class="back" href="#coop" aria-label="나가기">‹</a>
-      <h1>방 <span class="code">${esc(code)}</span></h1>
-      <button class="share" id="share">링크 복사</button>
-    </header>
-    <main class="play coop">
+  root.innerHTML = `
+    <div class="play coop">
       <p class="coop-status" id="status" role="status"></p>
       <ul class="players" id="players" aria-label="참가자 점수"></ul>
-      <div class="board" role="grid" aria-label="스도쿠 판">
-        ${Array.from({ length: 81 }, (_, i) => `<button class="cell" data-i="${i}"></button>`).join('')}
+      <div class="playarea" id="playarea">
+        <p class="go" id="go" aria-hidden="true">시작!</p>
+        <div class="board" role="grid" aria-label="스도쿠 판">
+          ${Array.from({ length: 81 }, (_, i) => `<button class="cell" data-i="${i}"></button>`).join('')}
+        </div>
+        <div class="tools tools-2">
+          <button data-tool="erase"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>메모 지우기</button>
+          <button data-tool="notes"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L3.8 16.2a2 2 0 0 0-.5.8l-1.3 4.4a.5.5 0 0 0 .6.6l4.4-1.3a2 2 0 0 0 .8-.5z"/><path d="m15 5 4 4"/></svg>메모 <b class="toggle"></b></button>
+        </div>
+        <div class="pad">
+          ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-d="${d}">${d}<small></small></button>`).join('')}
+        </div>
       </div>
-      <div class="tools tools-2">
-        <button data-tool="erase"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>메모 지우기</button>
-        <button data-tool="notes"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L3.8 16.2a2 2 0 0 0-.5.8l-1.3 4.4a.5.5 0 0 0 .6.6l4.4-1.3a2 2 0 0 0 .8-.5z"/><path d="m15 5 4 4"/></svg>메모 <b class="toggle"></b></button>
-      </div>
-      <div class="pad">
-        ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `<button data-d="${d}">${d}<small></small></button>`).join('')}
-      </div>
-    </main>
+    </div>
     <dialog class="done" id="result">
       <h2>완료!</h2>
       <ol class="ranking" id="ranking"></ol>
       <p class="done-time" id="next-note"></p>
       <div class="done-actions">
-        <a class="secondary" href="#coop">나가기</a>
+        <button class="secondary" id="to-wait">대기실로</button>
         <button id="next">다음 판</button>
       </div>
     </dialog>`;
 
-  const cells = [...app.querySelectorAll('.cell')];
-  const pad = [...app.querySelectorAll('[data-d]')];
-  const statusEl = app.querySelector('#status');
-  const playersEl = app.querySelector('#players');
-  const notesBtn = app.querySelector('[data-tool="notes"]');
-  const dialog = app.querySelector('#result');
+  const $ = (sel) => root.querySelector(sel);
+  const cells = [...root.querySelectorAll('.cell')];
+  const pad = [...root.querySelectorAll('[data-d]')];
+  const statusEl = $('#status');
+  const playersEl = $('#players');
+  const notesBtn = $('[data-tool="notes"]');
+  const dialog = $('#result');
 
   const session = createSession({
-    channel: `tgame-sudoku:${code}`,
+    channel,
     me,
     Game: CoopGame,
-    create: () => (creating ? CoopGame.create(creating, CoopGame.randomStage()) : null),
+    leader,
+    // 시작한 사람이 바로 진행 중인 판을 만든다 (단계는 무작위)
+    create: () => (level ? CoopGame.create(level, CoopGame.randomStage(), null, 'play') : null),
     hooks: {
       onEvent: afterEvent,
       onState: (prev) => {
@@ -156,6 +72,7 @@ function openRoomView(app, code, me, creating) {
           selected = null;
           guide = 0;
           if (dialog.open) dialog.close();
+          if (prev) showGo();
         } else {
           for (const i of pending.keys()) if (game.values[i]) pending.delete(i);
         }
@@ -211,20 +128,18 @@ function openRoomView(app, code, me, creating) {
     const game = session.game;
     if (session.status === 'offline') return '연결이 끊겼어요. 잠시 뒤 다시 들어와 주세요.';
     if (session.status === 'connecting') return '연결하는 중…';
-    if (!game) return session.lost ? '방을 찾을 수 없어요. 코드를 확인하거나 새 방을 만들어 주세요.' : '방 정보를 받는 중…';
+    if (!game) return session.lost ? '게임을 찾을 수 없어요. 방장이 대기실로 돌아가 다시 시작해 주세요.' : '게임 정보를 받는 중…';
     if (!game.players[me.id] && game.full) return `방이 가득 찼어요 (${MAX_PLAYERS}명). 구경만 할 수 있어요.`;
-    // 참가자 중 지금 접속한 사람 (나 빼고), 참가자가 아닌 접속자는 구경꾼
     const others = game.order.filter((id) => id !== me.id && session.online(id)).length;
     const watchers = session.peers.filter((p) => !game.players[p.id]).length;
-    return `${levelName(game.level)} · ${game.stage}단계 · ${game.round}번째 판` +
-      (others ? ` · ${others}명과 함께` : ' · 친구에게 방 코드나 링크를 보내 주세요') +
-      (watchers ? ` · 구경 ${watchers}명` : '');
+    return `스도쿠 ${levelName(game.level)} · ${game.round}번째 판` +
+      (others ? ` · ${others}명과 함께` : '') + (watchers ? ` · 구경 ${watchers}명` : '');
   }
 
   function renderPlayers() {
     const game = session.game;
     if (!game) { playersEl.innerHTML = ''; return; }
-    const host = session.peers[0]?.id;
+    const host = session.hostId();
     playersEl.innerHTML = game.ranking().map((p) => `
       <li class="${session.online(p.id) ? '' : 'away'}" style="--c:${p.color}" data-id="${esc(p.id)}">
         <span class="dot"></span>
@@ -251,17 +166,27 @@ function openRoomView(app, code, me, creating) {
     cell.classList.add('miss');
   }
 
+  // 시작하면 "시작!" 글자가 잠깐 떠오른다
+  function showGo() {
+    const go = $('#go');
+    go.classList.remove('show');
+    void go.offsetWidth;
+    go.classList.add('show');
+  }
+
   function showResult() {
     if (dialog.open) return;
-    app.querySelector('#ranking').innerHTML = session.game.ranking().map((p, k) =>
+    $('#ranking').innerHTML = session.game.ranking().map((p, k) =>
       `<li style="--c:${p.color}"><span>${['🥇', '🥈', '🥉'][k] ?? `${k + 1}.`} ${esc(p.name)}${memberMark(p)}${p.id === me.id ? ' (나)' : ''}</span><b>${p.score}점</b></li>`).join('');
     updateNext();
     dialog.showModal();
   }
 
   function updateNext() {
-    app.querySelector('#next').hidden = !session.amHost();
-    app.querySelector('#next-note').textContent = session.amHost() ? '' : '방장이 다음 판을 시작하면 이어서 해요.';
+    const host = session.amHost();
+    $('#next').hidden = !host;
+    $('#to-wait').hidden = !canBack();
+    $('#next-note').textContent = host ? '' : '방장이 다음 판을 시작하거나 대기실로 돌아가면 이어서 해요.';
   }
 
   function afterEvent(ev) {
@@ -342,38 +267,30 @@ function openRoomView(app, code, me, creating) {
     render();
   }
 
-  app.querySelector('.board').addEventListener('click', (e) => {
+  $('.board').addEventListener('click', (e) => {
     const cell = e.target.closest('.cell');
     if (cell) tapper(Number(cell.dataset.i));
   });
-  app.querySelector('.pad').addEventListener('click', (e) => {
+  $('.pad').addEventListener('click', (e) => {
     const b = e.target.closest('[data-d]');
     if (b) input(Number(b.dataset.d));
   });
-  app.querySelector('.tools').addEventListener('click', (e) => {
+  $('.tools').addEventListener('click', (e) => {
     const tool = e.target.closest('[data-tool]')?.dataset.tool;
     if (tool === 'notes') noteMode = !noteMode;
     if (tool === 'erase' && selected !== null) notes[selected] = 0;
     render();
   });
-  app.querySelector('#next').addEventListener('click', () => {
+  $('#next').addEventListener('click', () => {
     const game = session.game;
     if (!session.amHost() || !game) return;
-    session.replace(CoopGame.create(game.level, CoopGame.randomStage(), game));
+    session.replace(CoopGame.create(game.level, CoopGame.randomStage(), game, 'play'));
   });
-  app.querySelector('#share').addEventListener('click', async (e) => {
-    const link = roomLink(code);
-    try {
-      await navigator.clipboard.writeText(link);
-      e.target.textContent = '복사했어요';
-    } catch {
-      prompt('이 링크를 친구에게 보내 주세요', link);
-    }
-    setTimeout(() => { e.target.textContent = '링크 복사'; }, 1500);
-  });
+  $('#to-wait').addEventListener('click', () => onBack());
 
   function onKey(e) {
     if (dialog.open || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (e.target.closest?.('input, textarea')) return;
     if (/^[1-9]$/.test(e.key)) input(Number(e.key));
     else if (['Backspace', 'Delete', '0'].includes(e.key)) { if (selected !== null) notes[selected] = 0; render(); }
     else if (e.key === 'n' || e.key === 'N') { noteMode = !noteMode; render(); }
@@ -384,11 +301,13 @@ function openRoomView(app, code, me, creating) {
   }
   document.addEventListener('keydown', onKey);
   render();
+  showGo();
 
   return {
     stop() {
       clearInterval(sweeper);
       document.removeEventListener('keydown', onKey);
+      if (dialog.open) dialog.close();
       session.close();
     },
   };

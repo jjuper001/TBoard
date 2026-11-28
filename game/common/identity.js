@@ -8,6 +8,8 @@ import { cleanName, esc, NAME_MAX } from './util.js';
 const NAME_KEY = 'tgame-name';      // 비회원 이름 (localStorage)
 const ID_KEY = 'tgame-guest-id';    // 비회원 id (sessionStorage, 탭마다)
 const AS_KEY = 'tgame-as';          // 이 탭에서 비회원으로 입장했는지 (sessionStorage)
+const MODE_KEY = 'tgame-login-mode'; // 지난번에 고른 입장 방식 'member' | 'guest' (localStorage)
+const EMAIL_KEY = 'tgame-login-email'; // 지난번 회원 이메일 (localStorage). 비밀번호는 저장하지 않음 → 브라우저 비밀번호 저장 기능 사용
 
 // 저장소는 막혀 있을 수 있어서 모두 try로 감싼다
 function read(storage, key) { try { return storage.getItem(key); } catch { return null; } }
@@ -48,6 +50,9 @@ export function resolveIdentity(container, { title = '입장하기', subtitle = 
 
 function renderChoice(container, { title, subtitle, onReady, isStopped }) {
   const name = savedGuestName() ?? '';
+  const email = read(localStorage, EMAIL_KEY) ?? '';
+  // 지난번 방식. 기록이 없으면 비회원 이름이 있을 때만 비회원
+  const mode = read(localStorage, MODE_KEY) ?? (name ? 'guest' : 'member');
   container.innerHTML = `
     <div class="id-card">
       <h2 class="id-title">${esc(title)}</h2>
@@ -57,7 +62,7 @@ function renderChoice(container, { title, subtitle, onReady, isStopped }) {
         <button role="tab" data-tab="guest" aria-selected="false">비회원</button>
       </div>
       <form class="id-form" data-pane="member" novalidate>
-        <input name="email" type="email" autocomplete="email" placeholder="이메일" aria-label="이메일">
+        <input name="email" type="email" autocomplete="username" placeholder="이메일" aria-label="이메일" value="${esc(email)}">
         <input name="password" type="password" autocomplete="current-password" placeholder="비밀번호" aria-label="비밀번호">
         <button class="id-go">로그인하고 입장</button>
         <p class="id-note">TTT 카페 회원 계정으로 로그인해요. 아직 회원이 아니면 <a href="${SIGNUP_URL}">카페에서 가입하기</a></p>
@@ -77,11 +82,13 @@ function renderChoice(container, { title, subtitle, onReady, isStopped }) {
     tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === tab)));
     panes.forEach((p) => { p.hidden = p.dataset.pane !== tab; });
     error.textContent = '';
-    container.querySelector(`[data-pane="${tab}"] input`).focus();
+    // 첫 빈칸에 커서 (이메일이 채워져 있으면 비밀번호)
+    const inputs = [...container.querySelectorAll(`[data-pane="${tab}"] input`)];
+    (inputs.find((i) => !i.value) ?? inputs.at(-1)).focus();
   }
   tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.tab)));
-  // 비회원 이름이 저장돼 있으면 비회원 탭부터
-  if (name) show('guest');
+  // 지난번에 고른 방식으로 시작
+  show(mode === 'guest' ? 'guest' : 'member');
 
   const [memberForm, guestForm] = panes;
   memberForm.addEventListener('submit', async (e) => {
@@ -93,6 +100,8 @@ function renderChoice(container, { title, subtitle, onReady, isStopped }) {
       const member = await login(memberForm.email.value, memberForm.password.value);
       if (isStopped()) return;
       if (!member) throw new Error('로그인하지 못했어요.');
+      write(localStorage, MODE_KEY, 'member');
+      write(localStorage, EMAIL_KEY, String(memberForm.email.value).trim().toLowerCase());
       onReady({ id: member.id, name: member.name, member: true });
     } catch (err) {
       error.textContent = err.message;
@@ -108,6 +117,7 @@ function renderChoice(container, { title, subtitle, onReady, isStopped }) {
       return;
     }
     write(localStorage, NAME_KEY, n);
+    write(localStorage, MODE_KEY, 'guest');
     write(sessionStorage, AS_KEY, 'guest');
     onReady(guest(n));
   });

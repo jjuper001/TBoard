@@ -1,0 +1,128 @@
+// 같이 하기 방(대기실)의 규칙 (네트워크·DOM 없음, 테스트에서도 import)
+// - 대기실(phase 'wait'): 방장이 게임(스도쿠·사다리)과 스도쿠 난이도를 고르고 시작
+// - 진행(phase 'play'): 게임마다 따로 동기화 채널을 연다 → gameChannel(code, room)
+// - 방장이 "대기실로"를 누르면 다시 대기실 (참가자 유지)
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js';
+import { LEVELS } from '../../sudoku/js/sudoku.js';
+
+export const GAMES = {
+  sudoku: { name: '스도쿠', emoji: '🔢', desc: '한 판을 같이 채우며 점수 대결' },
+  ladder: { name: '사다리 타기', emoji: '🪜', desc: '각자 자리를 고르고 같이 공개' },
+};
+const isKind = (k) => Object.hasOwn(GAMES, k);
+const isLevel = (l) => LEVELS.some((x) => x.key === l);
+
+/** 진행 중인 게임의 채널 이름 (판마다 새 채널) */
+export const gameChannel = (code, room) => `tgame-${room.kind}:${code}:${room.round}`;
+
+function isValidEvent(e) {
+  if (!e || typeof e !== 'object' || !Number.isInteger(e.seq) || !isId(e.player)) return false;
+  switch (e.type) {
+    case 'join': return cleanName(e.name) === e.name && typeof e.member === 'boolean';
+    case 'choose': return isKind(e.kind) && isLevel(e.level);
+    case 'start': return Number.isInteger(e.round) && e.round >= 1;
+    case 'back': return true;
+    default: return false;
+  }
+}
+
+export class RoomMeta {
+  constructor({ seq = 0, phase = 'wait', kind = 'sudoku', level = 'easy', round = 0, starter = null, players = {}, order = [] } = {}) {
+    this.seq = seq;
+    this.phase = phase;   // 'wait' 대기실 | 'play' 게임 중
+    this.kind = kind;     // 'sudoku' | 'ladder'
+    this.level = level;   // 스도쿠 난이도
+    this.round = round;   // 몇 번째 게임 (채널 이름에 씀)
+    this.starter = starter; // 이번 게임을 시작한 사람 (게임 상태를 처음 만드는 사람)
+    this.players = structuredClone(players); // id → { name, color, member }
+    this.order = order.slice();
+  }
+
+  static create(kind = 'sudoku', level = 'easy') {
+    return new RoomMeta({ kind: isKind(kind) ? kind : 'sudoku', level: isLevel(level) ? level : 'easy' });
+  }
+
+  static isValidSnapshot(s) {
+    if (!s || typeof s !== 'object') return false;
+    if (!Number.isInteger(s.seq) || s.seq < 0 || !['wait', 'play'].includes(s.phase)) return false;
+    if (!isKind(s.kind) || !isLevel(s.level) || !Number.isInteger(s.round) || s.round < 0) return false;
+    if (s.starter !== null && !isId(s.starter)) return false;
+    if (!Array.isArray(s.order) || s.order.length > MAX_PLAYERS || !s.order.every(isId)) return false;
+    return !!s.players && typeof s.players === 'object' && s.order.every((id) => isValidPlayer(s.players[id]));
+  }
+
+  snapshot() {
+    return {
+      seq: this.seq, phase: this.phase, kind: this.kind, level: this.level, round: this.round,
+      starter: this.starter, players: structuredClone(this.players), order: this.order.slice(),
+    };
+  }
+
+  static fromSnapshot(s) { return new RoomMeta(s); }
+  isNewer(s) { return s.seq > this.seq; }
+  get full() { return this.order.length >= MAX_PLAYERS; }
+
+  // ── 방장만: 요청 판정 → 이벤트 (안 되면 null) ──
+  handle(id, req, { fromHost = false } = {}) {
+    if (!req || typeof req !== 'object' || !isId(id)) return null;
+    switch (req.type) {
+      case 'join': {
+        const name = cleanName(req.name);
+        const member = req.member === true;
+        const p = this.players[id];
+        if (!name || (p && p.name === name && p.member === member) || (!p && this.full)) return null;
+        return this.#emit({ type: 'join', player: id, name, member });
+      }
+      case 'choose': {
+        if (!fromHost || this.phase !== 'wait') return null;
+        const kind = isKind(req.kind) ? req.kind : this.kind;
+        const level = isLevel(req.level) ? req.level : this.level;
+        if (kind === this.kind && level === this.level) return null;
+        return this.#emit({ type: 'choose', player: id, kind, level });
+      }
+      case 'start':
+        if (!fromHost || this.phase !== 'wait') return null;
+        return this.#emit({ type: 'start', player: id, round: this.round + 1 });
+      case 'back':
+        if (!fromHost || this.phase !== 'play') return null;
+        return this.#emit({ type: 'back', player: id });
+      default:
+        return null;
+    }
+  }
+
+  #emit(event) {
+    event.seq = this.seq + 1;
+    this.apply(event);
+    return event;
+  }
+
+  // ── 모두: 'ok' | 'old' | 'gap' ──
+  apply(e) {
+    if (!isValidEvent(e) || e.seq <= this.seq) return 'old';
+    if (e.seq !== this.seq + 1) return 'gap';
+    switch (e.type) {
+      case 'join':
+        if (this.players[e.player]) Object.assign(this.players[e.player], { name: e.name, member: e.member });
+        else {
+          this.players[e.player] = { name: e.name, color: COLORS[this.order.length % COLORS.length], member: e.member };
+          this.order.push(e.player);
+        }
+        break;
+      case 'choose':
+        this.kind = e.kind;
+        this.level = e.level;
+        break;
+      case 'start':
+        this.phase = 'play';
+        this.round = e.round;
+        this.starter = e.player;
+        break;
+      case 'back':
+        this.phase = 'wait';
+        break;
+    }
+    this.seq = e.seq;
+    return 'ok';
+  }
+}

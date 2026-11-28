@@ -2,10 +2,12 @@
 //
 // 방식
 // - 방장 = 접속자 중 가장 먼저 들어온 사람. 방장이 나가면 다음 사람이 이어받는다 (모두 같은 상태를 갖고 있어서 가능)
+// - 방장은 3초마다 신호(beat)를 보낸다. 8초 동안 방장에게서 아무 소식이 없으면(휴대폰 화면을 끄고 나가서
+//   접속자 목록에서 늦게 빠지는 경우 등) 그 사람을 건너뛰고 다음 사람이 바로 방장이 된다 → 방이 멈추지 않음
 // - 참가자는 요청(req)을 방장에게 보내고, 방장이 game.handle()로 판정해 이벤트(ev)를 만들어 모두에게 보낸다
 // - 이벤트마다 일련번호(seq)가 있어서, 빠진 것이 있으면 전체 상태(state)를 다시 받는다
 //
-// 메시지: need(상태 요청) · state(전체 상태) · req(요청) · ev(이벤트) · nack(거절된 요청)
+// 메시지: need(상태 요청) · state(전체 상태) · req(요청) · ev(이벤트) · nack(거절된 요청) · beat(방장 신호)
 //
 // Game이 가져야 할 것
 //   static fromSnapshot(s), static isValidSnapshot(s)
@@ -14,9 +16,13 @@
 //   apply(ev) → 'ok' | 'old' | 'gap'
 import { openRoom } from './room.js';
 
-export function createSession({ channel, me, Game, create = null, open = openRoom, hooks = {} }) {
+// leader(): (선택) 방장으로 삼고 싶은 사람 id. 같이 하기 방의 방장을 게임 안 방장으로도 쓰려고
+export function createSession({ channel, me, Game, create = null, open = openRoom, hooks = {}, leader = null }) {
   const { onEvent = () => {}, onState = () => {}, onNack = () => {}, onChange = () => {} } = hooks;
-  const self = { id: me.id, name: me.name, joinedAt: Date.now() };
+  // 새 판을 만드는 사람은 들어온 시각을 앞당겨 항상 첫 방장이 되게 한다
+  // (여럿이 같은 순간에 들어오면 판이 없는 사람이 방장이 되어 서로 기다리며 멈출 수 있음)
+  const fresh = create?.() ?? null;
+  const self = { id: me.id, name: me.name, joinedAt: Date.now() - (fresh ? 5000 : 0) };
   let conn = null;
   let closed = false;
   let status = 'connecting';
@@ -25,7 +31,21 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
   let tries = 0;
   let timer = null;
 
-  const amHost = () => peers[0]?.id === me.id;
+  const BEAT_MS = 3000;   // 방장 신호 간격
+  const SILENT_MS = 8000; // 이만큼 소식이 없으면 방장이 나간 것으로 본다
+  const heard = new Map(); // id → 마지막으로 메시지를 받은 시각
+  const silent = new Set(); // 소식이 끊긴 사람 (다시 메시지를 보내면 빠짐)
+  let hostSince = Date.now(); // 지금 방장이 방장이 된 시각 (내 화면 기준)
+  let lastHost = null;
+  let lastBeat = 0;
+
+  /** 지금 방장 id: 들어온 순서대로, 소식이 끊긴 사람은 건너뜀 */
+  const hostId = () => {
+    const l = leader?.();
+    if (l && (l === me.id || (peers.some((p) => p.id === l) && !silent.has(l)))) return l;
+    return peers.find((p) => p.id === me.id || !silent.has(p.id))?.id ?? me.id;
+  };
+  const amHost = () => hostId() === me.id;
   const send = (msg) => conn?.send(msg);
 
   // 방장이 만든 이벤트를 모두에게 보내고 내 화면에도 반영
@@ -75,6 +95,8 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
 
   function onMessage(msg) {
     if (!msg || typeof msg.type !== 'string' || typeof msg.from !== 'string') return;
+    heard.set(msg.from, Date.now());
+    if (silent.delete(msg.from)) onChange();
     switch (msg.type) {
       case 'need':
         if (amHost() && game) send({ type: 'state', snap: game.snapshot() });
@@ -105,9 +127,40 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
   function onPeers(list) {
     const wasHost = amHost();
     peers = list.some((p) => p.id === me.id) ? list : [...list, self];
-    if (game && amHost() && !wasHost) ensureJoined(); // 방장이 나가서 내가 이어받음
+    for (const id of silent) if (!peers.some((p) => p.id === id)) silent.delete(id);
+    if (!wasHost && amHost()) becameHost();
     onChange();
   }
+
+  // 방장이 나가서 내가 이어받음: 참가 확인, 모두에게 지금 상태를 한 번 보내 맞춘다
+  function becameHost() {
+    if (!game) return;
+    ensureJoined();
+    send({ type: 'state', snap: game.snapshot() });
+  }
+
+  // 1초마다: 방장이면 신호 보내기, 아니면 방장 소식이 끊겼는지 확인
+  //         아직 참가자 명단에 없으면 3초마다 참가 요청 다시 보내기 (요청이 중간에 사라졌을 때)
+  let lastJoin = 0;
+  const watch = setInterval(() => {
+    if (closed || status !== 'online') return;
+    const now = Date.now();
+    if (game && !game.players[me.id] && !game.full && now - lastJoin >= 3000) {
+      lastJoin = now;
+      ensureJoined();
+    }
+    const h = hostId();
+    if (h !== lastHost) { lastHost = h; hostSince = now; }
+    if (h === me.id) {
+      if (peers.length > 1 && now - lastBeat >= BEAT_MS) { lastBeat = now; send({ type: 'beat' }); }
+      return;
+    }
+    if (now - Math.max(heard.get(h) ?? 0, hostSince) > SILENT_MS) {
+      silent.add(h);
+      if (amHost()) becameHost();
+      onChange();
+    }
+  }, 1000);
 
   function onStatus(s) {
     status = s;
@@ -117,8 +170,7 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
 
   // 연결된 뒤: 방을 만든 사람이면 새 판, 아니면 방장에게 상태 요청 (2초마다, 5번까지)
   function start() {
-    const fresh = create?.();
-    if (fresh) {
+    if (fresh && !game) {
       game = fresh;
       onState(null);
       ensureJoined();
@@ -147,6 +199,7 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
     /** 방을 못 찾았는지 (상태 요청을 5번 했는데 응답 없음) */
     get lost() { return !game && tries >= 5; },
     amHost,
+    hostId,
     online: (id) => peers.some((p) => p.id === id),
     request,
     replace,
@@ -154,6 +207,7 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
     close() {
       closed = true;
       clearTimeout(timer);
+      clearInterval(watch);
       conn?.close();
     },
   };
