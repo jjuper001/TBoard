@@ -1,6 +1,7 @@
 // 사다리 그리기 (혼자 하기·같이 하기 공용)
 // - 위: 출발점 버튼, 가운데: SVG 사다리(또는 가림막), 아래: 결과
-// - 공개할 때: 이름표가 줄을 따라 천천히 내려가고 지나간 길이 그려진다 (1.5~3초)
+// - 공개할 때: 이름표(이름 전체)가 줄을 따라 천천히 내려가고 지나간 길이 그려진다 (2~3초)
+//   게임의 핵심이라 휴대폰의 "동작 줄이기"·"애니메이션 제거" 설정이 켜져 있어도 내려가는 모습은 보여 준다
 // - 결과 고르기 창: 당첨 / 꽝 / 직접 입력
 import { trace, WIN, LOSE, RESULT_MAX } from './ladder.js';
 import { esc } from '../../common/util.js';
@@ -8,7 +9,6 @@ import { esc } from '../../common/util.js';
 const LANE_W = 100; // SVG 안에서 줄 간격
 const ROW_H = 40;   // SVG 안에서 높이 한 칸
 
-const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const x = (lane) => lane * LANE_W + LANE_W / 2;
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2); // 천천히 시작해서 천천히 멈춤
 
@@ -91,7 +91,7 @@ export function drawBoard(container, opts) {
       result?.classList.add('hit');
       return end;
     };
-    if (!animate || reduceMotion()) return Promise.resolve(finish());
+    if (!animate) return Promise.resolve(finish());
 
     // 화면 크기 기준으로 길이를 재서 일정한 속도로 내려가게 (가로·세로 배율이 달라서)
     const rect = mid.getBoundingClientRect();
@@ -101,12 +101,12 @@ export function drawBoard(container, opts) {
       seg.push(seg[k - 1] + Math.hypot((user[k][0] - user[k - 1][0]) * sx, (user[k][1] - user[k - 1][1]) * sy));
     }
     const total = seg.at(-1) || 1;
-    const ms = Math.min(3000, 1500 + points.length * 35);
+    const ms = Math.min(3000, 2000 + points.length * 30); // 한 줄 내려가는 데 2~3초 (길이에 따라)
 
     const marker = document.createElement('span');
     marker.className = 'lmarker';
     marker.style.setProperty('--c', color);
-    marker.textContent = label ? [...label][0] : '';
+    marker.textContent = label ? ([...label].length > 6 ? [...label].slice(0, 5).join('') + '…' : label) : '';
     mid.appendChild(marker);
 
     // 진행 거리 d까지의 점들 (마지막 점은 선분 위 중간 지점)

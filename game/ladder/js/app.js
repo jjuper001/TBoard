@@ -3,7 +3,7 @@
 //   '#solo'       혼자 하기: 이름·결과 정하기 → 사다리 → 공개
 //   같이 하기는 통합 방(../play/)에서 (예전 주소 '#coop', '#room-…'은 그쪽으로 보냄)
 import {
-  makeLadder, MIN_LANES, MAX_LANES, RESULT_MAX, DEFAULT_LANES, defaultResults, numberWins, fitResults,
+  makeLadder, shuffleResults, MIN_LANES, MAX_LANES, RESULT_MAX, DEFAULT_LANES, defaultResults, numberWins, fitResults,
 } from './ladder.js';
 import { drawBoard, pickResult } from './board.js';
 import { COLORS, MAX_PLAYERS, NAME_MAX, esc, cleanText } from '../../common/util.js';
@@ -117,17 +117,21 @@ function drawSoloSetup(s) {
 
 function drawSoloPlay(s, seed) {
   const names = Array.from({ length: s.lanes }, (_, i) => cleanText(s.names[i], NAME_MAX) ?? `참가자 ${i + 1}`);
-  const results = Array.from({ length: s.lanes }, (_, i) => cleanText(s.results[i], RESULT_MAX) ?? '꽝');
+  // 결과(당첨·꽝)는 사다리를 만들 때마다 무작위로 섞는다
+  const results = shuffleResults(Array.from({ length: s.lanes }, (_, i) => cleanText(s.results[i], RESULT_MAX) ?? '꽝'), seed);
   const ladder = makeLadder(s.lanes, seed);
   const ends = Array(s.lanes).fill(null); // 출발점 → 도착점 (공개된 것만)
   app.innerHTML = `
     ${header('사다리 타기', '#solo')}
     <main class="play">
-      <p class="hint">이름을 누르면 길이 나타나요.</p>
+      <p class="hint">위의 이름을 누르면 그 사람이 내려가요.</p>
       <div id="board"></div>
       <div class="actions">
-        <button id="all" class="primary">모두 공개</button>
-        <button id="shuffle">다시 섞기</button>
+        <div class="reveal-btns">
+          <button id="one" class="primary big">결과 보기</button>
+          <button id="all" class="primary big">동시 보기</button>
+        </div>
+        <button id="shuffle">다시 그리기</button>
         <button id="edit">고치기</button>
       </div>
       <ol class="summary" id="summary" hidden></ol>
@@ -155,8 +159,33 @@ function drawSoloPlay(s, seed) {
     el.innerHTML = names.map((n, i) => `<li style="--c:${COLORS[i % COLORS.length]}"><span>${esc(n)}</span><b>${esc(results[ends[i]])}</b></li>`).join('');
     el.hidden = false;
   }
-  app.querySelector('#all').addEventListener('click', () => names.forEach((_, i) => reveal(i)));
-  app.querySelector('#shuffle').addEventListener('click', () => drawSoloPlay(s, Math.floor(Math.random() * 2 ** 32)));
+  // 결과 보기: 남은 사람을 무작위 순서로 한 명씩 (다 내려가면 0.5초 뒤 다음 사람, 모두 내려갈 때까지)
+  // 동시 보기: 남은 사람 모두 한꺼번에
+  const left = () => names.map((_, i) => i).filter((i) => !board.drawn.has(i));
+  let running = false;
+  app.querySelector('#one').addEventListener('click', async () => {
+    if (running) return;
+    running = true;
+    const order = left();
+    for (let i = order.length - 1; i > 0; i--) { // 고르게 섞기
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    for (const lane of order) {
+      if (!app.querySelector('#one')) break; // 다른 화면으로 나감
+      if (board.drawn.has(lane)) continue; // 그사이 이름을 눌러 이미 내려감
+      await reveal(lane);
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    running = false;
+  });
+  app.querySelector('#all').addEventListener('click', () => left().forEach((i) => reveal(i)));
+  // 다시 그리기: 아직 아무도 내려가지 않았을 때만 (한 명이라도 내려가면 버튼 숨김)
+  const redrawBtn = app.querySelector('#shuffle');
+  redrawBtn.addEventListener('click', () => drawSoloPlay(s, Math.floor(Math.random() * 2 ** 32)));
+  app.querySelector('.ltop').addEventListener('click', () => { redrawBtn.hidden = true; });
+  app.querySelector('#one').addEventListener('click', () => { redrawBtn.hidden = true; });
+  app.querySelector('#all').addEventListener('click', () => { redrawBtn.hidden = true; });
   app.querySelector('#edit').addEventListener('click', () => drawSoloSetup(s));
 }
 

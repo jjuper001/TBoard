@@ -12,7 +12,7 @@ import { mountLadder } from '../../ladder/js/room-view.js';
 
 const app = document.getElementById('app');
 const CREATE_KEY = 'tgame-room-create';   // 이 탭에서 방금 만든 방 코드 (sessionStorage)
-const CHOICE_KEY = 'tgame-room-choice';   // 방장이 마지막으로 고른 게임·난이도 (localStorage)
+const CHOICE_KEY = 'tgame-room-choice';   // 마지막으로 고른 게임·난이도 (localStorage)
 let active = null;
 
 const rerender = () => dispatchEvent(new HashChangeEvent('hashchange'));
@@ -126,6 +126,9 @@ function openRoom(code, me, creating) {
     },
   });
 
+  // 이 방의 참가자인지 (참가자면 누구나 모든 버튼을 쓸 수 있다. 정원이 차서 못 들어온 사람은 구경만)
+  const isPlayer = () => !!meta.game?.players[me.id];
+
   // 방 상태에 맞게 대기실 / 게임 화면을 바꾼다
   function sync() {
     const m = meta.game;
@@ -136,9 +139,10 @@ function openRoom(code, me, creating) {
       const opts = {
         channel: gameChannel(code, m),
         me,
-        canBack: () => meta.amHost(),
+        canBack: isPlayer,
         onBack: () => meta.request({ type: 'back' }),
-        leader: () => meta.hostId(), // 게임 안 방장 = 같이 하기 방 방장
+        // 게임 안 판정 담당(화면엔 안 보임): 시작을 누른 사람(게임 자료를 만든 사람). 그 사람이 나가면 방의 판정 담당
+        leader: () => (meta.game && meta.alive(meta.game.starter) ? meta.game.starter : meta.hostId()),
       };
       game = m.kind === 'sudoku'
         ? mountSudoku(gameEl, { ...opts, level: startedByMe === m.round ? m.level : null })
@@ -150,7 +154,7 @@ function openRoom(code, me, creating) {
       gameEl.innerHTML = '';
     }
     waitEl.hidden = playing;
-    hostbar.hidden = !(playing && meta.amHost()); // 게임 중 방장만
+    hostbar.hidden = !(playing && isPlayer()); // 게임 중 참가자 누구나
     if (!playing) renderWait();
   }
 
@@ -163,33 +167,33 @@ function openRoom(code, me, creating) {
         : '<p class="wait-note">방에 들어가는 중…</p>';
       return;
     }
-    const host = meta.amHost();
-    const hostId = meta.hostId();
+    const can = isPlayer(); // 참가자면 누구나 고르고 시작 (방장 개념 없음)
     const online = m.order.filter((id) => meta.online(id));
     waitEl.innerHTML = `
       <h2>대기실</h2>
       <ul class="wait-list" aria-label="참가자">
         ${m.order.map((id) => {
           const p = m.players[id];
-          return `<li class="${meta.online(id) ? '' : 'away'}" style="--c:${p.color}"><span class="dot"></span>${esc(p.name)}${memberMark(p)}${id === me.id ? ' (나)' : ''}${id === hostId ? ' 👑' : ''}</li>`;
+          return `<li class="${meta.online(id) ? '' : 'away'}" style="--c:${p.color}"><span class="dot"></span>${esc(p.name)}${memberMark(p)}${id === me.id ? ' (나)' : ''}</li>`;
         }).join('')}
       </ul>
       <button class="invite" data-a="invite">🔗 초대 링크 복사</button>
       <h3>게임</h3>
       <div class="game-pick" role="group" aria-label="게임">
         ${Object.entries(GAMES).map(([k, g]) => `
-          <button class="game-card" data-kind="${k}" aria-pressed="${m.kind === k}" ${host ? '' : 'disabled'}>
+          <button class="game-card" data-kind="${k}" aria-pressed="${m.kind === k}" ${can ? '' : 'disabled'}>
             <span class="emoji" aria-hidden="true">${g.emoji}</span><b>${g.name}</b><small>${g.desc}</small>
           </button>`).join('')}
       </div>
       ${m.kind === 'sudoku' ? `
         <h3>난이도</h3>
         <div class="level-pick" role="group" aria-label="난이도">
-          ${LEVELS.map((l) => `<button data-level="${l.key}" class="level-${l.key}" aria-pressed="${l.key === m.level}" ${host ? '' : 'disabled'}>${l.name}</button>`).join('')}
+          ${LEVELS.map((l) => `<button data-level="${l.key}" class="level-${l.key}" aria-pressed="${l.key === m.level}" ${can ? '' : 'disabled'}>${l.name}</button>`).join('')}
         </div>` : ''}
-      ${host
-        ? `<button class="primary-btn big" data-a="start">시작하기 (${online.length}명)</button>`
-        : `<p class="wait-note">방장이 ${GAMES[m.kind].name}${m.kind === 'sudoku' ? ` (${levelName(m.level)})` : ''}를 고르고 시작하면 같이 시작해요</p>`}
+      ${can
+        ? `<button class="primary-btn big" data-a="start">시작하기 (${online.length}명)</button>
+           <p class="wait-note">누구나 게임을 고르고 시작할 수 있어요</p>`
+        : ''}
       ${!m.players[me.id] && m.full ? `<p class="wait-note">방이 가득 찼어요 (${MAX_PLAYERS}명). 구경만 할 수 있어요.</p>` : ''}`;
   }
 
@@ -197,7 +201,7 @@ function openRoom(code, me, creating) {
     const m = meta.game;
     if (!m) return;
     if (e.target.closest('[data-a="invite"]')) { copyLink(code, e.target.closest('button')); return; }
-    if (!meta.amHost() || m.phase !== 'wait') return;
+    if (!isPlayer() || m.phase !== 'wait') return;
     const kind = e.target.closest('[data-kind]')?.dataset.kind;
     const level = e.target.closest('[data-level]')?.dataset.level;
     if (kind || level) {

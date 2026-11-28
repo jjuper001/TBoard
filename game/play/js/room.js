@@ -1,7 +1,7 @@
 // 같이 하기 방(대기실)의 규칙 (네트워크·DOM 없음, 테스트에서도 import)
-// - 대기실(phase 'wait'): 방장이 게임(스도쿠·사다리)과 스도쿠 난이도를 고르고 시작
+// - 대기실(phase 'wait'): 참가자 누구나 게임(스도쿠·사다리)과 스도쿠 난이도를 고르고 시작 (방장 개념 없음)
 // - 진행(phase 'play'): 게임마다 따로 동기화 채널을 연다 → gameChannel(code, room)
-// - 방장이 "대기실로"를 누르면 다시 대기실 (참가자 유지)
+// - 누구나 "대기실로"를 누르면 다시 대기실 (참가자 유지)
 import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js';
 import { LEVELS } from '../../sudoku/js/sudoku.js';
 
@@ -62,9 +62,10 @@ export class RoomMeta {
   isNewer(s) { return s.seq > this.seq; }
   get full() { return this.order.length >= MAX_PLAYERS; }
 
-  // ── 방장만: 요청 판정 → 이벤트 (안 되면 null) ──
-  handle(id, req, { fromHost = false } = {}) {
+  // ── 판정 담당(화면에 안 보이는 정리 역할)이 부름: 요청 판정 → 이벤트 (안 되면 null). 참가자면 누구나 ──
+  handle(id, req) {
     if (!req || typeof req !== 'object' || !isId(id)) return null;
+    const known = !!this.players[id];
     switch (req.type) {
       case 'join': {
         const name = cleanName(req.name);
@@ -74,17 +75,17 @@ export class RoomMeta {
         return this.#emit({ type: 'join', player: id, name, member });
       }
       case 'choose': {
-        if (!fromHost || this.phase !== 'wait') return null;
+        if (!known || this.phase !== 'wait') return null;
         const kind = isKind(req.kind) ? req.kind : this.kind;
         const level = isLevel(req.level) ? req.level : this.level;
         if (kind === this.kind && level === this.level) return null;
         return this.#emit({ type: 'choose', player: id, kind, level });
       }
       case 'start':
-        if (!fromHost || this.phase !== 'wait') return null;
+        if (!known || this.phase !== 'wait') return null;
         return this.#emit({ type: 'start', player: id, round: this.round + 1 });
       case 'back':
-        if (!fromHost || this.phase !== 'play') return null;
+        if (!known || this.phase !== 'play') return null;
         return this.#emit({ type: 'back', player: id });
       default:
         return null;

@@ -1,7 +1,7 @@
 // 같이 하는 사다리 화면 (같이 하기 방 play/ 안에 들어가는 부품)
 // mountLadder(root, { channel, me, creating, canBack, onBack })
 //   channel: 이번 게임의 동기화 채널, creating: 내가 시작한 사람이면 true (새 판을 만듦)
-//   canBack(): 같이 하기 방의 방장인지, onBack(): "대기실로"를 눌렀을 때
+//   canBack(): 같이 하기 방의 참가자인지 (방장 개념 없음, 참가자 누구나), onBack(): "대기실로"를 눌렀을 때
 import { LadderRoom, MIN_LANES, MAX_LANES } from './ladder.js';
 import { drawBoard, pickResult } from './board.js';
 import { MAX_PLAYERS, esc } from '../../common/util.js';
@@ -30,7 +30,11 @@ export function mountLadder(root, { channel, me, creating = false, canBack = () 
     hooks: {
       onEvent: (ev) => {
         const g = session.game;
-        if (ev.type === 'reveal' || ev.type === 'revealAll') {
+        if (ev.type === 'revealSeq') {
+          runSequence(ev.order);
+          renderActions();
+          renderStatus();
+        } else if (ev.type === 'reveal' || ev.type === 'revealAll') {
           animateRevealed();
           renderActions();
           renderStatus();
@@ -62,7 +66,7 @@ export function mountLadder(root, { channel, me, creating = false, canBack = () 
     el.classList.toggle('bad', session.status === 'offline');
     if (session.status === 'offline') el.textContent = '연결이 끊겼어요. 잠시 뒤 다시 들어와 주세요.';
     else if (session.status === 'connecting') el.textContent = '연결하는 중…';
-    else if (!g) el.textContent = session.lost ? '게임을 찾을 수 없어요. 방장이 대기실로 돌아가 다시 시작해 주세요.' : '게임 정보를 받는 중…';
+    else if (!g) el.textContent = session.lost ? '게임을 찾을 수 없어요. 대기실로 돌아가 다시 시작해 주세요.' : '게임 정보를 받는 중…';
     else if (!g.players[me.id] && g.full) el.textContent = `방이 가득 찼어요 (${MAX_PLAYERS}명). 구경만 할 수 있어요.`;
     else {
       const others = g.order.filter((id) => id !== me.id && session.online(id)).length;
@@ -74,12 +78,11 @@ export function mountLadder(root, { channel, me, creating = false, canBack = () 
   function renderPlayers() {
     const g = session.game;
     if (!g) { $('#players').innerHTML = ''; return; }
-    const host = session.hostId();
     $('#players').innerHTML = g.order.map((id) => {
       const p = g.players[id];
       const lane = g.laneOf(id);
       return `<li class="${session.online(id) ? '' : 'away'}" style="--c:${p.color}">
-        <span class="dot"></span><span>${esc(p.name)}${memberMark(p)}${id === me.id ? ' (나)' : ''}${id === host ? ' 👑' : ''}</span>
+        <span class="dot"></span><span>${esc(p.name)}${memberMark(p)}${id === me.id ? ' (나)' : ''}</span>
         ${lane >= 0 ? `<small>${lane + 1}번</small>` : ''}</li>`;
     }).join('');
   }
@@ -87,23 +90,23 @@ export function mountLadder(root, { channel, me, creating = false, canBack = () 
   function renderBoard() {
     const g = session.game;
     if (!g) { $('#board').innerHTML = ''; return; }
-    const host = session.amHost();
+    const can = !!g.players[me.id]; // 참가자면 누구나 설정·시작 (구경꾼은 보기만)
     const mine = g.laneOf(me.id);
     if (g.phase === 'setup') {
       $('#hint').textContent = g.players[me.id]
         ? (mine >= 0 ? '자리를 골랐어요. 다시 누르면 취소돼요.' : '위에서 내 자리를 골라요. 안 고르면 시작할 때 남은 자리에 무작위로 들어가요.') +
-          (host ? ' 아래 결과 칸을 눌러 당첨·꽝을 정해요.' : '')
+          ' 아래 결과 칸을 눌러 당첨·꽝을 정해요.'
         : '';
       board = drawBoard($('#board'), {
         lanes: g.lanes,
         ladder: null,
-        cover: host ? '시작을 누르면 사다리가 나타나요' : '방장이 시작하면 사다리가 나타나요',
+        cover: '시작을 누르면 사다리가 나타나요',
         top: g.picks.map((id, i) => id
           ? { html: esc(nameOf(id)), color: color(id), cls: id === me.id ? 'mine' : 'taken' }
           : { html: `<span class="empty">${i + 1}번</span>`, cls: 'free', title: `${i + 1}번 자리 고르기` }),
-        bottom: g.results.map((r) => ({ html: `<span class="rlabel">${esc(r)}</span>`, cls: host ? 'editable' : '' })),
-        // 방장만: 결과 칸을 누르면 당첨 / 꽝 / 직접 입력
-        onBottom: host ? async (lane) => {
+        bottom: g.results.map((r) => ({ html: `<span class="rlabel">${esc(r)}</span>`, cls: can ? 'editable' : '' })),
+        // 결과 칸을 누르면 당첨 / 꽝 / 직접 입력 (참가자 누구나)
+        onBottom: can ? async (lane) => {
           const picked = await pickResult(`${lane + 1}번 결과`, g.results[lane]);
           const now = session.game;
           if (picked === null || !now || now.phase !== 'setup' || lane >= now.lanes) return;
@@ -118,7 +121,7 @@ export function mountLadder(root, { channel, me, creating = false, canBack = () 
         },
       });
     } else {
-      $('#hint').textContent = mine >= 0 && !g.revealed[mine] ? '내 이름을 누르면 길이 나타나요.' : '';
+      $('#hint').textContent = playHint();
       board = drawBoard($('#board'), {
         lanes: g.lanes,
         ladder: g.ladder,
@@ -126,14 +129,15 @@ export function mountLadder(root, { channel, me, creating = false, canBack = () 
           ? { html: esc(nameOf(id)), color: color(id), cls: id === me.id ? 'mine' : 'taken' }
           : { html: `<span class="empty">${i + 1}번</span>`, cls: 'free' }),
         bottom: g.results.map((r) => ({ html: `<span class="rlabel">${esc(r)}</span><span class="who"></span>` })),
+        // 위에 남아 있는 사람을 누르면 그 사람만 내려감 (참가자 누구나)
         onTop: (lane) => {
-          if (!g.picks[lane] || g.revealed[lane]) return;
-          if (g.picks[lane] === me.id || host) session.request({ type: 'reveal', lane });
+          if (!g.players[me.id] || !g.picks[lane] || g.revealed[lane]) return;
+          session.request({ type: 'reveal', lane });
         },
       });
       // 이미 공개된 길은 바로 그린다
       g.revealed.forEach((on, lane) => {
-        if (on && g.picks[lane]) {
+        if (on && g.picks[lane] && !queued.has(lane)) {
           board.drawPath(lane, color(g.picks[lane]), false);
           addWho(lane);
         }
@@ -142,19 +146,41 @@ export function mountLadder(root, { channel, me, creating = false, canBack = () 
     }
   }
 
-  // 새로 공개된 줄을 애니메이션으로 그린다
+  // 결과 보기: 정해진 순서대로 한 명씩 내려가고, 다 내려가면 0.5초 뒤 다음 사람
+  const queued = new Set(); // 순서를 기다리는 줄 (동시 공개 애니메이션에서 빼려고)
+  async function runSequence(order) {
+    order.forEach((l) => queued.add(l));
+    for (const lane of order) {
+      const g = session.game;
+      if (!board || !g || g.phase !== 'play') break;
+      if (board.drawn.has(lane)) { queued.delete(lane); continue; } // 그사이 이름을 눌러 이미 내려감
+      queued.delete(lane);
+      await board.drawPath(lane, color(g.picks[lane]), true, nameOf(g.picks[lane]));
+      addWho(lane);
+      renderSummary();
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    order.forEach((l) => queued.delete(l));
+  }
+
+  // 새로 공개된 줄을 애니메이션으로 그린다 (순서를 기다리는 줄은 빼고)
   function animateRevealed() {
     const g = session.game;
     if (!board || g.phase !== 'play') return;
     g.revealed.forEach((on, lane) => {
-      if (!on || !g.picks[lane] || board.drawn.has(lane)) return;
+      if (!on || !g.picks[lane] || board.drawn.has(lane) || queued.has(lane)) return;
       board.drawPath(lane, color(g.picks[lane]), true, nameOf(g.picks[lane])).then(() => {
         addWho(lane);
         renderSummary();
       });
     });
-    const mine = g.laneOf(me.id);
-    $('#hint').textContent = mine >= 0 && !g.revealed[mine] ? '내 이름을 누르면 길이 나타나요.' : '';
+    $('#hint').textContent = playHint();
+  }
+
+  function playHint() {
+    const g = session.game;
+    if (!g.players[me.id]) return '';
+    return g.allRevealed ? '' : '위의 이름을 누르면 그 사람이 내려가요.';
   }
 
   function addWho(lane) {
@@ -181,11 +207,10 @@ export function mountLadder(root, { channel, me, creating = false, canBack = () 
     const g = session.game;
     const el = $('#actions');
     if (!g) { el.innerHTML = ''; return; }
-    const host = session.amHost();
-    const mine = g.laneOf(me.id);
+    const can = !!g.players[me.id]; // 참가자면 누구나 (구경꾼은 버튼 없음)
     let html = '';
     if (g.phase === 'setup') {
-      if (host) {
+      if (can) {
         html = `
           <div class="stepper"><span>줄 수</span>
             <button data-a="minus" aria-label="줄 빼기" ${g.lanes <= MIN_LANES ? 'disabled' : ''}>−</button><b>${g.lanes}줄</b>
@@ -194,11 +219,15 @@ export function mountLadder(root, { channel, me, creating = false, canBack = () 
           <button data-a="start" class="primary big" ${g.picks.some(Boolean) || g.order.some((id) => session.online(id)) ? '' : 'disabled'}>시작</button>`;
       }
     } else {
-      if (mine >= 0 && !g.revealed[mine]) html += '<button data-a="mine" class="primary big">내 결과 보기</button>';
-      if (host) {
-        if (!g.allRevealed) html += '<button data-a="all">모두 공개</button>';
-        html += '<button data-a="again">다시 하기</button>';
+      // 결과 보기: 남은 사람 중 무작위 한 명 / 동시 보기: 남은 사람 모두 (참가자 누구나)
+      if (can && !g.allRevealed) {
+        html += `<div class="reveal-btns">
+          <button data-a="one" class="primary big">결과 보기</button>
+          <button data-a="all" class="primary big">동시 보기</button></div>`;
       }
+      // 아직 아무도 결과를 확인하지 않았으면 사다리를 새로 그릴 수 있다
+      if (can && g.canRedraw) html += '<button data-a="redraw">다시 그리기</button>';
+      if (can) html += '<button data-a="again">다시 하기</button>';
     }
     if (canBack()) html += '<button data-a="wait">대기실로</button>';
     el.innerHTML = html;
@@ -215,7 +244,8 @@ export function mountLadder(root, { channel, me, creating = false, canBack = () 
     if (a === 'plus') config(g.lanes + 1);
     if (a === 'fit') config(Math.max(MIN_LANES, Math.min(MAX_LANES, g.order.length)));
     if (a === 'start') session.request({ type: 'start', present: session.peers.map((p) => p.id) });
-    if (a === 'mine') session.request({ type: 'reveal', lane: g.laneOf(me.id) });
+    if (a === 'one') session.request({ type: 'revealSeq' });
+    if (a === 'redraw') session.request({ type: 'redraw' });
     if (a === 'all') session.request({ type: 'revealAll' });
     if (a === 'again') session.request({ type: 'again' });
     if (a === 'wait') onBack();
@@ -223,7 +253,7 @@ export function mountLadder(root, { channel, me, creating = false, canBack = () 
 
   renderAll();
   return {
-    /** 대기실로/나가기 버튼이 바뀌었을 때 (같이 하기 방장이 바뀜 등) */
+    /** 대기실로 버튼이 바뀌었을 때 (같이 하기 방 참가 여부가 바뀜 등) */
     refresh: () => renderActions(),
     stop() { session.close(); },
   };

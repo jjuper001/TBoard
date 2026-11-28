@@ -30,6 +30,17 @@ export function fitResults(results, lanes) {
   return numberWins(Array.from({ length: lanes }, (_, i) => cleanText(results?.[i], RESULT_MAX) ?? LOSE));
 }
 
+/** 결과를 seed로 섞고 당첨 번호를 왼쪽부터 다시 매긴다 */
+export function shuffleResults(results, seed) {
+  const out = results.map((t) => (isWin(t) ? WIN : t));
+  const random = rng(seed ^ 0x9e3779b9);
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return numberWins(out);
+}
+
 /**
  * 시작할 때 자리를 안 고른 사람들을 남은 자리에 무작위로 배치. 같은 seed면 같은 결과.
  * 자리가 모자라면 줄 수를 늘린다(최대 MAX_LANES). 돌려줌: { lanes, picks }
@@ -117,7 +128,9 @@ function isValidEvent(e) {
     case 'start': return isSeed(e.seed) && isLanes(e.lanes) && isResults(e.results, e.lanes) &&
       Array.isArray(e.picks) && e.picks.length === e.lanes && e.picks.every((p) => p === null || isId(p));
     case 'reveal': return Number.isInteger(e.lane);
+    case 'revealSeq': return Array.isArray(e.order) && e.order.length > 0 && e.order.every(Number.isInteger);
     case 'revealAll': case 'again': return true;
+    case 'redraw': return isSeed(e.seed);
     default: return false;
   }
 }
@@ -168,13 +181,22 @@ export class LadderRoom {
   laneOf(id) { return this.picks.indexOf(id); }
   /** 사다리가 공개된 뒤 lane번 출발점의 도착점 */
   endOf(lane) { return this.ladder ? trace(this.ladder, lane).end : null; }
+  /** 다시 그릴 수 있는지: 게임 중이고 아직 아무도 결과를 확인하지 않았을 때 */
+  get canRedraw() { return this.phase === 'play' && !this.revealed.some(Boolean); }
+
+  /** 사람이 있는데 아직 공개 안 된 줄 번호들 */
+  get remaining() {
+    return this.picks.map((p, i) => (p !== null && !this.revealed[i] ? i : -1)).filter((i) => i >= 0);
+  }
+
   /** 고른 사람이 있는 줄이 모두 공개됐는지 */
   get allRevealed() {
     return this.phase === 'play' && this.picks.every((p, i) => p === null || this.revealed[i]);
   }
 
-  // ── 방장만 부르는 함수: 요청을 판정해 이벤트를 만들고 적용한 뒤 돌려준다 (안 되면 null) ──
-  handle(id, req, { fromHost = false } = {}) {
+  // ── 판정 담당(화면에 안 보이는 정리 역할)이 부름: 요청을 판정해 이벤트를 만들고 적용한 뒤 돌려준다 (안 되면 null)
+  //    방장 개념 없음: 참가자면 누구나 설정·시작·공개·다시 하기 가능 (구경꾼은 못 함)
+  handle(id, req) {
     if (!req || typeof req !== 'object' || !isId(id)) return null;
     const known = !!this.players[id];
     switch (req.type) {
@@ -194,30 +216,52 @@ export class LadderRoom {
         return this.#emit({ type: 'pick', player: id, lane });
       }
       case 'config': {
-        if (!fromHost || this.phase !== 'setup' || !isLanes(req.lanes)) return null;
+        if (!known || this.phase !== 'setup' || !isLanes(req.lanes)) return null;
         const results = fitResults(req.results, req.lanes);
         return this.#emit({ type: 'config', player: id, lanes: req.lanes, results });
       }
       case 'start': {
-        // req.present: 지금 방에 있는 사람 id 목록 (방장 화면이 알려 줌). 없으면 참가자 전원
-        if (!fromHost || this.phase !== 'setup') return null;
+        // req.present: 지금 방에 있는 사람 id 목록 (시작을 누른 사람 화면이 알려 줌). 없으면 참가자 전원
+        if (!known || this.phase !== 'setup') return null;
         const present = Array.isArray(req.present) ? req.present : this.order;
         const waiting = this.order.filter((p) => present.includes(p) && this.laneOf(p) < 0);
         if (this.picks.every((p) => p === null) && waiting.length === 0) return null;
         const seed = Number.isInteger(req.seed) ? req.seed >>> 0 : Math.floor(Math.random() * 2 ** 32);
         const { lanes, picks } = assignSeats(this.picks, waiting, seed);
-        return this.#emit({ type: 'start', player: id, seed, lanes, results: fitResults(this.results, lanes), picks });
+        // 아래 결과(당첨·꽝)도 무작위로 섞는다 (seed로 정해져 모든 화면이 같음)
+        return this.#emit({ type: 'start', player: id, seed, lanes, results: shuffleResults(fitResults(this.results, lanes), seed), picks });
       }
+      // 공개는 참가자 누구나. 무작위로 누구를 내릴지는 판정 담당이 정해서 모두 같은 화면
       case 'reveal': {
-        if (this.phase !== 'play' || !isLane(req.lane, this.lanes) || this.revealed[req.lane]) return null;
-        if (!fromHost && this.picks[req.lane] !== id) return null; // 내 줄만 (방장은 아무 줄이나)
+        if (!known || this.phase !== 'play' || !isLane(req.lane, this.lanes)) return null;
+        if (!this.picks[req.lane] || this.revealed[req.lane]) return null;
         return this.#emit({ type: 'reveal', player: id, lane: req.lane });
       }
+      // 결과 보기: 남은 사람을 무작위 순서로 한 명씩 (한 명이 다 내려가면 0.5초 뒤 다음 사람)
+      // 순서는 여기서 한 번 정해 이벤트에 담는다 → 모든 화면이 같은 순서로 내려감
+      case 'revealSeq': {
+        if (!known || this.phase !== 'play') return null;
+        const order = this.remaining;
+        if (!order.length) return null;
+        const random = rng(Number.isInteger(req.seed) ? req.seed : Math.floor(Math.random() * 2 ** 32));
+        for (let i = order.length - 1; i > 0; i--) {
+          const j = Math.floor(random() * (i + 1));
+          [order[i], order[j]] = [order[j], order[i]];
+        }
+        return this.#emit({ type: 'revealSeq', player: id, order });
+      }
       case 'revealAll':
-        if (!fromHost || this.phase !== 'play' || this.allRevealed) return null;
+        if (!known || this.phase !== 'play' || this.allRevealed) return null;
         return this.#emit({ type: 'revealAll', player: id });
+      // 다시 그리기: 아직 아무도 결과를 확인하지 않았을 때만 새 사다리 (참가자 누구나)
+      case 'redraw': {
+        if (!known || !this.canRedraw) return null;
+        const seed = Number.isInteger(req.seed) ? req.seed >>> 0 : Math.floor(Math.random() * 2 ** 32);
+        if (seed === this.seed) return null;
+        return this.#emit({ type: 'redraw', player: id, seed });
+      }
       case 'again':
-        if (!fromHost || this.phase !== 'play') return null;
+        if (!known || this.phase !== 'play') return null;
         return this.#emit({ type: 'again', player: id });
       default:
         return null;
@@ -284,6 +328,16 @@ export class LadderRoom {
         break;
       case 'revealAll':
         this.picks.forEach((p, i) => { if (p !== null) this.revealed[i] = true; });
+        break;
+      case 'revealSeq':
+        // 상태로는 한꺼번에 공개 (나중에 들어온 사람은 결과를 바로 봄). 화면이 순서대로 애니메이션
+        if (!e.order.every((l) => isLane(l, this.lanes) && this.picks[l] !== null)) return 'gap';
+        for (const l of e.order) this.revealed[l] = true;
+        break;
+      case 'redraw':
+        if (!this.canRedraw) return 'gap';
+        this.seed = e.seed;
+        this.ladder = makeLadder(this.lanes, e.seed);
         break;
       case 'again':
         this.phase = 'setup';

@@ -1,7 +1,7 @@
 // 협동 스도쿠 화면 (같이 하기 방 play/ 안에 들어가는 부품)
 // mountSudoku(root, { channel, me, level, canBack, onBack })
 //   channel: 이번 게임의 동기화 채널, level: 내가 시작한 사람이면 난이도(새 판을 만듦), 아니면 null
-//   canBack(): 같이 하기 방의 방장인지, onBack(): "대기실로"를 눌렀을 때
+//   canBack(): 같이 하기 방의 참가자인지 (방장 개념 없음), onBack(): "대기실로"를 눌렀을 때
 import { PEERS, LEVELS } from './sudoku.js';
 import { CoopGame, POINTS, MAX_PLAYERS } from './coop.js';
 import { esc } from '../../common/util.js';
@@ -17,7 +17,7 @@ export function mountSudoku(root, { channel, me, level = null, canBack = () => f
   let noteMode = false;
   let guide = 0; // 가이드 숫자: 판에서 같은 숫자를 강조 (0이면 없음)
   let notes = Array(81).fill(0);
-  const pending = new Map(); // 칸 → { d, at }: 방장의 채점을 기다리는 숫자
+  const pending = new Map(); // 칸 → { d, at }: 채점을 기다리는 숫자
 
   root.innerHTML = `
     <div class="play coop">
@@ -128,7 +128,7 @@ export function mountSudoku(root, { channel, me, level = null, canBack = () => f
     const game = session.game;
     if (session.status === 'offline') return '연결이 끊겼어요. 잠시 뒤 다시 들어와 주세요.';
     if (session.status === 'connecting') return '연결하는 중…';
-    if (!game) return session.lost ? '게임을 찾을 수 없어요. 방장이 대기실로 돌아가 다시 시작해 주세요.' : '게임 정보를 받는 중…';
+    if (!game) return session.lost ? '게임을 찾을 수 없어요. 대기실로 돌아가 다시 시작해 주세요.' : '게임 정보를 받는 중…';
     if (!game.players[me.id] && game.full) return `방이 가득 찼어요 (${MAX_PLAYERS}명). 구경만 할 수 있어요.`;
     const others = game.order.filter((id) => id !== me.id && session.online(id)).length;
     const watchers = session.peers.filter((p) => !game.players[p.id]).length;
@@ -139,11 +139,10 @@ export function mountSudoku(root, { channel, me, level = null, canBack = () => f
   function renderPlayers() {
     const game = session.game;
     if (!game) { playersEl.innerHTML = ''; return; }
-    const host = session.hostId();
     playersEl.innerHTML = game.ranking().map((p) => `
       <li class="${session.online(p.id) ? '' : 'away'}" style="--c:${p.color}" data-id="${esc(p.id)}">
         <span class="dot"></span>
-        <span class="pname">${esc(p.name)}${memberMark(p)}${p.id === me.id ? ' (나)' : ''}${p.id === host ? ' <span title="방장">👑</span>' : ''}</span>
+        <span class="pname">${esc(p.name)}${memberMark(p)}${p.id === me.id ? ' (나)' : ''}</span>
         <b class="pscore">${p.score}</b>
       </li>`).join('');
   }
@@ -183,10 +182,10 @@ export function mountSudoku(root, { channel, me, level = null, canBack = () => f
   }
 
   function updateNext() {
-    const host = session.amHost();
-    $('#next').hidden = !host;
+    const can = !!session.game?.players[me.id]; // 참가자면 누구나
+    $('#next').hidden = !can;
     $('#to-wait').hidden = !canBack();
-    $('#next-note').textContent = host ? '' : '방장이 다음 판을 시작하거나 대기실로 돌아가면 이어서 해요.';
+    $('#next-note').textContent = can ? '' : '누군가 다음 판을 시작하면 이어서 봐요.';
   }
 
   function afterEvent(ev) {
@@ -203,13 +202,22 @@ export function mountSudoku(root, { channel, me, level = null, canBack = () => f
       }
       render();
       popScore(ev.player, POINTS.miss);
+    } else if (ev.type === 'next') {
+      // 다음 판: 메모·선택 초기화, 결과 창 닫고 "시작!"
+      notes = Array(81).fill(0);
+      pending.clear();
+      selected = null;
+      guide = 0;
+      if (dialog.open) dialog.close();
+      render();
+      showGo();
     } else {
       render();
     }
     if (session.game.done) showResult();
   }
 
-  // 방장 채점이 3초 안에 안 오면(방장이 나갔을 때 등) 기다리던 숫자를 지우고 상태를 다시 받는다
+  // 채점이 3초 안에 안 오면(판정 담당이 나갔을 때 등) 기다리던 숫자를 지우고 상태를 다시 받는다
   const sweeper = setInterval(() => {
     const now = Date.now();
     let changed = false;
@@ -282,9 +290,8 @@ export function mountSudoku(root, { channel, me, level = null, canBack = () => f
     render();
   });
   $('#next').addEventListener('click', () => {
-    const game = session.game;
-    if (!session.amHost() || !game) return;
-    session.replace(CoopGame.create(game.level, CoopGame.randomStage(), game, 'play'));
+    // 같은 난이도·새 단계로 다음 판 (참가자 누구나)
+    session.request({ type: 'next', stage: CoopGame.randomStage() });
   });
   $('#to-wait').addEventListener('click', () => onBack());
 

@@ -1,7 +1,7 @@
 // 협동 스도쿠의 규칙 (네트워크·DOM 없음, 테스트에서도 import)
-// - 대기실(phase 'wait')에서 방장이 난이도·단계를 고르고 시작하면(phase 'play') 숫자가 보인다
+// - 대기실(phase 'wait')에서 난이도·단계를 고르고 시작하면(phase 'play') 숫자가 보인다 (참가자 누구나)
 // - 한 판을 여럿이 같이 채운다. 맞는 숫자를 먼저 넣은 사람 +10점, 틀린 숫자 -5점(그 숫자는 놓이지 않음)
-// - 방장(host)이 handle()로 판정해 이벤트를 만들고, 모두가 apply()로 같은 이벤트를 순서대로 적용한다
+// - 판정 담당(화면에 안 보이는 정리 역할)이 handle()로 판정해 이벤트를 만들고, 모두가 apply()로 같은 이벤트를 순서대로 적용한다
 //   (연결·동기화는 common/session.js)
 // - 이벤트마다 seq(일련번호)가 있어서, 빠진 이벤트가 있으면 전체 상태(snapshot)를 다시 받는다
 import { stagePuzzle, toText, fromText, STAGES, LEVELS } from './sudoku.js';
@@ -17,6 +17,7 @@ function isValidEvent(e) {
   if (e.type === 'join') return cleanName(e.name) === e.name && typeof e.member === 'boolean';
   if (e.type === 'setup') return LEVELS.some((l) => l.key === e.level) && isStage(e.stage);
   if (e.type === 'start') return true;
+  if (e.type === 'next') return isStage(e.stage);
   if (e.type === 'hit' || e.type === 'miss') {
     return Number.isInteger(e.i) && e.i >= 0 && e.i <= 80 && Number.isInteger(e.d) && e.d >= 1 && e.d <= 9;
   }
@@ -103,23 +104,29 @@ export class CoopGame {
       .sort((a, b) => b.score - a.score || this.order.indexOf(a.id) - this.order.indexOf(b.id));
   }
 
-  // ── 방장만 부르는 함수: 이벤트를 만들고 바로 적용한 뒤 돌려준다 (보낼 것이 없으면 null) ──
+  // ── 판정 담당이 부르는 함수: 이벤트를 만들고 바로 적용한 뒤 돌려준다 (보낼 것이 없으면 null) ──
 
   /**
    * 요청 판정: { type: 'join', name, member } | { type: 'try', i, d }
-   *   방장만: { type: 'setup', level, stage } (대기실에서 난이도·단계) | { type: 'start' }
+   *   참가자 누구나: { type: 'setup', level, stage } (대기실에서 난이도·단계) | { type: 'start' }
+   *                  { type: 'next', stage } (다 채운 뒤 같은 난이도로 다음 판)
    */
-  handle(id, req, { fromHost = false } = {}) {
+  handle(id, req) {
     if (req?.type === 'join') return this.join(id, req.name, req.member === true);
     if (req?.type === 'try') return this.judge(id, req.i, req.d);
     if (req?.type === 'setup') {
-      if (!fromHost || this.playing || !LEVELS.some((l) => l.key === req.level) || !isStage(req.stage)) return null;
+      if (!this.players[id] || this.playing || !LEVELS.some((l) => l.key === req.level) || !isStage(req.stage)) return null;
       if (req.level === this.level && req.stage === this.stage) return null;
       return this.#emit({ type: 'setup', player: id, level: req.level, stage: req.stage });
     }
     if (req?.type === 'start') {
-      if (!fromHost || this.playing || !this.players[id]) return null;
+      if (this.playing || !this.players[id]) return null;
       return this.#emit({ type: 'start', player: id });
+    }
+    if (req?.type === 'next') {
+      if (!this.players[id] || !this.done) return null;
+      const stage = isStage(req.stage) ? req.stage : CoopGame.randomStage();
+      return this.#emit({ type: 'next', player: id, stage });
     }
     return null;
   }
@@ -170,6 +177,13 @@ export class CoopGame {
       if (this.playing) return 'gap';
       this.#setPuzzle(e.level, e.stage);
     } else if (e.type === 'start') {
+      this.phase = 'play';
+    } else if (e.type === 'next') {
+      // 다음 판: 같은 난이도·새 단계, 점수 0, 판 번호 +1
+      if (!this.done) return 'gap';
+      this.round += 1;
+      this.#setPuzzle(this.level, e.stage);
+      for (const id of this.order) this.players[id].score = 0;
       this.phase = 'play';
     } else if (e.type === 'hit') {
       if (!this.playing || this.values[e.i] !== 0 || this.solution[e.i] !== e.d) return 'gap';

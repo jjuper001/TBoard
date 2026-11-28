@@ -201,6 +201,8 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
     amHost,
     hostId,
     online: (id) => peers.some((p) => p.id === id),
+    /** 방에 있고 소식도 끊기지 않은 사람인지 */
+    alive: (id) => id === me.id || (peers.some((p) => p.id === id) && !silent.has(id)),
     request,
     replace,
     resync,

@@ -116,14 +116,15 @@ button.lresult { font: inherit; color: inherit; cursor: pointer; }
 .lresult.editable:active { transform: scale(.95); }
 /* 아래 결과가 당첨이면 눈에 띄게 */
 .lresult .rlabel { word-break: keep-all; }
-/* 내려가는 이름표 */
+/* 내려가는 이름표 (이름 전체, 길 위의 점을 가운데에 두고 따라감) */
 .lmarker {
-  position: absolute; left: 0; top: 0; z-index: 2; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%;
-  display: grid; place-items: center; background: var(--c); color: #fff; font-size: .75rem; font-weight: 800;
-  border: 2px solid var(--panel); box-shadow: 0 2px 8px rgb(0 0 0 / .25); pointer-events: none;
+  position: absolute; left: 0; top: 0; z-index: 2; transform: translate(-50%, -50%);
+  padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+  background: var(--c); color: #fff; font-size: .8rem; font-weight: 800; line-height: 1.2;
+  border: 2px solid var(--panel); box-shadow: 0 3px 10px rgb(0 0 0 / .3); pointer-events: none;
 }
 .lmarker.arrive { animation: arrive .5s ease-out forwards; }
-@keyframes arrive { to { transform: scale(1.6); opacity: 0; } }
+@keyframes arrive { to { transform: translate(-50%, -50%) scale(1.4); opacity: 0; } }
 /* 결과 고르기 창 */
 .rpick { border: 0; border-radius: 18px; padding: 20px; width: min(340px, 92vw); background: var(--panel); color: var(--ink); }
 .rpick::backdrop { background: rgb(0 0 0 / .45); }
@@ -160,3 +161,6 @@ button.lresult { font: inherit; color: inherit; cursor: pointer; }
 .summary b { color: var(--c); }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .hero-path, .lresult.hit, .summary { animation: none; } .hero-path { stroke-dashoffset: 0; } }
+.reveal-btns { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.reveal-btns button { margin: 0; }
+.actions button[hidden] { display: none; }
