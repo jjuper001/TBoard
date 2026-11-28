@@ -1,7 +1,7 @@
 // 같이 하는 퀸즈의 규칙 (네트워크·DOM 없음, 테스트에서도 import)
 // - 같이 하기 방에서 시작하면 바로 진행 중. 한 판을 여럿이 같이 푼다
 // - 맞는 자리에 퀸을 먼저 놓은 사람 +10점, 틀린 자리 -5점(퀸은 놓이지 않음)
-// - ✕ 표시는 각자 화면에만 (보내지 않음)
+// - ✕ 표시는 각자 화면에만 (보내지 않음). 단, 누가 틀린 칸은 모두에게 그 사람 색 ✕로 남고(missed) 다시 놓을 수 없다
 // - 판정 담당(화면에 안 보이는 정리 역할)이 handle()로 판정해 이벤트를 만들고, 모두가 apply()로 같은 이벤트를 순서대로 적용한다
 //   (연결·동기화는 common/session.js). 이벤트마다 seq(일련번호), 빠지면 전체 상태(snapshot)를 다시 받는다
 import { stagePuzzle, blockedBy, STAGES, isLevel } from './queens.js';
@@ -21,10 +21,11 @@ function isValidEvent(e, cells) {
 }
 
 export class CoopQueens {
-  constructor({ level, stage, round = 1, owner, players = {}, order = [], seq = 0 }) {
+  constructor({ level, stage, round = 1, owner, missed, players = {}, order = [], seq = 0 }) {
     this.round = round; // 같은 방에서 몇 번째 판인지
     this.#setPuzzle(level, stage);
     if (owner) this.owner = owner.slice(); // 칸마다 퀸을 놓은 사람 id (없으면 null)
+    if (missed) this.missed = missed.slice(); // 칸마다 처음 틀린 사람 id (없으면 null)
     this.players = structuredClone(players); // id → { name, color, member, score }
     this.order = order.slice(); // 들어온 순서 (색깔 배정용)
     this.seq = seq;
@@ -38,6 +39,7 @@ export class CoopQueens {
     this.regions = regions;
     this.solution = new Set(solution);
     this.owner = Array(size * size).fill(null);
+    this.missed = Array(size * size).fill(null);
   }
 
   /** 새 판. 같은 방의 다음 판이면 참가자는 이어 가고 점수는 0으로 */
@@ -61,6 +63,7 @@ export class CoopQueens {
     if (!s || typeof s !== 'object' || !isLevel(s.level) || !isStage(s.stage)) return false;
     if (!Number.isInteger(s.round) || s.round < 1 || !Number.isInteger(s.seq) || s.seq < 0) return false;
     if (!Array.isArray(s.owner) || !s.owner.every((o) => o === null || isId(o))) return false;
+    if (s.missed !== undefined && !(Array.isArray(s.missed) && s.missed.every((o) => o === null || isId(o)))) return false;
     if (!Array.isArray(s.order) || s.order.length > MAX_PLAYERS || !s.order.every(isId)) return false;
     if (!s.players || typeof s.players !== 'object') return false;
     return s.order.every((id) => isValidPlayer(s.players[id]) && Number.isInteger(s.players[id].score));
@@ -68,7 +71,7 @@ export class CoopQueens {
 
   snapshot() {
     return {
-      level: this.level, stage: this.stage, round: this.round, seq: this.seq, owner: this.owner.slice(),
+      level: this.level, stage: this.stage, round: this.round, seq: this.seq, owner: this.owner.slice(), missed: this.missed.slice(),
       players: structuredClone(this.players), order: this.order.slice(),
     };
   }
@@ -78,6 +81,10 @@ export class CoopQueens {
     // 판 크기와 다르거나 정답이 아닌 칸에 퀸이 있으면 받은 상태가 틀린 것: 퀸 정보는 버린다
     if (game.owner.length !== game.n * game.n || game.owner.some((o, i) => o && !game.solution.has(i))) {
       game.owner = Array(game.n * game.n).fill(null);
+    }
+    // 틀린 칸 표시도 같은 식으로 검사 (정답 칸에 틀림 표시가 있으면 버림)
+    if (game.missed.length !== game.n * game.n || game.missed.some((o, i) => o && game.solution.has(i))) {
+      game.missed = Array(game.n * game.n).fill(null);
     }
     return game;
   }
@@ -91,6 +98,8 @@ export class CoopQueens {
   get done() { return this.placed === this.n; }
   get full() { return this.order.length >= MAX_PLAYERS; }
   hasQueen(i) { return this.owner[i] !== null; }
+  /** 누가 이미 틀린 칸인지 (틀린 사람 id, 아니면 null) */
+  missedBy(i) { return this.missed[i]; }
 
   /** 놓인 퀸 때문에 더는 퀸을 놓을 수 없는 칸들 */
   blocked() {
@@ -129,11 +138,11 @@ export class CoopQueens {
     return this.#emit({ type: 'join', player: id, name, member });
   }
 
-  /** 칸 i에 퀸을 놓으려는 시도 채점. 이미 퀸이 있거나 놓인 퀸 때문에 막힌 칸이면 null (늦게 온 시도) */
+  /** 칸 i에 퀸을 놓으려는 시도 채점. 이미 퀸이 있거나, 놓인 퀸 때문에 막혔거나, 누가 이미 틀린 칸이면 null */
   judge(id, i) {
     if (!this.players[id] || this.done) return null;
     if (!Number.isInteger(i) || i < 0 || i >= this.n * this.n) return null;
-    if (this.hasQueen(i) || this.blocked().has(i)) return null;
+    if (this.hasQueen(i) || this.missed[i] || this.blocked().has(i)) return null;
     return this.#emit({ type: this.solution.has(i) ? 'hit' : 'miss', player: id, i });
   }
 
@@ -170,6 +179,8 @@ export class CoopQueens {
       this.owner[e.i] = e.player;
       this.players[e.player].score += POINTS.hit;
     } else if (e.type === 'miss') {
+      if (this.solution.has(e.i)) return 'gap';
+      if (!this.missed[e.i]) this.missed[e.i] = e.player;
       this.players[e.player].score += POINTS.miss;
     }
     this.seq = e.seq;

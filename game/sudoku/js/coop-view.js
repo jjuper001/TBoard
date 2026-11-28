@@ -103,18 +103,25 @@ export function mountSudoku(root, { channel, me, level = null, leader = null }) 
       cls.toggle('pending', !v && !!wait);
       cell.style.color = v && game && !game.isGiven(i) ? game.players[game.owner[i]]?.color ?? '' : '';
       cell.disabled = !game;
+      // 틀린 숫자(누가 틀렸는지 모두에게 보임): 메모 자리에 틀린 사람 색 + 사선
+      const wrongs = !v && game ? game.wrongsAt(i) : {};
       if (v) cell.textContent = String(v);
       else if (wait) cell.textContent = String(wait.d);
-      else if (notes[i]) {
-        cell.innerHTML = `<span class="notes">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) =>
-          `<span class="${notes[i] & (1 << d) ? (d === focus ? 'on same' : 'on') : ''}">${d}</span>`).join('')}</span>`;
+      else if (notes[i] || Object.keys(wrongs).length) {
+        cell.innerHTML = `<span class="notes">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => {
+          if (wrongs[d]) return `<span class="bad" style="--c:${game.players[wrongs[d]]?.color ?? 'var(--wrong)'}">${d}</span>`;
+          return `<span class="${notes[i] & (1 << d) ? (d === focus ? 'on same' : 'on') : ''}">${d}</span>`;
+        }).join('')}</span>`;
       } else cell.textContent = '';
       const who = game?.owner[i] ? game.players[game.owner[i]]?.name : null;
       cell.setAttribute('aria-label', `${Math.floor(i / 9) + 1}행 ${(i % 9) + 1}열 ${v || '빈칸'}${who ? ` (${who})` : ''}`);
     });
+    // 고른 빈칸에서 이미 틀린 숫자는 숫자판에서도 누를 수 없게
+    const wrongHere = game && selected !== null && !game.values[selected] ? game.wrongsAt(selected) : {};
     pad.forEach((b, k) => {
       const left = game ? 9 - game.values.filter((v) => v === k + 1).length : 9;
-      b.disabled = !game || left === 0; // 다 놓은 숫자는 흐리게 (자리는 그대로)
+      b.disabled = !game || left === 0 || !!wrongHere[k + 1]; // 다 놓은 숫자·이 칸에서 틀린 숫자는 흐리게 (자리는 그대로)
+      b.classList.toggle('nope', !!wrongHere[k + 1]);
       b.classList.toggle('guide', guide === k + 1);
       b.setAttribute('aria-pressed', String(guide === k + 1));
       b.querySelector('small').textContent = left;
@@ -207,6 +214,7 @@ export function mountSudoku(root, { channel, me, level = null, leader = null }) 
       render();
       popScore(ev.player, POINTS.hit);
     } else if (ev.type === 'miss') {
+      notes[ev.i] &= ~(1 << ev.d); // 틀린 숫자는 내 메모에서도 지움 (틀림 표시로 바뀜)
       if (ev.player === me.id) {
         pending.delete(ev.i);
         shake(ev.i);
@@ -250,6 +258,7 @@ export function mountSudoku(root, { channel, me, level = null, leader = null }) 
       return;
     }
     if (pending.has(selected)) return;
+    if (game.wrongBy(selected, d)) return; // 이 칸에서 누가 이미 틀린 숫자는 다시 넣을 수 없음 (메모도 안 됨)
     if (!noteMode && Date.now() < (blocked[d] ?? 0)) return; // 방금 틀린 숫자는 0.5초 동안 막음 (연타 감점 방지)
     if (noteMode) {
       notes[selected] ^= 1 << d;

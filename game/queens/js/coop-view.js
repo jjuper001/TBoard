@@ -2,6 +2,7 @@
 // mountQueens(root, { channel, me, level, leader })
 //   channel: 이번 게임의 동기화 채널, level: 내가 시작한 사람이면 난이도(새 판을 만듦), 아니면 null
 // 조작: 한 번 누르면 ✕(내 화면에만), ✕를 다시 누르면 퀸 놓기(채점), 끌면 ✕를 여러 칸에
+// 누가 틀린 칸은 모두에게 그 사람 색 ✕로 보이고, 다시 누를 수 없다
 import { levelOf, EMPTY, CROSS, QUEEN } from './queens.js';
 import { CoopQueens, POINTS, MAX_PLAYERS } from './coop.js';
 import { boardHTML, paint, attachInput } from './board-view.js';
@@ -83,12 +84,12 @@ export function mountQueens(root, { channel, me, level = null, leader = null }) 
       tap,
       dragStart: (i) => {
         const g = session.game;
-        if (!g || g.hasQueen(i) || pending.has(i)) return null;
+        if (!g || g.hasQueen(i) || g.missedBy(i) || pending.has(i)) return null;
         return crosses[i] ? 'unmark' : 'mark';
       },
       dragOver: (i, mode) => {
         const g = session.game;
-        if (!g || g.hasQueen(i) || pending.has(i)) return;
+        if (!g || g.hasQueen(i) || g.missedBy(i) || pending.has(i)) return;
         crosses[i] = mode === 'mark';
         render();
       },
@@ -105,10 +106,12 @@ export function mountQueens(root, { channel, me, level = null, leader = null }) 
     const blocked = game.blocked();
     paint(cells, game.n, (i) => {
       const o = game.owner[i];
+      const x = !o && game.missedBy(i); // 누가 틀린 칸
       return {
-        mark: o ? QUEEN : crosses[i] ? CROSS : EMPTY,
+        mark: o ? QUEEN : x || crosses[i] ? CROSS : EMPTY,
         color: o ? game.players[o]?.color : null,
-        who: o ? game.players[o]?.name : null,
+        missColor: x ? game.players[x]?.color ?? 'var(--q-bad)' : null,
+        who: o ? game.players[o]?.name : x ? game.players[x]?.name : null,
         dim: !o && blocked.has(i),
         pending: !o && pending.has(i),
       };
@@ -199,8 +202,7 @@ export function mountQueens(root, { channel, me, level = null, leader = null }) 
     } else if (ev.type === 'miss') {
       if (ev.player === me.id) {
         pending.delete(ev.i);
-        crosses[ev.i] = true; // 틀린 자리는 ✕로 남겨 다시 누르지 않게
-        render();
+        render(); // 틀린 자리는 모두에게 내 색 ✕로 남음 (다른 사람이 틀린 칸도 그 사람 색으로)
         shake(ev.i);
         blockedUntil = Date.now() + BLOCK_MS;
         boardEl.classList.add('cool');
@@ -229,7 +231,7 @@ export function mountQueens(root, { channel, me, level = null, leader = null }) 
   // 한 번 누르기: 빈칸 → ✕, ✕ → 퀸 놓기(채점 요청). 놓인 퀸·막힌 칸·기다리는 칸은 그대로
   function tap(i) {
     const game = session.game;
-    if (!game || game.done || game.hasQueen(i) || pending.has(i)) return;
+    if (!game || game.done || game.hasQueen(i) || game.missedBy(i) || pending.has(i)) return;
     if (!crosses[i]) { crosses[i] = true; render(); return; }
     if (game.blocked().has(i)) { crosses[i] = false; render(); return; } // 막힌 칸은 ✕만 껐다 켰다
     if (!game.players[me.id]) return; // 구경꾼

@@ -15,6 +15,7 @@ export function boardHTML(regions, n) {
 /**
  * 칸 그리기. look(i) → { mark, wrong, color, dim, pending }
  *   mark: EMPTY | CROSS | QUEEN, wrong: 규칙 위반, color: 퀸을 놓은 사람 색(같이 하기), dim: 퀸을 놓을 수 없는 칸, pending: 채점 기다림
+ *   missColor: 누가 틀린 칸이면 그 사람 색 (✕를 그 색으로)
  */
 export function paint(cells, n, look) {
   cells.forEach((cell, i) => {
@@ -31,8 +32,10 @@ export function paint(cells, n, look) {
     cls.toggle('dim', !!s.dim && shown !== QUEEN);
     cls.toggle('pending', !!s.pending);
     cls.toggle('owned', !!s.color);
+    cls.toggle('missed', !!s.missColor && shown === CROSS);
+    cell.style.setProperty('--xc', s.missColor ?? 'inherit');
     cell.style.setProperty('--owner', s.color ?? 'transparent');
-    const what = shown === QUEEN ? '퀸' : shown === CROSS ? '✕' : '빈칸';
+    const what = shown === QUEEN ? '퀸' : s.missColor ? '틀린 칸' : shown === CROSS ? '✕' : '빈칸';
     cell.setAttribute('aria-label', `${Math.floor(i / n) + 1}행 ${(i % n) + 1}열 ${what}${s.who ? ` (${s.who})` : ''}`);
   });
 }

@@ -1,4 +1,4 @@
-// 같이 하기 방 (스도쿠·사다리·퀸즈 공통 대기실)
+// 같이 하기 방 (스도쿠·퀸즈·사다리 공통 대기실)
 //   ''       입장(회원/비회원) → 새 방 만들기
 //   '#이름'   방: # 뒤 글자가 방 이름. 같은 이름으로 들어온 사람끼리 모이고, 아무도 없으면 그 이름으로 방이 새로 생김
 //            입장 → 대기실(게임·난이도 고르기, 초대 링크) → 게임
@@ -55,7 +55,7 @@ function showLobby() {
   const main = app.querySelector('#lobby');
   const stop = resolveIdentity(main, {
     title: '같이 하기',
-    subtitle: `스도쿠 · 사다리 타기 · 퀸즈 · 최대 ${MAX_PLAYERS}명`,
+    subtitle: `스도쿠 · 퀸즈 · 사다리 타기 · 최대 ${MAX_PLAYERS}명`,
     onReady: (me) => {
       main.innerHTML = `
         <section class="box">

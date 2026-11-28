@@ -1,5 +1,5 @@
 // 같이 하기 방(대기실)의 규칙 (네트워크·DOM 없음, 테스트에서도 import)
-// - 대기실(phase 'wait'): 참가자 누구나 게임(스도쿠·사다리·퀸즈)과 난이도(스도쿠·퀸즈 공통 키)를 고르고 시작 (방장 개념 없음)
+// - 대기실(phase 'wait'): 참가자 누구나 게임(스도쿠·퀸즈·사다리)과 난이도(스도쿠·퀸즈 공통 키)를 고르고 시작 (방장 개념 없음)
 // - 진행(phase 'play'): 게임마다 따로 동기화 채널을 연다 → gameChannel(code, room)
 // - 누구나 맨 위 화살표(↩)를 누르면 다시 대기실 (참가자 유지)
 import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js';
@@ -7,8 +7,8 @@ import { LEVELS } from '../../sudoku/js/sudoku.js';
 
 export const GAMES = {
   sudoku: { name: '스도쿠', emoji: '🔢', desc: '한 판을 같이 채우며 점수 대결' },
-  ladder: { name: '사다리 타기', emoji: '🪜', desc: '각자 자리를 고르고 같이 공개' },
   queens: { name: '퀸즈', emoji: '👑', desc: '한 판을 같이 풀며 점수 대결' },
+  ladder: { name: '사다리 타기', emoji: '🪜', desc: '각자 자리를 고르고 같이 공개' },
 };
 const isKind = (k) => Object.hasOwn(GAMES, k);
 const isLevel = (l) => LEVELS.some((x) => x.key === l);
