@@ -2,13 +2,13 @@
 // mountSudoku(root, { channel, me, level, leader })
 //   channel: 이번 게임의 동기화 채널, level: 내가 시작한 사람이면 난이도(새 판을 만듦), 아니면 null
 //   대기실로 돌아가기는 같이 하기 방 맨 위의 화살표 버튼 (play/js/app.js)
-import { PEERS, LEVELS } from './sudoku.js';
-import { CoopGame, POINTS, MAX_PLAYERS } from './coop.js';
-import { esc } from '../../common/util.js';
-import { createSession } from '../../common/session.js';
-import { memberMark } from '../../common/identity.js';
-import { syncPlayerChips } from '../../common/rank-list.js';
-import { makeTapper, toggleGuide } from './guide.js';
+import { PEERS, LEVELS } from './sudoku.js?v=5522b20';
+import { CoopGame, POINTS, MAX_PLAYERS } from './coop.js?v=5522b20';
+import { esc } from '../../common/util.js?v=5522b20';
+import { createSession } from '../../common/session.js?v=5522b20';
+import { memberMark } from '../../common/identity.js?v=5522b20';
+import { syncPlayerChips } from '../../common/rank-list.js?v=5522b20';
+import { makeTapper, toggleGuide } from './guide.js?v=5522b20';
 
 const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 const levelName = (key) => LEVELS.find((l) => l.key === key)?.name ?? key;
