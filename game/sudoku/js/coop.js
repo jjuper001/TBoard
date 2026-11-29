@@ -5,8 +5,8 @@
 // - 판정 담당(화면에 안 보이는 정리 역할)이 handle()로 판정해 이벤트를 만들고, 모두가 apply()로 같은 이벤트를 순서대로 적용한다
 //   (연결·동기화는 common/session.js)
 // - 이벤트마다 seq(일련번호)가 있어서, 빠진 이벤트가 있으면 전체 상태(snapshot)를 다시 받는다
-import { stagePuzzle, toText, fromText, STAGES, LEVELS } from './sudoku.js?v=5522b20';
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=5522b20';
+import { stagePuzzle, toText, fromText, STAGES, LEVELS } from './sudoku.js?v=964a211';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=964a211';
 
 export { MAX_PLAYERS, COLORS };
 export const POINTS = { hit: 10, miss: -5 };

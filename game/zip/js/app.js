@@ -2,9 +2,9 @@
 //   ''            난이도 선택
 //   '#normal'     보통 단계 목록
 //   '#normal-12'  보통 12단계 게임
-import { LEVELS, STAGES, Board, stagePuzzle, toText, levelOf } from './zip.js?v=5522b20';
-import * as records from './storage.js?v=5522b20';
-import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=5522b20';
+import { LEVELS, STAGES, Board, stagePuzzle, toText, levelOf } from './zip.js?v=964a211';
+import * as records from './storage.js?v=964a211';
+import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=964a211';
 
 const app = document.getElementById('app');
 let active = null; // 진행 중인 게임 { save, stop }
@@ -155,8 +155,10 @@ function showGame(key, stage) {
       render();
       return true;
     },
-    move: (i) => { if (board.moveTo(i)) render(); },
+    // 다 채우는 순간 바로 완료 (손을 떼기를 기다리지 않음)
+    move: (i) => { if (board.moveTo(i)) { render(); if (board.solved) changed(); } },
     up: () => {
+      if (board.solved) return; // 끄는 중에 이미 완료 처리함
       if (board.path.join() === before) board.undo(); // 아무것도 안 바뀐 누르기는 기록에서 뺌
       changed();
     },

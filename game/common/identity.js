@@ -2,8 +2,8 @@
 // - TTT 카페에 로그인되어 있으면 바로 회원으로 입장
 // - 아니면 [회원 로그인] / [비회원] 중에서 골라 입장
 // 결과: { id, name, member }  (회원 id = 회원 고유번호, 비회원 id = 탭마다 다른 임의 값)
-import { currentMember, login, logout } from './auth.js?v=5522b20';
-import { cleanName, esc, NAME_MAX } from './util.js?v=5522b20';
+import { currentMember, login, logout } from './auth.js?v=964a211';
+import { cleanName, esc, NAME_MAX } from './util.js?v=964a211';
 
 const NAME_KEY = 'tgame-name';      // 비회원 이름 (localStorage)
 const ID_KEY = 'tgame-guest-id';    // 비회원 id (sessionStorage, 탭마다)

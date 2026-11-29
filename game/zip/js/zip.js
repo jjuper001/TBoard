@@ -2,7 +2,7 @@
 // 규칙: 1번 칸에서 시작해 한 줄로 모든 칸을 한 번씩 지나며, 숫자 칸은 1, 2, 3… 순서대로 지나고 마지막 숫자에서 끝난다.
 //       가로·세로로만 움직이고, 벽이 있는 칸 사이는 지나갈 수 없다
 // 판: numbers = 길이 N×N 배열 (0 또는 숫자 1~K), walls = [[a, b], …] (서로 붙은 두 칸 a < b 사이의 벽)
-import { rng } from '../../common/util.js?v=5522b20';
+import { rng } from '../../common/util.js?v=964a211';
 
 export const LEVELS = [
   { key: 'easy', name: '쉬움', size: 5, label: '5×5', numbers: 8, walls: 2 },
@@ -293,6 +293,8 @@ export class Board {
    * - 머리와 붙은 칸이면 한 칸 간다. 같은 줄로 몇 칸 떨어져 있으면(빠르게 끌었을 때) 사이 칸을 차례로 간다
    */
   moveTo(i) {
+    // 다 채웠으면 그대로 둔다 (마지막 숫자에서 손을 정확히 멈추지 않고 더 끌어도 길이 지워지지 않게)
+    if (this.solved) return false;
     const at = this.path.indexOf(i);
     if (at >= 0) {
       if (at === this.path.length - 1) return false;
@@ -315,6 +317,7 @@ export class Board {
 
   /** 칸 i를 눌렀을 때 (끌기 시작): 지난 칸이면 거기까지로, 1번이면 처음부터, 아니면 이어 가기 */
   touch(i) {
+    if (this.solved) return false;
     if (i === this.start) { const changed = this.path.length !== 1; this.path = [i]; return changed; }
     return this.moveTo(i);
   }

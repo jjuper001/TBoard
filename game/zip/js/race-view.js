@@ -4,13 +4,13 @@
 // - 3초 카운트다운 뒤 모두 같은 순서의 판을 각자 푼다. 한 판을 끝내면 바로 다음 판
 // - 위에 참가자 이름표(다른 같이 하기 게임과 같은 모양), 판 아래에 실시간 순위: 순위 · 이름 · "2 / 5 ②"(5판 중 2번째 판, 2번까지 이음) · 진행률 막대 · %
 //   둘 다 순위 순으로 바로바로 자리를 바꾸고, 추월하면 떠올랐다가 앞으로 나가는 애니메이션
-import { levelOf, Board } from './zip.js?v=5522b20';
-import { ZipRace, MAX_PLAYERS } from './race.js?v=5522b20';
-import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=5522b20';
-import { esc } from '../../common/util.js?v=5522b20';
-import { createSession } from '../../common/session.js?v=5522b20';
-import { memberMark } from '../../common/identity.js?v=5522b20';
-import { syncRanked, syncPlayerChips } from '../../common/rank-list.js?v=5522b20';
+import { levelOf, Board } from './zip.js?v=964a211';
+import { ZipRace, MAX_PLAYERS } from './race.js?v=964a211';
+import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=964a211';
+import { esc } from '../../common/util.js?v=964a211';
+import { createSession } from '../../common/session.js?v=964a211';
+import { memberMark } from '../../common/identity.js?v=964a211';
+import { syncRanked, syncPlayerChips } from '../../common/rank-list.js?v=964a211';
 
 const clock = (ms) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -23,7 +23,7 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
   let myK = -1;        // 내가 지금 푸는 판 (0부터). 완료를 보내면 바로 다음 판으로 (기다리지 않음)
   let board = null;
   let boardEl = null;
-  let sent = '0:0';    // 마지막으로 보낸 진행률 '채운 %:이은 숫자'
+  let sentNum = 0;     // 마지막으로 보낸 이은 숫자
   let lastSend = 0;
   let sendTimer = null;
   let finishedAt = 0;  // 내가 완주한 시각 (내 화면 기준, 기록이 오기 전 잠깐 표시용)
@@ -81,7 +81,7 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
   function loadStage(k) {
     const g = game();
     myK = k;
-    sent = '0:0';
+    sentNum = 0;
     if (k >= g.count) { board = null; $('#board-wrap').innerHTML = ''; boardEl = null; return; }
     const puzzle = g.puzzle(k);
     board = new Board(puzzle);
@@ -95,8 +95,9 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
         drawBoard();
         return true;
       },
-      move: (i) => { if (board.moveTo(i)) drawBoard(); },
-      up: () => afterMove(),
+      // 끄는 동안에도 바로바로: 이은 숫자·진행률을 보내고, 다 채우는 순간 완료
+      move: (i) => { if (board.moveTo(i)) { drawBoard(); afterMove(); } },
+      up: () => { if (board && !board.solved) afterMove(); },
       key: (dir) => {
         if (!canPlay()) return;
         if (!board.path.length) board.touch(board.start);
@@ -143,19 +144,18 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
   // 지금 판의 진행: 채운 %와 이은 마지막 숫자 (잘못 이어 되돌리면 같이 내려감)
   const progressNow = () => ({ pct: Math.min(99, board.percent), num: board.path.length ? board.nextNumber - 1 : 0 });
 
-  // 진행률 보내기: 바뀐 것만, 사람 수가 많을수록 조금 드물게 (2~4명이면 0.3초, 20명이면 2.4초 간격)
+  // 진행 보내기: 숫자 칸(동그라미)을 새로 잇거나 되돌려 끊을 때만 보낸다 (사용자 결정: Realtime 메시지 절약)
+  // 숫자 없는 칸을 지날 때는 안 보냄. 보낼 때 그 순간의 채운 %도 같이 → 막대는 숫자 단위로 움직임
+  // 숫자 위를 빠르게 왔다 갔다 하면 0.15초 안의 것은 마지막 값 하나로 합친다
   function queueProgress() {
-    const { pct, num } = progressNow();
-    if (`${pct}:${num}` === sent) return;
-    const gap = Math.max(300, 120 * (game()?.order.length ?? 1));
-    const wait = Math.max(0, lastSend + gap - Date.now());
+    if (progressNow().num === sentNum) return;
+    const wait = Math.max(0, lastSend + 150 - Date.now());
     clearTimeout(sendTimer);
     sendTimer = setTimeout(() => {
       if (!board || board.solved) return;
       const now = progressNow();
-      const key = `${now.pct}:${now.num}`;
-      if (key === sent) return;
-      sent = key;
+      if (now.num === sentNum) return;
+      sentNum = now.num;
       lastSend = Date.now();
       session.request({ type: 'prog', k: myK, ...now });
     }, wait);
