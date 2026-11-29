@@ -1,0 +1,70 @@
+/* TGame 잇다 (스도쿠 style.css 위에 덧붙임: 상단 바·난이도·단계·도구·완료 창은 스도쿠와 같이 씀) */
+:root {
+  --zc: #e8762c;          /* 길 색 (같이 하기에서는 내 참가자 색) */
+  --z-cell: #fbfaf7;
+  --z-grid: #d9d3c7;
+  --z-wall: #1f2328;
+  --z-num: #1f2328;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --z-cell: #23262c; --z-grid: #3a3f47; --z-wall: #e6e1d6; --z-num: #e6e1d6; }
+}
+
+.q-rule { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.6; text-align: center; }
+.q-rule b { color: var(--ink); }
+.q-count { margin: 0; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.q-help { margin: 0; text-align: center; color: var(--muted); font-size: .8rem; }
+.tools-3 { grid-template-columns: repeat(3, 1fr); }
+
+/* 판 */
+.zboard {
+  position: relative; aspect-ratio: 1; border: 3px solid var(--z-wall); border-radius: 10px; overflow: hidden;
+  touch-action: none; user-select: none; -webkit-user-select: none; outline: none; background: var(--z-cell);
+}
+.zboard:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
+.zcells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr); }
+.zcell { box-shadow: inset -1px -1px 0 var(--z-grid); transition: background-color .12s; }
+.zcell.on { background: color-mix(in srgb, var(--zc) 22%, var(--z-cell)); }
+.zsvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.zpath { fill: none; stroke: var(--zc); stroke-width: .38; stroke-linecap: round; stroke-linejoin: round; }
+.zdot { fill: var(--zc); }
+.zwalls line { stroke: var(--z-wall); stroke-width: .12; stroke-linecap: round; }
+.znum circle { fill: var(--z-num); }
+.znum text { fill: var(--z-cell); font-size: .34px; font-weight: 800; text-anchor: middle; dominant-baseline: central; font-family: inherit; }
+.znum.passed circle { fill: var(--zc); }
+.znum.passed text { fill: #fff; }
+
+/* 다 풀었을 때 반짝 */
+.zboard.win { animation: z-win .7s ease-out; }
+@keyframes z-win { 40% { transform: scale(.97); filter: brightness(1.15); } }
+
+/* ── 같이 하기 (스피드런) ── */
+.race { display: grid; gap: 12px; }
+.race-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.race-top b { font-size: 1.1rem; }
+.race-clock { font-size: 1.3rem; font-weight: 800; }
+.race-wrap { position: relative; }
+.race-cover {
+  position: absolute; inset: 0; display: grid; place-items: center; text-align: center; border-radius: 10px;
+  background: var(--bg); font-size: 1.1rem; font-weight: 700; z-index: 2; /* 시작 전엔 판을 가림 (먼저 보는 사람 없게) */
+}
+.race-cover .big { font-size: 4rem; line-height: 1; display: block; }
+.race-cover[hidden] { display: none; }
+.race-done { text-align: center; display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: var(--accent-soft, #e9f0fb); }
+.race-done b { font-size: 1.4rem; }
+
+/* 실시간 순위: 순위 · 이름 · % 막대 */
+.ranks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ranks li {
+  display: grid; grid-template-columns: 2.2em minmax(4.5em, 7em) 1fr 3.4em; align-items: center; gap: 8px;
+  font-variant-numeric: tabular-nums; transition: transform .25s;
+}
+.ranks li.away { opacity: .5; }
+.ranks .rk { font-weight: 800; text-align: right; }
+.ranks .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ranks .rbar { height: 14px; border-radius: 7px; background: var(--line, #e3ddd0); overflow: hidden; }
+.ranks .rbar span { display: block; height: 100%; width: 0; background: var(--c); border-radius: 7px; transition: width .4s ease-out; }
+.ranks .pc { text-align: right; font-weight: 700; font-size: .9rem; }
+.ranks li.me .nm { text-decoration: underline; text-underline-offset: 3px; }
+.ranks li.fin .pc { color: var(--c); }
+.count-pick small { display: block; font-size: .7rem; font-weight: 400; opacity: .8; }

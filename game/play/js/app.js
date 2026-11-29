@@ -1,9 +1,9 @@
-// 같이 하기 방 (스도쿠·퀸즈·사다리 공통 대기실)
+// 같이 하기 방 (스도쿠·퀸즈·잇다·사다리 공통 대기실)
 //   ''       입장(회원/비회원) → 새 방 만들기
 //   '#이름'   방: # 뒤 글자가 방 이름. 같은 이름으로 들어온 사람끼리 모이고, 아무도 없으면 그 이름으로 방이 새로 생김
 //            입장 → 대기실(게임·난이도 고르기, 초대 링크) → 게임
 // 방 상태는 채널 tgame-room:<코드>, 게임은 판마다 채널 tgame-<게임>:<코드>:<판 번호> (room.js의 gameChannel)
-import { RoomMeta, GAMES, gameChannel } from './room.js';
+import { RoomMeta, GAMES, COUNTS, gameChannel } from './room.js';
 import { LEVELS } from '../../sudoku/js/sudoku.js';
 import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js';
 import { createSession } from '../../common/session.js';
@@ -12,6 +12,8 @@ import { mountSudoku } from '../../sudoku/js/coop-view.js';
 import { mountLadder } from '../../ladder/js/room-view.js';
 import { mountQueens } from '../../queens/js/coop-view.js';
 import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js';
+import { mountZip } from '../../zip/js/race-view.js';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js';
 
 const app = document.getElementById('app');
 const CHOICE_KEY = 'tgame-room-choice';   // 마지막으로 고른 게임·난이도 (localStorage)
@@ -55,7 +57,7 @@ function showLobby() {
   const main = app.querySelector('#lobby');
   const stop = resolveIdentity(main, {
     title: '같이 하기',
-    subtitle: `스도쿠 · 퀸즈 · 사다리 타기 · 최대 ${MAX_PLAYERS}명`,
+    subtitle: `스도쿠 · 퀸즈 · 잇다 · 사다리 타기 · 최대 ${MAX_PLAYERS}명`,
     onReady: (me) => {
       main.innerHTML = `
         <section class="box">
@@ -127,7 +129,7 @@ function openRoom(code, me) {
     me,
     Game: RoomMeta,
     // 방은 항상 이름으로만 정해진다: 같은 이름에 사람이 있으면 그 방으로, 아무도 없으면 이 이름으로 새 방
-    autoCreate: () => RoomMeta.create(lastChoice().kind, lastChoice().level),
+    autoCreate: () => RoomMeta.create(lastChoice().kind, lastChoice().level, lastChoice().count),
     hooks: {
       onEvent: (ev, mine) => {
         if (ev.type === 'start' && ev.player === me.id) startedByMe = ev.round;
@@ -157,6 +159,7 @@ function openRoom(code, me) {
       const mine = startedByMe === m.round; // 내가 시작한 판이면 내가 게임 상태를 처음 만든다
       if (m.kind === 'sudoku') game = mountSudoku(gameEl, { ...opts, level: mine ? m.level : null });
       else if (m.kind === 'queens') game = mountQueens(gameEl, { ...opts, level: mine ? m.level : null });
+      else if (m.kind === 'zip') game = mountZip(gameEl, { ...opts, level: mine ? m.level : null, count: m.count });
       else game = mountLadder(gameEl, { ...opts, creating: mine });
     } else if (!playing && game) {
       game.stop();
@@ -196,10 +199,15 @@ function openRoom(code, me) {
             <span class="emoji" aria-hidden="true">${g.emoji}</span><b>${g.name}</b><small>${g.desc}</small>
           </button>`).join('')}
       </div>
-      ${m.kind === 'sudoku' || m.kind === 'queens' ? `
+      ${m.kind !== 'ladder' ? `
         <h3>난이도</h3>
         <div class="level-pick" role="group" aria-label="난이도">
-          ${(m.kind === 'queens' ? QUEENS_LEVELS : LEVELS).map((l) => `<button data-level="${l.key}" class="level-${l.key}" aria-pressed="${l.key === m.level}" ${can ? '' : 'disabled'}>${l.name}${l.size ? `<small>${l.label}</small>` : ''}</button>`).join('')}
+          ${({ queens: QUEENS_LEVELS, zip: ZIP_LEVELS }[m.kind] ?? LEVELS).map((l) => `<button data-level="${l.key}" class="level-${l.key}" aria-pressed="${l.key === m.level}" ${can ? '' : 'disabled'}>${l.name}${l.size ? `<small>${l.label}</small>` : ''}</button>`).join('')}
+        </div>` : ''}
+      ${m.kind === 'zip' ? `
+        <h3>판수 <small class="wait-note">모두 같은 판을 같은 순서로</small></h3>
+        <div class="level-pick count-pick" role="group" aria-label="판수">
+          ${COUNTS.map((c) => `<button data-count="${c}" aria-pressed="${c === m.count}" ${can ? '' : 'disabled'}>${c}판</button>`).join('')}
         </div>` : ''}
       ${can
         ? `<button class="primary-btn big" data-a="start">시작하기 (${online.length}명)</button>
@@ -215,8 +223,9 @@ function openRoom(code, me) {
     if (!isPlayer() || m.phase !== 'wait') return;
     const kind = e.target.closest('[data-kind]')?.dataset.kind;
     const level = e.target.closest('[data-level]')?.dataset.level;
-    if (kind || level) {
-      const next = { kind: kind ?? m.kind, level: level ?? m.level };
+    const count = Number(e.target.closest('[data-count]')?.dataset.count) || null;
+    if (kind || level || count) {
+      const next = { kind: kind ?? m.kind, level: level ?? m.level, count: count ?? m.count };
       saveChoice(next);
       meta.request({ type: 'choose', ...next });
     } else if (e.target.closest('[data-a="start"]')) {
