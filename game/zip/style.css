@@ -28,7 +28,7 @@
 .zsvg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .zpath { fill: none; stroke: var(--zc); stroke-width: .38; stroke-linecap: round; stroke-linejoin: round; }
 .zdot { fill: var(--zc); }
-.zwalls line { stroke: var(--z-wall); stroke-width: .12; stroke-linecap: round; }
+.zwalls line { stroke: var(--z-wall); stroke-width: .07; stroke-linecap: round; } /* 벽은 얇게 (굵으면 답답하다는 의견) */
 .znum circle { fill: var(--z-num); }
 .znum text { fill: var(--z-cell); font-size: .34px; font-weight: 800; text-anchor: middle; dominant-baseline: central; font-family: inherit; }
 .znum.passed circle { fill: var(--zc); }
@@ -56,8 +56,8 @@
 /* 실시간 순위: 순위 · 이름 · % 막대 */
 .ranks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .ranks li {
-  display: grid; grid-template-columns: 2.2em minmax(4.5em, 7em) 1fr 3.4em; align-items: center; gap: 8px;
-  font-variant-numeric: tabular-nums; transition: transform .25s;
+  position: relative; display: grid; grid-template-columns: 2em minmax(3.5em, 6em) auto 1fr 3.2em; align-items: center; gap: 8px;
+  font-variant-numeric: tabular-nums; padding: 2px 4px; border-radius: 10px; background: var(--bg);
 }
 .ranks li.away { opacity: .5; }
 .ranks .rk { font-weight: 800; text-align: right; }
@@ -65,6 +65,14 @@
 .ranks .rbar { height: 14px; border-radius: 7px; background: var(--line, #e3ddd0); overflow: hidden; }
 .ranks .rbar span { display: block; height: 100%; width: 0; background: var(--c); border-radius: 7px; transition: width .4s ease-out; }
 .ranks .pc { text-align: right; font-weight: 700; font-size: .9rem; }
+/* 이은 숫자: 판의 숫자 동그라미와 같은 모양 (이은 게 있으면 참가자 색) */
+.ranks .nb { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; font-size: .8rem; color: var(--muted); min-width: 4.6em; white-space: nowrap; }
+.ranks .nb i {
+  font-style: normal; font-weight: 800; color: #fff; background: var(--c); min-width: 1.7em; height: 1.7em; padding: 0 .25em;
+  border-radius: .85em; display: inline-grid; place-items: center; transition: background-color .2s, transform .2s;
+}
+.ranks .nb.zero i { background: var(--z-num); color: var(--z-cell); }
+.ranks .nb.fin i { background: none; padding: 0; }
 .ranks li.me .nm { text-decoration: underline; text-underline-offset: 3px; }
 .ranks li.fin .pc { color: var(--c); }
 .count-pick small { display: block; font-size: .7rem; font-weight: 400; opacity: .8; }

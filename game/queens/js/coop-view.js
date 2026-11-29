@@ -9,6 +9,7 @@ import { boardHTML, paint, attachInput } from './board-view.js';
 import { esc } from '../../common/util.js';
 import { createSession } from '../../common/session.js';
 import { memberMark } from '../../common/identity.js';
+import { syncPlayerChips } from '../../common/rank-list.js';
 
 const BLOCK_MS = 500; // 틀린 뒤 이만큼 퀸 놓기를 막음 (연타로 감점이 쌓이지 않게)
 
@@ -135,12 +136,10 @@ export function mountQueens(root, { channel, me, level = null, leader = null }) 
   function renderPlayers() {
     const game = session.game;
     if (!game) { playersEl.innerHTML = ''; return; }
-    playersEl.innerHTML = game.ranking().map((p) => `
-      <li class="${session.online(p.id) ? '' : 'away'}" style="--c:${p.color}" data-id="${esc(p.id)}">
-        <span class="dot"></span>
-        <span class="pname">${esc(p.name)}${memberMark(p)}${p.id === me.id ? ' (나)' : ''}</span>
-        <b class="pscore">${p.score}</b>
-      </li>`).join('');
+    // 순위 순으로, 자리가 바뀌면 추월 애니메이션 (요소를 다시 만들지 않아 +10/-5 표시도 유지)
+    syncPlayerChips(playersEl, game.ranking(), {
+      me, online: session.online, value: (p) => String(p.score), nameHTML: (p) => esc(p.name) + memberMark(p),
+    });
   }
 
   // 점수가 바뀐 사람 표시 (+10 / -5가 잠깐 떠오름)

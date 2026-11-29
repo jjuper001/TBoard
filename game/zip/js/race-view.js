@@ -2,13 +2,15 @@
 // mountZip(root, { channel, me, level, count, leader })
 //   level·count: 내가 시작한 사람이면 난이도와 판수(새 경기를 만듦), 아니면 null
 // - 3초 카운트다운 뒤 모두 같은 순서의 판을 각자 푼다. 한 판을 끝내면 바로 다음 판
-// - 판 아래에 실시간 순위: 순위 · 이름 · 진행률 막대 · %
+// - 위에 참가자 이름표(다른 같이 하기 게임과 같은 모양), 판 아래에 실시간 순위: 순위 · 이름 · "2 / 5 ②"(5판 중 2번째 판, 2번까지 이음) · 진행률 막대 · %
+//   둘 다 순위 순으로 바로바로 자리를 바꾸고, 추월하면 떠올랐다가 앞으로 나가는 애니메이션
 import { levelOf, Board } from './zip.js';
 import { ZipRace, MAX_PLAYERS } from './race.js';
 import { boardHTML, paint, attachInput, stepCell } from './board-view.js';
 import { esc } from '../../common/util.js';
 import { createSession } from '../../common/session.js';
 import { memberMark } from '../../common/identity.js';
+import { syncRanked, syncPlayerChips } from '../../common/rank-list.js';
 
 const clock = (ms) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -21,7 +23,7 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
   let myK = -1;        // 내가 지금 푸는 판 (0부터). 완료를 보내면 바로 다음 판으로 (기다리지 않음)
   let board = null;
   let boardEl = null;
-  let sentPct = 0;     // 마지막으로 보낸 진행률
+  let sent = '0:0';    // 마지막으로 보낸 진행률 '채운 %:이은 숫자'
   let lastSend = 0;
   let sendTimer = null;
   let finishedAt = 0;  // 내가 완주한 시각 (내 화면 기준, 기록이 오기 전 잠깐 표시용)
@@ -29,6 +31,7 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
   root.innerHTML = `
     <div class="play zip race">
       <p class="coop-status" id="status" role="status"></p>
+      <ul class="players" id="players" aria-label="참가자 (순위 순)"></ul>
       <div class="race-top"><span id="stage-no"></span><span class="race-clock" id="clock">0:00</span></div>
       <div class="race-wrap">
         <div id="board-wrap"></div>
@@ -78,7 +81,7 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
   function loadStage(k) {
     const g = game();
     myK = k;
-    sentPct = 0;
+    sent = '0:0';
     if (k >= g.count) { board = null; $('#board-wrap').innerHTML = ''; boardEl = null; return; }
     const puzzle = g.puzzle(k);
     board = new Board(puzzle);
@@ -137,20 +140,24 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
     render();
   }
 
-  // 진행률 보내기: 바뀐 것만, 사람 수가 많을수록 드물게 (Realtime 사용량 절약)
+  // 지금 판의 진행: 채운 %와 이은 마지막 숫자 (잘못 이어 되돌리면 같이 내려감)
+  const progressNow = () => ({ pct: Math.min(99, board.percent), num: board.path.length ? board.nextNumber - 1 : 0 });
+
+  // 진행률 보내기: 바뀐 것만, 사람 수가 많을수록 조금 드물게 (2~4명이면 0.3초, 20명이면 2.4초 간격)
   function queueProgress() {
-    const pct = Math.min(99, board.percent);
-    if (pct === sentPct) return;
-    const gap = Math.max(700, 250 * (game()?.order.length ?? 1));
+    const { pct, num } = progressNow();
+    if (`${pct}:${num}` === sent) return;
+    const gap = Math.max(300, 120 * (game()?.order.length ?? 1));
     const wait = Math.max(0, lastSend + gap - Date.now());
     clearTimeout(sendTimer);
     sendTimer = setTimeout(() => {
       if (!board || board.solved) return;
-      const now = Math.min(99, board.percent);
-      if (now === sentPct) return;
-      sentPct = now;
+      const now = progressNow();
+      const key = `${now.pct}:${now.num}`;
+      if (key === sent) return;
+      sent = key;
       lastSend = Date.now();
-      session.request({ type: 'prog', k: myK, pct: now });
+      session.request({ type: 'prog', k: myK, ...now });
     }, wait);
   }
 
@@ -165,7 +172,7 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
     const g = game();
     statusEl.textContent = statusText();
     statusEl.classList.toggle('bad', session.status === 'offline');
-    if (!g) { ranksEl.innerHTML = ''; return; }
+    if (!g) { ranksEl.innerHTML = ''; $('#players').innerHTML = ''; return; }
     if (myK < 0) syncRace();
     const l = levelOf(g.level);
     const done = g.finished(me.id) || myK >= g.count;
@@ -219,17 +226,46 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
     });
   }
 
+  // 순위 목록: 사람마다 줄 하나를 계속 쓰고 값만 바꾼다 (막대가 부드럽게 늘고 줄고, 순위가 바뀌면 추월 애니메이션)
   function renderRanks() {
     const g = game();
-    ranksEl.innerHTML = g.ranking().map((p, k) => {
-      const fin = p.time != null;
-      return `<li class="${session.online(p.id) ? '' : 'away'}${p.id === me.id ? ' me' : ''}${fin ? ' fin' : ''}" style="--c:${p.color}">
-        <span class="rk">${fin && k < 3 ? ['🥇', '🥈', '🥉'][k] : `${k + 1}`}</span>
-        <span class="nm">${esc(p.name)}${memberMark(p)}</span>
-        <span class="rbar" role="progressbar" aria-valuenow="${p.progress}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(p.name)} 진행률"><span style="width:${p.progress}%"></span></span>
-        <span class="pc">${fin ? clock(p.time) : `${p.progress}%`}</span>
-      </li>`;
-    }).join('');
+    const ranking = g.ranking();
+    const show = (p) => (p.time != null ? clock(p.time) : `${p.progress}%`);
+    syncPlayerChips($('#players'), ranking, {
+      me, online: session.online, value: show, nameHTML: (p) => esc(p.name) + memberMark(p),
+    });
+    syncRanked(ranksEl, ranking, {
+      lift: 'x',
+      create: () => {
+        const li = document.createElement('li');
+        li.innerHTML = `<span class="rk"></span><span class="nm"></span><span class="nb"><small></small><i></i></span>
+          <span class="rbar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span></span></span><span class="pc"></span>`;
+        return li;
+      },
+      update: (li, p) => {
+        const k = ranking.indexOf(p);
+        const fin = p.time != null;
+        li.className = `${session.online(p.id) ? '' : 'away'}${p.id === me.id ? ' me' : ''}${fin ? ' fin' : ''}`;
+        li.style.setProperty('--c', p.color);
+        li.querySelector('.rk').textContent = fin && k < 3 ? ['🥇', '🥈', '🥉'][k] : String(k + 1);
+        const name = esc(p.name) + memberMark(p);
+        const nm = li.querySelector('.nm');
+        if (nm.innerHTML !== name) nm.innerHTML = name;
+        // "2 / 5 ②": 몇 번째 판 / 판수 + 그 판에서 이은 마지막 숫자(동그라미). 완주하면 🏁
+        const nb = li.querySelector('.nb');
+        const playing = !fin && p.k < g.count;
+        nb.classList.toggle('fin', !playing);
+        nb.classList.toggle('zero', !p.num);
+        nb.querySelector('small').textContent = playing ? `${p.k + 1} / ${g.count}` : '';
+        nb.querySelector('i').textContent = playing ? String(p.num) : '🏁';
+        nb.title = playing ? `${g.count}판 중 ${p.k + 1}번째 판, ${p.num}번까지 이음` : '완주';
+        const bar = li.querySelector('.rbar');
+        bar.setAttribute('aria-valuenow', String(p.progress));
+        bar.setAttribute('aria-label', `${p.name} 진행률`);
+        bar.firstElementChild.style.width = `${p.progress}%`;
+        li.querySelector('.pc').textContent = show(p);
+      },
+    });
   }
 
   // 시계: 시작 전엔 카운트다운, 시작 뒤엔 걸린 시간 (내가 완주하면 멈춤)
