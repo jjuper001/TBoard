@@ -4,13 +4,13 @@
 // - 3초 카운트다운 뒤 모두 같은 순서의 판을 각자 푼다. 한 판을 끝내면 바로 다음 판
 // - 위에 참가자 이름표(다른 같이 하기 게임과 같은 모양), 판 아래에 실시간 순위: 순위 · 이름 · "2 / 5 ②"(5판 중 2번째 판, 2번까지 이음) · 진행률 막대 · %
 //   둘 다 순위 순으로 바로바로 자리를 바꾸고, 추월하면 떠올랐다가 앞으로 나가는 애니메이션
-import { levelOf, Board } from './zip.js?v=964a211';
-import { ZipRace, MAX_PLAYERS } from './race.js?v=964a211';
-import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=964a211';
-import { esc } from '../../common/util.js?v=964a211';
-import { createSession } from '../../common/session.js?v=964a211';
-import { memberMark } from '../../common/identity.js?v=964a211';
-import { syncRanked, syncPlayerChips } from '../../common/rank-list.js?v=964a211';
+import { levelOf, Board, LEVELS } from './zip.js?v=14364a4';
+import { ZipRace, MAX_PLAYERS, COUNTS } from './race.js?v=14364a4';
+import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=14364a4';
+import { esc } from '../../common/util.js?v=14364a4';
+import { createSession } from '../../common/session.js?v=14364a4';
+import { memberMark } from '../../common/identity.js?v=14364a4';
+import { syncRanked, syncPlayerChips } from '../../common/rank-list.js?v=14364a4';
 
 const clock = (ms) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -27,6 +27,7 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
   let lastSend = 0;
   let sendTimer = null;
   let finishedAt = 0;  // 내가 완주한 시각 (내 화면 기준, 기록이 오기 전 잠깐 표시용)
+  let pick = null;     // 다시 하기 전에 고른 난이도·판수 { level, count } (처음엔 지난 경기 그대로)
 
   root.innerHTML = `
     <div class="play zip race">
@@ -71,6 +72,7 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
     if (g.round !== raceRound) {
       raceRound = g.round;
       myK = -1;
+      pick = null;
       finishedAt = 0;
     }
     // 내가 아는 판보다 서버가 앞서 있으면(다시 들어온 경우 등) 거기서부터
@@ -213,16 +215,34 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
     const rank = g.ranking().findIndex((r) => r.id === me.id) + 1;
     const waiting = p.time == null; // 완료를 보냈고 기록을 기다리는 중
     const ms = waiting ? finishedAt - g.startAt : p.time;
+    // 다시 하기 전에 난이도·판수를 다시 고를 수 있음 (대기실과 같은 버튼 모양)
+    pick ??= { level: g.level, count: g.count };
     el.innerHTML = `
       <div class="race-done">
         <span>${waiting ? '기록 확인 중…' : `${rank}위`}</span>
         <b>${clockFine(ms)}</b>
-        ${waiting ? '' : `<button class="primary-btn" id="again">다시 하기 (새 판 ${g.count}개)</button>
+        ${waiting ? '' : `
+        <div class="again-pick">
+          <div class="level-pick" role="group" aria-label="다음 경기 난이도">
+            ${LEVELS.map((l) => `<button data-level="${l.key}" class="level-${l.key}" aria-pressed="${l.key === pick.level}">${l.name}<small>${l.label}</small></button>`).join('')}
+          </div>
+          <div class="level-pick count-pick" role="group" aria-label="다음 경기 판수">
+            ${COUNTS.map((c) => `<button data-count="${c}" aria-pressed="${c === pick.count}">${c}판</button>`).join('')}
+          </div>
+        </div>
+        <button class="primary-btn" id="again">다시 하기 (${levelOf(pick.level).name} · ${pick.count}판)</button>
         <small class="wait-note">${g.allDone ? '모두 완주했어요' : '누르면 아직 푸는 사람도 새 경기로 바뀌어요'}</small>`}
       </div>`;
+    el.querySelector('.again-pick')?.addEventListener('click', (e) => {
+      const level = e.target.closest('[data-level]')?.dataset.level;
+      const count = Number(e.target.closest('[data-count]')?.dataset.count) || null;
+      if (!level && !count) return;
+      pick = { level: level ?? pick.level, count: count ?? pick.count };
+      renderMine();
+    });
     el.querySelector('#again')?.addEventListener('click', () => {
       if (!g.allDone && !confirm('아직 푸는 사람이 있어요. 새 경기를 시작할까요?')) return;
-      session.request({ type: 'next' });
+      session.request({ type: 'next', level: pick.level, count: pick.count });
     });
   }
 

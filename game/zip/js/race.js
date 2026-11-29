@@ -5,8 +5,8 @@
 //   판정 담당은 완료한 길이 맞는지 확인하고 이벤트로 알린다 → 모두의 화면에 순위·진행률이 실시간으로
 // - 마지막 판까지 끝내면 기록(시작부터 걸린 시간)이 정해진다. 순위: 완주한 사람(빠른 순) → 진행률 높은 순
 // - 판정 담당(코드 이름 host)은 화면에 안 보인다 (common/session.js)
-import { stagePuzzle, isComplete, isLevel, STAGES } from './zip.js?v=964a211';
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=964a211';
+import { stagePuzzle, isComplete, isLevel, STAGES } from './zip.js?v=14364a4';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=14364a4';
 
 export { MAX_PLAYERS, COLORS };
 export const COUNTS = [1, 3, 5, 10];   // 고를 수 있는 판수
@@ -35,7 +35,7 @@ function isValidEvent(e, count) {
     case 'join': return cleanName(e.name) === e.name && typeof e.member === 'boolean';
     case 'prog': return Number.isInteger(e.k) && e.k >= 0 && e.k < count && isPct(e.pct) && isNum(e.num);
     case 'solve': return Number.isInteger(e.k) && e.k >= 0 && e.k < count && (e.time === null || (Number.isInteger(e.time) && e.time >= 0));
-    case 'next': return isStages(e.stages) && Number.isInteger(e.startAt);
+    case 'next': return isStages(e.stages) && Number.isInteger(e.startAt) && (e.level === undefined || isLevel(e.level));
     default: return false;
   }
 }
@@ -120,7 +120,7 @@ export class ZipRace {
   // ── 판정 담당이 부름: 이벤트를 만들고 바로 적용한 뒤 돌려준다 (보낼 것이 없으면 null) ──
 
   /**
-   * 요청: { type: 'join', name, member } | { type: 'prog', k, pct, num } | { type: 'solve', k, path } | { type: 'next', count? }
+   * 요청: { type: 'join', name, member } | { type: 'prog', k, pct, num } | { type: 'solve', k, path } | { type: 'next', level?, count? }
    * now: 판정 담당 기준 지금 시각 (테스트에서 넣음)
    */
   handle(id, req, _opts, now = Date.now()) {
@@ -141,10 +141,11 @@ export class ZipRace {
       return this.#emit({ type: 'solve', player: id, k: p.k, time: last ? Math.max(0, now - this.startAt) : null });
     }
     if (req.type === 'next') {
-      // 다시 하기: 완주한 사람만 (같은 난이도, 새 단계들). 판수는 바꿀 수 있음
+      // 다시 하기: 완주한 사람만, 새 단계들. 난이도·판수를 다시 고를 수 있음 (안 주면 지난 경기 그대로)
       if (p.time == null) return null;
       const count = isCount(req.count) ? req.count : this.count;
-      return this.#emit({ type: 'next', player: id, stages: randomStages(count), startAt: now + COUNTDOWN_MS });
+      const level = isLevel(req.level) ? req.level : this.level;
+      return this.#emit({ type: 'next', player: id, level, stages: randomStages(count), startAt: now + COUNTDOWN_MS });
     }
     return null;
   }
@@ -191,6 +192,7 @@ export class ZipRace {
         if (e.time !== null) p.time = e.time;
       } else if (e.type === 'next') {
         this.round += 1;
+        if (e.level) this.level = e.level;
         this.stages = e.stages.slice();
         this.startAt = e.startAt;
         for (const id of this.order) Object.assign(this.players[id], { k: 0, pct: 0, num: 0, time: null });

@@ -7,7 +7,7 @@
 //   handlers.onMessage(msg)   다른 사람이 보낸 메시지 (msg.from = 보낸 사람 id). 내가 보낸 것은 오지 않는다
 //   handlers.onPeers(list)    지금 방에 있는 사람들 (나 포함, 들어온 순서)
 //   handlers.onStatus(s)      'connecting' | 'online' | 'offline'
-import { getClient, isLocalMode } from './supabase.js?v=964a211';
+import { getClient, isLocalMode } from './supabase.js?v=14364a4';
 
 // 들어온 순서로 정렬 (같은 시각이면 id 순)
 const byJoin = (a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1);

@@ -1,8 +1,8 @@
 // TTT 카페(TBoard) 회원 로그인
 // - 회원 정보: Supabase Auth + profiles 테이블의 이름 (TBoard와 같은 방식)
 // - 카페의 비회원 입장(익명 로그인)은 회원으로 보지 않는다
-import { getClient } from './supabase.js?v=964a211';
-import { cleanName } from './util.js?v=964a211';
+import { getClient } from './supabase.js?v=14364a4';
+import { cleanName } from './util.js?v=14364a4';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

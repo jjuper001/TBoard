@@ -52,6 +52,10 @@
 .race-cover[hidden] { display: none; }
 .race-done { text-align: center; display: grid; gap: 6px; padding: 12px; border-radius: 12px; background: var(--accent-soft, #e9f0fb); }
 .race-done b { font-size: 1.4rem; }
+.again-pick { display: grid; gap: 6px; margin-top: 4px; } /* 다시 하기 전 난이도·판수 고르기 */
+.again-pick .level-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.again-pick .level-pick button[aria-pressed="true"] { background: var(--tone); border-color: var(--tone); color: #fff; }
+.count-pick button { --tone: var(--accent); } /* 판수 버튼은 난이도 색 대신 기본 강조색 */
 
 /* 실시간 순위: 순위 · 이름 · % 막대 */
 /* 줄마다 칸 너비를 맞추려고 subgrid: 이름 칸 = 그 방에서 가장 긴 이름(최대 9em), 나머지는 내용만큼, 막대가 남는 자리 */
