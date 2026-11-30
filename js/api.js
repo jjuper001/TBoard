@@ -32,7 +32,7 @@ const ROOM_COLUMNS = 'id, name, is_open, participant_count, last_message_id, del
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const LIST_COLUMNS = 'id, board, title, author, is_guest, user_id, views, created_at, comments(count)';
+const LIST_COLUMNS = 'id, board, title, author, is_guest, user_id, views, created_at, comments:tboard_comments(count)';
 
 export function boardName(slug) {
   return BOARDS.find((b) => b.slug === slug)?.name ?? slug;
@@ -137,7 +137,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
   async function loadProfile(authUser) {
     if (!authUser) return null;
     const profile = unwrap(
-      await client.from('profiles').select('name').eq('id', authUser.id).maybeSingle()
+      await client.from('common_profiles').select('name').eq('id', authUser.id).maybeSingle()
     );
     return { id: authUser.id, email: authUser.email, name: profile?.name ?? authUser.email };
   }
@@ -223,7 +223,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const keyword = sanitizeKeyword(q);
       const query = (from) => {
         let req = client
-          .from('posts')
+          .from('tboard_posts')
           .select(LIST_COLUMNS, { count: 'exact' })
           .order('id', { ascending: false })
           .range(from, from + pageSize - 1);
@@ -248,7 +248,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       let notices = [];
       if (board !== 'notice' && !keyword && current === 1) {
         notices = unwrap(
-          await client.from('posts').select(LIST_COLUMNS).eq('board', 'notice')
+          await client.from('tboard_posts').select(LIST_COLUMNS).eq('board', 'notice')
             .order('id', { ascending: false }).limit(3)
         );
       }
@@ -270,8 +270,8 @@ export function createApi(client, { now = () => new Date() } = {}) {
       if (countView) unwrap(await client.rpc('increment_views', { p_id: postId }));
       const post = unwrap(
         await client
-          .from('posts')
-          .select('*, comments(id, user_id, author, is_guest, content, created_at)')
+          .from('tboard_posts')
+          .select('*, comments:tboard_comments(id, user_id, author, is_guest, content, created_at)')
           .eq('id', postId)
           .order('id', { referencedTable: 'comments', ascending: true })
           .maybeSingle()
@@ -295,20 +295,20 @@ export function createApi(client, { now = () => new Date() } = {}) {
     async createPost(input) {
       await api.requireLogin();
       const row = validatePost(input);
-      const data = unwrap(await client.from('posts').insert(row).select('id').single());
+      const data = unwrap(await client.from('tboard_posts').insert(row).select('id').single());
       return data.id;
     },
 
     async updatePost(id, input) {
       await api.requireLogin();
       const row = validatePost(input);
-      const data = unwrap(await client.from('posts').update(row).eq('id', Number(id)).select('id'));
+      const data = unwrap(await client.from('tboard_posts').update(row).eq('id', Number(id)).select('id'));
       if (!data.length) throw new Error('내가 쓴 글만 수정할 수 있습니다.');
     },
 
     async deletePost(id) {
       await api.requireLogin();
-      const data = unwrap(await client.from('posts').delete().eq('id', Number(id)).select('id'));
+      const data = unwrap(await client.from('tboard_posts').delete().eq('id', Number(id)).select('id'));
       if (!data.length) throw new Error('내가 쓴 글만 삭제할 수 있습니다.');
     },
 
@@ -387,14 +387,14 @@ export function createApi(client, { now = () => new Date() } = {}) {
       await api.requireLogin();
       const text = requireText(content, '댓글', LIMITS.comment);
       const data = unwrap(
-        await client.from('comments').insert({ post_id: Number(postId), content: text }).select('id').single()
+        await client.from('tboard_comments').insert({ post_id: Number(postId), content: text }).select('id').single()
       );
       return data.id;
     },
 
     async deleteComment(commentId) {
       await api.requireLogin();
-      const data = unwrap(await client.from('comments').delete().eq('id', Number(commentId)).select('id'));
+      const data = unwrap(await client.from('tboard_comments').delete().eq('id', Number(commentId)).select('id'));
       if (!data.length) throw new Error('내가 쓴 댓글만 삭제할 수 있습니다.');
     },
 
@@ -415,14 +415,14 @@ export function createApi(client, { now = () => new Date() } = {}) {
 
     // 방 목록: 최근 대화가 있는 방부터
     async listRooms() {
-      return unwrap(await client.from('chat_rooms').select(ROOM_COLUMNS)
+      return unwrap(await client.from('tboard_chat_rooms').select(ROOM_COLUMNS)
         .order('last_message_at', { ascending: false, nullsFirst: false })
         .order('id', { ascending: false })
         .limit(200));
     },
 
     async getRoom(id) {
-      const room = unwrap(await client.from('chat_rooms').select(ROOM_COLUMNS).eq('id', Number(id)).maybeSingle());
+      const room = unwrap(await client.from('tboard_chat_rooms').select(ROOM_COLUMNS).eq('id', Number(id)).maybeSingle());
       if (!room) throw new Error('채팅방을 찾을 수 없어요. 없어진 방일 수 있어요.');
       return room;
     },
@@ -488,7 +488,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
     // roomId를 주면 그 방만, 없으면 모든 방. 돌려주는 함수를 부르면 연결을 끊는다
     // onStatus: 'SUBSCRIBED'(연결됨), 'CHANNEL_ERROR'·'TIMED_OUT'·'CLOSED'(끊김)
     subscribeRooms({ roomId, onChange, onStatus } = {}) {
-      const filter = { event: '*', schema: 'public', table: 'chat_rooms' };
+      const filter = { event: '*', schema: 'public', table: 'tboard_chat_rooms' };
       if (roomId) filter.filter = `id=eq.${Number(roomId)}`;
       const channel = client
         .channel(roomId ? `tboard-chat-room:${Number(roomId)}` : 'tboard-chat-rooms')

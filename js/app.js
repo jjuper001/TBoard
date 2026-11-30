@@ -272,7 +272,7 @@ async function renderList(slug, params, isCurrent) {
     const keyword = new FormData(e.currentTarget).get('q').toString().trim();
     location.hash = boardHref(board, { q: keyword });
   });
-  document.title = `${title} - TTT 카페`;
+  document.title = `${title} - J-Board`;
   return board;
 }
 
@@ -446,7 +446,7 @@ async function renderPost(id, isCurrent) {
     }
   });
 
-  document.title = `${post.title} - TTT 카페`;
+  document.title = `${post.title} - J-Board`;
   return post.board;
 }
 
@@ -494,7 +494,7 @@ async function renderForm({ editId, board }, isCurrent) {
     : user ? esc(user.name) : authorHtml(guest, true);
 
   view.innerHTML = `
-    <h1 class="write-title">${editing ? '글 수정' : '카페 글쓰기'}</h1>
+    <h1 class="write-title">${editing ? '글 수정' : '글쓰기'}</h1>
     <form class="form-grid" id="post-form" novalidate>
       <div class="form-row">
         <div class="field">
@@ -557,7 +557,7 @@ async function renderForm({ editId, board }, isCurrent) {
     }
   });
 
-  document.title = `${editing ? '글 수정' : '글쓰기'} - TTT 카페`;
+  document.title = `${editing ? '글 수정' : '글쓰기'} - J-Board`;
   if (!editing) view.querySelector('#f-title').focus();
   return selected;
 }
@@ -712,7 +712,7 @@ async function renderChatList(isCurrent) {
     }
   });
 
-  document.title = '채팅방 - TTT 카페';
+  document.title = '채팅방 - J-Board';
   return 'chat';
 }
 
@@ -944,7 +944,7 @@ async function renderChatRoom(id, isCurrent) {
     input.focus();
   }
 
-  document.title = `${room.name} - 채팅 - TTT 카페`;
+  document.title = `${room.name} - 채팅 - J-Board`;
   return 'chat';
 }
 
@@ -1010,7 +1010,7 @@ async function renderSignup(params, isCurrent) {
     }
   });
 
-  document.title = '회원가입 - TTT 카페';
+  document.title = '회원가입 - J-Board';
   view.querySelector('#s-email').focus();
   return 'all';
 }
@@ -1204,7 +1204,7 @@ async function renderLogin(params, isCurrent) {
     }
   });
 
-  document.title = '로그인 - TTT 카페';
+  document.title = '로그인 - J-Board';
   if (startTab === 'member') view.querySelector('#l-email').focus();
   return 'all';
 }
