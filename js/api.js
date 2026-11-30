@@ -3,12 +3,33 @@
 // - 권한 확인은 서버(RLS 규칙)가 한다. 여기서의 입력 검사는 빠른 안내용이다.
 // - client(supabase 클라이언트)를 밖에서 받아서 브라우저와 테스트가 같이 쓴다.
 
+// 게시판 목록. 처음에는 기본 4개로 시작하고, 앱이 열리면 DB(tboard_boards)에서 불러와 바꾼다.
+// (관리자가 게시판을 만들고 고치고 지울 수 있다. 배열은 그대로 두고 내용만 바꿔서 다른 모듈도 같은 목록을 본다)
 export const BOARDS = [
-  { slug: 'notice', name: '공지사항' },
-  { slug: 'free', name: '자유게시판' },
-  { slug: 'qna', name: '질문/답변' },
-  { slug: 'review', name: '후기게시판' },
+  { slug: 'notice', name: '공지사항', sort: 1 },
+  { slug: 'free', name: '자유게시판', sort: 2 },
+  { slug: 'qna', name: '질문/답변', sort: 3 },
+  { slug: 'review', name: '후기게시판', sort: 4 },
 ];
+
+// 공지사항은 다른 게시판 첫 페이지 위에 고정되므로 지울 수 없다
+export const NOTICE_BOARD = 'notice';
+export const BOARD_SLUG_RE = /^[a-z0-9-]{2,20}$/;
+
+// 게시판 주소(slug) 검사: 영문 소문자·숫자·하이픈 2~20자
+export function requireBoardSlug(value) {
+  const slug = String(value ?? '').trim().toLowerCase();
+  if (!BOARD_SLUG_RE.test(slug)) throw new Error('게시판 주소는 영문 소문자·숫자·하이픈(-) 2~20자로 입력해 주세요.');
+  return slug;
+}
+
+// DB에서 받은 게시판 목록으로 BOARDS를 바꾼다 (빈 목록이면 그대로 둔다)
+export function setBoards(rows) {
+  if (!Array.isArray(rows) || !rows.length) return;
+  BOARDS.splice(0, BOARDS.length, ...rows
+    .map((r) => ({ slug: r.slug, name: r.name, sort: Number(r.sort) || 0, isPrivate: Boolean(r.is_private) }))
+    .sort((a, b) => a.sort - b.sort || a.slug.localeCompare(b.slug)));
+}
 
 // 서버(supabase/schema.sql)의 규칙과 같게 맞춘다
 export const LIMITS = {
@@ -21,6 +42,7 @@ export const LIMITS = {
   passwordMax: 72,
   guestPasswordMin: 4, // 비회원 글·댓글 비밀번호 (서버 규칙과 같게)
   guestPasswordMax: 50,
+  boardName: 20, // 게시판 이름 최대 글자 수
   chat: 300, // 채팅 메시지 한 개 최대 글자 수
   roomName: 30, // 채팅방 이름 최대 글자 수
   guestTokenMin: 20, // 비회원 열쇠 길이 (서버 규칙과 같게)
@@ -33,6 +55,8 @@ const ROOM_COLUMNS = 'id, name, is_open, participant_count, last_message_id, del
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LIST_COLUMNS = 'id, board, title, author, is_guest, user_id, views, created_at, comments:tboard_comments(count)';
+
+export const WITHDRAWN_NAME = '탈퇴한 회원';
 
 export function boardName(slug) {
   return BOARDS.find((b) => b.slug === slug)?.name ?? slug;
@@ -133,13 +157,25 @@ function summarize(row, now) {
 export function createApi(client, { now = () => new Date() } = {}) {
   let cachedUser; // undefined = 아직 모름, null = 로그아웃
 
-  // 로그인한 회원 정보: { id, email, name }
+  // 로그인한 회원 정보: { id, email, name, isAdmin }
   async function loadProfile(authUser) {
     if (!authUser) return null;
-    const profile = unwrap(
-      await client.from('common_profiles').select('name').eq('id', authUser.id).maybeSingle()
-    );
-    return { id: authUser.id, email: authUser.email, name: profile?.name ?? authUser.email };
+    const [{ data: profile, error }, admin] = await Promise.all([
+      client.from('common_profiles').select('name').eq('id', authUser.id).maybeSingle(),
+      // 관리자 여부는 서버가 판단한다. 함수가 아직 없거나 실패하면 관리자가 아닌 것으로 본다
+      (async () => {
+        try { return (await client.rpc('is_admin'))?.data === true; } catch { return false; }
+      })(),
+    ]);
+    if (error) throw translateError(error);
+    return { id: authUser.id, email: authUser.email, name: profile?.name ?? authUser.email, isAdmin: admin };
+  }
+
+  // 관리자 전용 함수 호출 (서버도 관리자인지 다시 확인한다)
+  async function adminRpc(name, args) {
+    const user = await api.currentUser();
+    if (!user?.isAdmin) throw new Error('관리자만 할 수 있어요.');
+    return unwrap(await client.rpc(name, args));
   }
 
   const api = {
@@ -281,12 +317,13 @@ export function createApi(client, { now = () => new Date() } = {}) {
       return {
         ...post,
         isNew: isNew(post.created_at, now()),
-        canEdit: Boolean(user && post.user_id === user.id),
+        canEdit: Boolean(user && (post.user_id === user.id || user.isAdmin)),
+        isMine: Boolean(user && post.user_id === user.id),
         // 비회원 글은 로그인과 관계없이 비밀번호를 알면 수정·삭제할 수 있다
         guestEditable: Boolean(post.is_guest),
         comments: (post.comments ?? []).map((c) => ({
           ...c,
-          canDelete: Boolean(user && c.user_id === user.id),
+          canDelete: Boolean(user && (c.user_id === user.id || user.isAdmin)),
           guestDeletable: Boolean(c.is_guest),
         })),
       };
@@ -303,13 +340,13 @@ export function createApi(client, { now = () => new Date() } = {}) {
       await api.requireLogin();
       const row = validatePost(input);
       const data = unwrap(await client.from('tboard_posts').update(row).eq('id', Number(id)).select('id'));
-      if (!data.length) throw new Error('내가 쓴 글만 수정할 수 있습니다.');
+      if (!data.length) throw new Error('내가 쓴 글만 수정할 수 있습니다. (관리자는 모든 글)');
     },
 
     async deletePost(id) {
       await api.requireLogin();
       const data = unwrap(await client.from('tboard_posts').delete().eq('id', Number(id)).select('id'));
-      if (!data.length) throw new Error('내가 쓴 글만 삭제할 수 있습니다.');
+      if (!data.length) throw new Error('내가 쓴 글만 삭제할 수 있습니다. (관리자는 모든 글)');
     },
 
     // ── 비회원 이름 (기기마다 하나, 중복 불가) ──────────
@@ -395,7 +432,94 @@ export function createApi(client, { now = () => new Date() } = {}) {
     async deleteComment(commentId) {
       await api.requireLogin();
       const data = unwrap(await client.from('tboard_comments').delete().eq('id', Number(commentId)).select('id'));
-      if (!data.length) throw new Error('내가 쓴 댓글만 삭제할 수 있습니다.');
+      if (!data.length) throw new Error('내가 쓴 댓글만 삭제할 수 있습니다. (관리자는 모든 댓글)');
+    },
+
+    // ── 게시판 목록 ──────────────────────────────────────
+    // DB에서 게시판 목록을 읽어 BOARDS를 바꾼다. 실패하면 지금 목록을 그대로 쓴다
+    // 비공개 게시판은 볼 수 있는 사람(허용 회원·관리자)에게만 서버가 돌려준다
+    async loadBoards() {
+      let { data, error } = await client.from('tboard_boards').select('slug, name, sort, is_private').order('sort');
+      if (error) ({ data, error } = await client.from('tboard_boards').select('slug, name, sort').order('sort'));
+      if (!error) setBoards(data);
+      return BOARDS;
+    },
+
+    // ── 관리자 ────────────────────────────────────────────
+    async isAdmin() {
+      return Boolean((await api.currentUser())?.isAdmin);
+    },
+
+    // 모든 회원: [{ id, email, name, created_at, last_sign_in_at, is_admin, post_count, comment_count }]
+    async adminListMembers() {
+      return (await adminRpc('admin_list_members')) ?? [];
+    },
+
+    // 등록된 비회원 이름: [{ guest_hash, name, last_seen_at, chat_count }]
+    async adminListGuests() {
+      return (await adminRpc('admin_list_guests')) ?? [];
+    },
+
+    // 회원 탈퇴: 계정은 지우고 글·댓글은 '탈퇴한 회원'으로 남는다
+    async adminDeleteMember(userId) {
+      const user = await api.currentUser();
+      if (user?.id === userId) throw new Error('자기 계정은 탈퇴시킬 수 없어요.');
+      await adminRpc('admin_delete_member', { p_user_id: userId });
+    },
+
+    // 비회원 탈퇴: 등록된 이름만 해제한다 (글·채팅은 그대로)
+    async adminDeleteGuest(guestHash) {
+      await adminRpc('admin_delete_guest', { p_guest_hash: String(guestHash) });
+    },
+
+    // 관리자 지정(true)·해제(false)
+    async adminSetAdmin(userId, isAdmin) {
+      await adminRpc('admin_set_admin', { p_user_id: userId, p_admin: Boolean(isAdmin) });
+      cachedUser = undefined; // 자기 자신을 바꿨을 수도 있으니 다시 확인
+    },
+
+    async adminCreateBoard({ slug, name }) {
+      const s = requireBoardSlug(slug);
+      if (BOARDS.some((b) => b.slug === s)) throw new Error('이미 있는 게시판 주소예요.');
+      await adminRpc('admin_create_board', { p_slug: s, p_name: requireText(name, '게시판 이름', LIMITS.boardName) });
+      await api.loadBoards();
+    },
+
+    async adminUpdateBoard(slug, { name, sort }) {
+      await adminRpc('admin_update_board', {
+        p_slug: String(slug), p_name: requireText(name, '게시판 이름', LIMITS.boardName), p_sort: Number(sort) || 0,
+      });
+      await api.loadBoards();
+    },
+
+    // 비공개(true)·공개(false) 설정. 비공개 게시판은 허용 회원과 관리자만 보고 쓸 수 있다
+    async adminSetBoardPrivate(slug, isPrivate) {
+      if (slug === NOTICE_BOARD && isPrivate) throw new Error('공지사항 게시판은 비공개로 바꿀 수 없어요.');
+      await adminRpc('admin_set_board_private', { p_slug: String(slug), p_private: Boolean(isPrivate) });
+      await api.loadBoards();
+    },
+
+    // 비공개 게시판 허용 회원: [{ user_id, name, email, created_at }]
+    async adminListBoardMembers(slug) {
+      return (await adminRpc('admin_list_board_members', { p_slug: String(slug) })) ?? [];
+    },
+
+    async adminAddBoardMember(slug, userId) {
+      await adminRpc('admin_add_board_member', { p_slug: String(slug), p_user_id: userId });
+    },
+
+    async adminRemoveBoardMember(slug, userId) {
+      await adminRpc('admin_remove_board_member', { p_slug: String(slug), p_user_id: userId });
+    },
+
+    // 게시판 삭제. moveTo가 있으면 글을 그 게시판으로 옮기고, 없으면(null) 글·댓글도 함께 지운다
+    // 돌려주는 값: 옮기거나 지운 글 수
+    async adminDeleteBoard(slug, moveTo = null) {
+      if (slug === NOTICE_BOARD) throw new Error('공지사항 게시판은 지울 수 없어요.');
+      if (moveTo && moveTo === slug) throw new Error('같은 게시판으로는 옮길 수 없어요.');
+      const n = await adminRpc('admin_delete_board', { p_slug: String(slug), p_move_to: moveTo || null });
+      await api.loadBoards();
+      return Number(n) || 0;
     },
 
     // ── 채팅방 ────────────────────────────────────────────

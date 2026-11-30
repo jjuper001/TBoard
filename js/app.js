@@ -1,5 +1,5 @@
 // 화면 그리기와 주소(#/...) 처리
-import { createApi, BOARDS, LIMITS, CHAT_PAGE_SIZE, boardName } from './api.js';
+import { createApi, BOARDS, LIMITS, CHAT_PAGE_SIZE, NOTICE_BOARD, boardName } from './api.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 const view = document.getElementById('view');
@@ -140,8 +140,10 @@ function renderAuthNav(user) {
   const { name } = parseRoute();
   const here = name === 'login' || name === 'signup' ? '#/' : location.hash || '#/';
   const guest = user ? '' : guestName();
+  const adminMenu = document.getElementById('admin-menu');
+  if (adminMenu) adminMenu.hidden = !user?.isAdmin;
   if (user) {
-    nav.innerHTML = `<span class="user-name">${esc(user.name)}님</span><span class="sep">|</span>
+    nav.innerHTML = `<span class="user-name">${esc(user.name)}님${user.isAdmin ? '<span class="tag-admin">관리자</span>' : ''}</span><span class="sep">|</span>
        <button type="button" id="btn-logout">로그아웃</button>`;
   } else if (guest) {
     nav.innerHTML = `<span class="user-name">${guestMark(true)}${esc(guest)}님</span><span class="sep">|</span>
@@ -172,12 +174,12 @@ function renderSidebar(stats, activeBoard) {
   const item = (slug, name, count, extra = '') => `
     <li class="${extra}">
       <a href="${boardHref(slug)}" class="${slug === activeBoard ? 'active' : ''}">
-        <span>${esc(name)}</span><span class="count">${count ?? ''}</span>
+        <span>${esc(name)}${extra.includes('private') ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}</span><span class="count">${count ?? ''}</span>
       </a>
     </li>`;
   document.getElementById('board-menu').innerHTML =
     item('all', '전체글보기', stats?.posts, 'menu-all') +
-    BOARDS.map((b) => item(b.slug, b.name, stats ? counts[b.slug] ?? 0 : '')).join('');
+    BOARDS.map((b) => item(b.slug, b.name, stats ? counts[b.slug] ?? 0 : '', b.isPrivate ? 'private' : '')).join('');
 
   const num = (n) => (stats ? n : '-');
   document.getElementById('cafe-stats').innerHTML = `
@@ -188,6 +190,7 @@ function renderSidebar(stats, activeBoard) {
   const write = document.querySelector('.btn-write');
   write.href = BOARDS.some((b) => b.slug === activeBoard) ? `#/write?board=${activeBoard}` : '#/write';
   document.getElementById('chat-link')?.classList.toggle('active', activeBoard === 'chat');
+  document.getElementById('admin-link')?.classList.toggle('active', activeBoard === 'admin');
 }
 
 // ── 목록 ────────────────────────────────────────────────
@@ -347,7 +350,7 @@ async function renderPost(id, isCurrent) {
       <a class="post-board" href="${boardHref(post.board)}">${esc(boardName(post.board))} ›</a>
       <h1 class="post-title">${esc(post.title)}</h1>
       <div class="post-info">
-        <span class="post-author"><span class="avatar" aria-hidden="true">${esc(post.author.slice(0, 1))}</span>${authorHtml(post.author, post.is_guest)}${post.canEdit ? '<span class="tag-me">내 글</span>' : ''}</span>
+        <span class="post-author"><span class="avatar" aria-hidden="true">${esc(post.author.slice(0, 1))}</span>${authorHtml(post.author, post.is_guest)}${post.isMine ? '<span class="tag-me">내 글</span>' : ''}</span>
         <span>${formatFullDate(post.created_at)}${post.updated_at ? ' (수정됨)' : ''}</span>
         <span>조회 ${post.views}</span>
         <span>댓글 ${post.comments.length}</span>
@@ -488,7 +491,8 @@ async function renderForm({ editId, board }, isCurrent) {
     mode = user ? 'member' : 'guest-new';
   }
 
-  const selected = post?.board ?? (BOARDS.some((b) => b.slug === board) ? board : 'free');
+  const fallback = BOARDS.find((b) => b.slug === 'free')?.slug ?? BOARDS.find((b) => b.slug !== NOTICE_BOARD)?.slug ?? BOARDS[0]?.slug;
+  const selected = post?.board ?? (BOARDS.some((b) => b.slug === board) ? board : fallback);
   const writer = post
     ? authorHtml(post.author, post.is_guest)
     : user ? esc(user.name) : authorHtml(guest, true);
@@ -1252,6 +1256,245 @@ async function syncGuestNick() {
 }
 
 // ── 시작 ────────────────────────────────────────────────
+// ── 관리자 ──────────────────────────────────────────────
+// 관리자만 볼 수 있다 (화면에서도 막고, 서버 함수도 관리자인지 다시 확인한다)
+// 탭: 회원(목록·관리자 지정·탈퇴) / 비회원(이름 해제) / 게시판(만들기·이름·순서·비공개·허용 회원·삭제)
+const ADMIN_TABS = [['members', '회원'], ['guests', '비회원'], ['boards', '게시판']];
+
+const shortDate = (iso) => (iso ? formatFullDate(iso) : '-');
+
+// 게시판을 지울 때 글이 있으면 "다른 게시판으로 옮기기 / 글도 함께 삭제"를 고르게 한다
+// 돌려주는 값: { moveTo } (moveTo가 null이면 함께 삭제) 또는 취소하면 null
+function askBoardDelete(board, count) {
+  const others = BOARDS.filter((b) => b.slug !== board.slug);
+  const dialog = document.createElement('dialog');
+  dialog.className = 'dialog';
+  dialog.innerHTML = `
+    <form method="dialog">
+      <h2 class="dialog-title">게시판 삭제: ${esc(board.name)}</h2>
+      <p class="dialog-desc">이 게시판에 글이 ${count}개 있어요. 글을 어떻게 할까요?</p>
+      <div class="dialog-choice">
+        <label><input type="radio" name="how" value="move" ${others.length ? 'checked' : 'disabled'}> 다른 게시판으로 옮기기</label>
+        <select class="input" name="moveTo" ${others.length ? '' : 'disabled'}>
+          ${others.map((b) => `<option value="${esc(b.slug)}">${esc(b.name)}</option>`).join('')}
+        </select>
+        <label><input type="radio" name="how" value="delete" ${others.length ? '' : 'checked'}> 글·댓글도 함께 삭제 (되돌릴 수 없어요)</label>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" data-cancel>취소</button>
+        <button type="submit" class="btn btn-danger">게시판 삭제</button>
+      </div>
+    </form>`;
+  document.body.append(dialog);
+  return new Promise((resolve) => {
+    const finish = (value) => { dialog.close(); dialog.remove(); resolve(value); };
+    dialog.querySelector('[data-cancel]').addEventListener('click', () => finish(null));
+    dialog.addEventListener('cancel', (e) => { e.preventDefault(); finish(null); });
+    dialog.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const f = new FormData(e.currentTarget);
+      if (f.get('how') === 'delete') {
+        if (!confirm(`'${board.name}' 게시판과 글 ${count}개를 모두 지울까요? 되돌릴 수 없어요.`)) return;
+        finish({ moveTo: null });
+      } else {
+        finish({ moveTo: String(f.get('moveTo')) });
+      }
+    });
+    dialog.showModal();
+  });
+}
+
+async function renderAdmin(params, isCurrent) {
+  const user = await api.currentUser();
+  if (!isCurrent()) return 'admin';
+  if (!user?.isAdmin) throw new Error('관리자만 볼 수 있는 화면이에요.');
+  const tab = ADMIN_TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'members';
+  const tabs = `<nav class="admin-tabs" aria-label="관리자 메뉴">${ADMIN_TABS
+    .map(([k, label]) => `<a href="#/admin?tab=${k}" class="${k === tab ? 'active' : ''}">${label}</a>`).join('')}</nav>`;
+
+  let body = '';
+  let bind = () => {};
+
+  if (tab === 'members') {
+    const members = await api.adminListMembers();
+    if (!isCurrent()) return 'admin';
+    body = `
+      <p class="admin-help">회원 ${members.length}명. 탈퇴시키면 계정은 지워지고, 쓴 글·댓글은 '탈퇴한 회원' 이름으로 남아요.</p>
+      <div class="admin-scroll"><table class="admin-table">
+        <thead><tr><th>이름</th><th>이메일</th><th>가입</th><th>최근 로그인</th><th>글/댓글</th><th></th></tr></thead>
+        <tbody>${members.map((m) => `
+          <tr>
+            <td class="nowrap">${esc(m.name)}${m.is_admin ? '<span class="tag-admin">관리자</span>' : ''}${m.id === user.id ? ' <span class="tag-me">나</span>' : ''}</td>
+            <td>${esc(m.email)}</td>
+            <td class="nowrap">${shortDate(m.created_at)}</td>
+            <td class="nowrap">${shortDate(m.last_sign_in_at)}</td>
+            <td class="num">${Number(m.post_count) || 0} / ${Number(m.comment_count) || 0}</td>
+            <td><div class="actions">
+              <button class="btn btn-small" type="button" data-set-admin="${esc(m.id)}" data-value="${m.is_admin ? '0' : '1'}" data-name="${esc(m.name)}">${m.is_admin ? '관리자 해제' : '관리자 지정'}</button>
+              ${m.id === user.id ? '' : `<button class="btn btn-small btn-danger" type="button" data-delete-member="${esc(m.id)}" data-name="${esc(m.name)}">탈퇴</button>`}
+            </div></td>
+          </tr>`).join('') || '<tr><td colspan="6" class="empty">회원이 없어요.</td></tr>'}
+        </tbody>
+      </table></div>`;
+    bind = () => {
+      view.querySelectorAll('[data-set-admin]').forEach((btn) => btn.addEventListener('click', async () => {
+        const on = btn.dataset.value === '1';
+        if (!confirm(`${btn.dataset.name}님을 관리자${on ? '로 지정' : '에서 해제'}할까요?`)) return;
+        try {
+          await withBusy(btn, () => api.adminSetAdmin(btn.dataset.setAdmin, on));
+          toast(on ? '관리자로 지정했어요.' : '관리자에서 해제했어요.');
+          render();
+        } catch (err) { toast(err.message); }
+      }));
+      view.querySelectorAll('[data-delete-member]').forEach((btn) => btn.addEventListener('click', async () => {
+        if (!confirm(`${btn.dataset.name}님을 탈퇴시킬까요?\n계정은 지워지고 글·댓글은 '탈퇴한 회원'으로 남아요. 되돌릴 수 없어요.`)) return;
+        try {
+          await withBusy(btn, () => api.adminDeleteMember(btn.dataset.deleteMember));
+          toast('탈퇴 처리했어요.');
+          render();
+        } catch (err) { toast(err.message); }
+      }));
+    };
+  } else if (tab === 'guests') {
+    const guests = await api.adminListGuests();
+    if (!isCurrent()) return 'admin';
+    body = `
+      <p class="admin-help">등록된 비회원 이름 ${guests.length}개. 탈퇴시키면 등록된 이름만 풀려요 (쓴 글·채팅은 그대로).</p>
+      <div class="admin-scroll"><table class="admin-table">
+        <thead><tr><th>이름</th><th>최근 접속</th><th>채팅</th><th></th></tr></thead>
+        <tbody>${guests.map((g) => `
+          <tr>
+            <td class="nowrap">${guestMark(true)}${esc(g.name)}</td>
+            <td class="nowrap">${shortDate(g.last_seen_at)}</td>
+            <td class="num">${Number(g.chat_count) || 0}</td>
+            <td><div class="actions">
+              <button class="btn btn-small btn-danger" type="button" data-delete-guest="${esc(g.guest_hash)}" data-name="${esc(g.name)}">탈퇴 (이름 해제)</button>
+            </div></td>
+          </tr>`).join('') || '<tr><td colspan="4" class="empty">등록된 비회원이 없어요.</td></tr>'}
+        </tbody>
+      </table></div>`;
+    bind = () => {
+      view.querySelectorAll('[data-delete-guest]').forEach((btn) => btn.addEventListener('click', async () => {
+        if (!confirm(`비회원 '${btn.dataset.name}'의 이름 등록을 해제할까요?`)) return;
+        try {
+          await withBusy(btn, () => api.adminDeleteGuest(btn.dataset.deleteGuest));
+          toast('이름 등록을 해제했어요.');
+          render();
+        } catch (err) { toast(err.message); }
+      }));
+    };
+  } else {
+    // 게시판 탭: 관리자는 비공개 게시판도 모두 보인다
+    await api.loadBoards();
+    const openSlug = params.get('members'); // 허용 회원을 펼쳐 볼 게시판
+    let allowed = [];
+    let allMembers = [];
+    if (openSlug) [allowed, allMembers] = await Promise.all([api.adminListBoardMembers(openSlug), api.adminListMembers()]);
+    if (!isCurrent()) return 'admin';
+    const counts = lastStats?.boards ?? {};
+    body = `
+      <p class="admin-help">게시판 주소(영문)는 만든 뒤에 바꿀 수 없어요. 🔒 비공개 게시판은 허용한 회원과 관리자만 보고 쓸 수 있어요. 공지사항은 지우거나 비공개로 바꿀 수 없어요.</p>
+      <div class="admin-scroll"><table class="admin-table">
+        <thead><tr><th>주소</th><th>이름</th><th>순서</th><th>글</th><th>비공개</th><th></th></tr></thead>
+        <tbody>${BOARDS.map((b) => `
+          <tr data-board="${esc(b.slug)}">
+            <td class="nowrap">${esc(b.slug)}</td>
+            <td><input class="input" name="name" value="${esc(b.name)}" maxlength="${LIMITS.boardName}" aria-label="${esc(b.slug)} 게시판 이름"></td>
+            <td><input class="input sort" name="sort" type="number" value="${b.sort}" aria-label="${esc(b.slug)} 순서"></td>
+            <td class="num">${counts[b.slug] ?? 0}</td>
+            <td class="nowrap"><label><input type="checkbox" name="private" ${b.isPrivate ? 'checked' : ''} ${b.slug === NOTICE_BOARD ? 'disabled' : ''}> 🔒</label></td>
+            <td><div class="actions">
+              <button class="btn btn-small" type="button" data-save-board>저장</button>
+              ${b.isPrivate ? `<a class="btn btn-small" href="#/admin?tab=boards&members=${encodeURIComponent(b.slug)}">허용 회원</a>` : ''}
+              ${b.slug === NOTICE_BOARD ? '' : '<button class="btn btn-small btn-danger" type="button" data-delete-board>삭제</button>'}
+            </div></td>
+          </tr>
+          ${openSlug === b.slug ? `
+          <tr><td colspan="6"><div class="admin-sub">
+            <strong>${esc(b.name)} 허용 회원 (${allowed.length}명)</strong>
+            <ul>${allowed.map((m) => `<li><span>${esc(m.name)} <small>${esc(m.email)}</small></span>
+              <button class="btn btn-small btn-ghost" type="button" data-remove-member="${esc(m.user_id)}">빼기</button></li>`).join('') || '<li>아직 없어요. 관리자만 볼 수 있어요.</li>'}</ul>
+            <div class="admin-add">
+              <select class="input" id="add-member-select" aria-label="허용할 회원">
+                ${allMembers.filter((m) => !allowed.some((a) => a.user_id === m.id))
+                  .map((m) => `<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.email)})</option>`).join('')}
+              </select>
+              <button class="btn btn-small btn-primary" type="button" id="btn-add-member">허용 회원 추가</button>
+            </div>
+          </div></td></tr>` : ''}`).join('')}
+        </tbody>
+      </table></div>
+      <form class="admin-add" id="board-add-form" novalidate>
+        <input class="input" name="slug" placeholder="주소 (예: photo)" maxlength="20" aria-label="새 게시판 주소">
+        <input class="input" name="name" placeholder="이름 (예: 사진게시판)" maxlength="${LIMITS.boardName}" aria-label="새 게시판 이름">
+        <button class="btn btn-primary" type="submit">게시판 만들기</button>
+      </form>`;
+    bind = () => {
+      const rowBoard = (el) => BOARDS.find((b) => b.slug === el.closest('[data-board]').dataset.board);
+      view.querySelectorAll('[data-save-board]').forEach((btn) => btn.addEventListener('click', async () => {
+        const row = btn.closest('[data-board]');
+        const board = rowBoard(btn);
+        const priv = row.querySelector('[name=private]').checked;
+        try {
+          await withBusy(btn, async () => {
+            await api.adminUpdateBoard(board.slug, { name: row.querySelector('[name=name]').value, sort: row.querySelector('[name=sort]').value });
+            if (priv !== board.isPrivate) await api.adminSetBoardPrivate(board.slug, priv);
+          });
+          toast('게시판을 저장했어요.');
+          render();
+        } catch (err) { toast(err.message); }
+      }));
+      view.querySelectorAll('[data-delete-board]').forEach((btn) => btn.addEventListener('click', async () => {
+        const board = rowBoard(btn);
+        const count = Number(counts[board.slug]) || 0;
+        let moveTo = null;
+        if (count > 0) {
+          const choice = await askBoardDelete(board, count);
+          if (!choice) return;
+          moveTo = choice.moveTo;
+        } else if (!confirm(`'${board.name}' 게시판을 지울까요?`)) {
+          return;
+        }
+        try {
+          const n = await withBusy(btn, () => api.adminDeleteBoard(board.slug, moveTo));
+          toast(count ? `게시판을 지웠어요. 글 ${n}개를 ${moveTo ? '옮겼어요' : '함께 지웠어요'}.` : '게시판을 지웠어요.');
+          render();
+        } catch (err) { toast(err.message); }
+      }));
+      view.querySelector('#board-add-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const f = Object.fromEntries(new FormData(e.currentTarget));
+        try {
+          await withBusy(e.currentTarget.querySelector('button'), () => api.adminCreateBoard(f));
+          toast('게시판을 만들었어요.');
+          render();
+        } catch (err) { toast(err.message); }
+      });
+      view.querySelectorAll('[data-remove-member]').forEach((btn) => btn.addEventListener('click', async () => {
+        try {
+          await withBusy(btn, () => api.adminRemoveBoardMember(openSlug, btn.dataset.removeMember));
+          toast('허용 회원에서 뺐어요.');
+          render();
+        } catch (err) { toast(err.message); }
+      }));
+      view.querySelector('#btn-add-member')?.addEventListener('click', async (e) => {
+        const userId = view.querySelector('#add-member-select')?.value;
+        if (!userId) return toast('추가할 회원이 없어요.');
+        try {
+          await withBusy(e.currentTarget, () => api.adminAddBoardMember(openSlug, userId));
+          toast('허용 회원을 추가했어요.');
+          render();
+        } catch (err) { toast(err.message); }
+      });
+    };
+  }
+
+  view.innerHTML = `<h1 class="write-title">⚙️ 관리자</h1>${tabs}${body}`;
+  bind();
+  document.title = '관리자 - J-Board';
+  return 'admin';
+}
+
 let api;
 let renderSeq = 0;
 let lastStats = null; // 직전 통계 (새 통계를 받기 전까지 메뉴를 비워 두지 않도록)
@@ -1270,7 +1513,7 @@ async function render() {
 
   // 화면 전환 중 표시 (이전 화면이 남아 있으면 잠깐 흐리게)
   view.setAttribute('aria-busy', 'true');
-  renderSidebar(lastStats, name === 'board' ? arg ?? 'all' : name === 'chat' ? 'chat' : 'all');
+  renderSidebar(lastStats, name === 'board' ? arg ?? 'all' : name === 'chat' || name === 'admin' ? name : 'all');
   const statsPromise = api.stats().then((s) => (lastStats = s)).catch(() => lastStats);
   const userPromise = api.currentUser().catch(() => null);
 
@@ -1282,6 +1525,7 @@ async function render() {
     else if (name === 'login') active = await renderLogin(params, isCurrent);
     else if (name === 'signup') active = await renderSignup(params, isCurrent);
     else if (name === 'chat') active = arg ? await renderChatRoom(arg, isCurrent) : await renderChatList(isCurrent);
+    else if (name === 'admin') active = await renderAdmin(params, isCurrent);
     else active = await renderList(name === 'board' ? arg ?? 'all' : 'all', params, isCurrent);
   } catch (err) {
     if (isCurrent()) {
@@ -1306,10 +1550,16 @@ function start() {
   }
   const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   api = createApi(client);
-  api.onAuthChange(render); // 다른 탭에서 로그인·로그아웃해도 화면을 맞춘다
+  // 다른 탭에서 로그인·로그아웃해도 화면을 맞춘다. 비공개 게시판은 사람마다 보이는 게 달라서 목록도 다시 불러온다
+  api.onAuthChange(async () => {
+    await api.loadBoards().catch(() => {});
+    render();
+  });
   window.addEventListener('hashchange', render);
-  render();
-  syncGuestNick();
+  api.loadBoards().catch(() => {}).finally(() => {
+    render();
+    syncGuestNick();
+  });
 }
 
 start();
