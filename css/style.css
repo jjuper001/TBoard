@@ -161,6 +161,9 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .comment-form-row .writer-info { display: flex; align-items: center; margin-right: 4px; }
 
+/* ── 오락실 아이콘 (옛날 문방구 앞 게임기) ── */
+.arcade-icon { width: 15px; height: 18px; vertical-align: -3px; margin-right: 5px; }
+
 /* ── 관리자 ───────────────────────────── */
 .admin-menu[hidden] { display: none; }
 .tag-admin { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: #6b5bd2; border-radius: 3px; padding: 0 5px; line-height: 18px; margin-left: 4px; }
@@ -288,7 +291,7 @@ a.room-item:hover { background: #fafafa; }
   .menu li { flex: none; }
   .menu a { padding: 6px 12px; border-radius: 16px; gap: 6px; }
   .menu .menu-all { border: none; margin: 0; padding: 0; }
-  .game-menu, .chat-menu { order: 1; align-self: stretch; }
+  .chat-menu { order: 1; align-self: stretch; }
   .chat-box { height: calc(100vh - 340px); }
   .chat-body { max-width: 85%; }
   .menu-title { display: none; }
