@@ -32,7 +32,7 @@ export function cleanRoomName(raw) {
   return s || null;
 }
 
-export const NAME_MAX = 20; // TTT 카페 회원 이름 길이와 같게
+export const NAME_MAX = 20; // J-Board 회원 이름 길이와 같게
 
 /** 이름 정리: 공백 정리, 20자까지. 비면 null */
 export function cleanName(name) {

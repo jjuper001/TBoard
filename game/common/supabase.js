@@ -1,8 +1,8 @@
 // Supabase 연결 (게임 전체가 하나를 같이 쓴다)
 // - 로그인 정보는 Supabase 기본 저장 위치(localStorage의 sb-<프로젝트>-auth-token)를 쓴다.
-//   TTT 카페(TBoard)와 주소가 같아서 카페에서 로그인하면 게임에서도, 게임에서 로그인하면 카페에서도 로그인된다.
+//   J-Board(TBoard)와 주소가 같아서 J-Board에서 로그인하면 게임에서도, 게임에서 로그인하면 J-Board에서도 로그인된다.
 // - 라이브러리(vendor/supabase-*.js)는 필요할 때만 불러온다 (혼자 하는 게임은 안 불러옴)
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=14364a4';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=1dc2322';
 
 // 이 파일 기준으로 vendor 위치를 찾는다 (게임 폴더 깊이와 상관없이)
 const LIBRARY = new URL('../vendor/supabase-2.119.0.js', import.meta.url).href;

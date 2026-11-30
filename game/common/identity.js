@@ -1,9 +1,9 @@
 // 입장할 때 "나"를 정하는 화면 (게임 공용)
-// - TTT 카페에 로그인되어 있으면 바로 회원으로 입장
+// - J-Board에 로그인되어 있으면 바로 회원으로 입장
 // - 아니면 [회원 로그인] / [비회원] 중에서 골라 입장
 // 결과: { id, name, member }  (회원 id = 회원 고유번호, 비회원 id = 탭마다 다른 임의 값)
-import { currentMember, login, logout } from './auth.js?v=14364a4';
-import { cleanName, esc, NAME_MAX } from './util.js?v=14364a4';
+import { currentMember, login, logout } from './auth.js?v=1dc2322';
+import { cleanName, esc, NAME_MAX } from './util.js?v=1dc2322';
 
 const NAME_KEY = 'tgame-name';      // 비회원 이름 (localStorage)
 const ID_KEY = 'tgame-guest-id';    // 비회원 id (sessionStorage, 탭마다)
@@ -27,7 +27,7 @@ function guestId() {
 const guest = (name) => ({ id: guestId(), name, member: false });
 const savedGuestName = () => cleanName(read(localStorage, NAME_KEY));
 
-// TTT 카페 회원가입 화면 (게임은 TBoard/game/<게임>/ 아래에 있다)
+// J-Board 회원가입 화면 (게임은 TBoard/game/<게임>/ 아래에 있다)
 const SIGNUP_URL = '../../#/signup';
 
 /**
@@ -65,7 +65,7 @@ function renderChoice(container, { title, subtitle, onReady, isStopped }) {
         <input name="email" type="email" autocomplete="username" placeholder="이메일" aria-label="이메일" value="${esc(email)}">
         <input name="password" type="password" autocomplete="current-password" placeholder="비밀번호" aria-label="비밀번호">
         <button class="id-go">로그인하고 입장</button>
-        <p class="id-note">TTT 카페 회원 계정으로 로그인해요. 아직 회원이 아니면 <a href="${SIGNUP_URL}">카페에서 가입하기</a></p>
+        <p class="id-note">J-Board 회원 계정으로 로그인해요. 아직 회원이 아니면 <a href="${SIGNUP_URL}">J-Board에서 가입하기</a></p>
       </form>
       <form class="id-form" data-pane="guest" hidden novalidate>
         <input name="name" maxlength="${NAME_MAX}" autocomplete="nickname" placeholder="게임에서 쓸 이름" aria-label="이름" value="${esc(name)}">
@@ -132,7 +132,7 @@ export function identityBar(me, onChanged) {
     <button type="button">${me.member ? '로그아웃' : '바꾸기'}</button>`;
   div.querySelector('button').addEventListener('click', async () => {
     if (me.member) {
-      if (!confirm('로그아웃할까요? TTT 카페에서도 로그아웃돼요.')) return;
+      if (!confirm('로그아웃할까요? J-Board에서도 로그아웃돼요.')) return;
       await logout();
     }
     write(sessionStorage, AS_KEY, null);
@@ -142,4 +142,4 @@ export function identityBar(me, onChanged) {
 }
 
 /** 이름 옆에 붙이는 회원 표시 (HTML) */
-export const memberMark = (p) => (p.member ? ' <span class="mark" title="TTT 카페 회원" aria-label="회원">✔</span>' : '');
+export const memberMark = (p) => (p.member ? ' <span class="mark" title="J-Board 회원" aria-label="회원">✔</span>' : '');

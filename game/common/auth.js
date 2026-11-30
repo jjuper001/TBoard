@@ -1,8 +1,8 @@
-// TTT 카페(TBoard) 회원 로그인
+// J-Board(TBoard) 회원 로그인
 // - 회원 정보: Supabase Auth + profiles 테이블의 이름 (TBoard와 같은 방식)
-// - 카페의 비회원 입장(익명 로그인)은 회원으로 보지 않는다
-import { getClient } from './supabase.js?v=14364a4';
-import { cleanName } from './util.js?v=14364a4';
+// - J-Board의 비회원 입장(익명 로그인)은 회원으로 보지 않는다
+import { getClient } from './supabase.js?v=1dc2322';
+import { cleanName } from './util.js?v=1dc2322';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -10,7 +10,7 @@ async function toMember(client, user) {
   if (!user || user.is_anonymous) return null;
   let name = null;
   try {
-    const { data } = await client.from('profiles').select('name').eq('id', user.id).maybeSingle();
+    const { data } = await client.from('common_profiles').select('name').eq('id', user.id).maybeSingle();
     name = cleanName(data?.name);
   } catch {}
   name ??= cleanName(user.user_metadata?.name) ?? cleanName(String(user.email ?? '').split('@')[0]) ?? '회원';
@@ -48,7 +48,7 @@ export async function login(email, password) {
   return toMember(client, data.user);
 }
 
-/** 로그아웃 (TTT 카페에서도 로그아웃된다) */
+/** 로그아웃 (J-Board에서도 로그아웃된다) */
 export async function logout() {
   try {
     const client = await getClient();
