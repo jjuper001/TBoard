@@ -1,5 +1,5 @@
 // 화면 그리기와 주소(#/...) 처리
-import { createApi, BOARDS, LIMITS, boardName } from './api.js';
+import { createApi, BOARDS, LIMITS, CHAT_PAGE_SIZE, boardName } from './api.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 const view = document.getElementById('view');
@@ -19,8 +19,20 @@ const guestMark = (isGuest) =>
   isGuest ? `<span class="guest-mark" title="비회원">${GUEST_ICON}<span class="sr-only">비회원</span></span>` : '';
 const authorHtml = (name, isGuest) => `${guestMark(isGuest)}${esc(name)}`;
 
-// 비회원으로 들어온 이름 (이 브라우저에만 기억)
+// 비회원 이름은 두 가지를 기억한다
+//   ttt-guest-nick: 이 기기에 고정된 이름 (서버에 등록됨, 다른 사람과 겹치지 않음). "수정"을 눌러야 바뀐다
+//   ttt-guest-name: 지금 비회원으로 들어와 있는지 (들어와 있으면 고정 이름과 같음). "나가기"하면 지움
 const GUEST_KEY = 'ttt-guest-name';
+const GUEST_NICK_KEY = 'ttt-guest-nick';
+function guestNick() {
+  try { return localStorage.getItem(GUEST_NICK_KEY) ?? ''; } catch { return ''; }
+}
+function setGuestNick(name) {
+  try {
+    if (name) localStorage.setItem(GUEST_NICK_KEY, name);
+    else localStorage.removeItem(GUEST_NICK_KEY);
+  } catch { /* 무시 */ }
+}
 function guestName() {
   try { return localStorage.getItem(GUEST_KEY) ?? ''; } catch { return ''; }
 }
@@ -149,8 +161,8 @@ function renderAuthNav(user) {
     render();
   });
   nav.querySelector('#btn-guest-exit')?.addEventListener('click', () => {
-    setGuestName('');
-    toast('비회원 이용을 마쳤어요. 쓴 글은 비밀번호로 수정·삭제할 수 있어요.');
+    setGuestName(''); // 고정 이름(ttt-guest-nick)은 남겨 둔다
+    toast('비회원 이용을 마쳤어요. 이름은 이 기기에 그대로 남아 있어요.');
     render();
   });
 }
@@ -174,7 +186,8 @@ function renderSidebar(stats, activeBoard) {
     <div><dt>댓글</dt><dd>${num(stats?.comments)}</dd></div>`;
 
   const write = document.querySelector('.btn-write');
-  write.href = activeBoard && activeBoard !== 'all' ? `#/write?board=${activeBoard}` : '#/write';
+  write.href = BOARDS.some((b) => b.slug === activeBoard) ? `#/write?board=${activeBoard}` : '#/write';
+  document.getElementById('chat-link')?.classList.toggle('active', activeBoard === 'chat');
 }
 
 // ── 목록 ────────────────────────────────────────────────
@@ -425,7 +438,7 @@ async function renderPost(id, isCurrent) {
     const data = Object.fromEntries(new FormData(form));
     try {
       await withBusy(form.querySelector('button[type=submit]'), () =>
-        user ? api.addComment(post.id, data) : api.guestAddComment(post.id, { ...data, name: guest }));
+        user ? api.addComment(post.id, data) : api.guestAddComment(post.id, { ...data, name: guest, guestToken: guestToken() }));
       toast('댓글을 등록했어요.');
       render();
     } catch (err) {
@@ -531,7 +544,7 @@ async function renderForm({ editId, board }, isCurrent) {
         } else {
           const id = mode === 'member'
             ? await api.createPost(data)
-            : await api.guestCreatePost({ ...data, name: guest });
+            : await api.guestCreatePost({ ...data, name: guest, guestToken: guestToken() });
           toast('글을 등록했어요.');
           location.hash = `#/post/${id}`;
           return;
@@ -547,6 +560,392 @@ async function renderForm({ editId, board }, isCurrent) {
   document.title = `${editing ? '글 수정' : '글쓰기'} - TTT 카페`;
   if (!editing) view.querySelector('#f-title').focus();
   return selected;
+}
+
+// ── 채팅 ────────────────────────────────────────────────
+// #/chat      방 목록 + 방 만들기
+// #/chat/3    방 화면
+// 열린 방: 누구나 들어오고, 들어오면 참가자가 된다
+// 마감 방: 새로운 사람은 못 들어오고, 기존 참가자는 읽기만 가능. 참가자는 방을 다시 열 수 있다
+// 실시간: 방 정보(chat_rooms)가 바뀌었다는 알림을 받으면 서버 함수로 메시지를 다시 가져온다
+//         연결이 끊기면 5초마다 방 정보를 확인한다
+let chatCleanup = null; // 채팅 화면을 떠날 때 실시간 연결·확인을 멈추는 함수
+const WEEKDAYS = '일월화수목금토';
+
+// 비회원 열쇠: 브라우저마다 한 번 만들어 두는 무작위 값
+// 서버는 이 열쇠로 기기를 구분한다 (비회원 이름 등록, 마감 채팅방 참가자 확인)
+// "나가기"를 해도 지우지 않는다. 같은 브라우저로 다시 들어오면 이름과 참가했던 방이 그대로다
+const GUEST_TOKEN_KEY = 'ttt-guest-token';
+function guestToken({ create = false } = {}) {
+  try {
+    let token = localStorage.getItem(GUEST_TOKEN_KEY);
+    if (!token && create) {
+      const bytes = crypto.getRandomValues(new Uint8Array(24));
+      token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem(GUEST_TOKEN_KEY, token);
+    }
+    return token ?? '';
+  } catch {
+    return '';
+  }
+}
+
+// 채팅 함수에 넘길 비회원 정보 (회원이면 서버가 무시)
+function chatGuest() {
+  const name = guestName();
+  return { token: guestToken({ create: Boolean(name) }), name };
+}
+
+function formatChatTime(iso) {
+  const d = new Date(iso);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatChatDay(iso) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}요일`;
+}
+
+const roomBadge = (room) => (room.is_open
+  ? '<span class="room-badge open">열림</span>'
+  : '<span class="room-badge closed">🔒 마감</span>');
+
+const liveStatusHtml = '<span class="chat-status" id="chat-status"><span class="dot"></span><span class="label">연결 중…</span></span>';
+
+function setLiveStatus(online) {
+  const el = view.querySelector('#chat-status');
+  if (!el) return;
+  el.classList.toggle('online', online);
+  el.querySelector('.label').textContent = online ? '실시간 연결됨' : '연결이 끊겨 5초마다 확인 중';
+}
+
+// 실시간 연결 + 끊겼을 때 5초 확인을 묶어서 관리한다
+function watchRooms({ roomId, onChange, poll }) {
+  let closed = false;
+  let timer = null;
+  const startPoll = () => { if (!timer) timer = setInterval(() => { if (!closed) poll().catch(() => {}); }, 5000); };
+  const stopPoll = () => { clearInterval(timer); timer = null; };
+  const unsubscribe = api.subscribeRooms({
+    roomId,
+    onChange: (row) => { if (!closed) onChange(row); },
+    onStatus: (status) => {
+      if (closed) return;
+      if (status === 'SUBSCRIBED') {
+        setLiveStatus(true);
+        stopPoll();
+        poll().catch(() => {}); // 연결되기 전에 바뀐 것 채우기
+      } else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
+        setLiveStatus(false);
+        startPoll();
+      }
+    },
+  });
+  return () => {
+    closed = true;
+    stopPoll();
+    unsubscribe();
+  };
+}
+
+// ── 채팅방 목록 ─────────────────────────────────────────
+async function renderChatList(isCurrent) {
+  const user = await api.currentUser();
+  const guest = user ? '' : guestName();
+  let [rooms, mine] = await Promise.all([api.listRooms(), api.myRooms(chatGuest())]);
+  if (!isCurrent()) return 'chat';
+
+  const createForm = user || guest
+    ? `<form class="room-create" id="room-form" autocomplete="off">
+        <input class="input" name="name" maxlength="${LIMITS.roomName}" placeholder="새 채팅방 이름" aria-label="새 채팅방 이름" required>
+        <button class="btn btn-primary" type="submit">방 만들기</button>
+      </form>
+      <p class="error" id="room-error"></p>`
+    : `<a class="comment-login" href="${loginHref()}">로그인하거나 비회원으로 들어오면 방을 만들고 대화할 수 있어요 ›</a>`;
+
+  view.innerHTML = `
+    <div class="board-head">
+      <h1 class="board-title">채팅방<span class="board-total" id="room-total"></span></h1>
+      ${liveStatusHtml}
+    </div>
+    <p class="room-help">열린 방은 누구나 들어갈 수 있어요. 마감된 방은 이미 참가한 사람만 들어가서 대화를 볼 수 있어요.</p>
+    ${createForm}
+    <ul class="room-list" id="room-list"></ul>`;
+
+  function draw() {
+    view.querySelector('#room-total').textContent = `${rooms.length}개의 방`;
+    view.querySelector('#room-list').innerHTML = rooms.map((r) => {
+      const joined = mine.has(Number(r.id));
+      const canEnter = r.is_open || joined;
+      const last = r.last_message_at ? `마지막 대화 ${formatListDate(r.last_message_at)}` : '아직 대화 없음';
+      const inner = `
+        <div class="room-name">${esc(r.name)} ${roomBadge(r)}${joined ? '<span class="tag-me">참여 중</span>' : ''}</div>
+        <div class="room-meta">참가자 ${r.participant_count}명 · ${last}${canEnter ? '' : ' · 기존 참가자만 들어갈 수 있어요'}</div>`;
+      return canEnter
+        ? `<li><a class="room-item" href="#/chat/${r.id}">${inner}</a></li>`
+        : `<li><div class="room-item disabled" aria-disabled="true">${inner}</div></li>`;
+    }).join('') || '<li class="empty">아직 채팅방이 없어요. 첫 방을 만들어 보세요!</li>';
+  }
+  draw();
+
+  // 방 정보가 바뀌면 목록을 다시 받아온다 (짧은 시간에 여러 번 바뀌면 한 번만)
+  let reloadTimer = null;
+  const reload = async () => {
+    [rooms, mine] = await Promise.all([api.listRooms(), api.myRooms(chatGuest())]);
+    if (isCurrent()) draw();
+  };
+  chatCleanup = watchRooms({
+    onChange: () => { clearTimeout(reloadTimer); reloadTimer = setTimeout(() => reload().catch(() => {}), 300); },
+    poll: reload,
+  });
+
+  const form = view.querySelector('#room-form');
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errorEl = view.querySelector('#room-error');
+    try {
+      const id = await withBusy(form.querySelector('button[type=submit]'),
+        () => api.createRoom({ name: form.elements.name.value }, chatGuest()));
+      toast('채팅방을 만들었어요.');
+      location.hash = `#/chat/${id}`;
+    } catch (err) {
+      errorEl.textContent = err.message;
+    }
+  });
+
+  document.title = '채팅방 - TTT 카페';
+  return 'chat';
+}
+
+// ── 채팅방 화면 ─────────────────────────────────────────
+async function renderChatRoom(id, isCurrent) {
+  const user = await api.currentUser();
+  const guest = user ? '' : guestName();
+  const canSpeak = Boolean(user || guest); // 로그인했거나 비회원으로 들어왔는지
+
+  let room;
+  let entry;
+  let first;
+  try {
+    [room, entry] = await Promise.all([api.getRoom(id), api.enterRoom(id, chatGuest())]);
+    first = await api.listChat(id, {}, chatGuest());
+  } catch (err) {
+    if (isCurrent()) {
+      view.innerHTML = `
+        <div class="empty">
+          <p>${esc(err.message)}</p>
+          <a class="btn" href="#/chat">채팅방 목록으로</a>
+        </div>`;
+    }
+    return 'chat';
+  }
+  if (!isCurrent()) return 'chat';
+
+  const messages = new Map(); // 번호 → 메시지
+  let hasMore = first.length >= CHAT_PAGE_SIZE;
+  let gone = false; // 방이 마감되어 더 볼 수 없게 됨 (참가자가 아닌 방문자)
+  const add = (rows) => rows.forEach((m) => m?.id && messages.set(Number(m.id), m));
+  add(first);
+
+  view.innerHTML = `
+    <a class="post-board" href="#/chat">‹ 채팅방 목록</a>
+    <div class="board-head chat-room-head">
+      <h1 class="board-title" id="room-title"></h1>
+      <div class="chat-room-tools">
+        ${liveStatusHtml}
+        <span id="room-toggle-wrap"></span>
+      </div>
+    </div>
+    <div class="chat-box" id="chat-box">
+      <div class="chat-more"><button class="btn btn-small" type="button" id="chat-more" hidden>이전 대화 더 보기</button></div>
+      <ol class="chat-list" id="chat-list" role="log" aria-label="채팅 메시지"></ol>
+      <p class="chat-empty" id="chat-empty">아직 메시지가 없어요. 첫 인사를 남겨 보세요!</p>
+    </div>
+    <div id="chat-foot"></div>`;
+
+  const box = view.querySelector('#chat-box');
+  const list = view.querySelector('#chat-list');
+  const moreBtn = view.querySelector('#chat-more');
+  const nearBottom = () => box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  const maxId = () => Math.max(0, ...messages.keys());
+
+  // 방 이름·상태·열기/닫기 버튼·입력창 (방 정보가 바뀔 때마다 다시 그림)
+  function drawRoom() {
+    view.querySelector('#room-title').innerHTML =
+      `${esc(room.name)} ${roomBadge(room)}<span class="board-total">참가자 ${room.participant_count}명</span>`;
+    view.querySelector('#room-toggle-wrap').innerHTML = entry.joined
+      ? `<button class="btn btn-small" type="button" id="room-toggle">${room.is_open ? '🔒 방 닫기' : '방 열기'}</button>`
+      : '';
+    const foot = view.querySelector('#chat-foot');
+    const hadFocus = foot.contains(document.activeElement);
+    if (!room.is_open) {
+      foot.innerHTML = `<p class="chat-closed">마감된 방이에요. 새로운 사람은 들어올 수 없고, 참가자는 대화를 볼 수만 있어요.${entry.joined ? ' 다시 대화하려면 “방 열기”를 눌러 주세요.' : ''}</p>`;
+    } else if (!canSpeak) {
+      foot.innerHTML = `<a class="comment-login" href="${loginHref()}">로그인하거나 비회원으로 들어와서 대화에 참여해 보세요 ›</a>`;
+    } else if (!foot.querySelector('#chat-form')) {
+      foot.innerHTML = `<form class="chat-form" id="chat-form" autocomplete="off">
+          <span class="writer-info"><strong>${user ? esc(user.name) : authorHtml(guest, true)}</strong></span>
+          <input class="input" name="content" maxlength="${LIMITS.chat}" placeholder="메시지를 입력하세요" aria-label="메시지" required>
+          <button class="btn btn-primary" type="submit">보내기</button>
+        </form>
+        <p class="error" id="chat-error"></p>`;
+      foot.querySelector('#chat-form').addEventListener('submit', onSend);
+      if (hadFocus) foot.querySelector('input').focus();
+    }
+  }
+
+  // 메시지 목록을 다시 그린다. stick이면 맨 아래로 내린다
+  function drawMessages({ stick = false } = {}) {
+    const rows = [...messages.values()].sort((a, b) => a.id - b.id);
+    let lastDay = '';
+    list.innerHTML = rows.map((m) => {
+      const day = formatChatDay(m.created_at);
+      const divider = day !== lastDay ? `<li class="chat-day"><span>${esc(day)}</span></li>` : '';
+      lastDay = day;
+      const canDelete = m.mine && room.is_open;
+      return `${divider}
+        <li class="chat-msg${m.mine ? ' mine' : ''}">
+          ${m.mine ? '' : `<div class="avatar" aria-hidden="true">${esc(m.author.slice(0, 1))}</div>`}
+          <div class="chat-body">
+            ${m.mine ? '' : `<div class="chat-author">${authorHtml(m.author, m.is_guest)}</div>`}
+            <div class="chat-line">
+              <p class="chat-bubble">${esc(m.content)}</p>
+              <span class="chat-time">${formatChatTime(m.created_at)}</span>
+              ${canDelete ? `<button class="chat-delete" type="button" data-delete-chat="${m.id}" aria-label="메시지 삭제">삭제</button>` : ''}
+            </div>
+          </div>
+        </li>`;
+    }).join('');
+    view.querySelector('#chat-empty').hidden = rows.length > 0;
+    moreBtn.hidden = !hasMore;
+    if (stick) box.scrollTop = box.scrollHeight;
+  }
+
+  // 마지막으로 받은 메시지 다음부터 새 메시지를 가져온다
+  async function fetchNew() {
+    const last = maxId();
+    const rows = last ? await api.listChat(id, { afterId: last, limit: 500 }, chatGuest())
+      : await api.listChat(id, {}, chatGuest());
+    if (gone || !isCurrent() || !rows.length) return;
+    const stick = nearBottom() || rows.some((m) => m.mine);
+    add(rows);
+    drawMessages({ stick });
+  }
+
+  // 누가 메시지를 지웠을 때: 보고 있던 범위를 다시 받아온다
+  async function reloadLoaded() {
+    const min = Math.min(...messages.keys());
+    const rows = Number.isFinite(min)
+      ? await api.listChat(id, { afterId: min - 1, limit: 500 }, chatGuest())
+      : await api.listChat(id, {}, chatGuest());
+    if (gone || !isCurrent()) return;
+    messages.clear();
+    add(rows);
+    drawMessages();
+  }
+
+  // 방 정보가 바뀌었을 때 (실시간 알림 또는 5초 확인)
+  async function applyRoom(next) {
+    const prev = room;
+    room = { ...room, ...next };
+    if (!room.is_open && !entry.joined) {
+      // 참가자가 아닌 방문자가 보던 방이 마감됨
+      gone = true;
+      chatCleanup?.();
+      chatCleanup = null;
+      view.innerHTML = `
+        <div class="empty">
+          <p>방이 마감되어 더 볼 수 없어요. 이미 참가한 사람만 들어갈 수 있어요.</p>
+          <a class="btn" href="#/chat">채팅방 목록으로</a>
+        </div>`;
+      return;
+    }
+    if (prev.is_open !== room.is_open || prev.participant_count !== room.participant_count || prev.name !== room.name) {
+      drawRoom();
+      if (prev.is_open !== room.is_open) {
+        drawMessages(); // 삭제 버튼 보이기/숨기기
+        toast(room.is_open ? '방이 다시 열렸어요.' : '방이 마감됐어요. 이제 읽기만 할 수 있어요.');
+      }
+    }
+    if (room.delete_version !== prev.delete_version) await reloadLoaded();
+    if (room.last_message_id > maxId()) await fetchNew();
+  }
+
+  drawRoom();
+  drawMessages({ stick: true });
+
+  chatCleanup = watchRooms({
+    roomId: id,
+    onChange: (row) => applyRoom(row).catch(() => {}),
+    poll: async () => applyRoom(await api.getRoom(id)),
+  });
+
+  // 이전 대화 더 보기: 보고 있던 위치를 그대로 유지한다
+  moreBtn.addEventListener('click', async () => {
+    try {
+      const older = await withBusy(moreBtn, () =>
+        api.listChat(id, { beforeId: Math.min(...messages.keys()) }, chatGuest()));
+      if (gone || !isCurrent()) return;
+      hasMore = older.length >= CHAT_PAGE_SIZE;
+      const prevHeight = box.scrollHeight;
+      add(older);
+      drawMessages();
+      box.scrollTop += box.scrollHeight - prevHeight;
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  // 방 열기 / 닫기 (참가자만 버튼이 보인다)
+  view.querySelector('#room-toggle-wrap').addEventListener('click', async (e) => {
+    const btn = e.target.closest('#room-toggle');
+    if (!btn) return;
+    const open = !room.is_open;
+    if (!open && !confirm('방을 닫을까요?\n새로운 사람은 들어올 수 없고, 참가자도 대화를 볼 수만 있어요.')) return;
+    try {
+      await withBusy(btn, () => api.setRoomOpen(id, open, chatGuest()));
+      await applyRoom(await api.getRoom(id));
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  // 내 메시지 삭제 (열린 방에서만)
+  list.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-delete-chat]');
+    if (!btn) return;
+    if (!confirm('이 메시지를 삭제할까요?')) return;
+    const msgId = Number(btn.dataset.deleteChat);
+    try {
+      await withBusy(btn, () => api.deleteChat(msgId, chatGuest()));
+      messages.delete(msgId);
+      drawMessages();
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  // 보내기 (Enter 키로도 보내진다)
+  async function onSend(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const input = form.elements.content;
+    const errorEl = view.querySelector('#chat-error');
+    try {
+      await withBusy(form.querySelector('button[type=submit]'), async () => {
+        await api.sendChat(id, { content: input.value }, chatGuest());
+        await fetchNew();
+      });
+      input.value = '';
+      errorEl.textContent = '';
+      drawMessages({ stick: true });
+    } catch (err) {
+      errorEl.textContent = err.message;
+    }
+    input.focus();
+  }
+
+  document.title = `${room.name} - 채팅 - TTT 카페`;
+  return 'chat';
 }
 
 // ── 회원가입 / 로그인 ───────────────────────────────────
@@ -623,54 +1022,172 @@ async function renderLogin(params, isCurrent) {
     return 'all';
   }
   if (!isCurrent()) return 'all';
+  // 처음에는 비회원 탭이 선택되어 있다 (?tab=member 로 회원 탭을 먼저 열 수 있음)
+  const startTab = params.get('tab') === 'member' ? 'member' : 'guest';
   view.innerHTML = `
     <div class="auth-card">
-      <h1 class="write-title">로그인</h1>
-      <form class="form-grid" id="login-form" novalidate>
-        <div class="field">
-          <label for="l-email">이메일</label>
-          <input class="input" id="l-email" name="email" type="email" maxlength="${LIMITS.email}" autocomplete="username" required>
-        </div>
-        <div class="field">
-          <label for="l-password">비밀번호</label>
-          <input class="input" id="l-password" name="password" type="password" maxlength="${LIMITS.passwordMax}" autocomplete="current-password" required>
-        </div>
-        <p class="error" id="login-error"></p>
-        <button class="btn btn-primary btn-block" type="submit">로그인</button>
-      </form>
-      <p class="auth-switch">아직 회원이 아닌가요? <a href="#/signup?next=${encodeURIComponent(next)}">회원가입</a></p>
-
-      <div class="guest-box">
-        <h2 class="guest-title">비회원으로 이용하기</h2>
-        <p class="guest-help">이름만 입력하고 들어와요. 글·댓글을 쓸 때 비밀번호를 정하면
-          나중에 그 비밀번호로 수정·삭제할 수 있어요.</p>
-        <form class="guest-form" id="guest-form" novalidate>
-          <input class="input" id="g-name" name="name" maxlength="${LIMITS.name}" placeholder="이름" aria-label="비회원 이름" value="${esc(guestName())}" required>
-          <button class="btn" type="submit">비회원 입장</button>
-        </form>
-        <p class="error" id="guest-error"></p>
+      <div class="auth-tabs" role="tablist" aria-label="로그인 방법">
+        <button type="button" role="tab" id="tab-guest" aria-controls="panel-guest">비회원</button>
+        <button type="button" role="tab" id="tab-member" aria-controls="panel-member">회원 로그인</button>
       </div>
+
+      <section class="auth-panel" id="panel-guest" role="tabpanel" aria-labelledby="tab-guest"></section>
+
+      <section class="auth-panel" id="panel-member" role="tabpanel" aria-labelledby="tab-member">
+        <form class="form-grid" id="login-form" novalidate>
+          <div class="field">
+            <label for="l-email">이메일</label>
+            <input class="input" id="l-email" name="email" type="email" maxlength="${LIMITS.email}" autocomplete="username" required>
+          </div>
+          <div class="field">
+            <label for="l-password">비밀번호</label>
+            <input class="input" id="l-password" name="password" type="password" maxlength="${LIMITS.passwordMax}" autocomplete="current-password" required>
+          </div>
+          <p class="error" id="login-error"></p>
+          <button class="btn btn-primary btn-block" type="submit">로그인</button>
+        </form>
+        <p class="auth-switch">아직 회원이 아닌가요? <a href="#/signup?next=${encodeURIComponent(next)}">회원가입</a></p>
+      </section>
     </div>`;
 
-  const guestForm = view.querySelector('#guest-form');
-  guestForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const name = String(new FormData(guestForm).get('name') ?? '').trim();
-    const errorEl = view.querySelector('#guest-error');
-    if (!name) {
-      errorEl.textContent = '이름을 입력해 주세요.';
-      return;
+  // ── 탭 전환
+  const tabs = { guest: view.querySelector('#tab-guest'), member: view.querySelector('#tab-member') };
+  const panels = { guest: view.querySelector('#panel-guest'), member: view.querySelector('#panel-member') };
+  function selectTab(key, focus = false) {
+    for (const k of Object.keys(tabs)) {
+      const on = k === key;
+      tabs[k].setAttribute('aria-selected', String(on));
+      tabs[k].tabIndex = on ? 0 : -1;
+      tabs[k].classList.toggle('active', on);
+      panels[k].hidden = !on;
     }
-    if (name.length > LIMITS.name) {
-      errorEl.textContent = `이름은 ${LIMITS.name}자 이하로 입력해 주세요.`;
-      return;
+    if (focus) tabs[key].focus();
+  }
+  tabs.guest.addEventListener('click', () => selectTab('guest'));
+  tabs.member.addEventListener('click', () => { selectTab('member'); view.querySelector('#l-email').focus(); });
+  view.querySelector('.auth-tabs').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      selectTab(tabs.guest.getAttribute('aria-selected') === 'true' ? 'member' : 'guest', true);
     }
+  });
+  selectTab(startTab);
+
+  // ── 비회원 탭
+  // 이름이 정해져 있으면: 고정된 이름 + [수정] + [입장]
+  // 이름이 없거나 수정 중이면: 입력칸 (입력하는 동안 중복 확인)
+  const enter = (name) => {
     setGuestName(name);
     toast(`${name}님, 반가워요! (비회원)`);
     location.hash = next;
     render();
-  });
+  };
 
+  function drawGuest(editing = false) {
+    const nick = guestNick();
+    const panel = panels.guest;
+    if (nick && !editing) {
+      panel.innerHTML = `
+        <p class="guest-help">이 기기에서 쓰는 비회원 이름이에요. 글·댓글을 쓸 때 비밀번호를 정하면 나중에 그 비밀번호로 수정·삭제할 수 있어요.</p>
+        <div class="guest-fixed">
+          <span class="guest-fixed-label">내 이름</span>
+          <strong class="guest-fixed-name">${authorHtml(nick, true)}</strong>
+          <button class="btn btn-small" type="button" id="g-edit">수정</button>
+        </div>
+        <p class="error" id="guest-error"></p>
+        <button class="btn btn-primary btn-block" type="button" id="g-enter">비회원으로 입장</button>`;
+      panel.querySelector('#g-edit').addEventListener('click', () => {
+        drawGuest(true);
+        panel.querySelector('#g-name').select();
+      });
+      panel.querySelector('#g-enter').addEventListener('click', async (e) => {
+        // 서버에 등록된 이름과 맞는지 한 번 확인하고 들어간다
+        const errorEl = panel.querySelector('#guest-error');
+        try {
+          const name = await withBusy(e.currentTarget, () => confirmGuestNick());
+          if (name) enter(name);
+          else drawGuest(true);
+        } catch (err) {
+          errorEl.textContent = err.message;
+        }
+      });
+      return;
+    }
+
+    panel.innerHTML = `
+      <form id="guest-form" novalidate>
+        <div class="field">
+          <label for="g-name">${editing ? '새 비회원 이름' : '비회원 이름'}</label>
+          <input class="input" id="g-name" name="name" maxlength="${LIMITS.name}" placeholder="다른 사람과 겹치지 않는 이름"
+            autocomplete="off" value="${esc(nick)}" aria-describedby="name-check" required>
+        </div>
+        <p class="name-check" id="name-check" aria-live="polite"></p>
+        <p class="error" id="guest-error"></p>
+        <div class="guest-actions">
+          ${editing ? '<button class="btn" type="button" id="g-cancel">취소</button>' : ''}
+          <button class="btn btn-primary${editing ? '' : ' btn-block'}" type="submit">${editing ? '저장' : '이름 정하고 입장'}</button>
+        </div>
+      </form>
+      <p class="guest-help">이름은 다른 사람과 겹칠 수 없고, 한 번 정하면 이 기기에 고정돼요.
+        나중에 바꾸려면 "수정"을 눌러 주세요. ${editing ? '이름을 바꿔도 이미 쓴 글의 이름은 그대로예요.' : ''}</p>`;
+
+    const form = panel.querySelector('#guest-form');
+    const input = form.elements.name;
+    const checkEl = panel.querySelector('#name-check');
+    const errorEl = panel.querySelector('#guest-error');
+    panel.querySelector('#g-cancel')?.addEventListener('click', () => drawGuest(false));
+
+    // 입력하는 동안 중복 확인 (마지막 입력만 반영)
+    let checkSeq = 0;
+    let timer = null;
+    const showCheck = (text, kind = '') => {
+      checkEl.textContent = text;
+      checkEl.className = `name-check ${kind}`;
+    };
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      errorEl.textContent = '';
+      const name = input.value.trim();
+      const seq = ++checkSeq;
+      if (!name) return showCheck('');
+      if (name === nick) return showCheck('지금 쓰고 있는 이름이에요.');
+      showCheck('확인 중…');
+      timer = setTimeout(async () => {
+        try {
+          const ok = await api.guestNameAvailable(name, guestToken({ create: true }));
+          if (seq !== checkSeq) return;
+          showCheck(ok ? '✓ 사용할 수 있는 이름이에요.' : '✗ 이미 사용 중인 이름이에요.', ok ? 'ok' : 'bad');
+        } catch {
+          if (seq === checkSeq) showCheck('');
+        }
+      }, 350);
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = input.value.trim();
+      errorEl.textContent = '';
+      if (editing && name === nick) return drawGuest(false);
+      try {
+        const saved = await withBusy(form.querySelector('button[type=submit]'),
+          () => api.claimGuestName(name, guestToken({ create: true })));
+        setGuestNick(saved);
+        if (!editing) return enter(saved);
+        if (guestName()) setGuestName(saved); // 들어와 있는 중이면 새 이름으로
+        renderAuthNav(null);
+        toast('이름을 바꿨어요.');
+        drawGuest(false);
+      } catch (err) {
+        errorEl.textContent = err.message;
+        clearTimeout(timer);
+        checkSeq++;
+        showCheck('');
+      }
+    });
+    if (startTab === 'guest') input.focus();
+  }
+  drawGuest(false);
+
+  // ── 회원 로그인
   const form = view.querySelector('#login-form');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -688,8 +1205,50 @@ async function renderLogin(params, isCurrent) {
   });
 
   document.title = '로그인 - TTT 카페';
-  view.querySelector('#l-email').focus();
+  if (startTab === 'member') view.querySelector('#l-email').focus();
   return 'all';
+}
+
+// ── 비회원 이름 맞추기 ──────────────────────────────────
+// 이 기기의 고정 이름을 서버 등록 내용과 맞춘다 → 쓸 수 있는 이름 (없으면 '')
+//   서버에 이름이 있으면 그 이름을 쓴다
+//   서버에 없으면(예전 버전에서 정한 이름, 오래 안 써서 풀린 이름) 다시 등록해 본다
+//   다른 사람이 이미 쓰고 있으면 이름을 비우고 안내한다
+async function confirmGuestNick() {
+  const local = guestNick() || guestName();
+  const token = guestToken({ create: Boolean(local) });
+  const server = await api.myGuestName(token);
+  if (server) {
+    setGuestNick(server);
+    if (guestName() && guestName() !== server) setGuestName(server);
+    return server;
+  }
+  if (!local) return '';
+  try {
+    const saved = await api.claimGuestName(local, token);
+    setGuestNick(saved);
+    if (guestName()) setGuestName(saved);
+    return saved;
+  } catch (err) {
+    if (!/이미 사용 중/.test(err.message)) throw err;
+    setGuestNick('');
+    setGuestName('');
+    toast(`'${local}' 이름은 이미 다른 사람이 쓰고 있어요. 새 이름을 정해 주세요.`);
+    return '';
+  }
+}
+
+// 앱을 열 때 한 번 맞춘다 (화면은 먼저 그리고, 이름이 바뀌었으면 다시 그림)
+async function syncGuestNick() {
+  if (await api.currentUser()) return;
+  if (!guestNick() && !guestName() && !guestToken()) return;
+  const before = `${guestNick()}|${guestName()}`;
+  try {
+    await confirmGuestNick();
+  } catch {
+    return; // 연결 문제 등은 조용히 넘어간다 (쓸 때 서버가 다시 확인함)
+  }
+  if (`${guestNick()}|${guestName()}` !== before) render();
 }
 
 // ── 시작 ────────────────────────────────────────────────
@@ -703,9 +1262,15 @@ async function render() {
   const isCurrent = () => seq === renderSeq;
   const { name, arg, params } = parseRoute();
 
+  // 채팅 화면을 떠나거나 다시 그릴 때는 실시간 연결을 먼저 끊는다
+  if (chatCleanup) {
+    chatCleanup();
+    chatCleanup = null;
+  }
+
   // 화면 전환 중 표시 (이전 화면이 남아 있으면 잠깐 흐리게)
   view.setAttribute('aria-busy', 'true');
-  renderSidebar(lastStats, name === 'board' ? arg ?? 'all' : 'all');
+  renderSidebar(lastStats, name === 'board' ? arg ?? 'all' : name === 'chat' ? 'chat' : 'all');
   const statsPromise = api.stats().then((s) => (lastStats = s)).catch(() => lastStats);
   const userPromise = api.currentUser().catch(() => null);
 
@@ -716,6 +1281,7 @@ async function render() {
     else if (name === 'edit') active = await renderForm({ editId: arg }, isCurrent);
     else if (name === 'login') active = await renderLogin(params, isCurrent);
     else if (name === 'signup') active = await renderSignup(params, isCurrent);
+    else if (name === 'chat') active = arg ? await renderChatRoom(arg, isCurrent) : await renderChatList(isCurrent);
     else active = await renderList(name === 'board' ? arg ?? 'all' : 'all', params, isCurrent);
   } catch (err) {
     if (isCurrent()) {
@@ -743,6 +1309,7 @@ function start() {
   api.onAuthChange(render); // 다른 탭에서 로그인·로그아웃해도 화면을 맞춘다
   window.addEventListener('hashchange', render);
   render();
+  syncGuestNick();
 }
 
 start();

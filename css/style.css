@@ -172,16 +172,76 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 .auth-switch { text-align: center; color: var(--text-sub); font-size: 13px; margin-top: 16px; }
 .auth-switch a { color: var(--brand); font-weight: 700; }
 .btn-block { width: 100%; height: 42px; }
-.guest-box { margin-top: 24px; padding-top: 20px; border-top: 1px dashed var(--line-strong); }
-.guest-title { font-size: 15px; margin: 0 0 4px; }
-.guest-help { color: var(--text-sub); font-size: 12px; margin: 0 0 10px; }
-.guest-form { display: flex; gap: 6px; }
-.guest-form .input { flex: 1; }
+.guest-help { color: var(--text-sub); font-size: 12px; margin: 12px 0 10px; line-height: 1.6; }
+/* 로그인 화면 탭 (비회원 / 회원 로그인) */
+.auth-tabs { display: flex; border-bottom: 2px solid var(--line); margin-bottom: 18px; }
+.auth-tabs button { flex: 1; border: none; background: none; padding: 12px 0; font-size: 15px; font-weight: 700; color: var(--text-sub); cursor: pointer; margin-bottom: -2px; border-bottom: 2px solid transparent; }
+.auth-tabs button.active { color: var(--brand); border-bottom-color: var(--brand); }
+.auth-tabs button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.auth-panel[hidden] { display: none; }
+/* 비회원 고정 이름 */
+.guest-fixed { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: #fafbfb; margin-bottom: 12px; }
+.guest-fixed-label { color: var(--text-sub); font-size: 12px; flex: none; }
+.guest-fixed-name { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+.name-check { font-size: 12px; min-height: 18px; margin: 4px 0 0; color: var(--text-sub); }
+.name-check.ok { color: var(--brand); }
+.name-check.bad { color: var(--danger); }
+.guest-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
 .writer-info { color: var(--text-sub); font-size: 13px; }
 .writer-info strong { color: var(--text); }
 .comment-login { display: block; margin-top: 14px; padding: 18px; text-align: center; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); color: var(--text-sub); }
 .comment-login:hover { color: var(--brand); }
 .tag-me { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: var(--brand); border-radius: 3px; padding: 0 5px; line-height: 18px; margin-left: 4px; }
+
+/* ── 채팅 ─────────────────────────────── */
+.chat-status { display: inline-flex; align-items: center; gap: 6px; color: var(--text-sub); font-size: 12px; }
+.chat-status .dot { width: 8px; height: 8px; border-radius: 50%; background: #c4c4c4; }
+.chat-status.online .dot { background: var(--brand); }
+.chat-box { height: min(520px, calc(100vh - 320px)); min-height: 320px; overflow-y: auto; background: #f7f8f9; border: 1px solid var(--line); border-radius: var(--radius); margin-top: 14px; padding: 8px 14px 14px; }
+.chat-more { text-align: center; }
+.chat-more .btn { margin-top: 6px; }
+.chat-more .btn[hidden], .chat-empty[hidden] { display: none; }
+.chat-list { list-style: none; margin: 0; padding: 0; }
+.chat-empty { text-align: center; color: var(--text-sub); padding: 80px 0; margin: 0; }
+.chat-day { text-align: center; margin: 14px 0 6px; }
+.chat-day span { display: inline-block; font-size: 11px; color: var(--text-sub); background: #eceef0; border-radius: 10px; padding: 2px 10px; }
+.chat-msg { display: flex; gap: 8px; margin-top: 10px; align-items: flex-start; }
+.chat-msg .avatar { width: 30px; height: 30px; font-size: 13px; }
+.chat-body { min-width: 0; max-width: 80%; }
+.chat-author { font-size: 12px; font-weight: 700; margin-bottom: 2px; }
+.chat-line { display: flex; align-items: flex-end; gap: 6px; }
+.chat-bubble { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 4px 14px 14px 14px; padding: 7px 12px; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.chat-time { color: var(--text-sub); font-size: 11px; flex: none; }
+.chat-delete { border: none; background: none; color: var(--text-sub); font-size: 11px; cursor: pointer; padding: 0; flex: none; }
+.chat-delete:hover { color: var(--danger); text-decoration: underline; }
+.chat-msg.mine { justify-content: flex-end; }
+.chat-msg.mine .chat-line { flex-direction: row-reverse; }
+.chat-msg.mine .chat-bubble { background: var(--brand); border-color: var(--brand); color: #fff; border-radius: 14px 4px 14px 14px; }
+.chat-form { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
+.chat-form .input { flex: 1; min-width: 0; }
+.chat-form .writer-info { flex: none; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chat-error { margin-top: 4px; }
+.chat-room-head { margin-top: 6px; align-items: center; }
+.chat-room-head .board-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.chat-room-tools { display: flex; align-items: center; gap: 10px; }
+.chat-closed { margin: 10px 0 0; padding: 14px; text-align: center; background: #f3f4f5; border: 1px dashed var(--line-strong); border-radius: var(--radius); color: var(--text-sub); }
+
+/* 채팅방 목록 */
+.room-help { color: var(--text-sub); font-size: 13px; margin: 12px 0; }
+.room-create { display: flex; gap: 6px; }
+.room-create .input { flex: 1; min-width: 0; }
+.room-create .btn { height: 38px; }
+.room-list { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.room-list > li { border-bottom: 1px solid var(--line); }
+.room-item { display: block; padding: 13px 6px; }
+a.room-item:hover { background: #fafafa; }
+.room-item.disabled { color: var(--text-sub); cursor: not-allowed; }
+.room-name { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.room-meta { color: var(--text-sub); font-size: 12px; margin-top: 3px; }
+.room-badge { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 3px; padding: 0 6px; line-height: 18px; border: 1px solid; }
+.room-badge.open { color: var(--brand); border-color: var(--brand); }
+.room-badge.closed { color: #8a8f96; border-color: #c4c7cb; background: #f3f4f5; }
+.room-name .tag-me { margin-left: 0; }
 
 .footer { border-top: 1px solid var(--line); background: var(--surface); color: var(--text-sub); font-size: 12px; padding: 20px 0; text-align: center; }
 .loading { color: var(--text-sub); padding: 40px 0; text-align: center; }
@@ -201,7 +261,9 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
   .menu li { flex: none; }
   .menu a { padding: 6px 12px; border-radius: 16px; gap: 6px; }
   .menu .menu-all { border: none; margin: 0; padding: 0; }
-  .game-menu { order: 1; align-self: stretch; }
+  .game-menu, .chat-menu { order: 1; align-self: stretch; }
+  .chat-box { height: calc(100vh - 340px); }
+  .chat-body { max-width: 85%; }
   .menu-title { display: none; }
   .btn-write { order: 2; height: 40px; }
   .content { padding: 16px; }

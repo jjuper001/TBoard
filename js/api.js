@@ -21,7 +21,14 @@ export const LIMITS = {
   passwordMax: 72,
   guestPasswordMin: 4, // 비회원 글·댓글 비밀번호 (서버 규칙과 같게)
   guestPasswordMax: 50,
+  chat: 300, // 채팅 메시지 한 개 최대 글자 수
+  roomName: 30, // 채팅방 이름 최대 글자 수
+  guestTokenMin: 20, // 비회원 열쇠 길이 (서버 규칙과 같게)
+  guestTokenMax: 100,
 };
+
+export const CHAT_PAGE_SIZE = 50; // 채팅을 한 번에 불러오는 개수
+const ROOM_COLUMNS = 'id, name, is_open, participant_count, last_message_id, delete_version, last_message_at, created_at';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -305,13 +312,38 @@ export function createApi(client, { now = () => new Date() } = {}) {
       if (!data.length) throw new Error('내가 쓴 글만 삭제할 수 있습니다.');
     },
 
-    // ── 비회원 글 (이름 + 비밀번호, 서버 함수로만 처리) ──
-    async guestCreatePost({ name, password, ...input }) {
+    // ── 비회원 이름 (기기마다 하나, 중복 불가) ──────────
+    // guestToken: 브라우저가 만든 무작위 열쇠. 서버는 이 열쇠로 기기를 구분한다
+
+    // 이 이름을 쓸 수 있는지 (다른 비회원·회원이 쓰고 있으면 false)
+    async guestNameAvailable(name, guestToken) {
+      const text = String(name ?? '').trim();
+      if (!text || text.length > LIMITS.name) return false;
+      return Boolean(unwrap(await client.rpc('guest_name_available', {
+        p_name: text, p_guest_token: String(guestToken ?? ''),
+      })));
+    },
+
+    // 이 기기의 이름 정하기 / 바꾸기 → 등록된 이름
+    async claimGuestName(name, guestToken) {
+      const text = requireText(name, '이름', LIMITS.name);
+      return unwrap(await client.rpc('guest_claim_name', { p_name: text, p_guest_token: String(guestToken ?? '') }));
+    },
+
+    // 이 기기에 등록된 이름 (없으면 null)
+    async myGuestName(guestToken) {
+      if (!guestToken) return null;
+      return unwrap(await client.rpc('guest_my_name', { p_guest_token: String(guestToken) })) ?? null;
+    },
+
+    // ── 비회원 글 (등록된 이름 + 비밀번호, 서버 함수로만 처리) ──
+    // 작성자 이름은 서버가 이 기기에 등록된 이름으로 정한다 (name은 화면 검사용)
+    async guestCreatePost({ name, password, guestToken, ...input }) {
       const guest = validateGuest({ name, password });
       const row = validatePost(input);
       return unwrap(await client.rpc('guest_create_post', {
         p_board: row.board, p_title: row.title, p_content: row.content,
-        p_name: guest.name, p_password: guest.password,
+        p_password: guest.password, p_guest_token: String(guestToken ?? ''),
       }));
     },
 
@@ -335,11 +367,12 @@ export function createApi(client, { now = () => new Date() } = {}) {
       unwrap(await client.rpc('guest_delete_post', { p_id: Number(id), p_password: String(password ?? '') }));
     },
 
-    async guestAddComment(postId, { name, password, content }) {
+    async guestAddComment(postId, { name, password, content, guestToken }) {
       const guest = validateGuest({ name, password });
       const text = requireText(content, '댓글', LIMITS.comment);
       return unwrap(await client.rpc('guest_create_comment', {
-        p_post_id: Number(postId), p_content: text, p_name: guest.name, p_password: guest.password,
+        p_post_id: Number(postId), p_content: text, p_password: guest.password,
+        p_guest_token: String(guestToken ?? ''),
       }));
     },
 
@@ -363,6 +396,105 @@ export function createApi(client, { now = () => new Date() } = {}) {
       await api.requireLogin();
       const data = unwrap(await client.from('comments').delete().eq('id', Number(commentId)).select('id'));
       if (!data.length) throw new Error('내가 쓴 댓글만 삭제할 수 있습니다.');
+    },
+
+    // ── 채팅방 ────────────────────────────────────────────
+    // guest: 비회원이면 { token, name } (token은 브라우저가 만든 무작위 열쇠), 회원이면 무시
+    // 메시지·참가자는 서버 함수(chat_*)로만 다룬다. 방 목록만 테이블에서 바로 읽는다
+
+    // 서버 함수에 넘길 비회원 정보. 회원이면 null, 둘 다 아니면 오류
+    async chatActor(guest, { required = true } = {}) {
+      if (await api.currentUser()) return { token: null, name: null };
+      const token = String(guest?.token ?? '');
+      if (token.length >= LIMITS.guestTokenMin && token.length <= LIMITS.guestTokenMax && guest?.name) {
+        return { token, name: requireText(guest.name, '이름', LIMITS.name) };
+      }
+      if (required) throw new Error('로그인하거나 비회원으로 들어와 주세요.');
+      return { token: token.length >= LIMITS.guestTokenMin ? token : null, name: null };
+    },
+
+    // 방 목록: 최근 대화가 있는 방부터
+    async listRooms() {
+      return unwrap(await client.from('chat_rooms').select(ROOM_COLUMNS)
+        .order('last_message_at', { ascending: false, nullsFirst: false })
+        .order('id', { ascending: false })
+        .limit(200));
+    },
+
+    async getRoom(id) {
+      const room = unwrap(await client.from('chat_rooms').select(ROOM_COLUMNS).eq('id', Number(id)).maybeSingle());
+      if (!room) throw new Error('채팅방을 찾을 수 없어요. 없어진 방일 수 있어요.');
+      return room;
+    },
+
+    // 내가 참가한 방 번호들 (Set)
+    async myRooms(guest) {
+      const { token } = await api.chatActor(guest, { required: false });
+      if (!token && !(await api.currentUser())) return new Set();
+      return new Set((unwrap(await client.rpc('chat_my_rooms', { p_guest_token: token })) ?? []).map(Number));
+    },
+
+    async createRoom({ name }, guest) {
+      const roomName = requireText(name, '방 이름', LIMITS.roomName);
+      const actor = await api.chatActor(guest);
+      return unwrap(await client.rpc('chat_create_room', {
+        p_name: roomName, p_guest_token: actor.token, p_guest_name: actor.name,
+      }));
+    },
+
+    // 방에 들어가기 → { joined, can_write }
+    // 열린 방이면 참가자가 되고, 마감 방은 기존 참가자만 (읽기만 가능)
+    async enterRoom(id, guest) {
+      const { token } = await api.chatActor(guest, { required: false });
+      return unwrap(await client.rpc('chat_enter', { p_room: Number(id), p_guest_token: token }));
+    },
+
+    // 메시지를 오래된 것 → 최신 순으로 돌려준다 (mine: 내가 쓴 메시지)
+    // afterId: 이 번호보다 새 메시지만 / beforeId: 이 번호보다 오래된 메시지
+    async listChat(roomId, { afterId, beforeId, limit = CHAT_PAGE_SIZE } = {}, guest) {
+      const { token } = await api.chatActor(guest, { required: false });
+      const rows = unwrap(await client.rpc('chat_list', {
+        p_room: Number(roomId), p_guest_token: token,
+        p_after: afterId ? Number(afterId) : null,
+        p_before: beforeId ? Number(beforeId) : null,
+        p_limit: limit,
+      })) ?? [];
+      // 서버가 '내 메시지 아님'을 null로 줄 때가 있어(비회원 메시지를 회원이 볼 때) true/false로 맞춘다
+      return rows.map((m) => ({ ...m, mine: Boolean(m.mine) }));
+    },
+
+    async sendChat(roomId, { content }, guest) {
+      const text = requireText(content, '메시지', LIMITS.chat);
+      const actor = await api.chatActor(guest);
+      return unwrap(await client.rpc('chat_send', {
+        p_room: Number(roomId), p_content: text, p_guest_token: actor.token, p_guest_name: actor.name,
+      }));
+    },
+
+    async deleteChat(id, guest) {
+      const { token } = await api.chatActor(guest, { required: false });
+      unwrap(await client.rpc('chat_delete', { p_id: Number(id), p_guest_token: token }));
+    },
+
+    // 방 열기(true) / 닫기(false). 그 방 참가자만
+    async setRoomOpen(roomId, open, guest) {
+      const { token } = await api.chatActor(guest, { required: false });
+      unwrap(await client.rpc('chat_set_open', {
+        p_room: Number(roomId), p_open: Boolean(open), p_guest_token: token,
+      }));
+    },
+
+    // 방 정보가 바뀌면(새 메시지·삭제·열림/닫힘·참가자 수) 실시간으로 알려 준다
+    // roomId를 주면 그 방만, 없으면 모든 방. 돌려주는 함수를 부르면 연결을 끊는다
+    // onStatus: 'SUBSCRIBED'(연결됨), 'CHANNEL_ERROR'·'TIMED_OUT'·'CLOSED'(끊김)
+    subscribeRooms({ roomId, onChange, onStatus } = {}) {
+      const filter = { event: '*', schema: 'public', table: 'chat_rooms' };
+      if (roomId) filter.filter = `id=eq.${Number(roomId)}`;
+      const channel = client
+        .channel(roomId ? `tboard-chat-room:${Number(roomId)}` : 'tboard-chat-rooms')
+        .on('postgres_changes', filter, (payload) => onChange?.(payload.new, payload.eventType))
+        .subscribe((status) => onStatus?.(status));
+      return () => { client.removeChannel(channel); };
     },
   };
   return api;
