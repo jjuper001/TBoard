@@ -1,0 +1,146 @@
+/* 채팅 서식·첨부·이모지 반응·방 3단계 (DB 변경 R0004 뒤에 보이는 것들. 기본 채팅 모양은 style.css)
+   서식 있는 메시지의 글 모양(.chat-rich)은 입력창과 메시지 풍선이 같이 쓴다 */
+
+/* ── 방 상태 이름표 ─────────────────────── */
+.room-badge.ended { color: #8a8f96; border-color: #c4c7cb; background: #f3f4f5; }
+.room-badge.closed { color: #b26a00; border-color: #e3b46b; background: #fff7e8; }
+.chat-note { margin: 10px 0 0; padding: 6px 10px; font-size: 12px; color: #8a5a00; background: #fff7e8; border: 1px solid #f0d9ad; border-radius: var(--radius); }
+.chat-state-menu { display: flex; flex-direction: column; gap: 2px; width: min(300px, calc(100vw - 32px)); }
+.chat-state-item { display: flex; flex-direction: column; gap: 2px; text-align: left; border: 1px solid transparent; border-radius: 6px; background: none; padding: 8px 10px; cursor: pointer; }
+.chat-state-item span { font-size: 12px; color: var(--text-sub); }
+.chat-state-item:hover:not(:disabled) { background: #f3f4f5; }
+.chat-state-item.active { background: var(--brand-soft); border-color: #bfe0cf; cursor: default; }
+.chat-state-item:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+
+/* ── 서식 있는 글 (입력창·풍선 공통) ───────── */
+.chat-rich { white-space: normal; }
+.chat-rich p { margin: 0; min-height: 1.5em; white-space: pre-wrap; }
+.chat-rich p + p, .chat-rich p + ul, .chat-rich p + ol, .chat-rich ul + p, .chat-rich ol + p, .chat-rich blockquote + p, .chat-rich pre + p, .chat-rich p + blockquote, .chat-rich p + pre { margin-top: 4px; }
+.chat-rich ul, .chat-rich ol { margin: 0; padding-left: 22px; }
+.chat-rich li > p { min-height: 0; }
+.chat-rich blockquote { margin: 0; padding: 2px 0 2px 10px; border-left: 3px solid var(--line-strong); color: #555; }
+.chat-rich code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; background: rgba(0, 0, 0, .07); border-radius: 4px; padding: 1px 4px; }
+.chat-rich pre { margin: 0; padding: 8px 10px; background: #1f2430; color: #e6e6e6; border-radius: 6px; overflow-x: auto; white-space: pre; font-size: 13px; line-height: 1.45; }
+.chat-rich pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+.chat-rich a { color: #1a6fd1; text-decoration: underline; overflow-wrap: anywhere; }
+.chat-rich s, .chat-rich del { opacity: .75; }
+.chat-msg.mine .chat-bubble.chat-rich a { color: #fff; }
+.chat-msg.mine .chat-bubble.chat-rich code { background: rgba(255, 255, 255, .22); }
+.chat-msg.mine .chat-bubble.chat-rich blockquote { border-left-color: rgba(255, 255, 255, .6); color: #f1f8f4; }
+.chat-msg.mine .chat-bubble.chat-rich pre code { background: none; }
+.chat-bubble.chat-rich { max-width: 100%; }
+
+/* ── 메시지: 풍선 + 첨부 묶음, 반응, 알림 줄 ── */
+.chat-stack { display: flex; flex-direction: column; gap: 4px; min-width: 0; align-items: flex-start; }
+.chat-msg.mine .chat-stack { align-items: flex-end; }
+.chat-msg.mine .chat-body { display: flex; flex-direction: column; align-items: flex-end; }
+.chat-actions { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.chat-react-open { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; width: 26px; height: 22px; padding: 0; font-size: 12px; line-height: 1; cursor: pointer; opacity: .55; }
+.chat-react-open:hover, .chat-react-open:focus-visible { opacity: 1; border-color: var(--brand); }
+.chat-reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.chat-reaction { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 1px 8px; font-size: 13px; line-height: 1.5; cursor: pointer; }
+.chat-reaction:hover:not(:disabled) { border-color: var(--brand); }
+.chat-reaction.mine { background: var(--brand-soft); border-color: #9fd3b9; }
+.chat-reaction:disabled { cursor: default; opacity: .85; }
+.chat-reaction-count { font-size: 12px; color: #555; font-weight: 700; }
+.chat-react-row { display: flex; gap: 2px; }
+.chat-react-more { color: var(--text-sub); font-size: 16px; }
+.chat-emoji-picker { max-height: min(320px, 60vh); overflow-y: auto; }
+.chat-emoji-label { font-size: 11px; color: var(--text-sub); margin: 6px 2px 2px; }
+.chat-emoji-label:first-child { margin-top: 0; }
+.chat-system { text-align: center; margin: 12px 0 4px; }
+.chat-system span { display: inline-block; font-size: 12px; color: #666; background: #eceef0; border-radius: 10px; padding: 3px 12px; max-width: 90%; overflow-wrap: anywhere; }
+.chat-system .chat-delete { margin-left: 6px; }
+
+/* ── 첨부: 사진 ─────────────────────────── */
+.chat-files { display: flex; flex-direction: column; gap: 4px; max-width: 100%; align-items: inherit; }
+.chat-images { display: grid; gap: 4px; grid-template-columns: minmax(0, 260px); max-width: 100%; }
+.chat-images.n2, .chat-images.n3, .chat-images.n4 { grid-template-columns: repeat(2, minmax(0, 150px)); }
+.chat-image { position: relative; display: block; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #eceef0; cursor: zoom-in; min-height: 60px; max-height: 320px; width: 100%; }
+.chat-images.n2 .chat-image, .chat-images.n3 .chat-image, .chat-images.n4 .chat-image { aspect-ratio: 1 / 1 !important; }
+.chat-image img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .15s; }
+.chat-image.loaded img { opacity: 1; }
+.chat-image-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 6px; font-size: 12px; color: var(--text-sub); text-align: center; }
+.chat-image.loaded .chat-image-note { display: none; }
+.chat-image.locked { cursor: default; aspect-ratio: auto !important; min-height: 60px; }
+.chat-image.locked img { display: none; }
+.chat-image:focus-visible, .chat-file:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.chat-lightbox { padding: 0; border: none; border-radius: 10px; max-width: min(96vw, 1100px); max-height: 94vh; background: #111; color: #fff; overflow: hidden; }
+.chat-lightbox::backdrop { background: rgba(0, 0, 0, .7); }
+.chat-lightbox img { display: block; max-width: min(96vw, 1100px); max-height: calc(94vh - 48px); margin: 0 auto; object-fit: contain; }
+.chat-lightbox-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #1c1c1c; }
+.chat-lightbox-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+
+/* ── 첨부: 일반 파일 ─────────────────────── */
+.chat-file { display: flex; align-items: center; gap: 10px; width: min(280px, 100%); text-align: left; padding: 8px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; color: var(--text); }
+.chat-file:hover { border-color: var(--brand); }
+.chat-file-icon { font-size: 22px; flex: none; line-height: 1; }
+.chat-file-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.chat-file-name { font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-file-size { font-size: 11px; color: var(--text-sub); }
+.chat-file-get { flex: none; color: var(--brand); font-size: 15px; }
+
+/* ── 끌어 놓기 ──────────────────────────── */
+.chat-box { position: relative; }
+/* 서식 입력창은 한 줄 입력창보다 높다 → 대화 창을 조금 줄여 입력창이 화면 안에 들어오게 한다 */
+.chat-box.rich { height: min(520px, calc(100vh - 480px)); min-height: 260px; }
+.chat-drop { position: sticky; bottom: 0; left: 0; right: 0; margin-top: 8px; padding: 18px; text-align: center; font-weight: 700; color: var(--brand-dark); background: rgba(232, 245, 238, .96); border: 2px dashed var(--brand); border-radius: var(--radius); pointer-events: none; }
+.chat-drop[hidden] { display: none; }
+
+/* ── 입력창 ─────────────────────────────── */
+.chat-compose-wrap { margin-top: 10px; }
+.chat-composer { border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); }
+.chat-composer:focus-within { border-color: var(--brand); box-shadow: 0 0 0 2px rgba(31, 138, 91, .12); }
+.chat-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--line); background: #fafafa; border-radius: 10px 10px 0 0; }
+.chat-toolbar[hidden] { display: none; }
+.chat-fmt-bold { font-weight: 800; }
+.chat-fmt-italic { font-style: italic; font-family: Georgia, serif; }
+.chat-fmt-underline { text-decoration: underline; }
+.chat-fmt-strike { text-decoration: line-through; }
+.chat-fmt-code, .chat-fmt-codeBlock { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+.chat-editor { padding: 8px 12px; max-height: 180px; overflow-y: auto; cursor: text; }
+.chat-input { outline: none; min-height: 24px; overflow-wrap: anywhere; }
+.chat-input p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: #9a9a9a; float: left; height: 0; pointer-events: none; }
+textarea.chat-input { display: block; width: 100%; border: none; resize: none; background: none; padding: 0; line-height: 1.5; }
+.chat-compose-bar { display: flex; align-items: center; gap: 4px; padding: 4px 6px 6px; }
+.chat-compose-bar .writer-info { max-width: 28%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; margin-right: 4px; color: var(--text-sub); }
+.chat-tool { flex: none; min-width: 32px; height: 32px; border: 1px solid transparent; border-radius: 6px; background: none; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 6px; }
+.chat-tool:hover { background: #ececec; }
+.chat-tool.active { background: var(--brand-soft); border-color: #bfe0cf; color: var(--brand-dark); }
+.chat-tool:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.chat-tool[data-act="format"] { font-weight: 700; font-size: 13px; }
+.chat-count { margin-left: auto; font-size: 11px; color: var(--text-sub); }
+.chat-count.over { color: var(--danger); font-weight: 700; }
+.chat-send { margin-left: auto; height: 34px; flex: none; }
+.chat-count + .chat-send { margin-left: 6px; }
+.chat-send:disabled { opacity: .5; cursor: default; }
+.chat-loading { padding: 10px; }
+
+/* 붙일 첨부 (보내기 전) */
+.chat-pending { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 6px; }
+.chat-pending[hidden] { display: none; }
+.chat-chip { display: flex; align-items: center; gap: 8px; max-width: 230px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: #fafafa; }
+.chat-chip img { width: 38px; height: 38px; object-fit: cover; border-radius: 5px; flex: none; }
+.chat-chip .chat-file-icon { font-size: 22px; width: 38px; text-align: center; }
+.chat-chip-text { display: flex; flex-direction: column; min-width: 0; }
+.chat-chip-name { font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-chip-state { font-size: 11px; color: var(--text-sub); }
+.chat-chip.uploading { opacity: .7; }
+.chat-chip.failed { border-color: var(--danger); }
+.chat-chip.failed .chat-chip-state { color: var(--danger); }
+.chat-chip-remove { flex: none; width: 22px; height: 22px; border: none; border-radius: 50%; background: #e3e3e3; cursor: pointer; line-height: 1; padding: 0; font-size: 14px; }
+.chat-chip-remove:hover { background: #cfcfcf; }
+
+/* 관리자: 채팅 첨부 정리 */
+.chat-clean { margin-top: 18px; }
+
+@media (max-width: 720px) {
+  .chat-box.rich { height: calc(100vh - 400px); min-height: 240px; }
+  .chat-images { grid-template-columns: minmax(0, 220px); }
+  .chat-images.n2, .chat-images.n3, .chat-images.n4 { grid-template-columns: repeat(2, minmax(0, 120px)); }
+  .chat-toolbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .chat-toolbar::-webkit-scrollbar { display: none; }
+  .chat-compose-bar .writer-info { display: none; }
+  .chat-react-open { opacity: .8; }
+  .chat-tool { min-width: 36px; height: 36px; }
+}

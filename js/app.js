@@ -1,7 +1,12 @@
 // 화면 그리기와 주소(#/...) 처리
-import { createApi, BOARDS, LIMITS, CHAT_PAGE_SIZE, NOTICE_BOARD, boardName } from './api.js';
+import { createApi, BOARDS, LIMITS, titleFromFirstLine, CHAT_PAGE_SIZE, NOTICE_BOARD, boardName, isChatBoard, postBoards, chatBoards } from './api.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { renderRich } from './rich-view.js';
+import { ROOM_STATE_INFO, roomState } from './chat-rich.js';
+import {
+  closePopover, createComposer, createPlainEngine, fillImages, messageElement, messageSignature, openLightbox, openReactionPicker, openStatePicker, saveBlob,
+} from './chat-ui.js';
+import { imageUrlPattern } from './sanitize.js';
 
 const view = document.getElementById('view');
 const PAGE_SIZE = 15;
@@ -111,6 +116,10 @@ async function withBusy(button, fn) {
 // #/write?board=free
 // #/edit/12
 // #/login?next=…  #/signup?next=…
+// #/board/chat   채팅형 게시판 = 채팅방 목록 (R0003 뒤)
+// #/room/3       채팅방
+// #/chat         예전 채팅 메뉴의 방 목록 (R0003 전) / R0003 뒤에는 첫 채팅형 게시판으로 보낸다
+// #/chat/3       예전 방 주소 → #/room/3
 function parseRoute() {
   const hash = location.hash.replace(/^#/, '') || '/';
   const [path, query = ''] = hash.split('?');
@@ -171,17 +180,26 @@ function renderAuthNav(user) {
   });
 }
 
+// 채팅형 게시판 표시 (왼쪽 메뉴·관리자 화면)
+const CHAT_ICON = '<span class="board-icon" aria-hidden="true">💬</span>';
+
 function renderSidebar(stats, activeBoard) {
   const counts = stats?.boards ?? {};
+  const rooms = stats?.rooms ?? {};
+  // 채팅형 게시판은 이름 앞에 💬, 숫자는 방 수 (화면 읽기 프로그램에는 "채팅"과 "방 N개"로 읽힌다)
   const item = (slug, name, count, extra = '') => `
     <li class="${extra}">
-      <a href="${boardHref(slug)}" class="${slug === activeBoard ? 'active' : ''}">
-        <span>${esc(name)}${extra.includes('private') ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}</span><span class="count">${count ?? ''}</span>
+      <a href="${boardHref(slug)}" class="${slug === activeBoard ? 'active' : ''}"${slug === activeBoard ? ' aria-current="page"' : ''}>
+        <span>${extra.includes('chat') ? `${CHAT_ICON}<span class="sr-only">채팅 </span>` : ''}${esc(name)}${extra.includes('private') ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}</span><span class="count"${extra.includes('chat') && count !== '' ? ` title="채팅방 ${count}개"` : ''}>${count ?? ''}</span>
       </a>
     </li>`;
   document.getElementById('board-menu').innerHTML =
     item('all', '전체글보기', stats?.posts, 'menu-all') +
-    BOARDS.map((b) => item(b.slug, b.name, stats ? counts[b.slug] ?? 0 : '', b.isPrivate ? 'private' : '')).join('');
+    BOARDS.map((b) => {
+      const chat = b.kind === 'chat';
+      const count = stats ? (chat ? rooms[b.slug] ?? 0 : counts[b.slug] ?? 0) : '';
+      return item(b.slug, b.name, count, [b.isPrivate ? 'private' : '', chat ? 'chat' : ''].join(' ').trim());
+    }).join('');
 
   const num = (n) => (stats ? n : '-');
   document.getElementById('cafe-stats').innerHTML = `
@@ -190,30 +208,60 @@ function renderSidebar(stats, activeBoard) {
     <div><dt>댓글</dt><dd>${num(stats?.comments)}</dd></div>`;
 
   const write = document.querySelector('.btn-write');
-  write.href = BOARDS.some((b) => b.slug === activeBoard) ? `#/write?board=${activeBoard}` : '#/write';
-  document.getElementById('chat-link')?.classList.toggle('active', activeBoard === 'chat');
+  write.href = postBoards().some((b) => b.slug === activeBoard) ? `#/write?board=${activeBoard}` : '#/write';
+  // 예전 "💬 채팅" 메뉴는 DB에 게시판 종류(R0003)가 없을 때만 보인다 (그 뒤에는 채팅형 게시판이 게시판 목록에 있다)
+  const legacyChat = document.getElementById('chat-menu-item');
+  if (legacyChat) legacyChat.hidden = Boolean(api?.chatBoardsReady());
+  document.getElementById('chat-link')?.classList.toggle('active', activeBoard === 'chat' && !api?.chatBoardsReady());
   document.getElementById('admin-link')?.classList.toggle('active', activeBoard === 'admin');
 }
 
 // ── 목록 ────────────────────────────────────────────────
+// 글 하나 = 카드 한 줄. 왼쪽에 제목·정보, 오른쪽에 본문 첫 사진 썸네일 (사진이 없으면 아이콘 자리)
+// - 누르는 곳: 제목 링크(.post-title-link)가 카드 전체를 덮는다(::after). 링크는 하나라 Tab 한 번·Enter로 들어가고,
+//   화면 읽기 프로그램에는 제목만 링크 이름으로 읽힌다. 카드 안에 다른 링크·버튼을 넣을 때는 position: relative; z-index: 2를 준다 (덮개가 z-index 1)
+// - 썸네일 주소는 이 사이트 버킷 주소(정화 규칙과 같은 식)만 쓴다. 꾸밈 그림이라 alt는 비운다
+const THUMB_URL_RE = imageUrlPattern(SUPABASE_URL);
+const DOC_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5z"/><path d="M13.5 3.5V8H18M9 12h6M9 15.5h6"/></svg>';
+const NOTICE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l6 4V6L7 10H4z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+
+function postThumb(post, notice) {
+  const url = typeof post.thumbUrl === 'string' && THUMB_URL_RE.test(post.thumbUrl) ? post.thumbUrl : '';
+  const icon = `<span class="thumb-icon">${notice ? NOTICE_ICON : DOC_ICON}</span>`;
+  if (!url) return `<div class="post-thumb no-image" aria-hidden="true">${icon}</div>`;
+  return `<div class="post-thumb" aria-hidden="true">${icon}<img src="${esc(url)}" alt="" loading="lazy" decoding="async" width="160" height="120" referrerpolicy="no-referrer"></div>`;
+}
+
 function postRow(post, { showBoard, notice = false }) {
-  const label = notice ? '<span class="tag-notice">공지</span>' : post.id;
+  const date = formatListDate(post.created_at);
   return `
-    <tr class="${notice ? 'notice' : ''}">
-      <td class="col-no">${label}</td>
-      <td class="col-title">
-        ${showBoard && !notice ? `<span class="board-label">[${esc(boardName(post.board))}]</span>` : ''}
-        ${guestMark(post.is_guest)}<a class="post-title-link" href="#/post/${post.id}">${esc(post.title)}</a>
-        ${post.commentCount ? `<span class="comment-count">[${post.commentCount}]</span>` : ''}
-        ${post.isNew ? '<span class="badge-new" title="새 글">N</span>' : ''}
-        <div class="post-meta-mobile">
-          ${notice ? '<span class="tag-notice">공지</span> ' : ''}${esc(post.author)} · ${formatListDate(post.created_at)} · 조회 ${post.views}
+    <li class="post-card${notice ? ' notice' : ''}">
+      <div class="post-card-body">
+        <div class="post-card-title">
+          ${notice ? '<span class="tag-notice">공지</span>' : ''}
+          ${showBoard && !notice ? `<span class="board-label">${esc(boardName(post.board))}</span>` : ''}
+          ${guestMark(post.is_guest)}<a class="post-title-link" href="#/post/${post.id}">${esc(post.title)}</a>
+          ${post.commentCount ? `<span class="comment-count" title="댓글 ${post.commentCount}개">[${post.commentCount}]</span>` : ''}
+          ${post.isNew ? '<span class="badge-new" title="새 글">N</span>' : ''}
         </div>
-      </td>
-      <td class="col-author">${esc(post.author)}</td>
-      <td class="col-date">${formatListDate(post.created_at)}</td>
-      <td class="col-views">${post.views}</td>
-    </tr>`;
+        <div class="post-card-meta">
+          <span class="meta-author">${esc(post.author)}</span>
+          <span class="meta-date">${date}</span>
+          <span class="meta-views">조회 ${post.views}</span>
+          ${notice ? '' : `<span class="meta-no">No. ${post.id}</span>`}
+        </div>
+      </div>
+      ${postThumb(post, notice)}
+    </li>`;
+}
+
+// 썸네일을 받지 못하면(지워진 사진 등) 아이콘 자리로 바꾼다
+function watchThumbs(root) {
+  for (const img of root.querySelectorAll('.post-thumb img')) {
+    const broken = () => { img.closest('.post-thumb')?.classList.add('no-image'); img.remove(); };
+    // error는 비동기로 오므로 innerHTML 직후에 걸어도 놓치지 않는다 (complete로 미리 보지 않는다: 늦게 받는 사진은 아직 false일 수 있어서)
+    img.addEventListener('error', broken, { once: true });
+  }
 }
 
 function pagination(slug, page, totalPages, q) {
@@ -233,6 +281,8 @@ function pagination(slug, page, totalPages, q) {
 }
 
 async function renderList(slug, params, isCurrent) {
+  // 채팅형 게시판이면 글 목록 대신 채팅방 목록
+  if (isChatBoard(slug)) return renderChatList(isCurrent, slug);
   const board = slug === 'all' || BOARDS.some((b) => b.slug === slug) ? slug : 'all';
   const q = params.get('q') ?? '';
   const result = await api.listPosts({ board, q, page: params.get('page'), pageSize: PAGE_SIZE });
@@ -253,25 +303,15 @@ async function renderList(slug, params, isCurrent) {
         <button class="btn" type="submit">검색</button>
       </form>
     </div>
-    <table class="post-table">
-      <thead>
-        <tr>
-          <th class="col-no" scope="col">번호</th>
-          <th scope="col">제목</th>
-          <th class="col-author" scope="col">작성자</th>
-          <th class="col-date" scope="col">작성일</th>
-          <th class="col-views" scope="col">조회</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${rows || `<tr><td colspan="5" class="empty">${q ? `‘${esc(q)}’에 대한 검색 결과가 없어요.` : '아직 글이 없어요. 첫 글을 남겨 보세요!'}</td></tr>`}
-      </tbody>
-    </table>
+    <ul class="post-list" aria-label="${esc(title)} 글 목록">
+      ${rows || `<li class="post-empty empty">${q ? `‘${esc(q)}’에 대한 검색 결과가 없어요.` : '아직 글이 없어요. 첫 글을 남겨 보세요!'}</li>`}
+    </ul>
     <div class="list-foot">
       <a class="btn btn-primary" href="#/write${board !== 'all' ? `?board=${board}` : ''}">글쓰기</a>
     </div>
     ${pagination(board, result.page, result.totalPages, q)}`;
 
+  watchThumbs(view);
   view.querySelector('#search-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const keyword = new FormData(e.currentTarget).get('q').toString().trim();
@@ -306,17 +346,22 @@ async function renderPost(id, isCurrent) {
       <div class="avatar" aria-hidden="true">${esc(c.author.slice(0, 1))}</div>
       <div>
         <div class="comment-author">${authorHtml(c.author, c.is_guest)}${!c.is_guest && c.user_id === post.user_id ? ' <span class="tag-notice">작성자</span>' : ''}</div>
-        <p class="comment-text">${esc(c.content)}</p>
+        ${c.content_format === 'html' ? `<div class="comment-text" data-comment-html="${c.id}"></div>` : `<p class="comment-text">${esc(c.content)}</p>`}
         <div class="comment-date">${formatFullDate(c.created_at)}</div>
       </div>
       ${commentDeleteButton(c)}
     </li>`).join('');
 
+  // 댓글 입력: DB에 댓글 형식 칸(R0005)이 있으면 편집기(첫 줄은 평문 문단), 없으면 예전처럼 글자 칸
+  const richComments = api.commentsRichReady();
+  const commentInput = richComments
+    ? '<div id="c-editor" aria-label="댓글 내용"><p class="loading">편집기를 불러오는 중…</p></div>'
+    : `<textarea class="input" name="content" placeholder="댓글을 남겨보세요" maxlength="${LIMITS.comment}" aria-label="댓글 내용" required></textarea>`;
   let commentForm;
   if (user) {
     commentForm = `<form class="comment-form" id="comment-form">
         <div class="writer-info"><strong>${esc(user.name)}</strong></div>
-        <textarea class="input" name="content" placeholder="댓글을 남겨보세요" maxlength="${LIMITS.comment}" aria-label="댓글 내용" required></textarea>
+        ${commentInput}
         <p class="error" id="comment-error"></p>
         <div class="comment-form-foot"><button class="btn btn-primary btn-small" type="submit">등록</button></div>
       </form>`;
@@ -326,7 +371,7 @@ async function renderPost(id, isCurrent) {
           <span class="writer-info"><strong>${authorHtml(guest, true)}</strong></span>
           <input class="input" name="password" type="password" placeholder="비밀번호" title="댓글을 삭제할 때 필요해요" maxlength="${LIMITS.guestPasswordMax}" aria-label="댓글 비밀번호" autocomplete="new-password" required>
         </div>
-        <textarea class="input" name="content" placeholder="댓글을 남겨보세요" maxlength="${LIMITS.comment}" aria-label="댓글 내용" required></textarea>
+        ${commentInput}
         <p class="error" id="comment-error"></p>
         <div class="comment-form-foot"><button class="btn btn-primary btn-small" type="submit">등록</button></div>
       </form>`;
@@ -374,6 +419,34 @@ async function renderPost(id, isCurrent) {
 
   // 편집기로 쓴 글(html)은 정화한 뒤에 그린다. 옛 글(text)은 위에서 이스케이프해 넣은 그대로다
   if (post.content_format === 'html') renderRich(view.querySelector('#post-body'), post.content);
+  // 편집기로 쓴 댓글(html, R0005 뒤)도 정화한 뒤에 그린다
+  for (const c of post.comments) {
+    if (c.content_format === 'html') renderRich(view.querySelector(`[data-comment-html="${c.id}"]`), c.content);
+  }
+
+  // 댓글 편집기 (첫 줄은 평문 문단으로 시작). 글 보기는 먼저 그리고 편집기는 뒤이어 불러온다
+  let commentEditor = null;
+  let commentEditorFailed = false;
+  const commentMount = view.querySelector('#c-editor');
+  if (commentMount) {
+    import('./editor.js').then(({ createPostEditor }) => {
+      if (!isCurrent() || !commentMount.isConnected) return;
+      commentEditor = createPostEditor({
+        mount: commentMount,
+        kind: 'comment',
+        placeholder: '댓글을 남겨보세요',
+        uploadImage: (blob) => api.uploadImage(blob),
+        searchPosts: (q) => api.searchPostTitles(q),
+        limits: { chars: LIMITS.comment, images: LIMITS.commentImages },
+        toast,
+      });
+      editorCleanup = () => commentEditor.destroy();
+    }).catch((err) => {
+      console.error(err);
+      commentEditorFailed = true;
+      if (commentMount.isConnected) commentMount.innerHTML = '<p class="error">편집기를 불러오지 못했어요. 새로고침해 주세요.</p>';
+    });
+  }
 
   // 회원 글 삭제
   view.querySelector('#btn-delete-post')?.addEventListener('click', async (e) => {
@@ -443,7 +516,15 @@ async function renderPost(id, isCurrent) {
   view.querySelector('#comment-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
+    const errorEl = view.querySelector('#comment-error');
+    errorEl.textContent = '';
     const data = Object.fromEntries(new FormData(form));
+    if (commentMount) {
+      if (!commentEditor) { errorEl.textContent = commentEditorFailed ? '편집기를 불러오지 못했어요. 새로고침해 주세요.' : '편집기를 불러오는 중이에요. 잠시 뒤에 눌러 주세요.'; return; }
+      if (commentEditor.isUploading()) { errorEl.textContent = '사진을 올리는 중이에요. 다 올라간 뒤에 눌러 주세요.'; return; }
+      data.content = commentEditor.getHTML();
+      data.contentFormat = 'html';
+    }
     try {
       await withBusy(form.querySelector('button[type=submit]'), () =>
         user ? api.addComment(post.id, data) : api.guestAddComment(post.id, { ...data, name: guest, guestToken: guestToken() }));
@@ -496,35 +577,20 @@ async function renderForm({ editId, board }, isCurrent) {
     mode = user ? 'member' : 'guest-new';
   }
 
-  const fallback = BOARDS.find((b) => b.slug === 'free')?.slug ?? BOARDS.find((b) => b.slug !== NOTICE_BOARD)?.slug ?? BOARDS[0]?.slug;
-  const selected = post?.board ?? (BOARDS.some((b) => b.slug === board) ? board : fallback);
-  const writer = post
-    ? authorHtml(post.author, post.is_guest)
-    : user ? esc(user.name) : authorHtml(guest, true);
+  // 게시판은 고르지 않는다 (2026-12-02 사용자 지시: 게시판 선택·작성자·제목 칸을 없앰)
+  // 새 글: 글쓰기에 들어온 게시판(#/write?board=…). 없거나 글을 쓸 수 없는 게시판(채팅형 등)이면 자유게시판
+  // 수정: 그 글의 게시판 그대로 (게시판 옮기기는 하지 않는다)
+  // 작성자: 회원은 회원 이름, 비회원은 등록된 비회원 이름을 서버가 정한다 (화면에 칸을 두지 않는다)
+  const writable = postBoards();
+  const fallback = writable.find((b) => b.slug === 'free')?.slug ?? writable.find((b) => b.slug !== NOTICE_BOARD)?.slug ?? writable[0]?.slug;
+  const selected = post?.board ?? (writable.some((b) => b.slug === board) ? board : fallback);
 
   view.innerHTML = `
-    <h1 class="write-title">${editing ? '글 수정' : '글쓰기'}</h1>
+    <h1 class="write-title">${editing ? '글 수정' : '글쓰기'} <span class="write-board">· ${esc(boardName(selected))}</span></h1>
     <form class="form-grid" id="post-form" novalidate>
-      <div class="form-row">
-        <div class="field">
-          <label for="f-board">게시판</label>
-          <select class="input" id="f-board" name="board">
-            ${BOARDS.map((b) => `<option value="${b.slug}" ${b.slug === selected ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}
-          </select>
-        </div>
-        <div class="field">
-          <label>작성자</label>
-          <div class="input writer-info" style="display:flex;align-items:center"><strong>${writer}</strong></div>
-        </div>
-      </div>
       <div class="field">
-        <label for="f-title">제목</label>
-        <input class="input" id="f-title" name="title" maxlength="${LIMITS.title}" value="${esc(post?.title)}" placeholder="제목을 입력해 주세요" required>
-      </div>
-      <div class="field">
-        <label id="f-content-label">내용</label>
-        <div id="f-editor" aria-labelledby="f-content-label"><p class="loading">편집기를 불러오는 중…</p></div>
-        <p class="jb-ed-note">사진은 긴 쪽 ${IMAGE_MAX_SIDE}px로 줄여서 올라가요 (글 하나에 ${LIMITS.images}장까지). <strong>사진의 촬영 위치·기기 정보가 함께 올라갑니다.</strong></p>
+        <div id="f-editor" aria-label="제목(첫 줄)과 내용"><p class="loading">편집기를 불러오는 중…</p></div>
+        <p class="jb-ed-note"><strong>첫 줄이 글 제목이 돼요</strong> (${LIMITS.title}자까지). 사진은 긴 쪽 ${IMAGE_MAX_SIDE}px로 줄여서 올라가요 (글 하나에 ${LIMITS.images}장까지). <strong>사진의 촬영 위치·기기 정보가 함께 올라갑니다.</strong></p>
       </div>
       ${mode === 'guest-new' ? `
       <div class="field">
@@ -547,10 +613,13 @@ async function renderForm({ editId, board }, isCurrent) {
   try {
     const { createPostEditor } = await import('./editor.js');
     if (!isCurrent()) return selected;
+    // 첫 줄 = 제목 ("제목 1"로 시작). 수정할 때는 지금 제목을 첫 줄에 넣고 그 아래에 본문을 연다
     postEditor = createPostEditor({
       mount: view.querySelector('#f-editor'),
       content: post?.content ?? '',
       format: post ? post.content_format : 'html',
+      titleLine: true,
+      title: post?.title ?? '',
       uploadImage: (blob) => api.uploadImage(blob),
       searchPosts: (q) => api.searchPostTitles(q),
       limits: { chars: LIMITS.content, images: LIMITS.images },
@@ -567,7 +636,15 @@ async function renderForm({ editId, board }, isCurrent) {
     errorEl.textContent = '';
     if (!postEditor) { errorEl.textContent = '편집기를 불러오지 못했어요. 새로고침해 주세요.'; return; }
     if (postEditor.isUploading()) { errorEl.textContent = '사진을 올리는 중이에요. 다 올라간 뒤에 눌러 주세요.'; return; }
-    const data = { ...Object.fromEntries(new FormData(form)), content: postEditor.getHTML(), contentFormat: 'html' };
+    let title;
+    try {
+      title = titleFromFirstLine(postEditor.getTitle());
+    } catch (err) {
+      errorEl.textContent = err.message;
+      postEditor.focus();
+      return;
+    }
+    const data = { ...Object.fromEntries(new FormData(form)), board: selected, title, content: postEditor.getBodyHTML(), contentFormat: 'html' };
     try {
       await withBusy(form.querySelector('button[type=submit]'), async () => {
         if (mode === 'member' && editing) {
@@ -590,19 +667,15 @@ async function renderForm({ editId, board }, isCurrent) {
       errorEl.textContent = err.message;
     }
   });
-  // 제목에서 Enter를 누르면 글이 등록되지 않고 본문으로 넘어간다
-  view.querySelector('#f-title').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); postEditor?.focus(); }
-  });
-
   document.title = `${editing ? '글 수정' : '글쓰기'} - J-Board`;
-  if (!editing) view.querySelector('#f-title').focus();
+  // 새 글이면 첫 줄(제목)에 바로 쓸 수 있게 한다
+  if (!editing) postEditor?.editor.commands.focus('start');
   return selected;
 }
 
 // ── 채팅 ────────────────────────────────────────────────
-// #/chat      방 목록 + 방 만들기
-// #/chat/3    방 화면
+// 채팅형 게시판(R0003 뒤): #/board/<주소> 방 목록 + 방 만들기, #/room/3 방 화면
+// 예전 방식(R0003 전 DB): #/chat 방 목록(모든 방), #/room/3 방 화면 (옛 주소 #/chat/3은 #/room/3으로)
 // 열린 방: 누구나 들어오고, 들어오면 참가자가 된다
 // 마감 방: 새로운 사람은 못 들어오고, 기존 참가자는 읽기만 가능. 참가자는 방을 다시 열 수 있다
 // 실시간: 방 정보(chat_rooms)가 바뀌었다는 알림을 받으면 서버 함수로 메시지를 다시 가져온다
@@ -645,9 +718,12 @@ function formatChatDay(iso) {
   return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}요일`;
 }
 
-const roomBadge = (room) => (room.is_open
-  ? '<span class="room-badge open">열림</span>'
-  : '<span class="room-badge closed">🔒 마감</span>');
+// 방 상태 이름표. 서식 채팅(R0004 뒤)이면 3단계(입장·마감·종료), 아니면 예전 2단계(열림·마감)
+const roomBadge = (room, rich = api.chatRichReady()) => {
+  const state = roomState(room);
+  if (!rich) return state === 'open' ? '<span class="room-badge open">열림</span>' : '<span class="room-badge closed">🔒 마감</span>';
+  return `<span class="room-badge ${state}">${esc(ROOM_STATE_INFO[state].badge)}</span>`;
+};
 
 const liveStatusHtml = '<span class="chat-status" id="chat-status"><span class="dot"></span><span class="label">연결 중…</span></span>';
 
@@ -659,13 +735,25 @@ function setLiveStatus(online) {
 }
 
 // 실시간 연결 + 끊겼을 때 5초 확인을 묶어서 관리한다
-function watchRooms({ roomId, onChange, poll }) {
+// every: () => 밀리초. 실시간 알림이 오지 않는 사람(마감·종료 방의 비회원 참가자 등)이 연결과 상관없이 되풀이해 확인할 간격 (0이면 안 함)
+function watchRooms({ roomId, board, onChange, poll, every }) {
   let closed = false;
   let timer = null;
+  let extra = null;
   const startPoll = () => { if (!timer) timer = setInterval(() => { if (!closed) poll().catch(() => {}); }, 5000); };
   const stopPoll = () => { clearInterval(timer); timer = null; };
+  const scheduleExtra = () => {
+    const ms = every?.() || 0;
+    extra = setTimeout(async () => {
+      if (closed) return;
+      if (ms && !timer) await poll().catch(() => {});
+      if (!closed) scheduleExtra();
+    }, ms || 5000);
+  };
+  if (every) scheduleExtra();
   const unsubscribe = api.subscribeRooms({
     roomId,
+    board,
     onChange: (row) => { if (!closed) onChange(row); },
     onStatus: (status) => {
       if (closed) return;
@@ -682,16 +770,32 @@ function watchRooms({ roomId, onChange, poll }) {
   return () => {
     closed = true;
     stopPoll();
+    clearTimeout(extra);
     unsubscribe();
   };
 }
 
+// 채팅방 목록으로 돌아가는 주소: 채팅형 게시판이면 그 게시판, 예전 방식이면 #/chat
+function roomListHref(board) {
+  if (board && isChatBoard(board)) return boardHref(board);
+  if (!api.chatBoardsReady()) return '#/chat';
+  const first = chatBoards().find((b) => b.slug === 'chat') ?? chatBoards()[0];
+  return first ? boardHref(first.slug) : '#/';
+}
+
 // ── 채팅방 목록 ─────────────────────────────────────────
-async function renderChatList(isCurrent) {
+// board: 채팅형 게시판 주소 (예전 방식이면 없음 → 모든 방)
+// 서식 채팅(R0004 뒤): 서버가 볼 수 있는 방만 준다 — 입장 방과 내가 참가한 마감·종료 방 (관리자는 모두)
+async function renderChatList(isCurrent, board) {
+  const active = board ?? 'chat';
   const user = await api.currentUser();
   const guest = user ? '' : guestName();
-  let [rooms, mine] = await Promise.all([api.listRooms(), api.myRooms(chatGuest())]);
-  if (!isCurrent()) return 'chat';
+  let rooms = await api.listRooms(board, chatGuest());
+  if (!isCurrent()) return active;
+  const rich = api.chatRichReady();
+  const title = board ? boardName(board) : '채팅방';
+  const privateBoard = board && BOARDS.find((b) => b.slug === board)?.isPrivate;
+  const who = privateBoard ? '이 게시판을 볼 수 있는 사람' : '누구나';
 
   const createForm = user || guest
     ? `<form class="room-create" id="room-form" autocomplete="off">
@@ -700,27 +804,31 @@ async function renderChatList(isCurrent) {
       </form>
       <p class="error" id="room-error"></p>`
     : `<a class="comment-login" href="${loginHref()}">로그인하거나 비회원으로 들어오면 방을 만들고 대화할 수 있어요 ›</a>`;
+  const help = rich
+    ? `입장 방은 ${who} 들어갈 수 있어요. 마감·종료된 방은 참가한 사람과 관리자에게만 보여요.`
+    : `열린 방은 ${who} 들어갈 수 있어요. 마감된 방은 이미 참가한 사람만 들어가서 대화를 볼 수 있어요.`;
 
   view.innerHTML = `
     <div class="board-head">
-      <h1 class="board-title">채팅방<span class="board-total" id="room-total"></span></h1>
+      <h1 class="board-title">${board ? CHAT_ICON : ''}${esc(title)}${privateBoard ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}<span class="board-total" id="room-total"></span></h1>
       ${liveStatusHtml}
     </div>
-    <p class="room-help">열린 방은 누구나 들어갈 수 있어요. 마감된 방은 이미 참가한 사람만 들어가서 대화를 볼 수 있어요.</p>
+    <p class="room-help">${board ? '채팅 게시판이에요. 방을 만들거나 골라서 대화해요. ' : ''}${help}</p>
     ${createForm}
     <ul class="room-list" id="room-list"></ul>`;
 
   function draw() {
     view.querySelector('#room-total').textContent = `${rooms.length}개의 방`;
     view.querySelector('#room-list').innerHTML = rooms.map((r) => {
-      const joined = mine.has(Number(r.id));
-      const canEnter = r.is_open || joined;
+      const state = roomState(r);
+      const canEnter = state === 'open' || r.joined || (rich && user?.isAdmin);
       const last = r.last_message_at ? `마지막 대화 ${formatListDate(r.last_message_at)}` : '아직 대화 없음';
+      const note = canEnter ? (rich && state !== 'open' && !r.joined ? ' · 관리자로 볼 수 있어요' : '') : ' · 기존 참가자만 들어갈 수 있어요';
       const inner = `
-        <div class="room-name">${esc(r.name)} ${roomBadge(r)}${joined ? '<span class="tag-me">참여 중</span>' : ''}</div>
-        <div class="room-meta">참가자 ${r.participant_count}명 · ${last}${canEnter ? '' : ' · 기존 참가자만 들어갈 수 있어요'}</div>`;
+        <div class="room-name">${esc(r.name)} ${roomBadge(r, rich)}${r.joined ? '<span class="tag-me">참여 중</span>' : ''}</div>
+        <div class="room-meta">참가자 ${r.participant_count}명 · ${last}${note}</div>`;
       return canEnter
-        ? `<li><a class="room-item" href="#/chat/${r.id}">${inner}</a></li>`
+        ? `<li><a class="room-item" href="#/room/${r.id}">${inner}</a></li>`
         : `<li><div class="room-item disabled" aria-disabled="true">${inner}</div></li>`;
     }).join('') || '<li class="empty">아직 채팅방이 없어요. 첫 방을 만들어 보세요!</li>';
   }
@@ -729,12 +837,16 @@ async function renderChatList(isCurrent) {
   // 방 정보가 바뀌면 목록을 다시 받아온다 (짧은 시간에 여러 번 바뀌면 한 번만)
   let reloadTimer = null;
   const reload = async () => {
-    [rooms, mine] = await Promise.all([api.listRooms(), api.myRooms(chatGuest())]);
+    rooms = await api.listRooms(board, chatGuest());
     if (isCurrent()) draw();
   };
   chatCleanup = watchRooms({
+    board,
     onChange: () => { clearTimeout(reloadTimer); reloadTimer = setTimeout(() => reload().catch(() => {}), 300); },
     poll: reload,
+    // 마감·종료 방의 실시간 알림은 회원 참가자·관리자에게만 온다 (서버 읽기 규칙).
+    // 비회원은 자기가 참가한 마감 방의 새 소식을, 다른 사람은 "방이 마감되어 목록에서 빠짐"을 알림으로 받지 못한다 → 가끔 다시 읽는다
+    every: rich ? () => (user ? 60000 : 15000) : null,
   });
 
   const form = view.querySelector('#room-form');
@@ -743,19 +855,21 @@ async function renderChatList(isCurrent) {
     const errorEl = view.querySelector('#room-error');
     try {
       const id = await withBusy(form.querySelector('button[type=submit]'),
-        () => api.createRoom({ name: form.elements.name.value }, chatGuest()));
+        () => api.createRoom({ name: form.elements.name.value, board }, chatGuest()));
       toast('채팅방을 만들었어요.');
-      location.hash = `#/chat/${id}`;
+      location.hash = `#/room/${id}`;
     } catch (err) {
       errorEl.textContent = err.message;
     }
   });
 
-  document.title = '채팅방 - J-Board';
-  return 'chat';
+  document.title = `${title} - J-Board`;
+  return active;
 }
 
 // ── 채팅방 화면 ─────────────────────────────────────────
+// 서식 채팅(R0004 뒤): 서식 입력창(도구 막대·이모지·첨부), 메시지의 서식·사진·파일·이모지 반응, 방 상태 3단계
+// 예전 방식(R0004 전): 일반 글자 입력, 열림/마감
 async function renderChatRoom(id, isCurrent) {
   const user = await api.currentUser();
   const guest = user ? '' : guestName();
@@ -765,28 +879,36 @@ async function renderChatRoom(id, isCurrent) {
   let entry;
   let first;
   try {
-    [room, entry] = await Promise.all([api.getRoom(id), api.enterRoom(id, chatGuest())]);
+    entry = await api.enterRoom(id, chatGuest());
+    room = entry.room;
     first = await api.listChat(id, {}, chatGuest());
   } catch (err) {
     if (isCurrent()) {
       view.innerHTML = `
         <div class="empty">
           <p>${esc(err.message)}</p>
-          <a class="btn" href="#/chat">채팅방 목록으로</a>
+          <a class="btn" href="${roomListHref()}">채팅방 목록으로</a>
         </div>`;
     }
-    return 'chat';
+    return 'room';
   }
-  if (!isCurrent()) return 'chat';
+  const rich = api.chatRichReady();
+  // 채팅형 게시판 방식이면 방이 속한 게시판으로 돌아가고 왼쪽 메뉴에도 그 게시판을 표시한다
+  const board = room.board_slug && isChatBoard(room.board_slug) ? room.board_slug : null;
+  const active = board ?? 'chat';
+  const listHref = roomListHref(board);
+  if (!isCurrent()) return active;
 
   const messages = new Map(); // 번호 → 메시지
+  const drawn = new Map(); // 번호 → { sig, node } (그려 둔 메시지. 바뀌지 않았으면 다시 쓴다)
   let hasMore = first.length >= CHAT_PAGE_SIZE;
-  let gone = false; // 방이 마감되어 더 볼 수 없게 됨 (참가자가 아닌 방문자)
+  let gone = false; // 방이 마감·종료되어 더 볼 수 없게 됨 (참가자가 아닌 방문자)
+  let composer = null; // 서식 입력창
   const add = (rows) => rows.forEach((m) => m?.id && messages.set(Number(m.id), m));
   add(first);
 
   view.innerHTML = `
-    <a class="post-board" href="#/chat">‹ 채팅방 목록</a>
+    <a class="post-board" href="${listHref}">‹ ${board ? `${esc(boardName(board))} 목록` : '채팅방 목록'}</a>
     <div class="board-head chat-room-head">
       <h1 class="board-title" id="room-title"></h1>
       <div class="chat-room-tools">
@@ -794,32 +916,104 @@ async function renderChatRoom(id, isCurrent) {
         <span id="room-toggle-wrap"></span>
       </div>
     </div>
-    <div class="chat-box" id="chat-box">
+    <div class="chat-box${rich ? ' rich' : ''}" id="chat-box">
       <div class="chat-more"><button class="btn btn-small" type="button" id="chat-more" hidden>이전 대화 더 보기</button></div>
       <ol class="chat-list" id="chat-list" role="log" aria-label="채팅 메시지"></ol>
       <p class="chat-empty" id="chat-empty">아직 메시지가 없어요. 첫 인사를 남겨 보세요!</p>
+      <div class="chat-drop" id="chat-drop" hidden>여기에 놓으면 첨부돼요</div>
     </div>
     <div id="chat-foot"></div>`;
 
   const box = view.querySelector('#chat-box');
   const list = view.querySelector('#chat-list');
   const moreBtn = view.querySelector('#chat-more');
+  const foot = view.querySelector('#chat-foot');
   const nearBottom = () => box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   const maxId = () => Math.max(0, ...messages.keys());
+  const state = () => roomState(room);
+  // 지금 글을 쓸 수 있는지: 참가자이고 종료가 아님 (예전 방식: 열린 방의 참가자)
+  const canWrite = () => canSpeak && entry.joined && state() !== 'ended' && (rich || state() === 'open');
+  // 반응을 남길 수 있는지 (서식 채팅만): 입장 방은 말할 수 있는 누구나, 마감 방은 참가자
+  const canReact = () => rich && canSpeak && (state() === 'open' || (state() === 'closed' && entry.joined));
+  const canDelete = (m) => (rich
+    ? Boolean(user?.isAdmin) || (m.mine && m.format !== 'system' && state() !== 'ended')
+    : m.mine && state() === 'open');
 
-  // 방 이름·상태·열기/닫기 버튼·입력창 (방 정보가 바뀔 때마다 다시 그림)
+  const closedNote = () => {
+    const s = state();
+    if (!rich) return `마감된 방이에요. 새로운 사람은 들어올 수 없고, 참가자는 대화를 볼 수만 있어요.${entry.joined ? ' 다시 대화하려면 “방 열기”를 눌러 주세요.' : ''}`;
+    if (s === 'ended') return `종료된 방이에요. 참가자는 지난 대화를 볼 수만 있어요.${entry.can_manage ? ' 다시 대화하려면 “방 상태”에서 입장이나 마감으로 바꿔 주세요.' : ''}`;
+    return '마감된 방이에요. 참가자만 대화할 수 있어요. 관리자는 대화를 볼 수 있지만, 참가자가 아니라서 쓸 수 없어요.';
+  };
+
+  // 첨부 올리기: 사진은 줄이고 메타 정보를 다시 넣은 JPEG로(글쓰기 편집기와 같은 방식), 일반 파일은 그대로
+  async function uploadFile(file, { kind, name }) {
+    if (kind === 'image') {
+      const { prepareImage } = await import('./image-upload.js');
+      const prepared = await prepareImage(file);
+      const up = await api.uploadChatFile(prepared.blob, 'image');
+      return { path: up.path, kind: 'image', name: `${name.replace(/\.[^.]*$/, '') || '사진'}.jpg`, width: prepared.width, height: prepared.height, size: prepared.bytes };
+    }
+    const up = await api.uploadChatFile(file, 'file');
+    return { path: up.path, kind: 'file', name, size: file.size };
+  }
+
+  // 서식 입력창 만들기 (서식 편집기를 못 불러오면 일반 글상자로)
+  async function mountComposer() {
+    foot.innerHTML = '<p class="chat-closed chat-loading">입력창을 준비하는 중…</p>';
+    let rich_ = null;
+    try {
+      rich_ = await import('./chat-composer.js');
+    } catch { /* 일반 글상자로 */ }
+    if (gone || !isCurrent() || !canWrite() || composer) return;
+    const writerNode = document.createElement('strong');
+    writerNode.innerHTML = user ? esc(user.name) : authorHtml(guest, true);
+    composer = createComposer({
+      writerNode,
+      tools: rich_?.FORMAT_TOOLS ?? null,
+      makeEngine: (opts) => (rich_ ? rich_.createRichEngine(opts) : createPlainEngine(opts)),
+      upload: uploadFile,
+      send: async ({ text, html, files }) => {
+        await api.sendChat(id, { content: text, html, files }, chatGuest());
+        await fetchNew();
+        drawMessages({ stick: true });
+      },
+      toast,
+    });
+    foot.replaceChildren(composer.root);
+    if (state() === 'closed') foot.prepend(Object.assign(document.createElement('p'), { className: 'chat-note', textContent: '마감된 방이에요. 새로운 사람은 들어올 수 없고, 참가자는 계속 대화할 수 있어요.' }));
+  }
+  function dropComposer() {
+    composer?.destroy();
+    composer = null;
+  }
+
+  // 방 이름·상태·상태 바꾸기 단추·입력창 (방 정보가 바뀔 때마다 다시 그림)
   function drawRoom() {
     view.querySelector('#room-title').innerHTML =
-      `${esc(room.name)} ${roomBadge(room)}<span class="board-total">참가자 ${room.participant_count}명</span>`;
-    view.querySelector('#room-toggle-wrap').innerHTML = entry.joined
-      ? `<button class="btn btn-small" type="button" id="room-toggle">${room.is_open ? '🔒 방 닫기' : '방 열기'}</button>`
-      : '';
-    const foot = view.querySelector('#chat-foot');
+      `${esc(room.name)} ${roomBadge(room, rich)}<span class="board-total">참가자 ${room.participant_count}명</span>`;
+    const wrap = view.querySelector('#room-toggle-wrap');
+    if (rich) {
+      wrap.innerHTML = entry.can_manage
+        ? '<button class="btn btn-small" type="button" id="room-state" aria-haspopup="menu">⚙ 방 상태</button>'
+        : '';
+    } else {
+      wrap.innerHTML = entry.joined
+        ? `<button class="btn btn-small" type="button" id="room-toggle">${state() === 'open' ? '🔒 방 닫기' : '방 열기'}</button>`
+        : '';
+    }
     const hadFocus = foot.contains(document.activeElement);
-    if (!room.is_open) {
-      foot.innerHTML = `<p class="chat-closed">마감된 방이에요. 새로운 사람은 들어올 수 없고, 참가자는 대화를 볼 수만 있어요.${entry.joined ? ' 다시 대화하려면 “방 열기”를 눌러 주세요.' : ''}</p>`;
-    } else if (!canSpeak) {
-      foot.innerHTML = `<a class="comment-login" href="${loginHref()}">로그인하거나 비회원으로 들어와서 대화에 참여해 보세요 ›</a>`;
+    if (!canWrite()) {
+      dropComposer();
+      foot.innerHTML = state() !== 'open'
+        ? `<p class="chat-closed">${esc(closedNote())}</p>`
+        : `<a class="comment-login" href="${loginHref()}">로그인하거나 비회원으로 들어와서 대화에 참여해 보세요 ›</a>`;
+    } else if (rich) {
+      if (!composer) mountComposer();
+      else {
+        foot.querySelector('.chat-note')?.remove();
+        if (state() === 'closed') foot.prepend(Object.assign(document.createElement('p'), { className: 'chat-note', textContent: '마감된 방이에요. 새로운 사람은 들어올 수 없고, 참가자는 계속 대화할 수 있어요.' }));
+      }
     } else if (!foot.querySelector('#chat-form')) {
       foot.innerHTML = `<form class="chat-form" id="chat-form" autocomplete="off">
           <span class="writer-info"><strong>${user ? esc(user.name) : authorHtml(guest, true)}</strong></span>
@@ -832,31 +1026,49 @@ async function renderChatRoom(id, isCurrent) {
     }
   }
 
-  // 메시지 목록을 다시 그린다. stick이면 맨 아래로 내린다
+  const messageCtx = (m) => ({
+    authorNode: (name, isGuest) => {
+      const span = document.createElement('span');
+      span.innerHTML = authorHtml(name, isGuest);
+      return span;
+    },
+    timeText: formatChatTime,
+    canDelete: canDelete(m),
+    canReact: canReact() && m.format !== 'system',
+  });
+
+  // 메시지 목록을 그린다. 바뀌지 않은 메시지는 그려 둔 요소를 다시 쓴다 (사진이 깜빡이지 않게). stick이면 맨 아래로 내린다
   function drawMessages({ stick = false } = {}) {
     const rows = [...messages.values()].sort((a, b) => a.id - b.id);
+    const nodes = [];
+    const seen = new Set();
     let lastDay = '';
-    list.innerHTML = rows.map((m) => {
+    for (const m of rows) {
       const day = formatChatDay(m.created_at);
-      const divider = day !== lastDay ? `<li class="chat-day"><span>${esc(day)}</span></li>` : '';
-      lastDay = day;
-      const canDelete = m.mine && room.is_open;
-      return `${divider}
-        <li class="chat-msg${m.mine ? ' mine' : ''}">
-          ${m.mine ? '' : `<div class="avatar" aria-hidden="true">${esc(m.author.slice(0, 1))}</div>`}
-          <div class="chat-body">
-            ${m.mine ? '' : `<div class="chat-author">${authorHtml(m.author, m.is_guest)}</div>`}
-            <div class="chat-line">
-              <p class="chat-bubble">${esc(m.content)}</p>
-              <span class="chat-time">${formatChatTime(m.created_at)}</span>
-              ${canDelete ? `<button class="chat-delete" type="button" data-delete-chat="${m.id}" aria-label="메시지 삭제">삭제</button>` : ''}
-            </div>
-          </div>
-        </li>`;
-    }).join('');
+      if (day !== lastDay) {
+        const divider = document.createElement('li');
+        divider.className = 'chat-day';
+        divider.appendChild(Object.assign(document.createElement('span'), { textContent: day }));
+        nodes.push(divider);
+        lastDay = day;
+      }
+      const ctx = messageCtx(m);
+      const sig = messageSignature(m, [ctx.canDelete, ctx.canReact]);
+      let hit = drawn.get(m.id);
+      if (!hit || hit.sig !== sig) {
+        hit = { sig, node: messageElement(m, ctx) };
+        drawn.set(m.id, hit);
+      }
+      seen.add(m.id);
+      nodes.push(hit.node);
+    }
+    for (const key of [...drawn.keys()]) if (!seen.has(key)) drawn.delete(key);
+    list.replaceChildren(...nodes);
     view.querySelector('#chat-empty').hidden = rows.length > 0;
     moreBtn.hidden = !hasMore;
     if (stick) box.scrollTop = box.scrollHeight;
+    // 사진에 서명 주소를 넣는다 (볼 수 없는 사진은 자리 표시만)
+    if (rich) fillImages(list, (paths) => api.chatFileUrls(paths)).then(() => { if (stick && isCurrent()) box.scrollTop = box.scrollHeight; }).catch(() => {});
   }
 
   // 마지막으로 받은 메시지 다음부터 새 메시지를 가져온다
@@ -870,43 +1082,77 @@ async function renderChatRoom(id, isCurrent) {
     drawMessages({ stick });
   }
 
-  // 누가 메시지를 지웠을 때: 보고 있던 범위를 다시 받아온다
+  // 누가 메시지를 지웠거나 반응을 눌렀을 때: 보고 있던 범위를 다시 받아온다
   async function reloadLoaded() {
     const min = Math.min(...messages.keys());
     const rows = Number.isFinite(min)
       ? await api.listChat(id, { afterId: min - 1, limit: 500 }, chatGuest())
       : await api.listChat(id, {}, chatGuest());
     if (gone || !isCurrent()) return;
+    const stick = nearBottom();
     messages.clear();
     add(rows);
-    drawMessages();
+    drawMessages({ stick });
   }
 
-  // 방 정보가 바뀌었을 때 (실시간 알림 또는 5초 확인)
-  async function applyRoom(next) {
+  function showGone() {
+    gone = true;
+    chatCleanup?.();
+    chatCleanup = null;
+    dropComposer();
+    closePopover();
+    view.innerHTML = `
+      <div class="empty">
+        <p>방이 마감되어 더 볼 수 없어요. 이미 참가한 사람만 들어갈 수 있어요.</p>
+        <a class="btn" href="${listHref}">채팅방 목록으로</a>
+      </div>`;
+  }
+
+  // 방 정보가 바뀌었을 때 (실시간 알림 또는 되풀이 확인). nextEntry: 방금 서버에서 다시 받은 내 자격 (없으면 상태가 바뀔 때 다시 받는다)
+  async function applyRoom(next, nextEntry) {
+    if (gone) return;
     const prev = room;
+    const prevState = roomState(prev);
     room = { ...room, ...next };
-    if (!room.is_open && !entry.joined) {
-      // 참가자가 아닌 방문자가 보던 방이 마감됨
-      gone = true;
-      chatCleanup?.();
-      chatCleanup = null;
-      view.innerHTML = `
-        <div class="empty">
-          <p>방이 마감되어 더 볼 수 없어요. 이미 참가한 사람만 들어갈 수 있어요.</p>
-          <a class="btn" href="#/chat">채팅방 목록으로</a>
-        </div>`;
-      return;
+    // 알림에 상태 칸이 없으면(예전 방식) 열림 여부로 맞추고, 그것도 없으면 그대로 둔다
+    room.state = next.state || next.is_open !== undefined ? roomState({ state: next.state, is_open: next.is_open }) : prevState;
+    room.is_open = room.state === 'open';
+    if (nextEntry) entry = nextEntry;
+    else if (prevState !== room.state) {
+      // 상태가 바뀌면 내 자격(쓸 수 있는지·볼 수 있는지)도 달라진다 → 서버에 다시 묻는다
+      try {
+        entry = await api.enterRoom(id, chatGuest());
+        room = { ...room, ...entry.room };
+      } catch (err) {
+        if (/마감|종료|찾을 수 없/.test(err.message)) return showGone();
+      }
+      if (gone || !isCurrent()) return;
     }
-    if (prev.is_open !== room.is_open || prev.participant_count !== room.participant_count || prev.name !== room.name) {
+    if (state() !== 'open' && !entry.joined && !entry.can_manage) return showGone(); // 참가자가 아닌 방문자가 보던 방이 마감·종료됨
+    if (prevState !== state() || prev.participant_count !== room.participant_count || prev.name !== room.name) {
       drawRoom();
-      if (prev.is_open !== room.is_open) {
-        drawMessages(); // 삭제 버튼 보이기/숨기기
-        toast(room.is_open ? '방이 다시 열렸어요.' : '방이 마감됐어요. 이제 읽기만 할 수 있어요.');
+      if (prevState !== state()) {
+        drawMessages(); // 삭제·반응 단추 보이기/숨기기
+        toast(rich
+          ? { open: '방이 다시 열렸어요. 누구나 들어올 수 있어요.', closed: '방이 마감됐어요. 새로운 사람은 들어올 수 없어요.', ended: '대화가 종료됐어요. 이제 읽기만 할 수 있어요.' }[state()]
+          : state() === 'open' ? '방이 다시 열렸어요.' : '방이 마감됐어요. 이제 읽기만 할 수 있어요.');
       }
     }
     if (room.delete_version !== prev.delete_version) await reloadLoaded();
     if (room.last_message_id > maxId()) await fetchNew();
+  }
+
+  // 서버에서 방 정보와 내 자격을 다시 받아 맞춘다
+  async function refreshRoom() {
+    let next;
+    try {
+      next = await api.enterRoom(id, chatGuest());
+    } catch (err) {
+      if (!gone && isCurrent() && /마감|종료|찾을 수 없/.test(err.message)) showGone();
+      return;
+    }
+    if (gone || !isCurrent()) return;
+    await applyRoom(next.room, next);
   }
 
   drawRoom();
@@ -915,8 +1161,12 @@ async function renderChatRoom(id, isCurrent) {
   chatCleanup = watchRooms({
     roomId: id,
     onChange: (row) => applyRoom(row).catch(() => {}),
-    poll: async () => applyRoom(await api.getRoom(id)),
+    poll: refreshRoom,
+    // 회원이 아니면(비회원·방문자) 마감·종료 방의 실시간 알림을 받지 못한다 (서버 읽기 규칙) → 되풀이해 확인한다
+    every: rich && !user ? () => (state() === 'open' ? 15000 : 5000) : null,
   });
+  const stopWatch = chatCleanup;
+  chatCleanup = () => { stopWatch(); dropComposer(); closePopover(); };
 
   // 이전 대화 더 보기: 보고 있던 위치를 그대로 유지한다
   moreBtn.addEventListener('click', async () => {
@@ -934,36 +1184,99 @@ async function renderChatRoom(id, isCurrent) {
     }
   });
 
-  // 방 열기 / 닫기 (참가자만 버튼이 보인다)
+  // 방 상태 바꾸기 (서식 채팅: 입장·마감·종료 가운데 고르기 / 예전 방식: 열기·닫기)
   view.querySelector('#room-toggle-wrap').addEventListener('click', async (e) => {
+    const stateBtn = e.target.closest('#room-state');
+    if (stateBtn) {
+      openStatePicker(stateBtn, {
+        current: state(),
+        onPick: async (next) => {
+          const ask = { closed: '방을 마감할까요?\n새로운 사람은 들어올 수 없고, 참가자는 계속 대화할 수 있어요.\n마감한 방은 참가자와 관리자에게만 보여요.', ended: '대화를 종료할까요?\n아무도 새 메시지를 보낼 수 없고, 참가자는 지난 대화를 볼 수만 있어요.\n나중에 다시 열 수 있어요.' }[next];
+          if (ask && !confirm(ask)) return;
+          try {
+            await withBusy(stateBtn, () => api.setRoomState(id, next, chatGuest()));
+            await refreshRoom();
+          } catch (err) {
+            toast(err.message);
+          }
+        },
+      });
+      return;
+    }
     const btn = e.target.closest('#room-toggle');
     if (!btn) return;
-    const open = !room.is_open;
+    const open = state() !== 'open';
     if (!open && !confirm('방을 닫을까요?\n새로운 사람은 들어올 수 없고, 참가자도 대화를 볼 수만 있어요.')) return;
     try {
       await withBusy(btn, () => api.setRoomOpen(id, open, chatGuest()));
-      await applyRoom(await api.getRoom(id));
+      await refreshRoom();
     } catch (err) {
       toast(err.message);
     }
   });
 
-  // 내 메시지 삭제 (열린 방에서만)
+  // 메시지 안의 단추들: 삭제, 반응, 사진 크게 보기, 파일 내려받기
   list.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-delete-chat]');
-    if (!btn) return;
-    if (!confirm('이 메시지를 삭제할까요?')) return;
-    const msgId = Number(btn.dataset.deleteChat);
-    try {
-      await withBusy(btn, () => api.deleteChat(msgId, chatGuest()));
-      messages.delete(msgId);
-      drawMessages();
-    } catch (err) {
-      toast(err.message);
+    const del = e.target.closest('[data-delete-chat]');
+    if (del) {
+      if (!confirm('이 메시지를 삭제할까요?')) return;
+      const msgId = Number(del.dataset.deleteChat);
+      try {
+        await withBusy(del, () => api.deleteChat(msgId, chatGuest()));
+        messages.delete(msgId);
+        drawMessages();
+      } catch (err) {
+        toast(err.message);
+      }
+      return;
+    }
+    const react = async (msgId, emoji, btn) => {
+      try {
+        await withBusy(btn, () => api.reactChat(msgId, emoji, chatGuest()));
+        await reloadLoaded();
+      } catch (err) {
+        toast(err.message);
+      }
+    };
+    const chip = e.target.closest('[data-react]');
+    if (chip) return react(Number(chip.dataset.id), chip.dataset.react, chip);
+    const opener = e.target.closest('[data-react-open]');
+    if (opener) return openReactionPicker(opener, (emoji) => react(Number(opener.dataset.reactOpen), emoji, null));
+    const image = e.target.closest('[data-image]');
+    if (image) {
+      const img = image.querySelector('img');
+      if (!img?.src || image.classList.contains('locked')) return;
+      return openLightbox({ url: img.src, name: image.dataset.name, getBlob: () => api.downloadChatFile(image.dataset.image) });
+    }
+    const file = e.target.closest('[data-file]');
+    if (file) {
+      try {
+        saveBlob(await withBusy(file, () => api.downloadChatFile(file.dataset.file)), file.dataset.name);
+      } catch (err) {
+        toast(err.message);
+      }
     }
   });
 
-  // 보내기 (Enter 키로도 보내진다)
+  // 파일을 대화 창에 끌어 놓으면 첨부한다 (서식 채팅에서 글을 쓸 수 있을 때만)
+  if (rich) {
+    const drop = view.querySelector('#chat-drop');
+    const hasFiles = (e) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+    box.addEventListener('dragover', (e) => {
+      if (!hasFiles(e) || !composer) return;
+      e.preventDefault();
+      drop.hidden = false;
+    });
+    box.addEventListener('dragleave', (e) => { if (!box.contains(e.relatedTarget)) drop.hidden = true; });
+    box.addEventListener('drop', (e) => {
+      drop.hidden = true;
+      if (!hasFiles(e) || !composer) return;
+      e.preventDefault();
+      composer.addFiles(e.dataTransfer.files);
+    });
+  }
+
+  // 보내기 — 예전 방식의 한 줄 입력창 (Enter 키로도 보내진다)
   async function onSend(e) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -983,8 +1296,8 @@ async function renderChatRoom(id, isCurrent) {
     input.focus();
   }
 
-  document.title = `${room.name} - 채팅 - J-Board`;
-  return 'chat';
+  document.title = `${room.name} - ${board ? boardName(board) : '채팅'} - J-Board`;
+  return active;
 }
 
 // ── 회원가입 / 로그인 ───────────────────────────────────
@@ -1299,21 +1612,24 @@ const ADMIN_TABS = [['members', '회원'], ['guests', '비회원'], ['boards', '
 const shortDate = (iso) => (iso ? formatFullDate(iso) : '-');
 
 // 게시판을 지울 때 글이 있으면 "다른 게시판으로 옮기기 / 글도 함께 삭제"를 고르게 한다
+// 채팅형 게시판이면 글 대신 채팅방을 다른 채팅형 게시판으로 옮기거나 방·대화를 함께 지운다 (같은 종류로만 옮길 수 있다)
 // 돌려주는 값: { moveTo } (moveTo가 null이면 함께 삭제) 또는 취소하면 null
 function askBoardDelete(board, count) {
-  const others = BOARDS.filter((b) => b.slug !== board.slug);
+  const chat = board.kind === 'chat';
+  const what = chat ? '채팅방' : '글';
+  const others = BOARDS.filter((b) => b.slug !== board.slug && (b.kind === 'chat') === chat);
   const dialog = document.createElement('dialog');
   dialog.className = 'dialog';
   dialog.innerHTML = `
     <form method="dialog">
       <h2 class="dialog-title">게시판 삭제: ${esc(board.name)}</h2>
-      <p class="dialog-desc">이 게시판에 글이 ${count}개 있어요. 글을 어떻게 할까요?</p>
+      <p class="dialog-desc">이 게시판에 ${what}이 ${count}개 있어요. ${what}을 어떻게 할까요?</p>
       <div class="dialog-choice">
-        <label><input type="radio" name="how" value="move" ${others.length ? 'checked' : 'disabled'}> 다른 게시판으로 옮기기</label>
-        <select class="input" name="moveTo" ${others.length ? '' : 'disabled'}>
+        <label><input type="radio" name="how" value="move" ${others.length ? 'checked' : 'disabled'}> 다른 ${chat ? '채팅 ' : ''}게시판으로 옮기기${others.length ? '' : ` (옮길 ${chat ? '채팅 ' : ''}게시판이 없어요)`}</label>
+        <select class="input" name="moveTo" aria-label="옮길 게시판" ${others.length ? '' : 'disabled'}>
           ${others.map((b) => `<option value="${esc(b.slug)}">${esc(b.name)}</option>`).join('')}
         </select>
-        <label><input type="radio" name="how" value="delete" ${others.length ? '' : 'checked'}> 글·댓글도 함께 삭제 (되돌릴 수 없어요)</label>
+        <label><input type="radio" name="how" value="delete" ${others.length ? '' : 'checked'}> ${chat ? '채팅방·대화' : '글·댓글'}도 함께 삭제 (되돌릴 수 없어요)</label>
       </div>
       <div class="dialog-actions">
         <button type="button" class="btn" data-cancel>취소</button>
@@ -1329,7 +1645,7 @@ function askBoardDelete(board, count) {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
       if (f.get('how') === 'delete') {
-        if (!confirm(`'${board.name}' 게시판과 글 ${count}개를 모두 지울까요? 되돌릴 수 없어요.`)) return;
+        if (!confirm(`'${board.name}' 게시판과 ${what} ${count}개를 모두 지울까요? 되돌릴 수 없어요.`)) return;
         finish({ moveTo: null });
       } else {
         finish({ moveTo: String(f.get('moveTo')) });
@@ -1426,17 +1742,27 @@ async function renderAdmin(params, isCurrent) {
     let allMembers = [];
     if (openSlug) [allowed, allMembers] = await Promise.all([api.adminListBoardMembers(openSlug), api.adminListMembers()]);
     if (!isCurrent()) return 'admin';
-    const counts = lastStats?.boards ?? {};
+    const stats = await api.stats().catch(() => lastStats); // 글·방 수를 새로 받는다 (방금 옮기거나 지운 것이 맞게)
+    if (!isCurrent()) return 'admin';
+    const counts = stats?.boards ?? {};
+    const roomCounts = stats?.rooms ?? {};
+    const countOf = (b) => Number(b.kind === 'chat' ? roomCounts[b.slug] : counts[b.slug]) || 0;
+    const ready = api.chatBoardsReady(); // DB에 게시판 종류(R0003)가 있는지
+    await api.roomCounts(chatGuest()).catch(() => null); // 서식 채팅(R0004)이 적용됐는지 알아본다
+    if (!isCurrent()) return 'admin';
+    const chatRich = api.chatRichReady();
+    const kindLabel = (b) => (b.kind === 'chat' ? `${CHAT_ICON} 채팅` : '<span class="board-icon" aria-hidden="true">📝</span> 게시판');
     body = `
-      <p class="admin-help">게시판 주소(영문)는 만든 뒤에 바꿀 수 없어요. 🔒 비공개 게시판은 허용한 회원과 관리자만 보고 쓸 수 있어요. 공지사항은 지우거나 비공개로 바꿀 수 없어요.</p>
+      <p class="admin-help">게시판 주소(영문)와 종류(게시판·채팅)는 만든 뒤에 바꿀 수 없어요. 💬 채팅 게시판에 들어가면 글 대신 채팅방 목록이 나와요. 🔒 비공개 게시판은 허용한 회원과 관리자만 보고 쓸 수 있어요. 공지사항은 지우거나 비공개로 바꿀 수 없어요.</p>
       <div class="admin-scroll"><table class="admin-table">
-        <thead><tr><th>주소</th><th>이름</th><th>순서</th><th>글</th><th>비공개</th><th></th></tr></thead>
+        <thead><tr><th>주소</th><th>종류</th><th>이름</th><th>순서</th><th>글·방</th><th>비공개</th><th></th></tr></thead>
         <tbody>${BOARDS.map((b) => `
           <tr data-board="${esc(b.slug)}">
             <td class="nowrap">${esc(b.slug)}</td>
+            <td class="nowrap board-kind" title="종류는 바꿀 수 없어요">${kindLabel(b)}</td>
             <td><input class="input" name="name" value="${esc(b.name)}" maxlength="${LIMITS.boardName}" aria-label="${esc(b.slug)} 게시판 이름"></td>
             <td><input class="input sort" name="sort" type="number" value="${b.sort}" aria-label="${esc(b.slug)} 순서"></td>
-            <td class="num">${counts[b.slug] ?? 0}</td>
+            <td class="num nowrap">${b.kind === 'chat' ? `방 ${countOf(b)}` : `글 ${countOf(b)}`}</td>
             <td class="nowrap"><label><input type="checkbox" name="private" ${b.isPrivate ? 'checked' : ''} ${b.slug === NOTICE_BOARD ? 'disabled' : ''}> 🔒</label></td>
             <td><div class="actions">
               <button class="btn btn-small" type="button" data-save-board>저장</button>
@@ -1445,7 +1771,7 @@ async function renderAdmin(params, isCurrent) {
             </div></td>
           </tr>
           ${openSlug === b.slug ? `
-          <tr><td colspan="6"><div class="admin-sub">
+          <tr><td colspan="7"><div class="admin-sub">
             <strong>${esc(b.name)} 허용 회원 (${allowed.length}명)</strong>
             <ul>${allowed.map((m) => `<li><span>${esc(m.name)} <small>${esc(m.email)}</small></span>
               <button class="btn btn-small btn-ghost" type="button" data-remove-member="${esc(m.user_id)}">빼기</button></li>`).join('') || '<li>아직 없어요. 관리자만 볼 수 있어요.</li>'}</ul>
@@ -1459,11 +1785,30 @@ async function renderAdmin(params, isCurrent) {
           </div></td></tr>` : ''}`).join('')}
         </tbody>
       </table></div>
-      <form class="admin-add" id="board-add-form" novalidate>
-        <input class="input" name="slug" placeholder="주소 (예: photo)" maxlength="20" aria-label="새 게시판 주소">
-        <input class="input" name="name" placeholder="이름 (예: 사진게시판)" maxlength="${LIMITS.boardName}" aria-label="새 게시판 이름">
-        <button class="btn btn-primary" type="submit">게시판 만들기</button>
-      </form>`;
+      <form class="board-create" id="board-add-form" novalidate>
+        <h2 class="board-create-title">새 게시판 만들기</h2>
+        <fieldset class="kind-choice">
+          <legend>종류</legend>
+          <label class="kind-option"><input type="radio" name="kind" value="board" checked>
+            <span><strong><span class="board-icon" aria-hidden="true">📝</span> 게시판</strong><small>지금처럼 글을 쓰고 댓글을 달아요</small></span></label>
+          <label class="kind-option${ready ? '' : ' disabled'}"><input type="radio" name="kind" value="chat" ${ready ? '' : 'disabled'}>
+            <span><strong>${CHAT_ICON} 채팅</strong><small>${ready ? '들어가면 채팅방 목록이 나오고 방에서 대화해요' : 'DB 변경(R0003)이 적용된 뒤에 만들 수 있어요'}</small></span></label>
+        </fieldset>
+        <div class="admin-add">
+          <input class="input" name="slug" placeholder="주소 (예: photo)" maxlength="20" aria-label="새 게시판 주소">
+          <input class="input" name="name" placeholder="이름 (예: 사진게시판)" maxlength="${LIMITS.boardName}" aria-label="새 게시판 이름">
+          <button class="btn btn-primary" type="submit">게시판 만들기</button>
+        </div>
+        <p class="admin-help">종류는 만든 뒤에 바꿀 수 없어요.</p>
+      </form>
+      <section class="board-create chat-clean">
+        <h2 class="board-create-title">채팅 첨부 정리</h2>
+        <p class="admin-help">지워진 메시지·30일이 지나 정리된 메시지의 사진·파일과, 올려 놓고 보내지 않은 파일(올린 지 하루 지난 것)을 저장소에서 지워요. 지금 대화에 붙어 있는 첨부는 지워지지 않아요.</p>
+        <div class="admin-add">
+          <button class="btn" type="button" id="btn-chat-clean" ${chatRich ? '' : 'disabled'}>남은 파일 찾아서 지우기</button>
+          <span class="admin-help" id="chat-clean-result">${chatRich ? '' : 'DB 변경(R0004)이 적용된 뒤에 쓸 수 있어요'}</span>
+        </div>
+      </section>`;
     bind = () => {
       const rowBoard = (el) => BOARDS.find((b) => b.slug === el.closest('[data-board]').dataset.board);
       view.querySelectorAll('[data-save-board]').forEach((btn) => btn.addEventListener('click', async () => {
@@ -1481,7 +1826,8 @@ async function renderAdmin(params, isCurrent) {
       }));
       view.querySelectorAll('[data-delete-board]').forEach((btn) => btn.addEventListener('click', async () => {
         const board = rowBoard(btn);
-        const count = Number(counts[board.slug]) || 0;
+        const count = countOf(board);
+        const what = board.kind === 'chat' ? '채팅방' : '글';
         let moveTo = null;
         if (count > 0) {
           const choice = await askBoardDelete(board, count);
@@ -1492,16 +1838,27 @@ async function renderAdmin(params, isCurrent) {
         }
         try {
           const n = await withBusy(btn, () => api.adminDeleteBoard(board.slug, moveTo));
-          toast(count ? `게시판을 지웠어요. 글 ${n}개를 ${moveTo ? '옮겼어요' : '함께 지웠어요'}.` : '게시판을 지웠어요.');
+          toast(count ? `게시판을 지웠어요. ${what} ${n}개를 ${moveTo ? '옮겼어요' : '함께 지웠어요'}.` : '게시판을 지웠어요.');
           render();
         } catch (err) { toast(err.message); }
       }));
+      view.querySelector('#btn-chat-clean').addEventListener('click', async (e) => {
+        const out = view.querySelector('#chat-clean-result');
+        out.textContent = '찾는 중…';
+        try {
+          const { found, removed } = await withBusy(e.currentTarget, () => api.adminCleanChatFiles());
+          out.textContent = found === 0 ? '지울 파일이 없어요.'
+            : removed === found ? `${removed}개를 지웠어요.` : `${found}개 가운데 ${removed}개를 지웠어요. 남은 파일은 잠시 뒤 다시 눌러 주세요.`;
+        } catch (err) {
+          out.textContent = err.message;
+        }
+      });
       view.querySelector('#board-add-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.currentTarget));
         try {
-          await withBusy(e.currentTarget.querySelector('button'), () => api.adminCreateBoard(f));
-          toast('게시판을 만들었어요.');
+          await withBusy(e.currentTarget.querySelector('button[type=submit]'), () => api.adminCreateBoard(f));
+          toast(f.kind === 'chat' ? '채팅 게시판을 만들었어요.' : '게시판을 만들었어요.');
           render();
         } catch (err) { toast(err.message); }
       });
@@ -1530,8 +1887,29 @@ async function renderAdmin(params, isCurrent) {
   return 'admin';
 }
 
+// 옛 채팅 주소를 새 주소로 (바꿀 것이 없으면 null)
+function legacyChatRedirect(name, arg) {
+  if (name !== 'chat') return null;
+  if (arg) return `#/room/${encodeURIComponent(arg)}`;
+  if (!api.chatBoardsReady()) return null; // 예전 방식: #/chat이 방 목록
+  const href = roomListHref();
+  if (href === '#/') toast('채팅 게시판이 없어요. 관리자가 게시판 관리에서 만들 수 있어요.');
+  return href;
+}
+
 let api;
 let renderSeq = 0;
+
+// 통계(회원·글·댓글 수, 게시판별 글 수·방 수)
+// 채팅형 게시판의 방 수: 서식 채팅(R0004 뒤)이면 "내가 볼 수 있는 방"만 센 수로 바꾼다 (마감·종료 방은 참가자·관리자만 본다)
+async function loadStats() {
+  const stats = await api.stats();
+  if (api.chatBoardsReady()) {
+    const counts = await api.roomCounts(chatGuest()).catch(() => null);
+    if (counts) stats.rooms = counts;
+  }
+  return stats;
+}
 let lastStats = null; // 직전 통계 (새 통계를 받기 전까지 메뉴를 비워 두지 않도록)
 
 async function render() {
@@ -1539,6 +1917,14 @@ async function render() {
   const seq = ++renderSeq;
   const isCurrent = () => seq === renderSeq;
   const { name, arg, params } = parseRoute();
+
+  // 옛 채팅 주소: #/chat/3 → #/room/3, (채팅형 게시판 방식이면) #/chat → 첫 채팅형 게시판
+  // replace라서 방문 기록에 옛 주소가 남지 않고, 바뀐 주소로 hashchange가 다시 불린다
+  const moved = legacyChatRedirect(name, arg);
+  if (moved) {
+    location.replace(moved);
+    return;
+  }
 
   // 채팅 화면을 떠나거나 다시 그릴 때는 실시간 연결을 먼저 끊는다
   if (chatCleanup) {
@@ -1553,8 +1939,8 @@ async function render() {
 
   // 화면 전환 중 표시 (이전 화면이 남아 있으면 잠깐 흐리게)
   view.setAttribute('aria-busy', 'true');
-  renderSidebar(lastStats, name === 'board' ? arg ?? 'all' : name === 'chat' || name === 'admin' ? name : 'all');
-  const statsPromise = api.stats().then((s) => (lastStats = s)).catch(() => lastStats);
+  renderSidebar(lastStats, name === 'board' ? arg ?? 'all' : name === 'chat' || name === 'admin' ? name : name === 'room' ? '' : 'all');
+  const statsPromise = loadStats().then((s) => (lastStats = s)).catch(() => lastStats);
   const userPromise = api.currentUser().catch(() => null);
 
   let active = 'all';
@@ -1564,7 +1950,8 @@ async function render() {
     else if (name === 'edit') active = await renderForm({ editId: arg }, isCurrent);
     else if (name === 'login') active = await renderLogin(params, isCurrent);
     else if (name === 'signup') active = await renderSignup(params, isCurrent);
-    else if (name === 'chat') active = arg ? await renderChatRoom(arg, isCurrent) : await renderChatList(isCurrent);
+    else if (name === 'room') active = await renderChatRoom(arg, isCurrent);
+    else if (name === 'chat') active = await renderChatList(isCurrent); // 예전 방식(R0003 전)의 방 목록
     else if (name === 'admin') active = await renderAdmin(params, isCurrent);
     else active = await renderList(name === 'board' ? arg ?? 'all' : 'all', params, isCurrent);
   } catch (err) {

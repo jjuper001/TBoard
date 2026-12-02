@@ -8,6 +8,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f8a5b'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'%3EJ%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/editor.css">
+  <link rel="stylesheet" href="css/chat.css">
 </head>
 <body>
   <header class="cafe-header">
@@ -44,10 +45,11 @@
         <ul id="board-menu"></ul>
       </nav>
 
-      <!-- 채팅과 오락실(게임 모음). 게임(TGame)은 TTT001의 claude/TGame 브랜치에서 만들어 game/ 폴더로 배포한다 -->
-      <nav class="side-box menu chat-menu" aria-label="채팅·오락실 메뉴">
+      <!-- 오락실(게임 모음). 게임(TGame)은 TTT001의 claude/TGame 브랜치에서 만들어 game/ 폴더로 배포한다
+           "💬 채팅"은 DB에 게시판 종류(R0003)가 없을 때만 보이는 예전 메뉴다 (그 뒤에는 채팅형 게시판이 게시판 목록에 있다. js/app.js renderSidebar) -->
+      <nav class="side-box menu chat-menu" aria-label="오락실 메뉴">
         <ul>
-          <li><a href="#/chat" id="chat-link"><span>💬 채팅</span></a></li>
+          <li id="chat-menu-item" hidden><a href="#/chat" id="chat-link"><span>💬 채팅</span></a></li>
           <li><a href="game/" class="arcade-link"><span><svg class="arcade-icon" viewBox="0 0 20 24" aria-hidden="true">
             <path d="M4 1h12l1 3v19H3V4z" fill="#d9483b"/>
             <path d="M3 4h14" stroke="#a5322a" stroke-width="1"/>

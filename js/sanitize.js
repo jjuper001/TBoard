@@ -31,6 +31,24 @@ export function imageUrlPattern(supabaseUrl) {
   return new RegExp(`^${base}/storage/v1/object/public/${IMAGE_BUCKET}/(?:u/[0-9a-f-]{36}|g)/\\d{6}/[0-9a-f]{32}\\.jpg$`);
 }
 
+// ── 목록 썸네일 (작업 로그 10장, TDba 요청서 docs/list-thumb/tdba-request.md) ──
+// 버킷 안 경로 모양 (위 imageUrlPattern의 경로 부분과 같다)
+export const IMAGE_PATH_RE = /^(?:u\/[0-9a-f-]{36}|g)\/\d{6}\/[0-9a-f]{32}\.jpg$/;
+
+// 목록에서 받은 썸네일 경로를 검사한다. 모양이 맞지 않으면 null (썸네일 없이 그린다)
+export function cleanImagePath(path) {
+  return typeof path === 'string' && IMAGE_PATH_RE.test(path) ? path : null;
+}
+
+// 본문 HTML에서 첫 번째 사진(<img src="…/tboard-images/경로">)의 주소와 경로를 찾는다. 없으면 null
+// - DB 자동 생성 칸 thumb_path(요청서)와 같은 식이다. 그 칸이 생기기 전에만 쓴다
+// - 주소의 앞부분(서버 주소)은 부르는 쪽이 확인한다 (api.js가 getPublicUrl(경로)와 같은지 본다)
+const FIRST_IMAGE_RE = new RegExp(`<img[^>]*\\ssrc="(https://[^"/]+/storage/v1/object/public/${IMAGE_BUCKET}/((?:u/[0-9a-f-]{36}|g)/[0-9]{6}/[0-9a-f]{32}\\.jpg))"`);
+export function firstImage(html) {
+  const m = FIRST_IMAGE_RE.exec(String(html ?? ''));
+  return m ? { src: m[1], path: m[2] } : null;
+}
+
 // 유튜브 주소(보기·짧은 주소·쇼츠·embed)에서 영상 번호와 시작 시각을 꺼낸다. 유튜브 주소가 아니면 null
 export function parseYoutube(input) {
   let url;

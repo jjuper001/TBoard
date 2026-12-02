@@ -4,7 +4,7 @@
 
 /* ── 본문 (.jb-rich) ─────────────────────── */
 .jb-rich { font-size: 15px; line-height: 1.75; overflow-wrap: anywhere; white-space: normal; }
-.post-body.jb-rich { white-space: normal; }
+.post-body.jb-rich, .comment-text.jb-rich { white-space: normal; }
 .jb-rich > :first-child { margin-top: 0; }
 .jb-rich > :last-child { margin-bottom: 0; }
 .jb-rich p { margin: 0 0 2px; min-height: 1.75em; }
@@ -115,6 +115,13 @@
 .jb-ed-body { position: relative; }
 .jb-ed-content { min-height: 320px; padding: 16px 20px 24px 34px; outline: none; }
 .jb-ed-content p.is-editor-empty:first-child::before, .jb-ed-content p.is-empty:only-child::before { content: attr(data-placeholder); color: #b5b5b5; float: left; height: 0; pointer-events: none; }
+/* 제목 줄 방식 (글쓰기: 첫 줄이 글 제목, 2026-12-02). 첫 줄이 비면 "제목" 안내, 본문이 빈 문단 하나뿐이면 본문 안내 (editor.js placeholderText) */
+.jb-ed-titled .jb-ed-content > :first-child.is-empty::before { content: "제목 (첫 줄이 글 제목이 돼요)"; color: #b5b5b5; float: left; height: 0; pointer-events: none; }
+.jb-ed-titled .jb-ed-content > :first-child + p.is-empty:last-child::before { content: attr(data-placeholder); color: #b5b5b5; float: left; height: 0; pointer-events: none; }
+.jb-ed-titled .jb-ed-content > :first-child { margin-top: 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+/* 댓글 편집기: 낮게 */
+.jb-ed-comment .jb-ed-content { min-height: 90px; padding: 10px 14px 12px 30px; }
+.jb-ed-comment .jb-ed-toolbar { padding: 4px 6px; }
 .jb-ed-content .ProseMirror-selectednode { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 .jb-ed-content .ProseMirror-gapcursor::after { border-top: 1px solid #000; }
 .jb-ed-content div[data-type="youtube"] iframe { pointer-events: none; }

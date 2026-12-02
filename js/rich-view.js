@@ -2,9 +2,18 @@
 // 정화 규칙은 sanitize.js. 여기서 만드는 정화기를 글쓰기 화면(저장 전 정화)도 같이 쓴다
 import createDOMPurify from '../vendor/purify-3.5.0.js';
 import { createSanitizer } from './sanitize.js';
+import { createChatSanitizer } from './chat-rich.js';
 import { SUPABASE_URL } from './config.js';
 
 export const sanitizer = createSanitizer(createDOMPurify, { supabaseUrl: SUPABASE_URL });
+// 채팅 메시지용 정화기 (글자 서식·목록·인용·코드·링크만. 규칙은 chat-rich.js)
+export const chatSanitizer = createChatSanitizer(createDOMPurify);
+
+// 서식 있는 채팅 메시지를 container에 그린다 (반드시 정화해서)
+export function renderChatHtml(container, html) {
+  container.replaceChildren(chatSanitizer.sanitizeToFragment(html));
+  container.classList.add('chat-rich');
+}
 
 // 수식 그리기 도구(Temml: LaTeX → MathML)는 수식이 있을 때만 불러온다
 let temmlPromise;

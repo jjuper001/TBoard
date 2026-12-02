@@ -194,9 +194,17 @@ function suggestionList({ emptyText }) {
 // searchPosts  : async (검색어) => [{ id, title }] — api.searchPostTitles
 // limits       : { chars, images }
 // toast        : 안내 글 띄우기
-// 돌려주는 값: { getHTML(), getTextLength(), imageCount(), isUploading(), isEmpty(), focus(), destroy(), editor }
-export function createPostEditor({ mount, content = '', format = 'html', uploadImage, searchPosts, limits, toast = () => {} }) {
-  const root = el('div', { class: 'jb-ed' });
+// titleLine    : true면 첫 줄이 글 제목이다 (2026-12-02 사용자 지시: 제목 칸 대신 본문 첫 줄). 첫 줄은 "제목 1"(h1)로 시작한다
+// title        : titleLine일 때 첫 줄에 넣어 둘 제목 (글 수정)
+// kind         : 'post'(글) | 'comment'(댓글: 도구 막대를 줄이고 첫 줄은 평문 문단으로 시작한다)
+// placeholder  : 빈 편집기에 보일 안내 (기본값은 글쓰기 안내)
+// 돌려주는 값: { getHTML(), getTitle(), getBodyHTML(), getTextLength(), imageCount(), isUploading(), isEmpty(), focus(), destroy(), editor }
+export function createPostEditor({
+  mount, content = '', format = 'html', uploadImage, searchPosts, limits, toast = () => {},
+  titleLine = false, title = '', kind = 'post', placeholder = null,
+}) {
+  const unit = kind === 'comment' ? '댓글' : '글';
+  const root = el('div', { class: `jb-ed${titleLine ? ' jb-ed-titled' : ''}${kind === 'comment' ? ' jb-ed-comment' : ''}` });
   const toolbar = el('div', { class: 'jb-ed-toolbar', role: 'toolbar', 'aria-label': '서식 도구' });
   const context = el('div', { class: 'jb-ed-context', hidden: true });
   const body = el('div', { class: 'jb-ed-body' });
@@ -260,8 +268,8 @@ export function createPostEditor({ mount, content = '', format = 'html', uploadI
     const list = Array.from(files ?? []);
     if (!list.length) return;
     const room = limits.images - imageCount();
-    if (room <= 0) return toast(`사진은 글 하나에 ${limits.images}장까지 넣을 수 있어요.`);
-    if (list.length > room) toast(`사진은 글 하나에 ${limits.images}장까지예요. 앞의 ${room}장만 넣을게요.`);
+    if (room <= 0) return toast(`사진은 ${unit} 하나에 ${limits.images}장까지 넣을 수 있어요.`);
+    if (list.length > room) toast(`사진은 ${unit} 하나에 ${limits.images}장까지예요. 앞의 ${room}장만 넣을게요.`);
     const picked = list.slice(0, room);
     // 미리보기를 먼저 한꺼번에 넣고(올리는 중 표시) 한 장씩 차례로 줄여서 올린다
     // (한 장씩 따로 넣으면 방금 넣은 사진이 선택된 채라 다음 사진이 그 자리를 덮어쓴다)
@@ -272,6 +280,11 @@ export function createPostEditor({ mount, content = '', format = 'html', uploadI
     const { selection } = editor.state;
     let pos = typeof at === 'number' ? Math.min(at, editor.state.doc.content.size) : null;
     if (pos === null && selection instanceof NodeSelection) pos = selection.to;
+    // 제목 줄 방식: 사진이 첫 줄(제목) 안이나 그 앞으로 들어가 제목이 갈라지지 않게 제목 바로 뒤에 넣는다
+    if (titleLine && editor.state.doc.firstChild) {
+      const titleEnd = editor.state.doc.firstChild.nodeSize;
+      if (pos !== null ? pos < titleEnd : selection.$from.index(0) === 0) pos = titleEnd;
+    }
     const chain = editor.chain().setMeta('addToHistory', false);
     if (pos === null) chain.focus().insertContent(nodes).run();
     else chain.insertContentAt(pos, nodes).run();
@@ -515,7 +528,17 @@ export function createPostEditor({ mount, content = '', format = 'html', uploadI
   handle.setAttribute('data-popover', '');
 
   // ── 편집기 본체 ──
-  const initial = format === 'text' ? textToHtml(content) : sanitizer.sanitize(content);
+  const bodyHtml = format === 'text' ? textToHtml(content) : sanitizer.sanitize(content);
+  // 제목 줄 방식: 첫 줄을 "제목 1"로 두고 그 아래에 본문. 새 글은 제목 줄 하나로 시작한다 (Enter를 누르면 둘째 줄 평문 문단)
+  // 댓글: 첫 줄은 평문 문단 (빈 편집기는 원래 빈 문단 하나로 시작한다)
+  const initial = titleLine
+    ? `${textToHtml(String(title ?? '').replace(/\s+/g, ' ').trim()).replace(/^<p>/, '<h1>').replace(/<\/p>$/, '</h1>')}${bodyHtml.trim() ? bodyHtml : ''}`
+    : (kind === 'comment' && !bodyHtml.trim() ? '<p></p>' : bodyHtml);
+  const bodyHint = placeholder ?? "내용을 입력하세요. '/'를 누르면 제목·목록·사진 같은 블록을 넣을 수 있어요";
+  // 빈 줄 안내: 제목 줄 방식이면 모든 빈 줄에 본문 안내를 달아 두고, 무엇을 보일지는 CSS가 줄 위치로 정한다
+  // (첫 줄: "제목" 안내, 제목 바로 다음의 마지막 빈 문단: 본문 안내. editor.css "제목 줄 방식")
+  // 안내 글을 줄 위치로 계산하지 않는 까닭: 편집기는 바뀐 범위의 안내만 다시 계산해서, 다른 줄의 안내 글이 옛 값으로 남는다
+  const placeholderText = bodyHint;
   editor = new Editor({
     element: body,
     content: initial,
@@ -540,7 +563,7 @@ export function createPostEditor({ mount, content = '', format = 'html', uploadI
       // 표: 너비 조절은 쓰지 않는다. 저장되는 HTML에 style·colgroup이 들어가지 않게 그리는 모양을 단순하게 바꾼다
       Table.extend({ renderHTML: ({ HTMLAttributes }) => ['table', HTMLAttributes, ['tbody', 0]] }).configure({ resizable: false }),
       TableRow, TableHeader, TableCell,
-      Placeholder.configure({ placeholder: "내용을 입력하세요. '/'를 누르면 제목·목록·사진 같은 블록을 넣을 수 있어요" }),
+      Placeholder.configure({ placeholder: placeholderText, showOnlyCurrent: !titleLine }),
       ...customExtensions({
         isOwnImage: sanitizer.isOwnImage,
         onEditMath: ({ node, pos }) => ui.insertMath(node.type.name === 'mathBlock', { node, pos }),
@@ -550,7 +573,7 @@ export function createPostEditor({ mount, content = '', format = 'html', uploadI
       SlashMenu, MentionMenu, DragHandle,
     ],
     editorProps: {
-      attributes: { class: 'jb-rich jb-ed-content', role: 'textbox', 'aria-multiline': 'true', 'aria-label': '내용' },
+      attributes: { class: 'jb-rich jb-ed-content', role: 'textbox', 'aria-multiline': 'true', 'aria-label': titleLine ? '제목(첫 줄)과 내용' : kind === 'comment' ? '댓글 내용' : '내용' },
     },
     onTransaction: () => { if (!destroyed) refresh(); },
     onFocus: () => root.classList.add('focused'),
@@ -574,6 +597,18 @@ export function createPostEditor({ mount, content = '', format = 'html', uploadI
     button('image', '🖼', '사진 넣기'), button('emoji', '😀', '이모지', { 'data-popover': '' }), sep(),
     button('up', '↑', '블록을 위로 (Ctrl+Shift+↑)'), button('down', '↓', '블록을 아래로 (Ctrl+Shift+↓)'),
   );
+  // 댓글: 짧은 글이라 블록 넣기·제목·할 일·들여쓰기·블록 옮기기 단추는 숨긴다 (본문에서 '/'로는 넣을 수 있다)
+  if (kind === 'comment') {
+    for (const cmd of ['insert', 'h1', 'h2', 'h3', 'task', 'outdent', 'indent', 'up', 'down']) toolbar.querySelector(`[data-cmd="${cmd}"]`).hidden = true;
+    // 숨긴 단추 때문에 구분선이 겹치거나 끝에 남지 않게 정리한다
+    let prevSep = true;
+    for (const node of toolbar.children) {
+      if (node.hidden) continue;
+      if (node.classList.contains('jb-tool-sep')) { if (prevSep) node.hidden = true; prevSep = true; } else prevSep = false;
+    }
+    const visible = [...toolbar.children].filter((n) => !n.hidden);
+    if (visible.at(-1)?.classList.contains('jb-tool-sep')) visible.at(-1).hidden = true;
+  }
   const listItemType = () => (editor.isActive('taskItem') ? 'taskItem' : 'listItem');
   const actions = {
     undo: () => editor.chain().focus().undo().run(),
@@ -718,8 +753,32 @@ export function createPostEditor({ mount, content = '', format = 'html', uploadI
 
   refresh();
 
+  // 저장할 HTML을 맨 위 블록 단위로 나눈다 (제목 줄 방식에서 첫 줄과 나머지를 가르는 데 쓴다)
+  const topBlocks = () => {
+    const box = document.createElement('template');
+    box.innerHTML = sanitizer.sanitize(editor.getHTML());
+    return [...box.content.childNodes].filter((n) => n.nodeType === 1 || n.textContent.trim());
+  };
+  const htmlOf = (nodes) => nodes.map((n) => (n.nodeType === 1 ? n.outerHTML : n.textContent)).join('');
+  const isEmptyPara = (n) => n.nodeType === 1 && n.tagName === 'P' && !n.textContent.trim() && !n.querySelector('img, iframe, [data-type]');
+
   return {
     editor,
+    // 제목 줄 방식: 첫 줄(제목 1·제목 2·3·문단)의 글자. 첫 줄이 표·사진·목록 같은 블록이면 '' (제목이 없음)
+    getTitle() {
+      const first = topBlocks()[0];
+      if (!first || first.nodeType !== 1 || !/^(H1|H2|H3|P)$/.test(first.tagName)) return '';
+      const copy = first.cloneNode(true);
+      for (const br of copy.querySelectorAll('br')) br.replaceWith(' ');
+      return copy.textContent.replace(/\s+/g, ' ').trim();
+    },
+    // 제목 줄 방식: 첫 줄을 뺀 본문 HTML (앞뒤의 빈 문단도 뗀다)
+    getBodyHTML() {
+      const rest = topBlocks().slice(1);
+      while (rest.length && isEmptyPara(rest[0])) rest.shift();
+      while (rest.length && isEmptyPara(rest.at(-1))) rest.pop();
+      return htmlOf(rest);
+    },
     // 저장할 HTML (정화까지 마친 것). 올리는 중인 사진의 임시 주소는 정화에서 빠진다
     // 편집기는 표·사진 같은 블록 뒤에 글을 이어 쓸 수 있게 빈 문단을 하나 붙여 둔다 → 저장할 때는 끝의 빈 문단을 뗀다
     getHTML: () => sanitizer.sanitize(editor.getHTML()).replace(/(?:<p><\/p>)+$/, ''),

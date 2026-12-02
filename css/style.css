@@ -90,21 +90,38 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 .search .input { width: 200px; height: 32px; }
 .search .btn { height: 32px; }
 
-.post-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.post-table th { font-weight: 400; color: var(--text-sub); font-size: 12px; padding: 10px 6px; border-bottom: 1px solid var(--line); }
-.post-table td { padding: 11px 6px; border-bottom: 1px solid var(--line); text-align: center; color: var(--text-sub); font-size: 13px; font-variant-numeric: tabular-nums; }
-.post-table td.col-title { text-align: left; color: var(--text); font-size: 14px; }
-.col-no { width: 70px; } .col-author { width: 110px; } .col-date { width: 90px; } .col-views { width: 60px; }
-.post-table tr:hover td { background: #fafafa; }
-.post-table tr.notice td { background: var(--notice-bg); }
-.post-title-link { display: inline; overflow-wrap: anywhere; }
-.post-title-link:hover { text-decoration: underline; }
-.notice tr .post-title-link, .notice .post-title-link { font-weight: 700; }
+/* 글 목록 카드 (2026-12-02, 작업 로그 10장): 제목 링크가 카드 전체를 덮어서 카드 어디를 눌러도 글로 간다 */
+.post-list { list-style: none; margin: 0; padding: 0; }
+.post-card { position: relative; display: flex; align-items: center; gap: 16px; padding: 14px 12px; border-bottom: 1px solid var(--line); transition: background .12s; }
+.post-card:hover { background: #f7f9f8; }
+.post-card:active { background: #eef4f0; }
+.post-card.notice { background: var(--notice-bg); }
+.post-card.notice:hover { background: #eef7f1; }
+.post-card-body { flex: 1; min-width: 0; }
+.post-card-title { font-size: 15px; line-height: 1.45; color: var(--text); word-break: keep-all; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.post-card-title .tag-notice, .post-card-title .board-label { margin-right: 6px; vertical-align: 1px; }
+.post-title-link { color: inherit; font-weight: 600; }
+.post-title-link::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: var(--radius); } /* 썸네일(position: relative)보다 위에 깔려야 사진을 눌러도 글로 간다 */
+.post-card:hover .post-title-link { text-decoration: underline; text-underline-offset: 3px; }
+.post-title-link:focus-visible { outline: none; }
+.post-title-link:focus-visible::after { outline: 2px solid var(--brand); outline-offset: -2px; }
+.notice .post-title-link { font-weight: 700; }
+.post-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin-top: 6px; color: var(--text-sub); font-size: 12px; font-variant-numeric: tabular-nums; }
+.post-card-meta > span + span::before { content: "·"; margin: 0 6px; color: var(--line-strong); }
+.meta-author { color: #555; }
+.post-thumb { position: relative; flex: none; width: 104px; height: 78px; border-radius: 8px; overflow: hidden; background: #eef1ef; display: grid; place-items: center; }
+.post-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #eef1ef; }
+.post-thumb.no-image { background: linear-gradient(135deg, #f3f6f4, #e9efeb); }
+.thumb-icon { color: #b7c4bc; display: grid; }
+.thumb-icon svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.notice .post-thumb.no-image { background: var(--brand-soft); }
+.notice .thumb-icon { color: var(--brand); opacity: .6; }
 .tag-notice { display: inline-block; font-size: 11px; font-weight: 700; color: var(--brand); border: 1px solid var(--brand); border-radius: 3px; padding: 0 5px; line-height: 18px; }
-.board-label { color: var(--text-sub); font-size: 12px; margin-right: 6px; }
+.board-label { display: inline-block; color: var(--brand-dark); background: var(--brand-soft); font-size: 11px; font-weight: 600; border-radius: 3px; padding: 0 6px; line-height: 18px; }
 .comment-count { color: var(--danger); font-weight: 700; font-size: 12px; margin-left: 4px; }
 .badge-new { display: inline-block; background: var(--new); color: #fff; font-size: 10px; font-weight: 700; border-radius: 3px; padding: 0 4px; line-height: 15px; margin-left: 4px; vertical-align: 1px; }
-.post-meta-mobile { display: none; }
+.post-empty { border-bottom: 1px solid var(--line); }
 .empty { text-align: center; color: var(--text-sub); padding: 60px 0; }
 
 .list-foot { display: flex; justify-content: flex-end; margin-top: 14px; }
@@ -141,6 +158,8 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 
 /* ── 글쓰기 ───────────────────────────── */
 .write-title { font-size: 20px; margin: 0 0 18px; padding-bottom: 14px; border-bottom: 2px solid var(--text); }
+.write-title .write-board { font-size: 15px; font-weight: 400; color: var(--text-sub); }
+.comment-form .jb-ed { border-color: var(--line); }
 .form-grid { display: grid; gap: 12px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .field label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
@@ -186,6 +205,26 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 .admin-sub ul { list-style: none; margin: 0 0 8px; padding: 0; }
 .admin-sub li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
 .lock { font-size: 11px; margin-left: 4px; }
+/* 채팅형 게시판 표시 (왼쪽 메뉴·관리자 화면·방 목록 제목) */
+.board-icon { display: inline-block; margin-right: 4px; font-size: .95em; }
+.menu li[hidden] { display: none; }
+/* 메뉴 안의 화면 읽기용 글자(.sr-only, position: absolute)가 휴대폰 가로 스크롤 줄 밖으로 나가 쪽 너비를 늘리지 않게 */
+.menu a { position: relative; }
+.board-kind { color: var(--text-sub); }
+/* 관리자: 새 게시판 만들기 (종류 고르기) */
+.board-create { margin-top: 18px; padding: 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); }
+.board-create-title { margin: 0 0 10px; font-size: 15px; }
+.board-create .admin-add { margin-top: 10px; }
+.board-create .admin-help { margin: 8px 0 0; }
+.kind-choice { display: flex; gap: 8px; flex-wrap: wrap; border: 0; margin: 0; padding: 0; }
+.kind-choice legend { font-size: 13px; font-weight: 700; margin-bottom: 6px; padding: 0; }
+.kind-option { flex: 1 1 200px; display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius); cursor: pointer; background: #fff; }
+.kind-option:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
+.kind-option:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
+.kind-option input { margin-top: 3px; }
+.kind-option strong { display: block; font-size: 14px; }
+.kind-option small { display: block; color: var(--text-sub); font-size: 12px; margin-top: 2px; }
+.kind-option.disabled { cursor: not-allowed; opacity: .6; }
 .dialog-choice { display: grid; gap: 8px; margin: 8px 0; }
 .dialog-choice label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .dialog-choice select { margin-left: 24px; }
@@ -286,7 +325,8 @@ a.room-item:hover { background: #fafafa; }
   .cafe-info { display: none; }
   .menu { order: 1; }
   .admin-menu { order: 1; align-self: stretch; }
-  .content { order: 3; min-height: 300px; }
+  /* align-self: 본문 상자를 언제나 화면 너비에 맞춘다 (안 그러면 내용에 맞춰 줄거나, 긴 코드 한 줄 때문에 화면보다 넓어진다) */
+  .content { order: 3; min-height: 300px; align-self: stretch; }
   .menu ul { display: flex; overflow-x: auto; padding: 6px; gap: 4px; scrollbar-width: none; }
   .menu li { flex: none; }
   .menu a { padding: 6px 12px; border-radius: 16px; gap: 6px; }
@@ -299,11 +339,11 @@ a.room-item:hover { background: #fafafa; }
   .content { padding: 16px; }
   .search { width: 100%; }
   .search .input { flex: 1; width: auto; }
-  .post-table thead, .col-no, .col-author, .col-date, .col-views,
-  .post-table td:not(.col-title) { display: none; }
-  .post-table td.col-title { padding: 12px 2px; }
-  .post-table td.empty { display: table-cell; } /* 글이 없을 때 안내는 모바일에서도 보이게 */
-  .post-meta-mobile { display: block; color: var(--text-sub); font-size: 12px; margin-top: 3px; }
+  .post-card { gap: 12px; padding: 12px 4px; }
+  .post-card-title { font-size: 15px; }
+  .post-thumb { width: 72px; height: 72px; border-radius: 10px; }
+  .thumb-icon svg { width: 24px; height: 24px; }
+  .meta-no { display: none; }
   .form-row { grid-template-columns: 1fr; }
   .comments { padding: 14px; }
 }

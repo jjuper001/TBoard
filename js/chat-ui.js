@@ -1,0 +1,425 @@
+// 채팅 화면 부품: 메시지 그리기, 반응 줄, 이모지 고르기, 사진 크게 보기, 입력창 틀
+// - 화면에 넣는 글자는 모두 textContent로 넣거나(이름·파일 이름·이모지) 정화해서 넣는다(서식 HTML → rich-view.js의 renderChatHtml)
+// - 서식 편집기(Tiptap)는 chat-composer.js. 여기서는 그 편집기나 일반 글상자(textarea)를 끼울 틀만 만든다
+import { renderChatHtml } from './rich-view.js';
+import {
+  CHAT_LIMITS, EMOJI_GROUPS, QUICK_REACTIONS, ROOM_STATES, ROOM_STATE_INFO, classifyChatFile, cleanFileName, fileIcon, formatBytes,
+} from './chat-rich.js';
+
+// 요소 만들기: el('div', { class: 'x', text: '글자', onclick: fn }, 자식들…)
+export function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key === 'text') node.textContent = value;
+    else if (key.startsWith('on') && typeof value === 'function') node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value === true ? '' : String(value));
+  }
+  for (const child of children.flat(Infinity)) if (child !== null && child !== undefined && child !== false) node.append(child);
+  return node;
+}
+
+// ── 떠 있는 작은 창 (이모지·방 상태 고르기) ─────────────
+let popover = null;
+export function closePopover() {
+  popover?.cleanup();
+  popover = null;
+}
+export function openPopover(anchor, content, { align = 'left', label = '' } = {}) {
+  closePopover();
+  const box = el('div', { class: 'jb-popover chat-popover', role: 'dialog', 'aria-label': label || null }, content);
+  document.body.appendChild(box);
+  const rect = anchor.getBoundingClientRect();
+  const vv = window.visualViewport;
+  const viewH = vv ? vv.height + vv.offsetTop : window.innerHeight;
+  let left = align === 'right' ? rect.right - box.offsetWidth : rect.left;
+  left = Math.max(8, Math.min(left, window.innerWidth - box.offsetWidth - 8));
+  let top = rect.top - box.offsetHeight - 6; // 입력창이 화면 아래에 있으므로 위쪽에 먼저 띄운다
+  if (top < 8) top = Math.min(rect.bottom + 6, viewH - box.offsetHeight - 8);
+  box.style.left = `${left}px`;
+  box.style.top = `${Math.max(8, top)}px`;
+  const onDown = (e) => { if (!box.contains(e.target) && !anchor.contains(e.target)) closePopover(); };
+  const onKey = (e) => { if (e.key === 'Escape') { closePopover(); anchor.focus?.(); } };
+  // 연 그 누름으로 바로 닫히지 않게 한 박자 뒤에 건다
+  const timer = setTimeout(() => { document.addEventListener('mousedown', onDown); document.addEventListener('keydown', onKey); }, 0);
+  popover = {
+    box,
+    cleanup() {
+      clearTimeout(timer);
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+      box.remove();
+    },
+  };
+  return box;
+}
+
+// 이모지 고르는 창. onPick(이모지)
+export function openEmojiPicker(anchor, onPick, { keepOpen = false, align = 'left' } = {}) {
+  const content = el('div', { class: 'chat-emoji-picker' }, EMOJI_GROUPS.map((group) => [
+    el('div', { class: 'chat-emoji-label', text: group.label }),
+    el('div', { class: 'jb-emoji-grid' }, group.emojis.map((emoji) => el('button', {
+      type: 'button', class: 'jb-emoji', text: emoji, 'aria-label': emoji, 'data-emoji': emoji,
+      onmousedown: (e) => e.preventDefault(), // 입력창의 커서 자리를 잃지 않게
+      onclick: () => { if (!keepOpen) closePopover(); onPick(emoji); },
+    }))),
+  ]));
+  return openPopover(anchor, content, { align, label: '이모지 고르기' });
+}
+
+// 메시지에 반응을 고르는 작은 줄 (자주 쓰는 6개 + 더 보기)
+export function openReactionPicker(anchor, onPick) {
+  const more = el('button', {
+    type: 'button', class: 'jb-emoji chat-react-more', text: '⋯', title: '다른 이모지', 'aria-label': '다른 이모지',
+    onclick: () => openEmojiPicker(anchor, onPick, { align: 'right' }),
+  });
+  const row = el('div', { class: 'chat-react-row' }, QUICK_REACTIONS.map((emoji) => el('button', {
+    type: 'button', class: 'jb-emoji', text: emoji, 'aria-label': `${emoji} 반응`, 'data-emoji': emoji,
+    onclick: () => { closePopover(); onPick(emoji); },
+  })), more);
+  return openPopover(anchor, row, { align: 'right', label: '반응 고르기' });
+}
+
+// 방 상태 고르는 창 (입장·마감·종료). states: 고를 수 있는 상태들, current: 지금 상태
+export function openStatePicker(anchor, { current, states = ROOM_STATES, onPick }) {
+  const list = el('div', { class: 'chat-state-menu', role: 'menu' }, states.map((state) => el('button', {
+    type: 'button', class: `chat-state-item${state === current ? ' active' : ''}`, role: 'menuitemradio', 'aria-checked': state === current ? 'true' : 'false',
+    'data-state': state, disabled: state === current,
+    onclick: () => { closePopover(); onPick(state); },
+  }, el('strong', { text: `${ROOM_STATE_INFO[state].label}${state === current ? ' (지금)' : ''}` }), el('span', { text: ROOM_STATE_INFO[state].desc }))));
+  return openPopover(anchor, list, { align: 'right', label: '방 상태 바꾸기' });
+}
+
+// ── 메시지 ──────────────────────────────────────────────
+// 메시지가 바뀌었는지 가리는 표 (같으면 그려 둔 요소를 다시 쓴다 → 사진이 깜빡이지 않는다)
+export function messageSignature(m, flags) {
+  return JSON.stringify([m.author, m.is_guest, m.content, m.format, m.html, m.created_at, m.mine, m.files, m.reactions, flags]);
+}
+
+// 메시지 한 개 → <li>
+// ctx: { authorNode(이름, 비회원인지) → 노드, timeText(시각) → 글자, canDelete, canReact }
+export function messageElement(m, ctx) {
+  if (m.format === 'system') {
+    return el('li', { class: 'chat-system', 'data-id': m.id }, el('span', { text: m.content }),
+      ctx.canDelete ? el('button', { type: 'button', class: 'chat-delete', 'data-delete-chat': m.id, 'aria-label': '알림 줄 삭제', text: '삭제' }) : null);
+  }
+  const files = m.files ?? [];
+  const images = files.filter((f) => f.kind === 'image');
+  const others = files.filter((f) => f.kind !== 'image');
+  // 글 풍선: 첨부만 있는 메시지("(사진 2장)" 같은 안내 글)는 풍선을 그리지 않는다
+  let bubble = null;
+  if (m.format === 'html' && m.html) {
+    bubble = el('div', { class: 'chat-bubble' });
+    renderChatHtml(bubble, m.html);
+  } else if (!(files.length && /^\((사진 \d+장|첨부파일 \d+개)\)$/.test(m.content ?? ''))) {
+    bubble = el('p', { class: 'chat-bubble', text: m.content });
+  }
+  const fileBox = files.length ? el('div', { class: 'chat-files' },
+    images.length ? el('div', { class: `chat-images n${Math.min(images.length, 4)}` }, images.map((f) => el('button', {
+      type: 'button', class: 'chat-image', 'data-image': f.path, 'data-name': f.name, title: `${f.name} 크게 보기`, 'aria-label': `사진 ${f.name} 크게 보기`,
+      style: f.width && f.height ? `aspect-ratio: ${Number(f.width)} / ${Number(f.height)}` : null,
+    }, el('img', { alt: f.name, loading: 'lazy', decoding: 'async', 'data-path': f.path }), el('span', { class: 'chat-image-note', text: '불러오는 중…' })))) : null,
+    others.map((f) => el('button', {
+      type: 'button', class: 'chat-file', 'data-file': f.path, 'data-name': f.name, title: `${f.name} 내려받기`,
+    }, el('span', { class: 'chat-file-icon', 'aria-hidden': 'true', text: fileIcon(f.name) }),
+    el('span', { class: 'chat-file-text' }, el('span', { class: 'chat-file-name', text: f.name }), el('span', { class: 'chat-file-size', text: formatBytes(f.size) })),
+    el('span', { class: 'chat-file-get', 'aria-hidden': 'true', text: '⬇' })))) : null;
+
+  const reactions = (m.reactions ?? []).filter((r) => r.count > 0);
+  const reactionBox = reactions.length ? el('div', { class: 'chat-reactions' }, reactions.map((r) => el('button', {
+    type: 'button', class: `chat-reaction${r.mine ? ' mine' : ''}`, 'data-react': r.emoji, 'data-id': m.id, disabled: !ctx.canReact,
+    'aria-pressed': r.mine ? 'true' : 'false',
+    title: `${r.names.join(', ')}${r.count > r.names.length ? ` 외 ${r.count - r.names.length}명` : ''}`,
+    'aria-label': `${r.emoji} ${r.count}명: ${r.names.join(', ')}`,
+  }, el('span', { class: 'chat-reaction-emoji', text: r.emoji }), el('span', { class: 'chat-reaction-count', text: String(r.count) })))) : null;
+
+  const actions = el('span', { class: 'chat-actions' },
+    ctx.canReact ? el('button', { type: 'button', class: 'chat-react-open', 'data-react-open': m.id, title: '반응 남기기', 'aria-label': '반응 남기기', text: '🙂' }) : null,
+    ctx.canDelete ? el('button', { type: 'button', class: 'chat-delete', 'data-delete-chat': m.id, 'aria-label': '메시지 삭제', text: '삭제' }) : null);
+
+  return el('li', { class: `chat-msg${m.mine ? ' mine' : ''}`, 'data-id': m.id },
+    m.mine ? null : el('div', { class: 'avatar', 'aria-hidden': 'true', text: String(m.author ?? '').slice(0, 1) }),
+    el('div', { class: 'chat-body' },
+      m.mine ? null : el('div', { class: 'chat-author' }, ctx.authorNode(m.author, m.is_guest)),
+      el('div', { class: 'chat-line' },
+        el('div', { class: 'chat-stack' }, bubble, fileBox),
+        el('span', { class: 'chat-time', text: ctx.timeText(m.created_at) }),
+        actions),
+      reactionBox));
+}
+
+// 그려 둔 사진들에 서명 주소를 넣는다. getUrls(경로들) → Map(경로 → 주소 또는 null)
+export async function fillImages(root, getUrls) {
+  const imgs = [...root.querySelectorAll('img[data-path]:not([src])')].filter((img) => !img.closest('.locked'));
+  if (!imgs.length) return;
+  const urls = await getUrls([...new Set(imgs.map((img) => img.dataset.path))]);
+  for (const img of imgs) {
+    const holder = img.closest('.chat-image');
+    const url = urls.get(img.dataset.path);
+    if (url) {
+      img.addEventListener('load', () => holder?.classList.add('loaded'), { once: true });
+      img.addEventListener('error', () => lockImage(holder, '사진을 불러오지 못했어요'), { once: true });
+      img.src = url;
+    } else {
+      lockImage(holder, '🔒 볼 수 없는 사진이에요');
+    }
+  }
+}
+function lockImage(holder, text) {
+  if (!holder) return;
+  holder.classList.add('locked');
+  holder.disabled = true;
+  const note = holder.querySelector('.chat-image-note');
+  if (note) note.textContent = text;
+}
+
+// 사진 크게 보기. getBlob() → 내려받을 파일 내용
+export function openLightbox({ url, name, getBlob }) {
+  const dialog = el('dialog', { class: 'dialog chat-lightbox', 'aria-label': `사진 ${name}` });
+  const close = () => { if (dialog.open) dialog.close(); dialog.remove(); };
+  const download = el('button', { type: 'button', class: 'btn btn-small', text: '내려받기' });
+  download.addEventListener('click', async () => {
+    download.disabled = true;
+    try { saveBlob(await getBlob(), name); } catch (err) { download.textContent = err.message; }
+    download.disabled = false;
+  });
+  dialog.append(
+    el('img', { src: url, alt: name }),
+    el('div', { class: 'chat-lightbox-bar' }, el('span', { class: 'chat-lightbox-name', text: name }), download,
+      el('button', { type: 'button', class: 'btn btn-small', text: '닫기', onclick: close })));
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) close(); });
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.appendChild(dialog);
+  dialog.showModal();
+  return dialog;
+}
+
+// 받은 파일 내용을 기기에 저장한다 (브라우저가 열어 보지 않고 "파일로 저장"만 하게)
+// - 서버 주소로 화면을 옮기지 않는다: 내용을 받아 이 화면 안의 임시 주소(blob:)로 저장한다 → 저장 이름은 우리가 정한 이름 그대로
+// - 형식은 언제나 application/octet-stream으로 바꿔 둔다 (HTML·SVG 같은 내용이라도 브라우저가 페이지로 열지 않는다)
+export function saveBlob(blob, name) {
+  const url = URL.createObjectURL(new Blob([blob], { type: 'application/octet-stream' }));
+  const link = el('a', { href: url, download: cleanFileName(name) || '내려받은 파일' });
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  setTimeout(() => { link.remove(); URL.revokeObjectURL(url); }, 30000);
+}
+
+// ── 입력창 ──────────────────────────────────────────────
+// 일반 글상자(textarea)로 된 입력 (서식 편집기를 못 불러왔을 때). Enter 보내기, Shift+Enter 줄바꿈
+export function createPlainEngine({ mount, placeholder = '메시지를 입력하세요', onSubmit, onFiles, onChange }) {
+  const area = el('textarea', { class: 'chat-input chat-plain', rows: '1', placeholder, 'aria-label': '메시지', maxlength: String(CHAT_LIMITS.text) });
+  const grow = () => { area.style.height = 'auto'; area.style.height = `${Math.min(area.scrollHeight, 160)}px`; };
+  area.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+    if (e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    onSubmit?.();
+  });
+  area.addEventListener('input', () => { grow(); onChange?.(); });
+  area.addEventListener('paste', (e) => {
+    const files = Array.from(e.clipboardData?.files ?? []);
+    if (!files.length) return;
+    e.preventDefault();
+    onFiles?.(files);
+  });
+  mount.replaceChildren(area);
+  return {
+    rich: false,
+    getHTML: () => null,
+    getText: () => area.value.replace(/\r\n?/g, '\n').trim(),
+    isEmpty: () => !area.value.trim(),
+    clear: () => { area.value = ''; grow(); },
+    focus: () => area.focus(),
+    insertText: (text) => {
+      const start = area.selectionStart ?? area.value.length;
+      const end = area.selectionEnd ?? start;
+      area.setRangeText(text, start, end, 'end');
+      area.focus();
+      grow();
+      onChange?.();
+    },
+    run: () => {},
+    isActive: () => false,
+    destroy: () => area.remove(),
+  };
+}
+
+// 입력창 틀: 서식 도구 막대 + 글 쓰는 곳 + 붙일 첨부 + 아래 단추 줄(서식·이모지·첨부·보내기)
+// writerNode : 누구 이름으로 쓰는지 보여 주는 노드
+// tools      : 서식 도구 목록 (chat-composer.js의 FORMAT_TOOLS. 없으면 서식 단추를 만들지 않는다)
+// makeEngine : ({ mount, onSubmit, onFiles, onChange, askLink }) → 편집기 (서식 편집기 또는 일반 글상자)
+// upload     : async (파일, { kind, name }) → { path, kind, name, width, height, size }  (올리기까지)
+// send       : async ({ text, html, files }) → 보내기 (실패하면 오류를 던진다)
+// toast      : 안내 글
+// 돌려주는 값: { root, addFiles(파일들), focus(), destroy(), busy() }
+export function createComposer({ writerNode, tools, makeEngine, upload, send, toast = () => {} }) {
+  const toolbar = el('div', { class: 'chat-toolbar', role: 'toolbar', 'aria-label': '서식 도구', hidden: true });
+  const editorBox = el('div', { class: 'chat-editor' });
+  const pendingBox = el('div', { class: 'chat-pending', hidden: true, 'aria-label': '붙일 첨부' });
+  const count = el('span', { class: 'chat-count', 'aria-live': 'polite' });
+  const error = el('p', { class: 'error', id: 'chat-error' });
+  const fileInput = el('input', { type: 'file', multiple: true, hidden: true, tabindex: '-1', 'aria-hidden': 'true', id: 'chat-file-input' });
+  const formatBtn = tools ? el('button', { type: 'button', class: 'chat-tool', 'data-act': 'format', title: '서식 도구 보이기·숨기기', 'aria-label': '서식 도구', 'aria-pressed': 'false', text: 'Aa' }) : null;
+  const emojiBtn = el('button', { type: 'button', class: 'chat-tool', 'data-act': 'emoji', title: '이모지', 'aria-label': '이모지 넣기', text: '😀' });
+  const attachBtn = el('button', { type: 'button', class: 'chat-tool', 'data-act': 'attach', title: '사진·파일 첨부', 'aria-label': '사진·파일 첨부', text: '📎' });
+  const sendBtn = el('button', { type: 'submit', class: 'btn btn-primary chat-send', text: '보내기' });
+  const form = el('form', { class: 'chat-composer', id: 'chat-form', autocomplete: 'off' },
+    toolbar, editorBox, pendingBox,
+    el('div', { class: 'chat-compose-bar' }, el('span', { class: 'writer-info' }, writerNode), formatBtn, emojiBtn, attachBtn, count, sendBtn),
+    fileInput);
+  const root = el('div', { class: 'chat-compose-wrap' }, form, error);
+
+  let pending = []; // { id, file, kind, name, state: 'up' | 'done' | 'fail', result, preview, node }
+  let seq = 0;
+  let sending = false;
+  let destroyed = false;
+
+  const engine = makeEngine({
+    mount: editorBox,
+    onSubmit: () => submit(),
+    onFiles: (files) => addFiles(files),
+    onChange: () => refresh(),
+    askLink: async (current) => {
+      const answer = window.prompt('링크 주소를 입력하세요 (비우면 링크를 지워요)', current || 'https://');
+      return answer === null ? null : answer.trim() === 'https://' ? '' : answer.trim();
+    },
+  });
+
+  // 서식 도구 막대
+  const toolButtons = new Map();
+  if (tools && engine.rich) {
+    for (const tool of tools) {
+      if (!tool) { toolbar.append(el('span', { class: 'jb-tool-sep', 'aria-hidden': 'true' })); continue; }
+      const [name, label, title] = tool;
+      const btn = el('button', {
+        type: 'button', class: `jb-tool chat-fmt chat-fmt-${name}`, 'data-cmd': name, title, 'aria-label': title, 'aria-pressed': 'false', text: label,
+        onmousedown: (e) => e.preventDefault(), // 고른 글자를 잃지 않게
+        onclick: () => { engine.run(name); refresh(); },
+      });
+      toolButtons.set(name, btn);
+      toolbar.append(btn);
+    }
+    let shown = false;
+    try { shown = localStorage.getItem('ttt-chat-format') === '1'; } catch { /* 무시 */ }
+    const show = (on) => {
+      toolbar.hidden = !on;
+      formatBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      formatBtn.classList.toggle('active', on);
+      try { localStorage.setItem('ttt-chat-format', on ? '1' : '0'); } catch { /* 무시 */ }
+    };
+    show(shown || window.matchMedia?.('(min-width: 721px)').matches === true);
+    formatBtn.addEventListener('click', () => { show(toolbar.hidden); engine.focus(); });
+  } else if (formatBtn) {
+    formatBtn.remove();
+  }
+
+  function refresh() {
+    for (const [name, btn] of toolButtons) {
+      const on = engine.isActive(name);
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    const len = engine.getText().length;
+    count.textContent = len > CHAT_LIMITS.text * 0.8 ? `${len} / ${CHAT_LIMITS.text}` : '';
+    count.classList.toggle('over', len > CHAT_LIMITS.text);
+    sendBtn.disabled = sending || pending.some((p) => p.state === 'up');
+  }
+
+  // ── 붙일 첨부 ──
+  function drawPending() {
+    pendingBox.hidden = pending.length === 0;
+    pendingBox.replaceChildren(...pending.map((p) => {
+      p.node ??= el('div', { class: `chat-chip ${p.kind}`, 'data-pending': p.id },
+        p.preview ? el('img', { src: p.preview, alt: '' }) : el('span', { class: 'chat-file-icon', 'aria-hidden': 'true', text: fileIcon(p.name) }),
+        el('span', { class: 'chat-chip-text' }, el('span', { class: 'chat-chip-name', text: p.name }), el('span', { class: 'chat-chip-state' })),
+        el('button', { type: 'button', class: 'chat-chip-remove', title: '빼기', 'aria-label': `${p.name} 빼기`, text: '×', onclick: () => removePending(p.id) }));
+      p.node.classList.toggle('uploading', p.state === 'up');
+      p.node.classList.toggle('failed', p.state === 'fail');
+      p.node.querySelector('.chat-chip-state').textContent = p.state === 'up' ? '올리는 중…' : p.state === 'fail' ? '올리지 못했어요' : formatBytes(p.result?.size ?? p.file.size);
+      return p.node;
+    }));
+    refresh();
+  }
+  function removePending(id) {
+    const item = pending.find((p) => p.id === id);
+    if (item?.preview) URL.revokeObjectURL(item.preview);
+    pending = pending.filter((p) => p.id !== id);
+    drawPending();
+  }
+  async function addFiles(files) {
+    const list = Array.from(files ?? []);
+    if (!list.length || destroyed) return;
+    const room = CHAT_LIMITS.files - pending.length;
+    if (room <= 0) return toast(`첨부는 메시지 하나에 ${CHAT_LIMITS.files}개까지 넣을 수 있어요.`);
+    if (list.length > room) toast(`첨부는 메시지 하나에 ${CHAT_LIMITS.files}개까지예요. 앞의 ${room}개만 넣을게요.`);
+    const jobs = [];
+    for (const file of list.slice(0, room)) {
+      const kind = classifyChatFile(file);
+      if (kind.error) { toast(kind.error); continue; }
+      const item = { id: ++seq, file, kind: kind.kind, name: kind.name, state: 'up', result: null, preview: kind.kind === 'image' ? URL.createObjectURL(file) : null, node: null };
+      pending.push(item);
+      jobs.push(item);
+    }
+    drawPending();
+    // 한 개씩 차례로 올린다 (사진은 줄이는 데 메모리를 많이 쓴다)
+    for (const item of jobs) {
+      try {
+        item.result = await upload(item.file, { kind: item.kind, name: item.name });
+        item.state = 'done';
+      } catch (err) {
+        item.state = 'fail';
+        if (!destroyed) toast(err?.message || '파일을 올리지 못했어요.');
+      }
+      if (destroyed) return;
+      if (pending.includes(item)) drawPending();
+    }
+  }
+  fileInput.addEventListener('change', () => { addFiles(fileInput.files); fileInput.value = ''; });
+  attachBtn.addEventListener('click', () => fileInput.click());
+  emojiBtn.addEventListener('click', () => openEmojiPicker(emojiBtn, (emoji) => engine.insertText(emoji), { keepOpen: true }));
+
+  // ── 보내기 ──
+  async function submit() {
+    if (sending || destroyed) return;
+    if (pending.some((p) => p.state === 'up')) return toast('첨부를 올리는 중이에요. 잠시만 기다려 주세요.');
+    const failed = pending.filter((p) => p.state === 'fail');
+    if (failed.length) { error.textContent = '올리지 못한 첨부가 있어요. ×를 눌러 빼고 다시 보내 주세요.'; return; }
+    const files = pending.map((p) => p.result);
+    const text = engine.getText();
+    if (!text && !files.length) { engine.focus(); return; }
+    sending = true;
+    refresh();
+    try {
+      await send({ text, html: engine.getHTML(), files });
+      if (destroyed) return;
+      for (const p of pending) if (p.preview) URL.revokeObjectURL(p.preview);
+      pending = [];
+      engine.clear();
+      error.textContent = '';
+      drawPending();
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      sending = false;
+      if (!destroyed) { refresh(); engine.focus(); }
+    }
+  }
+  form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+  refresh();
+
+  return {
+    root,
+    engine,
+    addFiles,
+    focus: () => engine.focus(),
+    busy: () => sending || pending.some((p) => p.state === 'up'),
+    destroy() {
+      destroyed = true;
+      closePopover();
+      for (const p of pending) if (p.preview) URL.revokeObjectURL(p.preview);
+      engine.destroy();
+    },
+  };
+}

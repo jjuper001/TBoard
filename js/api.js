@@ -3,14 +3,19 @@
 // - 권한 확인은 서버(RLS 규칙)가 한다. 여기서의 입력 검사는 빠른 안내용이다.
 // - client(supabase 클라이언트)를 밖에서 받아서 브라우저와 테스트가 같이 쓴다.
 
+import { cleanImagePath, firstImage } from './sanitize.js';
+import { CHAT_BUCKET, CHAT_LIMITS, ROOM_STATES, cleanChatFilePath, cleanFileName, isReactionEmoji, roomState, validateChatMessage } from './chat-rich.js';
+
 // 게시판 목록. 처음에는 기본 4개로 시작하고, 앱이 열리면 DB(tboard_boards)에서 불러와 바꾼다.
 // (관리자가 게시판을 만들고 고치고 지울 수 있다. 배열은 그대로 두고 내용만 바꿔서 다른 모듈도 같은 목록을 본다)
+// kind: 'board' = 글 게시판, 'chat' = 채팅형 게시판(글 대신 채팅방 목록. DB 변경 R0003, docs/chat-board/tdba-request.md)
 export const BOARDS = [
-  { slug: 'notice', name: '공지사항', sort: 1 },
-  { slug: 'free', name: '자유게시판', sort: 2 },
-  { slug: 'qna', name: '질문/답변', sort: 3 },
-  { slug: 'review', name: '후기게시판', sort: 4 },
+  { slug: 'notice', name: '공지사항', sort: 1, kind: 'board' },
+  { slug: 'free', name: '자유게시판', sort: 2, kind: 'board' },
+  { slug: 'qna', name: '질문/답변', sort: 3, kind: 'board' },
+  { slug: 'review', name: '후기게시판', sort: 4, kind: 'board' },
 ];
+export const BOARD_KINDS = ['board', 'chat'];
 
 // 공지사항은 다른 게시판 첫 페이지 위에 고정되므로 지울 수 없다
 export const NOTICE_BOARD = 'notice';
@@ -27,7 +32,7 @@ export function requireBoardSlug(value) {
 export function setBoards(rows) {
   if (!Array.isArray(rows) || !rows.length) return;
   BOARDS.splice(0, BOARDS.length, ...rows
-    .map((r) => ({ slug: r.slug, name: r.name, sort: Number(r.sort) || 0, isPrivate: Boolean(r.is_private) }))
+    .map((r) => ({ slug: r.slug, name: r.name, sort: Number(r.sort) || 0, isPrivate: Boolean(r.is_private), kind: r.kind === 'chat' ? 'chat' : 'board' }))
     .sort((a, b) => a.sort - b.sort || a.slug.localeCompare(b.slug)));
 }
 
@@ -40,13 +45,15 @@ export const LIMITS = {
   imageBytes: 3 * 1024 * 1024, // 올리는 사진 한 장의 최대 크기 (버킷 설정과 같게)
   name: 20,
   email: 100,
-  comment: 1000,
+  comment: 1000, // 댓글에서 "보이는 글자" 수 (일반 텍스트 댓글은 글자 수 그대로)
+  commentHtml: 10000, // 편집기로 쓴 댓글(HTML)의 태그 포함 전체 길이 (서버 CHECK와 같게, DB 변경 R0005)
+  commentImages: 4, // 댓글 하나에 넣을 수 있는 사진 수
   passwordMin: 6, // Supabase Auth 기본 최소 길이
   passwordMax: 72,
   guestPasswordMin: 4, // 비회원 글·댓글 비밀번호 (서버 규칙과 같게)
   guestPasswordMax: 50,
   boardName: 20, // 게시판 이름 최대 글자 수
-  chat: 300, // 채팅 메시지 한 개 최대 글자 수
+  chat: 300, // 채팅 메시지 한 개 최대 글자 수 (예전 방식. 서식 채팅(R0004 뒤)은 chat-rich.js의 CHAT_LIMITS.text)
   roomName: 30, // 채팅방 이름 최대 글자 수
   guestTokenMin: 20, // 비회원 열쇠 길이 (서버 규칙과 같게)
   guestTokenMax: 100,
@@ -57,7 +64,10 @@ const ROOM_COLUMNS = 'id, name, is_open, participant_count, last_message_id, del
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const LIST_COLUMNS = 'id, board, title, author, is_guest, user_id, views, created_at, comments:tboard_comments(count)';
+const LIST_COLUMNS = 'id, board, title, author, is_guest, user_id, views, created_at, content_format, comments:tboard_comments(count)';
+// 목록 썸네일: 본문 첫 사진의 버킷 안 경로 (DB 자동 생성 칸, TDba 요청서 docs/list-thumb/tdba-request.md)
+// 이 칸이 아직 없는 DB에서는 오류를 보고 빼고 다시 읽은 뒤, 사진이 든 html 글의 본문만 따로 받아 첫 사진을 찾는다
+const THUMB_COLUMN = 'thumb_path';
 // 글 하나를 읽을 때 가져오는 칸 (검색용 content_text는 본문과 내용이 겹쳐서 가져오지 않는다)
 const POST_COLUMNS = 'id, board, title, content, content_format, user_id, author, is_guest, views, created_at, updated_at';
 
@@ -70,6 +80,21 @@ export const WITHDRAWN_NAME = '탈퇴한 회원';
 
 export function boardName(slug) {
   return BOARDS.find((b) => b.slug === slug)?.name ?? slug;
+}
+
+// 채팅형 게시판인지 (글 대신 채팅방 목록)
+export function isChatBoard(slug) {
+  return BOARDS.some((b) => b.slug === slug && b.kind === 'chat');
+}
+
+// 글을 쓸 수 있는 게시판 (채팅형 게시판은 뺀다)
+export function postBoards() {
+  return BOARDS.filter((b) => b.kind !== 'chat');
+}
+
+// 채팅형 게시판 목록
+export function chatBoards() {
+  return BOARDS.filter((b) => b.kind === 'chat');
 }
 
 // ── 입력 검사 ───────────────────────────────────────────
@@ -98,6 +123,7 @@ export function normalizeEmail(value) {
 }
 
 export function requireBoard(slug) {
+  if (isChatBoard(slug)) throw new Error('채팅 게시판에는 글을 쓸 수 없어요. 다른 게시판을 골라 주세요.');
   if (!BOARDS.some((b) => b.slug === slug)) throw new Error('게시판을 선택해 주세요.');
   return slug;
 }
@@ -142,6 +168,30 @@ export function validatePost({ board, title, content, contentFormat = 'text' }) 
   return { ...row, content: html, content_format: 'html' };
 }
 
+// 글쓰기 편집기의 첫 줄 → 글 제목 (2026-12-02 사용자 지시: 제목 칸 대신 본문 첫 줄이 제목)
+// 줄바꿈·연속 빈칸은 빈칸 하나로 줄이고 앞뒤 빈칸을 뗀다
+export function titleFromFirstLine(text) {
+  const title = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (!title) throw new Error('첫 줄에 제목을 써 주세요.');
+  if (title.length > LIMITS.title) throw new Error(`제목(첫 줄)은 ${LIMITS.title}자 이하로 써 주세요. 지금 ${title.length}자예요.`);
+  return title;
+}
+
+// 댓글 입력 검사 → DB에 넣을 { content, content_format }
+// contentFormat이 'html'이면 편집기로 쓴 댓글(DB 변경 R0005 뒤): 글자가 없어도 사진·수식·구분선이 있으면 된다
+export function validateComment({ content, contentFormat = 'text' }) {
+  if (!CONTENT_FORMATS.includes(contentFormat)) throw new Error('댓글 형식이 올바르지 않습니다.');
+  if (contentFormat === 'text') return { content: requireText(content, '댓글', LIMITS.comment), content_format: 'text' };
+  const html = String(content ?? '').trim();
+  const visible = htmlToText(html).replace(/\s+/g, '');
+  const hasMedia = /<(img|iframe|hr)\b|data-type="math/i.test(html);
+  if (!visible && !hasMedia) throw new Error('댓글을(를) 입력해 주세요.');
+  if (htmlToText(html).replace(/\n/g, '').length > LIMITS.comment) throw new Error(`댓글은(는) ${LIMITS.comment}자 이하로 입력해 주세요.`);
+  if (countImages(html) > LIMITS.commentImages) throw new Error(`사진은 댓글 하나에 ${LIMITS.commentImages}장까지 넣을 수 있어요.`);
+  if (html.length > LIMITS.commentHtml) throw new Error('댓글이 너무 길어요. 표나 서식을 조금 줄여 주세요.');
+  return { content: html, content_format: 'html' };
+}
+
 // 검색어를 검색 조건(or 필터)에 안전하게 넣기 위해 특수문자를 뺀다
 export function sanitizeKeyword(q) {
   return String(q ?? '').replace(/[%_*\\"(),]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50);
@@ -166,6 +216,7 @@ export function translateError(error) {
     [/exceeded the maximum allowed size|payload too large|entity too large/i, '사진이 너무 커요. 다른 사진으로 시도해 주세요.'],
     [/mime type .* is not supported|invalid mime type/i, '올릴 수 없는 사진 형식이에요.'],
     [/bucket not found/i, '사진 저장소가 아직 준비되지 않았어요.'],
+    [/object not found/i, '파일을 찾을 수 없어요. 지워졌을 수 있어요.'],
     [/failed to fetch|networkerror|load failed/i, '서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.'],
   ];
   for (const [re, text] of rules) if (re.test(msg)) return new Error(text);
@@ -192,6 +243,81 @@ function summarize(row, now) {
 // ── API ────────────────────────────────────────────────
 export function createApi(client, { now = () => new Date() } = {}) {
   let cachedUser; // undefined = 아직 모름, null = 로그아웃
+  // DB에 게시판 종류 칸(tboard_boards.kind, R0003)이 있는지. true면 채팅형 게시판 방식, 그 밖(false·모름)이면 예전 "채팅" 메뉴 방식
+  // (R0003 적용 전 DB에서도 화면이 깨지지 않게 한다. 모름일 때 예전 방식이 안전하다: R0003 뒤 DB에서도 예전 호출이 그대로 동작한다)
+  let hasKindColumn;
+  const roomColumns = () => (hasKindColumn ? `${ROOM_COLUMNS}, board_slug` : ROOM_COLUMNS);
+  let hasThumbColumn = true; // 목록 썸네일 칸(thumb_path)이 DB에 있는지. 없다는 오류를 한 번 보면 이 화면에서는 다시 묻지 않는다
+  // DB에 채팅 서식·첨부·반응·방 3단계(R0004, docs/chat-rich/tdba-request.md)가 적용됐는지. undefined = 아직 모름
+  // 새 함수(chat_room_list 등)를 먼저 불러 보고 "그런 함수가 없다"는 오류면 false로 두고 예전 함수(chat_list 등)로 동작한다
+  // (R0004 적용 전 DB에서도 화면이 깨지지 않게 한다. 예전 함수는 R0004 뒤에도 그대로 있다)
+  let hasRich;
+  // 댓글 형식 칸(tboard_comments.content_format, DB 변경 R0005)이 있는지. 글을 읽을 때 알게 된다 (undefined = 아직 모름)
+  let hasCommentFormat;
+  const missingFunction = (error) => Boolean(error) && (error.code === 'PGRST202' || error.code === '42883'
+    || /could not find the function|function [^ ]* ?(\([^)]*\) )?does not exist/i.test(String(error.message ?? '')));
+  // 새 함수를 불러 보고, 없는 DB면 예전 방식(legacy)으로 한다 → { rich, data }
+  async function richRpc(name, args, legacy) {
+    if (hasRich !== false) {
+      const res = await client.rpc(name, args);
+      if (!missingFunction(res.error)) {
+        if (!res.error) hasRich = true;
+        return { rich: true, data: unwrap(res) };
+      }
+      hasRich = false;
+    }
+    return { rich: false, data: await legacy() };
+  }
+  // 방 정보에 상태(state)를 채운다. 상태 칸이 없는 DB는 열림 → open, 마감 → ended(읽기만)
+  const normRoom = (room) => (room ? { ...room, state: roomState(room), is_open: roomState(room) === 'open' } : room);
+  // 메시지에 형식·첨부·반응을 채운다 (예전 함수가 준 메시지는 일반 글자, 첨부·반응 없음)
+  const normMessage = (m) => ({
+    ...m,
+    mine: Boolean(m.mine), // 서버가 '내 메시지 아님'을 null로 줄 때가 있어(비회원 메시지를 회원이 볼 때) true/false로 맞춘다
+    format: ['text', 'html', 'system'].includes(m.format) ? m.format : 'text',
+    html: m.format === 'html' && typeof m.html === 'string' ? m.html : null,
+    files: (Array.isArray(m.files) ? m.files : []).filter((f) => f && cleanChatFilePath(f.path) && ['image', 'file'].includes(f.kind)),
+    reactions: (Array.isArray(m.reactions) ? m.reactions : []).filter((r) => r && isReactionEmoji(r.emoji))
+      .map((r) => ({ emoji: r.emoji, count: Number(r.count) || 0, mine: Boolean(r.mine), names: Array.isArray(r.names) ? r.names.map(String) : [] })),
+  });
+  // 채팅 첨부의 서명 주소를 잠깐 기억해 둔다 (경로 → { url, until })
+  const signedUrls = new Map();
+  const SIGN_SECONDS = 3600;
+
+  const listColumns = () => (hasThumbColumn ? `${LIST_COLUMNS}, ${THUMB_COLUMN}` : LIST_COLUMNS);
+  // 썸네일 칸이 없다는 오류인지 (그렇다면 칸을 빼고 다시 읽게 표시한다)
+  function missingThumbColumn(res) {
+    if (!hasThumbColumn || !res?.error || !new RegExp(THUMB_COLUMN).test(String(res.error.message ?? ''))) return false;
+    hasThumbColumn = false;
+    return true;
+  }
+  // 버킷 안 경로 → 공개 주소 (모양이 맞지 않으면 null)
+  const imageUrl = (path) => {
+    const clean = cleanImagePath(path);
+    return clean ? client.storage.from(IMAGE_BUCKET).getPublicUrl(clean).data.publicUrl : null;
+  };
+  // 목록의 글마다 thumbUrl을 붙인다. 썸네일은 꾸밈이라 무엇이 잘못돼도 목록은 그대로 보여 준다
+  async function attachThumbs(rows) {
+    for (const row of rows) {
+      row.thumbUrl = hasThumbColumn ? imageUrl(row.thumb_path) : null;
+      delete row.thumb_path;
+    }
+    if (hasThumbColumn) return;
+    // 임시 방식 (DB 칸이 생기기 전): 편집기로 쓴 글 가운데 이 버킷 주소가 든 글의 본문만 따로 받아 첫 사진을 찾는다
+    const ids = [...new Set(rows.filter((r) => r.content_format === 'html').map((r) => r.id))];
+    if (!ids.length) return;
+    try {
+      const res = await client.from('tboard_posts').select('id, content').in('id', ids).ilike('content', `*${IMAGE_BUCKET}*`);
+      if (res.error) return;
+      const found = new Map();
+      for (const { id, content } of res.data ?? []) {
+        const img = firstImage(content);
+        // 본문 주소가 이 사이트 버킷의 공개 주소와 글자 그대로 같을 때만 쓴다 (다른 서버 주소는 버림)
+        if (img && imageUrl(img.path) === img.src) found.set(id, img.src);
+      }
+      for (const row of rows) row.thumbUrl = found.get(row.id) ?? null;
+    } catch { /* 썸네일 없이 보여 준다 */ }
+  }
 
   // 로그인한 회원 정보: { id, email, name, isAdmin }
   async function loadProfile(authUser) {
@@ -287,10 +413,12 @@ export function createApi(client, { now = () => new Date() } = {}) {
     // ── 목록 / 통계 ───────────────────────────────────────
     async stats() {
       const s = unwrap(await client.rpc('board_stats'));
-      return { users: s.users, posts: s.posts, comments: s.comments, boards: s.boards ?? {} };
+      // rooms: 채팅형 게시판마다 볼 수 있는 방 수 (R0003 뒤. 그 전에는 없음)
+      return { users: s.users, posts: s.posts, comments: s.comments, boards: s.boards ?? {}, rooms: s.rooms ?? {} };
     },
 
     // board: 게시판 slug 또는 'all'
+    // 돌려주는 글마다 thumbUrl(본문 첫 사진의 공개 주소, 없으면 null)이 붙는다
     async listPosts({ board = 'all', q = '', page = 1, pageSize = 15 } = {}) {
       const keyword = sanitizeKeyword(q);
       // 본문 검색은 태그를 뺀 글자 칸(content_text)에서 한다. 그 칸이 없는 DB에서는 content로 찾는다
@@ -298,7 +426,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const query = (from) => {
         let req = client
           .from('tboard_posts')
-          .select(LIST_COLUMNS, { count: 'exact' })
+          .select(listColumns(), { count: 'exact' })
           .order('id', { ascending: false })
           .range(from, from + pageSize - 1);
         if (board !== 'all') req = req.eq('board', board);
@@ -310,9 +438,11 @@ export function createApi(client, { now = () => new Date() } = {}) {
       };
       const run = async (from) => {
         let res = await query(from);
+        if (missingThumbColumn(res)) res = await query(from);
         if (res.error && keyword && contentColumn === 'content_text' && /content_text/.test(String(res.error.message ?? ''))) {
           contentColumn = 'content';
           res = await query(from);
+          if (missingThumbColumn(res)) res = await query(from);
         }
         return unwrapWithCount(res);
       };
@@ -329,16 +459,20 @@ export function createApi(client, { now = () => new Date() } = {}) {
       // 첫 페이지 상단에 최신 공지 3개 고정 (공지 게시판·검색 중에는 제외)
       let notices = [];
       if (board !== 'notice' && !keyword && current === 1) {
-        notices = unwrap(
-          await client.from('tboard_posts').select(LIST_COLUMNS).eq('board', 'notice')
-            .order('id', { ascending: false }).limit(3)
-        );
+        const noticeQuery = () => client.from('tboard_posts').select(listColumns()).eq('board', 'notice')
+          .order('id', { ascending: false }).limit(3);
+        let res = await noticeQuery();
+        if (missingThumbColumn(res)) res = await noticeQuery();
+        notices = unwrap(res);
       }
 
       const t = now();
+      const posts = data.map((r) => summarize(r, t));
+      const noticeRows = notices.map((r) => summarize(r, t));
+      await attachThumbs([...noticeRows, ...posts]);
       return {
-        posts: data.map((r) => summarize(r, t)),
-        notices: notices.map((r) => summarize(r, t)),
+        posts,
+        notices: noticeRows,
         total: count ?? 0,
         page: current,
         totalPages,
@@ -350,14 +484,21 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const postId = Number(id);
       if (!Number.isInteger(postId) || postId < 1) throw new Error('글을 찾을 수 없습니다.');
       if (countView) unwrap(await client.rpc('increment_views', { p_id: postId }));
-      const post = unwrap(
-        await client
-          .from('tboard_posts')
-          .select(`${POST_COLUMNS}, comments:tboard_comments(id, user_id, author, is_guest, content, created_at)`)
-          .eq('id', postId)
-          .order('id', { referencedTable: 'comments', ascending: true })
-          .maybeSingle()
-      );
+      // 댓글 형식 칸(R0005)이 없는 DB면 "칸이 없다"는 오류가 온다 → 칸을 빼고 다시 읽는다 (그 댓글은 모두 일반 텍스트)
+      const readPost = (withFormat) => client
+        .from('tboard_posts')
+        .select(`${POST_COLUMNS}, comments:tboard_comments(id, user_id, author, is_guest, content, ${withFormat ? 'content_format, ' : ''}created_at)`)
+        .eq('id', postId)
+        .order('id', { referencedTable: 'comments', ascending: true })
+        .maybeSingle();
+      let res = await readPost(hasCommentFormat !== false);
+      if (hasCommentFormat !== false && res.error && /\bcontent_format\b/.test(String(res.error.message ?? '')) && /comments/.test(String(res.error.message ?? ''))) {
+        hasCommentFormat = false;
+        res = await readPost(false);
+      } else if (hasCommentFormat !== false && !res.error) {
+        hasCommentFormat = true;
+      }
+      const post = unwrap(res);
       if (!post) throw new Error('글을 찾을 수 없습니다. 삭제되었을 수 있어요.');
       const user = await api.currentUser();
       return {
@@ -370,6 +511,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
         guestEditable: Boolean(post.is_guest),
         comments: (post.comments ?? []).map((c) => ({
           ...c,
+          content_format: CONTENT_FORMATS.includes(c.content_format) ? c.content_format : 'text',
           canDelete: Boolean(user && (c.user_id === user.id || user.isAdmin)),
           guestDeletable: Boolean(c.is_guest),
         })),
@@ -486,12 +628,15 @@ export function createApi(client, { now = () => new Date() } = {}) {
       unwrap(await client.rpc('guest_delete_post', { p_id: Number(id), p_password: String(password ?? '') }));
     },
 
-    async guestAddComment(postId, { name, password, content, guestToken }) {
+    // contentFormat 'html'(편집기로 쓴 댓글)은 R0005 뒤에만 보낸다. 일반 텍스트는 예전 인자 그대로 (R0005 전 DB에서도 된다)
+    async guestAddComment(postId, { name, password, content, contentFormat = 'text', guestToken }) {
       const guest = validateGuest({ name, password });
-      const text = requireText(content, '댓글', LIMITS.comment);
+      const row = validateComment({ content, contentFormat });
+      if (row.content_format === 'html' && !api.commentsRichReady()) throw new Error('편집기 댓글은 DB 변경(R0005)이 적용된 뒤에 쓸 수 있어요. 새로고침해 주세요.');
       return unwrap(await client.rpc('guest_create_comment', {
-        p_post_id: Number(postId), p_content: text, p_password: guest.password,
+        p_post_id: Number(postId), p_content: row.content, p_password: guest.password,
         p_guest_token: String(guestToken ?? ''),
+        ...(row.content_format === 'html' ? { p_content_format: 'html' } : {}),
       }));
     },
 
@@ -502,13 +647,19 @@ export function createApi(client, { now = () => new Date() } = {}) {
     },
 
     // ── 댓글 ──────────────────────────────────────────────
-    async addComment(postId, { content }) {
+    async addComment(postId, { content, contentFormat = 'text' }) {
       await api.requireLogin();
-      const text = requireText(content, '댓글', LIMITS.comment);
-      const data = unwrap(
-        await client.from('tboard_comments').insert({ post_id: Number(postId), content: text }).select('id').single()
-      );
+      const row = validateComment({ content, contentFormat });
+      if (row.content_format === 'html' && !api.commentsRichReady()) throw new Error('편집기 댓글은 DB 변경(R0005)이 적용된 뒤에 쓸 수 있어요. 새로고침해 주세요.');
+      // 일반 텍스트 댓글은 형식 칸을 보내지 않는다 (R0005 전 DB에는 칸이 없다. 칸의 기본값이 text)
+      const insert = { post_id: Number(postId), content: row.content, ...(row.content_format === 'html' ? { content_format: 'html' } : {}) };
+      const data = unwrap(await client.from('tboard_comments').insert(insert).select('id').single());
       return data.id;
+    },
+
+    // 편집기 댓글을 쓸 수 있는지 (DB에 R0005가 적용되어 댓글 형식 칸을 읽었을 때만 true. 글을 한 번 읽은 뒤에 알 수 있다)
+    commentsRichReady() {
+      return hasCommentFormat === true;
     },
 
     async deleteComment(commentId) {
@@ -520,11 +671,23 @@ export function createApi(client, { now = () => new Date() } = {}) {
     // ── 게시판 목록 ──────────────────────────────────────
     // DB에서 게시판 목록을 읽어 BOARDS를 바꾼다. 실패하면 지금 목록을 그대로 쓴다
     // 비공개 게시판은 볼 수 있는 사람(허용 회원·관리자)에게만 서버가 돌려준다
+    // 종류 칸(kind)이 없는 DB(R0003 전)면 칸을 빼고 다시 읽고 예전 채팅 메뉴 방식으로 동작한다
     async loadBoards() {
-      let { data, error } = await client.from('tboard_boards').select('slug, name, sort, is_private').order('sort');
+      let { data, error } = await client.from('tboard_boards').select('slug, name, sort, is_private, kind').order('sort');
+      if (error && /\bkind\b/.test(String(error.message ?? ''))) {
+        hasKindColumn = false;
+        ({ data, error } = await client.from('tboard_boards').select('slug, name, sort, is_private').order('sort'));
+      } else if (!error) {
+        hasKindColumn = true;
+      }
       if (error) ({ data, error } = await client.from('tboard_boards').select('slug, name, sort').order('sort'));
       if (!error) setBoards(data);
       return BOARDS;
+    },
+
+    // 채팅형 게시판 방식인지 (DB에 R0003이 적용되어 게시판 종류를 읽었을 때만 true)
+    chatBoardsReady() {
+      return hasKindColumn === true;
     },
 
     // ── 관리자 ────────────────────────────────────────────
@@ -560,10 +723,16 @@ export function createApi(client, { now = () => new Date() } = {}) {
       cachedUser = undefined; // 자기 자신을 바꿨을 수도 있으니 다시 확인
     },
 
-    async adminCreateBoard({ slug, name }) {
+    // kind: 'board'(글 게시판, 기본) 또는 'chat'(채팅형 게시판). 만든 뒤에는 바꿀 수 없다
+    async adminCreateBoard({ slug, name, kind = 'board' }) {
       const s = requireBoardSlug(slug);
       if (BOARDS.some((b) => b.slug === s)) throw new Error('이미 있는 게시판 주소예요.');
-      await adminRpc('admin_create_board', { p_slug: s, p_name: requireText(name, '게시판 이름', LIMITS.boardName) });
+      const k = kind || 'board';
+      if (!BOARD_KINDS.includes(k)) throw new Error('게시판 종류를 골라 주세요.');
+      const args = { p_slug: s, p_name: requireText(name, '게시판 이름', LIMITS.boardName) };
+      if (hasKindColumn) args.p_kind = k;
+      else if (k !== 'board') throw new Error('채팅 게시판은 DB 변경(R0003)이 적용된 뒤에 만들 수 있어요.');
+      await adminRpc('admin_create_board', args);
       await api.loadBoards();
     },
 
@@ -596,9 +765,11 @@ export function createApi(client, { now = () => new Date() } = {}) {
 
     // 게시판 삭제. moveTo가 있으면 글을 그 게시판으로 옮기고, 없으면(null) 글·댓글도 함께 지운다
     // 돌려주는 값: 옮기거나 지운 글 수
+    // 채팅형 게시판이면 글 대신 채팅방을 옮기거나(같은 채팅형 게시판으로) 지운다 → 돌려주는 값은 방 수
     async adminDeleteBoard(slug, moveTo = null) {
       if (slug === NOTICE_BOARD) throw new Error('공지사항 게시판은 지울 수 없어요.');
       if (moveTo && moveTo === slug) throw new Error('같은 게시판으로는 옮길 수 없어요.');
+      if (moveTo && isChatBoard(moveTo) !== isChatBoard(slug)) throw new Error('같은 종류(게시판·채팅)의 게시판으로만 옮길 수 있어요.');
       const n = await adminRpc('admin_delete_board', { p_slug: String(slug), p_move_to: moveTo || null });
       await api.loadBoards();
       return Number(n) || 0;
@@ -606,7 +777,8 @@ export function createApi(client, { now = () => new Date() } = {}) {
 
     // ── 채팅방 ────────────────────────────────────────────
     // guest: 비회원이면 { token, name } (token은 브라우저가 만든 무작위 열쇠), 회원이면 무시
-    // 메시지·참가자는 서버 함수(chat_*)로만 다룬다. 방 목록만 테이블에서 바로 읽는다
+    // 메시지·참가자는 서버 함수(chat_*)로만 다룬다
+    // 서식·첨부·반응·방 3단계(R0004)가 적용된 DB에서는 새 함수(chat_room_list·chat_messages·chat_post 등)를, 아니면 예전 함수를 쓴다 (richRpc)
 
     // 서버 함수에 넘길 비회원 정보. 회원이면 null, 둘 다 아니면 오류
     async chatActor(guest, { required = true } = {}) {
@@ -619,18 +791,47 @@ export function createApi(client, { now = () => new Date() } = {}) {
       return { token: token.length >= LIMITS.guestTokenMin ? token : null, name: null };
     },
 
-    // 방 목록: 최근 대화가 있는 방부터
-    async listRooms() {
-      return unwrap(await client.from('tboard_chat_rooms').select(ROOM_COLUMNS)
-        .order('last_message_at', { ascending: false, nullsFirst: false })
-        .order('id', { ascending: false })
-        .limit(200));
+    // 방 목록: 최근 대화가 있는 방부터. 방마다 state(open 입장·closed 마감·ended 종료)와 joined(내가 참가했는지)가 붙는다
+    // board: 채팅형 게시판 주소 (채팅형 게시판 방식일 때 그 게시판의 방만. 예전 방식이면 무시하고 모든 방)
+    // R0004 뒤: 서버가 볼 수 있는 방만 준다 (입장 방 + 내가 참가한 마감·종료 방, 관리자는 모두. 비회원은 guest 열쇠로 확인)
+    // R0004 전: 방 테이블을 바로 읽는다 (마감 방도 모두에게 보인다 — 예전 그대로)
+    async listRooms(board, guest) {
+      const { token } = await api.chatActor(guest, { required: false });
+      const { data } = await richRpc('chat_room_list', { p_board: hasKindColumn && board ? String(board) : null, p_guest_token: token }, async () => {
+        let req = client.from('tboard_chat_rooms').select(roomColumns());
+        if (hasKindColumn && board) req = req.eq('board_slug', String(board));
+        const [rows, mine] = await Promise.all([
+          req.order('last_message_at', { ascending: false, nullsFirst: false }).order('id', { ascending: false }).limit(200).then(unwrap),
+          api.myRooms(guest),
+        ]);
+        return (rows ?? []).map((r) => ({ ...r, joined: mine.has(Number(r.id)) }));
+      });
+      return (data ?? []).map((r) => ({ ...normRoom(r), joined: Boolean(r.joined) }));
     },
 
-    async getRoom(id) {
-      const room = unwrap(await client.from('tboard_chat_rooms').select(ROOM_COLUMNS).eq('id', Number(id)).maybeSingle());
-      if (!room) throw new Error('채팅방을 찾을 수 없어요. 없어진 방일 수 있어요.');
-      return room;
+    // 방에 들어가기 → { room, joined, can_write, can_manage }
+    // 입장 방이면 참가자가 된다. 마감 방은 참가자만 들어가 계속 대화하고, 종료 방은 참가자만 들어가 읽기만 한다
+    // 관리자는 참가자가 아니어도 마감·종료 방을 읽고 상태를 바꿀 수 있다 (can_manage)
+    // R0004 전: 열린 방은 누구나, 마감 방은 참가자가 읽기만 (예전 그대로)
+    async enterRoom(id, guest) {
+      const roomId = Number(id);
+      if (!Number.isInteger(roomId) || roomId < 1) throw new Error('채팅방을 찾을 수 없어요. 없어진 방일 수 있어요.');
+      const { token } = await api.chatActor(guest, { required: false });
+      const { data } = await richRpc('chat_room_open', { p_room: roomId, p_guest_token: token }, async () => {
+        const [room, entry] = await Promise.all([
+          client.from('tboard_chat_rooms').select(roomColumns()).eq('id', roomId).maybeSingle().then(unwrap),
+          client.rpc('chat_enter', { p_room: roomId, p_guest_token: token }).then(unwrap),
+        ]);
+        return { room, joined: Boolean(entry?.joined), can_write: Boolean(entry?.can_write), can_manage: Boolean(entry?.joined) };
+      });
+      if (!data?.room) throw new Error('채팅방을 찾을 수 없어요. 없어진 방일 수 있어요.');
+      return { room: normRoom(data.room), joined: Boolean(data.joined), can_write: Boolean(data.can_write), can_manage: Boolean(data.can_manage) };
+    },
+
+    // 방 하나의 지금 정보. 채팅형 게시판 방식이면 board_slug(속한 게시판)도 온다
+    // (R0004 뒤에는 서버 함수로 읽는다: 비회원 참가자는 마감·종료 방을 테이블에서 읽을 수 없다)
+    async getRoom(id, guest) {
+      return (await api.enterRoom(id, guest)).room;
     },
 
     // 내가 참가한 방 번호들 (Set)
@@ -640,64 +841,219 @@ export function createApi(client, { now = () => new Date() } = {}) {
       return new Set((unwrap(await client.rpc('chat_my_rooms', { p_guest_token: token })) ?? []).map(Number));
     },
 
-    async createRoom({ name }, guest) {
+    // 게시판별로 내가 볼 수 있는 방 수 { 주소: 수 } (R0004 뒤. 그 전에는 null → 통계(board_stats)의 방 수를 쓴다)
+    async roomCounts(guest) {
+      const { token } = await api.chatActor(guest, { required: false });
+      const { rich, data } = await richRpc('chat_room_counts', { p_guest_token: token }, async () => null);
+      return rich && data && typeof data === 'object' ? data : null;
+    },
+
+    // board: 방을 만들 채팅형 게시판 (채팅형 게시판 방식일 때만 보낸다. 예전 방식 DB의 함수에는 이 인자가 없다)
+    async createRoom({ name, board }, guest) {
       const roomName = requireText(name, '방 이름', LIMITS.roomName);
+      const args = { p_name: roomName };
+      if (hasKindColumn) {
+        if (!isChatBoard(board)) throw new Error('채팅 게시판을 찾을 수 없어요. 새로고침한 뒤 다시 시도해 주세요.');
+        args.p_board = board;
+      }
       const actor = await api.chatActor(guest);
       return unwrap(await client.rpc('chat_create_room', {
-        p_name: roomName, p_guest_token: actor.token, p_guest_name: actor.name,
+        ...args, p_guest_token: actor.token, p_guest_name: actor.name,
       }));
     },
 
-    // 방에 들어가기 → { joined, can_write }
-    // 열린 방이면 참가자가 되고, 마감 방은 기존 참가자만 (읽기만 가능)
-    async enterRoom(id, guest) {
-      const { token } = await api.chatActor(guest, { required: false });
-      return unwrap(await client.rpc('chat_enter', { p_room: Number(id), p_guest_token: token }));
-    },
-
-    // 메시지를 오래된 것 → 최신 순으로 돌려준다 (mine: 내가 쓴 메시지)
+    // 메시지를 오래된 것 → 최신 순으로 돌려준다
+    // 메시지마다: mine(내가 쓴 것), format('text' 일반 글자·'html' 서식·'system' 알림 줄), html, files(첨부), reactions(이모지 반응)
     // afterId: 이 번호보다 새 메시지만 / beforeId: 이 번호보다 오래된 메시지
     async listChat(roomId, { afterId, beforeId, limit = CHAT_PAGE_SIZE } = {}, guest) {
       const { token } = await api.chatActor(guest, { required: false });
-      const rows = unwrap(await client.rpc('chat_list', {
+      const args = {
         p_room: Number(roomId), p_guest_token: token,
         p_after: afterId ? Number(afterId) : null,
         p_before: beforeId ? Number(beforeId) : null,
         p_limit: limit,
-      })) ?? [];
-      // 서버가 '내 메시지 아님'을 null로 줄 때가 있어(비회원 메시지를 회원이 볼 때) true/false로 맞춘다
-      return rows.map((m) => ({ ...m, mine: Boolean(m.mine) }));
+      };
+      const { data } = await richRpc('chat_messages', args, async () => unwrap(await client.rpc('chat_list', args)));
+      return (data ?? []).map(normMessage);
     },
 
-    async sendChat(roomId, { content }, guest) {
-      const text = requireText(content, '메시지', LIMITS.chat);
+    // 메시지 보내기 → 메시지 번호
+    // content: 보이는 일반 글자, html: 서식 HTML(없어도 됨), files: 먼저 올린 첨부 [{ path, kind, name, width, height }]
+    // R0004 전: 일반 글자 300자만 (서식은 버리고 글자만 보낸다. 첨부는 보낼 수 없다)
+    async sendChat(roomId, { content, html = null, files = [] } = {}, guest) {
+      const list = Array.isArray(files) ? files : [];
+      const input = validateChatMessage({ text: content, html, files: list.length }, { rich: hasRich !== false });
+      for (const f of list) {
+        if (!cleanChatFilePath(f?.path) || !['image', 'file'].includes(f.kind)) throw new Error('첨부 정보가 올바르지 않아요.');
+      }
       const actor = await api.chatActor(guest);
-      return unwrap(await client.rpc('chat_send', {
-        p_room: Number(roomId), p_content: text, p_guest_token: actor.token, p_guest_name: actor.name,
-      }));
+      const { data } = await richRpc('chat_post', {
+        p_room: Number(roomId), p_content: input.text, p_html: input.html, p_guest_token: actor.token,
+        p_files: list.map((f) => ({ path: f.path, kind: f.kind, name: cleanFileName(f.name), width: f.width ?? null, height: f.height ?? null })),
+      }, async () => {
+        if (list.length) throw new Error('첨부파일은 DB 변경(R0004)이 적용된 뒤에 보낼 수 있어요.');
+        const legacy = validateChatMessage({ text: content }, { rich: false });
+        return unwrap(await client.rpc('chat_send', {
+          p_room: Number(roomId), p_content: legacy.text, p_guest_token: actor.token, p_guest_name: actor.name,
+        }));
+      });
+      return data;
     },
 
+    // 메시지 지우기. 내 메시지(종료 방에서는 불가) 또는 관리자(R0004 뒤, 어느 메시지나)
+    // 첨부가 있던 메시지면 버킷의 파일도 지운다 (회원 본인·관리자만 지울 수 있다. 못 지운 파일은 관리자 화면에서 정리)
     async deleteChat(id, guest) {
       const { token } = await api.chatActor(guest, { required: false });
-      unwrap(await client.rpc('chat_delete', { p_id: Number(id), p_guest_token: token }));
+      const { rich, data } = await richRpc('chat_remove', { p_id: Number(id), p_guest_token: token },
+        async () => unwrap(await client.rpc('chat_delete', { p_id: Number(id), p_guest_token: token })));
+      if (rich && Array.isArray(data?.paths) && data.paths.length) await api.removeChatFiles(data.paths);
     },
 
-    // 방 열기(true) / 닫기(false). 그 방 참가자만
-    async setRoomOpen(roomId, open, guest) {
+    // 이모지 반응 누르기/빼기 (같은 이모지를 다시 누르면 빠진다) → 눌린 상태인지
+    async reactChat(id, emoji, guest) {
+      if (!isReactionEmoji(emoji)) throw new Error('이모지를 골라 주세요.');
+      const actor = await api.chatActor(guest);
+      const { rich, data } = await richRpc('chat_react', { p_id: Number(id), p_emoji: emoji, p_guest_token: actor.token }, async () => null);
+      if (!rich) throw new Error('이모지 반응은 DB 변경(R0004)이 적용된 뒤에 쓸 수 있어요.');
+      return Boolean(data?.on);
+    },
+
+    // 방 상태 바꾸기: 'open' 입장 / 'closed' 마감 / 'ended' 종료. 그 방 참가자와 관리자만
+    // R0004 전: 열기('open')와 닫기('ended' = 예전 마감, 읽기만)만 된다
+    async setRoomState(roomId, state, guest) {
+      if (!ROOM_STATES.includes(state)) throw new Error('방 상태는 입장·마감·종료 가운데 골라 주세요.');
       const { token } = await api.chatActor(guest, { required: false });
-      unwrap(await client.rpc('chat_set_open', {
-        p_room: Number(roomId), p_open: Boolean(open), p_guest_token: token,
-      }));
+      await richRpc('chat_set_state', { p_room: Number(roomId), p_state: state, p_guest_token: token }, async () => {
+        if (state === 'closed') throw new Error('마감(참가자만 계속 대화)은 DB 변경(R0004)이 적용된 뒤에 쓸 수 있어요.');
+        return unwrap(await client.rpc('chat_set_open', { p_room: Number(roomId), p_open: state === 'open', p_guest_token: token }));
+      });
+    },
+
+    // 방 열기(true) / 닫기(false). 예전 이름 (닫기 = 종료: 읽기만)
+    async setRoomOpen(roomId, open, guest) {
+      await api.setRoomState(roomId, open ? 'open' : 'ended', guest);
+    },
+
+    // 서식·첨부·반응·방 3단계를 쓸 수 있는지 (DB에 R0004가 적용되어 새 함수를 불러 본 뒤에만 true)
+    chatRichReady() {
+      return hasRich === true;
+    },
+
+    // ── 채팅 첨부 (Storage 비공개 버킷 tboard-chat-files) ──
+    // 파일을 올리고 버킷 안 경로를 돌려준다. 메시지에 붙이는 것은 sendChat의 files로 한다
+    // kind: 'image' 줄인 JPEG 사진(.jpg, image/jpeg) / 'file' 일반 파일(.bin, application/octet-stream — 브라우저가 열지 않고 내려받기만 하게)
+    // 경로 규칙(서버 정책과 같게): 회원 u/<회원 id>/<YYYYMM>/<32자리 16진수>.jpg|bin, 비회원 g/<YYYYMM>/<32자리 16진수>.jpg|bin
+    async uploadChatFile(blob, kind) {
+      if (!['image', 'file'].includes(kind)) throw new Error('첨부 종류가 올바르지 않아요.');
+      if (!blob || !blob.size) throw new Error('올릴 파일이 없어요.');
+      if (blob.size > (kind === 'image' ? CHAT_LIMITS.imageBytes : CHAT_LIMITS.fileBytes)) throw new Error('파일이 너무 커요.');
+      const user = await api.currentUser();
+      const t = now();
+      const month = `${t.getUTCFullYear()}${String(t.getUTCMonth() + 1).padStart(2, '0')}`;
+      const random = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+      const path = `${user ? `u/${user.id}` : 'g'}/${month}/${random}.${kind === 'image' ? 'jpg' : 'bin'}`;
+      const type = kind === 'image' ? 'image/jpeg' : 'application/octet-stream';
+      // 파일의 원래 형식(text/html 등)을 그대로 보내지 않는다: Blob의 type이 서버에 기록되는 형식이 된다
+      const body = blob.type === type ? blob : new Blob([blob], { type });
+      const { error } = await client.storage.from(CHAT_BUCKET).upload(path, body, { contentType: type, cacheControl: '3600', upsert: false });
+      if (error) {
+        if (/row-level security|unauthorized|not authorized/i.test(String(error.message ?? ''))) {
+          throw new Error('파일을 올리지 못했어요. 잠시 후 다시 시도해 주세요. (너무 많이 올렸거나 저장 공간이 찼을 수 있어요)');
+        }
+        if (/bucket not found/i.test(String(error.message ?? ''))) throw new Error('첨부 저장소가 아직 준비되지 않았어요.');
+        if (/exceeded the maximum allowed size|payload too large|entity too large/i.test(String(error.message ?? ''))) throw new Error('파일이 너무 커요.');
+        if (/mime type/i.test(String(error.message ?? ''))) throw new Error('올릴 수 없는 파일 형식이에요.');
+        throw translateError(error);
+      }
+      return { path, kind, size: blob.size };
+    },
+
+    // 첨부를 볼 수 있는 서명 주소 → Map(경로 → 주소 또는 null)
+    // 서버 읽기 정책을 통과한 것만 주소가 온다 (방을 볼 수 없거나 메시지가 지워진 첨부는 null). 주소는 1시간 동안 쓴다
+    async chatFileUrls(paths) {
+      const out = new Map();
+      const t = now().getTime();
+      const need = [];
+      for (const path of new Set(paths ?? [])) {
+        if (!cleanChatFilePath(path)) { out.set(path, null); continue; }
+        const hit = signedUrls.get(path);
+        if (hit && hit.until > t) out.set(path, hit.url);
+        else need.push(path);
+      }
+      if (need.length) {
+        let rows = [];
+        try {
+          const res = await client.storage.from(CHAT_BUCKET).createSignedUrls(need, SIGN_SECONDS);
+          rows = res.error ? [] : res.data ?? [];
+        } catch { /* 주소 없이 자리 표시만 보여 준다 */ }
+        const found = new Map(rows.filter((r) => r && !r.error && r.signedUrl).map((r) => [r.path, r.signedUrl]));
+        for (const path of need) {
+          const url = found.get(path) ?? null;
+          out.set(path, url);
+          // 실패(null)도 잠깐 기억한다: 볼 수 없는 첨부를 그릴 때마다 다시 묻지 않게
+          signedUrls.set(path, { url, until: t + (url ? (SIGN_SECONDS - 300) * 1000 : 60 * 1000) });
+        }
+      }
+      return out;
+    },
+
+    // 첨부 내용을 받는다 (Blob). 서버 읽기 정책을 통과해야 받을 수 있다
+    // 화면은 받은 내용을 "파일로 저장"만 한다 (chat-ui.js의 saveBlob) → 서버 주소로 화면을 옮기거나 브라우저가 열어 보는 일이 없다
+    async downloadChatFile(path) {
+      if (!cleanChatFilePath(path)) throw new Error('파일을 찾을 수 없어요.');
+      let res;
+      try {
+        res = await client.storage.from(CHAT_BUCKET).download(path);
+      } catch {
+        res = { error: true };
+      }
+      if (res.error || !res.data) throw new Error('파일을 내려받을 수 없어요. 지워졌거나 볼 수 없는 방의 첨부예요.');
+      return res.data;
+    },
+
+    // 버킷에서 파일 지우기 (메시지에서 떨어진 파일을 올린 회원 본인·관리자만 지울 수 있다. 못 지워도 오류를 내지 않는다) → 지운 수
+    async removeChatFiles(paths) {
+      const list = [...new Set(paths ?? [])].filter(cleanChatFilePath);
+      if (!list.length || !(await api.currentUser())) return 0;
+      for (const path of list) signedUrls.delete(path);
+      try {
+        const { data, error } = await client.storage.from(CHAT_BUCKET).remove(list);
+        return error ? 0 : (data ?? []).length;
+      } catch {
+        return 0;
+      }
+    },
+
+    // 관리자: 버킷에 남아 있는 주인 없는 채팅 첨부(지워진 메시지의 파일·보내지 않은 파일, 올린 지 하루 지난 것) 경로들
+    async adminChatOrphanFiles(limit = 200) {
+      return (await adminRpc('admin_chat_orphan_files', { p_limit: limit })) ?? [];
+    },
+
+    // 관리자: 주인 없는 채팅 첨부를 지운다 → { found: 찾은 수, removed: 지운 수 }
+    async adminCleanChatFiles() {
+      let found = 0;
+      let removed = 0;
+      for (let round = 0; round < 5; round += 1) {
+        const paths = await api.adminChatOrphanFiles(200);
+        if (!paths.length) break;
+        found += paths.length;
+        const n = await api.removeChatFiles(paths);
+        removed += n;
+        if (n < paths.length) break; // 지우지 못한 것이 있으면 같은 목록이 되풀이되므로 멈춘다
+      }
+      return { found, removed };
     },
 
     // 방 정보가 바뀌면(새 메시지·삭제·열림/닫힘·참가자 수) 실시간으로 알려 준다
-    // roomId를 주면 그 방만, 없으면 모든 방. 돌려주는 함수를 부르면 연결을 끊는다
+    // roomId를 주면 그 방만, board를 주면(채팅형 게시판 방식일 때) 그 게시판의 방만, 없으면 모든 방. 돌려주는 함수를 부르면 연결을 끊는다
+    // (비공개 채팅형 게시판의 방 알림은 서버 읽기 규칙(RLS)이 볼 수 있는 사람에게만 보낸다)
     // onStatus: 'SUBSCRIBED'(연결됨), 'CHANNEL_ERROR'·'TIMED_OUT'·'CLOSED'(끊김)
-    subscribeRooms({ roomId, onChange, onStatus } = {}) {
+    subscribeRooms({ roomId, board, onChange, onStatus } = {}) {
       const filter = { event: '*', schema: 'public', table: 'tboard_chat_rooms' };
       if (roomId) filter.filter = `id=eq.${Number(roomId)}`;
+      else if (board && hasKindColumn) filter.filter = `board_slug=eq.${board}`;
       const channel = client
-        .channel(roomId ? `tboard-chat-room:${Number(roomId)}` : 'tboard-chat-rooms')
+        .channel(roomId ? `tboard-chat-room:${Number(roomId)}` : `tboard-chat-rooms${filter.filter ? `:${board}` : ''}`)
         .on('postgres_changes', filter, (payload) => onChange?.(payload.new, payload.eventType))
         .subscribe((status) => onStatus?.(status));
       return () => { client.removeChannel(channel); };
