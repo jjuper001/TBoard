@@ -1,9 +1,11 @@
 // 화면 그리기와 주소(#/...) 처리
 import { createApi, BOARDS, LIMITS, CHAT_PAGE_SIZE, NOTICE_BOARD, boardName } from './api.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { renderRich } from './rich-view.js';
 
 const view = document.getElementById('view');
 const PAGE_SIZE = 15;
+const IMAGE_MAX_SIDE = 1600; // 안내 글용 (실제 값은 js/image-upload.js의 IMAGE_RULES.maxSide)
 
 // ── 도우미 ──────────────────────────────────────────────
 const esc = (value) =>
@@ -355,7 +357,7 @@ async function renderPost(id, isCurrent) {
         <span>조회 ${post.views}</span>
         <span>댓글 ${post.comments.length}</span>
       </div>
-      <div class="post-body">${esc(post.content)}</div>
+      <div class="post-body" id="post-body">${post.content_format === 'html' ? '' : esc(post.content)}</div>
       <div class="post-actions">
         <div>
           <a class="btn" href="${boardHref(post.board)}">목록</a>
@@ -369,6 +371,9 @@ async function renderPost(id, isCurrent) {
       <ul class="comment-list">${comments}</ul>
       ${commentForm}
     </section>`;
+
+  // 편집기로 쓴 글(html)은 정화한 뒤에 그린다. 옛 글(text)은 위에서 이스케이프해 넣은 그대로다
+  if (post.content_format === 'html') renderRich(view.querySelector('#post-body'), post.content);
 
   // 회원 글 삭제
   view.querySelector('#btn-delete-post')?.addEventListener('click', async (e) => {
@@ -517,8 +522,9 @@ async function renderForm({ editId, board }, isCurrent) {
         <input class="input" id="f-title" name="title" maxlength="${LIMITS.title}" value="${esc(post?.title)}" placeholder="제목을 입력해 주세요" required>
       </div>
       <div class="field">
-        <label for="f-content">내용</label>
-        <textarea class="input" id="f-content" name="content" maxlength="${LIMITS.content}" placeholder="내용을 입력하세요" required>${esc(post?.content)}</textarea>
+        <label id="f-content-label">내용</label>
+        <div id="f-editor" aria-labelledby="f-content-label"><p class="loading">편집기를 불러오는 중…</p></div>
+        <p class="jb-ed-note">사진은 긴 쪽 ${IMAGE_MAX_SIDE}px로 줄여서 올라가요 (글 하나에 ${LIMITS.images}장까지). <strong>사진의 촬영 위치·기기 정보가 함께 올라갑니다.</strong></p>
       </div>
       ${mode === 'guest-new' ? `
       <div class="field">
@@ -533,11 +539,35 @@ async function renderForm({ editId, board }, isCurrent) {
     </form>`;
 
   const form = view.querySelector('#post-form');
+  const errorEl = view.querySelector('#form-error');
+
+  // 편집기는 글쓰기 화면에서만 불러온다 (파일이 커서 다른 화면에서는 받지 않는다)
+  // 옛 글(text)은 문단으로 바꿔 편집기에 열고, 저장하면 html 형식이 된다
+  let postEditor = null;
+  try {
+    const { createPostEditor } = await import('./editor.js');
+    if (!isCurrent()) return selected;
+    postEditor = createPostEditor({
+      mount: view.querySelector('#f-editor'),
+      content: post?.content ?? '',
+      format: post ? post.content_format : 'html',
+      uploadImage: (blob) => api.uploadImage(blob),
+      searchPosts: (q) => api.searchPostTitles(q),
+      limits: { chars: LIMITS.content, images: LIMITS.images },
+      toast,
+    });
+    editorCleanup = () => postEditor.destroy();
+  } catch (err) {
+    console.error(err);
+    view.querySelector('#f-editor').innerHTML = '<p class="error">편집기를 불러오지 못했어요. 새로고침해 주세요.</p>';
+  }
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const data = Object.fromEntries(new FormData(form));
-    const errorEl = view.querySelector('#form-error');
     errorEl.textContent = '';
+    if (!postEditor) { errorEl.textContent = '편집기를 불러오지 못했어요. 새로고침해 주세요.'; return; }
+    if (postEditor.isUploading()) { errorEl.textContent = '사진을 올리는 중이에요. 다 올라간 뒤에 눌러 주세요.'; return; }
+    const data = { ...Object.fromEntries(new FormData(form)), content: postEditor.getHTML(), contentFormat: 'html' };
     try {
       await withBusy(form.querySelector('button[type=submit]'), async () => {
         if (mode === 'member' && editing) {
@@ -560,6 +590,10 @@ async function renderForm({ editId, board }, isCurrent) {
       errorEl.textContent = err.message;
     }
   });
+  // 제목에서 Enter를 누르면 글이 등록되지 않고 본문으로 넘어간다
+  view.querySelector('#f-title').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); postEditor?.focus(); }
+  });
 
   document.title = `${editing ? '글 수정' : '글쓰기'} - J-Board`;
   if (!editing) view.querySelector('#f-title').focus();
@@ -574,6 +608,7 @@ async function renderForm({ editId, board }, isCurrent) {
 // 실시간: 방 정보(chat_rooms)가 바뀌었다는 알림을 받으면 서버 함수로 메시지를 다시 가져온다
 //         연결이 끊기면 5초마다 방 정보를 확인한다
 let chatCleanup = null; // 채팅 화면을 떠날 때 실시간 연결·확인을 멈추는 함수
+let editorCleanup = null; // 글쓰기 화면을 떠날 때 편집기를 정리하는 함수
 const WEEKDAYS = '일월화수목금토';
 
 // 비회원 열쇠: 브라우저마다 한 번 만들어 두는 무작위 값
@@ -1509,6 +1544,11 @@ async function render() {
   if (chatCleanup) {
     chatCleanup();
     chatCleanup = null;
+  }
+  // 글쓰기 화면을 떠날 때는 편집기(떠 있는 메뉴·이벤트)를 정리한다
+  if (editorCleanup) {
+    editorCleanup();
+    editorCleanup = null;
   }
 
   // 화면 전환 중 표시 (이전 화면이 남아 있으면 잠깐 흐리게)

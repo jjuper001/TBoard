@@ -1,5 +1,5 @@
 // 게시판 데이터 처리 (Supabase)
-// - 회원가입·로그인은 Supabase Auth, 글·댓글은 posts / comments 테이블
+// - 회원가입·로그인은 Supabase Auth, 글·댓글은 tboard_posts / tboard_comments 테이블, 본문 사진은 Storage 버킷 tboard-images
 // - 권한 확인은 서버(RLS 규칙)가 한다. 여기서의 입력 검사는 빠른 안내용이다.
 // - client(supabase 클라이언트)를 밖에서 받아서 브라우저와 테스트가 같이 쓴다.
 
@@ -34,7 +34,10 @@ export function setBoards(rows) {
 // 서버(supabase/schema.sql)의 규칙과 같게 맞춘다
 export const LIMITS = {
   title: 100,
-  content: 10000,
+  content: 10000, // 본문에서 "보이는 글자" 수 (일반 텍스트 글은 글자 수 그대로)
+  contentHtml: 50000, // 편집기로 쓴 글(HTML)의 태그 포함 전체 길이 (서버 CHECK와 같게)
+  images: 20, // 글 하나에 넣을 수 있는 사진 수
+  imageBytes: 3 * 1024 * 1024, // 올리는 사진 한 장의 최대 크기 (버킷 설정과 같게)
   name: 20,
   email: 100,
   comment: 1000,
@@ -55,6 +58,13 @@ const ROOM_COLUMNS = 'id, name, is_open, participant_count, last_message_id, del
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LIST_COLUMNS = 'id, board, title, author, is_guest, user_id, views, created_at, comments:tboard_comments(count)';
+// 글 하나를 읽을 때 가져오는 칸 (검색용 content_text는 본문과 내용이 겹쳐서 가져오지 않는다)
+const POST_COLUMNS = 'id, board, title, content, content_format, user_id, author, is_guest, views, created_at, updated_at';
+
+// 본문 형식: 'text' = 일반 텍스트(편집기 전의 글), 'html' = 편집기로 쓴 글(보여 줄 때 정화한다)
+export const CONTENT_FORMATS = ['text', 'html'];
+// 본문 사진을 올리는 Storage 버킷 (공개 읽기). js/sanitize.js의 IMAGE_BUCKET과 같은 이름
+export const IMAGE_BUCKET = 'tboard-images';
 
 export const WITHDRAWN_NAME = '탈퇴한 회원';
 
@@ -101,12 +111,35 @@ export function validateGuest({ name, password }) {
   return { name: requireText(name, '이름', LIMITS.name), password: pw };
 }
 
-export function validatePost({ board, title, content }) {
-  return {
-    board: requireBoard(board),
-    title: requireText(title, '제목', LIMITS.title),
-    content: requireText(content, '내용', LIMITS.content),
-  };
+// HTML 본문에서 보이는 글자만 뽑는다 (글자 수 세기·빈 글 검사용. 화면에 넣는 용도가 아니다)
+export function htmlToText(html) {
+  return String(html ?? '')
+    .replace(/<(br|\/p|\/h[1-3]|\/li|\/div|\/tr|\/summary|\/blockquote|\/pre)\b[^>]*>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+}
+
+// HTML 본문의 사진 수
+export function countImages(html) {
+  return (String(html ?? '').match(/<img\b/gi) ?? []).length;
+}
+
+// 글 입력 검사 → DB에 넣을 행 { board, title, content, content_format }
+// contentFormat이 'html'이면 편집기로 쓴 글: 글자가 없어도 사진·동영상·수식·구분선이 있으면 된다
+export function validatePost({ board, title, content, contentFormat = 'text' }) {
+  if (!CONTENT_FORMATS.includes(contentFormat)) throw new Error('본문 형식이 올바르지 않습니다.');
+  const row = { board: requireBoard(board), title: requireText(title, '제목', LIMITS.title) };
+  if (contentFormat === 'text') {
+    return { ...row, content: requireText(content, '내용', LIMITS.content), content_format: 'text' };
+  }
+  const html = String(content ?? '').trim();
+  const visible = htmlToText(html).replace(/\s+/g, '');
+  const hasMedia = /<(img|iframe|hr)\b|data-type="math/i.test(html);
+  if (!visible && !hasMedia) throw new Error('내용을(를) 입력해 주세요.');
+  if (htmlToText(html).replace(/\n/g, '').length > LIMITS.content) throw new Error(`내용은(는) ${LIMITS.content}자 이하로 입력해 주세요.`);
+  if (countImages(html) > LIMITS.images) throw new Error(`사진은 글 하나에 ${LIMITS.images}장까지 넣을 수 있어요.`);
+  if (html.length > LIMITS.contentHtml) throw new Error('내용이 너무 길어요. 표나 서식을 조금 줄여 주세요.');
+  return { ...row, content: html, content_format: 'html' };
 }
 
 // 검색어를 검색 조건(or 필터)에 안전하게 넣기 위해 특수문자를 뺀다
@@ -130,6 +163,9 @@ export function translateError(error) {
     [/rate limit|too many requests|for security purposes/i, '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.'],
     [/row-level security|permission denied/i, '권한이 없습니다. 다시 로그인해 주세요.'],
     [/violates check constraint/i, '입력한 내용이 규칙에 맞지 않습니다.'],
+    [/exceeded the maximum allowed size|payload too large|entity too large/i, '사진이 너무 커요. 다른 사진으로 시도해 주세요.'],
+    [/mime type .* is not supported|invalid mime type/i, '올릴 수 없는 사진 형식이에요.'],
+    [/bucket not found/i, '사진 저장소가 아직 준비되지 않았어요.'],
     [/failed to fetch|networkerror|load failed/i, '서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.'],
   ];
   for (const [re, text] of rules) if (re.test(msg)) return new Error(text);
@@ -257,6 +293,8 @@ export function createApi(client, { now = () => new Date() } = {}) {
     // board: 게시판 slug 또는 'all'
     async listPosts({ board = 'all', q = '', page = 1, pageSize = 15 } = {}) {
       const keyword = sanitizeKeyword(q);
+      // 본문 검색은 태그를 뺀 글자 칸(content_text)에서 한다. 그 칸이 없는 DB에서는 content로 찾는다
+      let contentColumn = 'content_text';
       const query = (from) => {
         let req = client
           .from('tboard_posts')
@@ -266,18 +304,26 @@ export function createApi(client, { now = () => new Date() } = {}) {
         if (board !== 'all') req = req.eq('board', board);
         if (keyword) {
           const p = `"*${keyword}*"`;
-          req = req.or(`title.ilike.${p},content.ilike.${p},author.ilike.${p}`);
+          req = req.or(`title.ilike.${p},${contentColumn}.ilike.${p},author.ilike.${p}`);
         }
         return req;
       };
+      const run = async (from) => {
+        let res = await query(from);
+        if (res.error && keyword && contentColumn === 'content_text' && /content_text/.test(String(res.error.message ?? ''))) {
+          contentColumn = 'content';
+          res = await query(from);
+        }
+        return unwrapWithCount(res);
+      };
 
       let current = Math.max(1, Number(page) || 1);
-      let { data, count } = unwrapWithCount(await query((current - 1) * pageSize));
+      let { data, count } = await run((current - 1) * pageSize);
       const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
       if (current > totalPages) {
         // 없는 페이지를 요청하면 마지막 페이지를 보여준다
         current = totalPages;
-        ({ data } = unwrapWithCount(await query((current - 1) * pageSize)));
+        ({ data } = await run((current - 1) * pageSize));
       }
 
       // 첫 페이지 상단에 최신 공지 3개 고정 (공지 게시판·검색 중에는 제외)
@@ -307,7 +353,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const post = unwrap(
         await client
           .from('tboard_posts')
-          .select('*, comments:tboard_comments(id, user_id, author, is_guest, content, created_at)')
+          .select(`${POST_COLUMNS}, comments:tboard_comments(id, user_id, author, is_guest, content, created_at)`)
           .eq('id', postId)
           .order('id', { referencedTable: 'comments', ascending: true })
           .maybeSingle()
@@ -316,6 +362,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const user = await api.currentUser();
       return {
         ...post,
+        content_format: CONTENT_FORMATS.includes(post.content_format) ? post.content_format : 'text',
         isNew: isNew(post.created_at, now()),
         canEdit: Boolean(user && (post.user_id === user.id || user.isAdmin)),
         isMine: Boolean(user && post.user_id === user.id),
@@ -347,6 +394,39 @@ export function createApi(client, { now = () => new Date() } = {}) {
       await api.requireLogin();
       const data = unwrap(await client.from('tboard_posts').delete().eq('id', Number(id)).select('id'));
       if (!data.length) throw new Error('내가 쓴 글만 삭제할 수 있습니다. (관리자는 모든 글)');
+    },
+
+    // ── 본문 사진 ─────────────────────────────────────────
+    // 줄이고 메타 정보를 다시 넣은 JPEG(Blob)를 Storage에 올리고 공개 주소를 돌려준다
+    // 경로 규칙(서버 정책과 같게): 회원 u/<회원 id>/<YYYYMM>/<32자리 16진수>.jpg, 비회원 g/<YYYYMM>/<32자리 16진수>.jpg
+    // 회원·비회원 모두 올릴 수 있다. 덮어쓰기·지우기는 할 수 없다
+    async uploadImage(blob) {
+      if (!blob || !blob.size) throw new Error('올릴 사진이 없어요.');
+      if (blob.size > LIMITS.imageBytes) throw new Error('사진이 너무 커요. 다른 사진으로 시도해 주세요.');
+      const user = await api.currentUser();
+      const t = now();
+      const month = `${t.getUTCFullYear()}${String(t.getUTCMonth() + 1).padStart(2, '0')}`;
+      const random = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+      const path = `${user ? `u/${user.id}` : 'g'}/${month}/${random}.jpg`;
+      const bucket = client.storage.from(IMAGE_BUCKET);
+      // supabase-js는 Blob을 올릴 때 contentType 옵션이 아니라 Blob 자신의 type을 형식으로 보낸다 → type이 다르면 맞춰서 보낸다 (버킷은 image/jpeg만 받는다)
+      const body = blob.type === 'image/jpeg' ? blob : new Blob([blob], { type: 'image/jpeg' });
+      const { error } = await bucket.upload(path, body, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false });
+      if (error) {
+        if (/row-level security|unauthorized|not authorized/i.test(String(error.message ?? ''))) {
+          throw new Error('사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요. (너무 많이 올렸거나 저장 공간이 찼을 수 있어요)');
+        }
+        throw translateError(error);
+      }
+      return { path, url: bucket.getPublicUrl(path).data.publicUrl };
+    },
+
+    // 글 링크를 넣을 때 쓰는 제목 찾기 → [{ id, title, board }] (검색어가 없으면 최신 글)
+    async searchPostTitles(q, limit = 8) {
+      const keyword = sanitizeKeyword(q);
+      let req = client.from('tboard_posts').select('id, title, board').order('id', { ascending: false }).limit(limit);
+      if (keyword) req = req.ilike('title', `*${keyword}*`);
+      return unwrap(await req) ?? [];
     },
 
     // ── 비회원 이름 (기기마다 하나, 중복 불가) ──────────
@@ -381,6 +461,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       return unwrap(await client.rpc('guest_create_post', {
         p_board: row.board, p_title: row.title, p_content: row.content,
         p_password: guest.password, p_guest_token: String(guestToken ?? ''),
+        p_content_format: row.content_format,
       }));
     },
 
@@ -397,6 +478,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       unwrap(await client.rpc('guest_update_post', {
         p_id: Number(id), p_password: String(password ?? ''),
         p_board: row.board, p_title: row.title, p_content: row.content,
+        p_content_format: row.content_format,
       }));
     },
 
