@@ -49,3 +49,5 @@
 }
 .room-name { margin: -8px 0 0; color: var(--muted); font-size: .85rem; }
 .room-name b { color: var(--ink); }
+.room-post { margin: -6px 0 0; font-size: .85rem; }
+.room-post a { color: var(--accent); }

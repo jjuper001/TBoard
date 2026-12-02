@@ -4,13 +4,13 @@
 // - 3초 카운트다운 뒤 모두 같은 순서의 판을 각자 푼다. 한 판을 끝내면 바로 다음 판
 // - 위에 참가자 이름표(다른 같이 하기 게임과 같은 모양), 판 아래에 실시간 순위: 순위 · 이름 · "2 / 5 ②"(5판 중 2번째 판, 2번까지 이음) · 진행률 막대 · %
 //   둘 다 순위 순으로 바로바로 자리를 바꾸고, 추월하면 떠올랐다가 앞으로 나가는 애니메이션
-import { levelOf, Board, LEVELS } from './zip.js?v=20bbeed';
-import { ZipRace, MAX_PLAYERS, COUNTS } from './race.js?v=20bbeed';
-import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=20bbeed';
-import { esc } from '../../common/util.js?v=20bbeed';
-import { createSession } from '../../common/session.js?v=20bbeed';
-import { memberMark } from '../../common/identity.js?v=20bbeed';
-import { syncRanked, syncPlayerChips } from '../../common/rank-list.js?v=20bbeed';
+import { levelOf, Board, LEVELS } from './zip.js?v=233e17f';
+import { ZipRace, MAX_PLAYERS, COUNTS } from './race.js?v=233e17f';
+import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=233e17f';
+import { esc } from '../../common/util.js?v=233e17f';
+import { createSession } from '../../common/session.js?v=233e17f';
+import { memberMark } from '../../common/identity.js?v=233e17f';
+import { syncRanked, syncPlayerChips } from '../../common/rank-list.js?v=233e17f';
 
 const clock = (ms) => {
   const s = Math.max(0, Math.floor(ms / 1000));

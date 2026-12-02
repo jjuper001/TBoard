@@ -3,17 +3,19 @@
 //   '#이름'   방: # 뒤 글자가 방 이름. 같은 이름으로 들어온 사람끼리 모이고, 아무도 없으면 그 이름으로 방이 새로 생김
 //            입장 → 대기실(게임·난이도 고르기, 초대 링크) → 게임
 // 방 상태는 채널 tgame-room:<코드>, 게임은 판마다 채널 tgame-<게임>:<코드>:<판 번호> (room.js의 gameChannel)
-import { RoomMeta, GAMES, COUNTS, gameChannel } from './room.js?v=20bbeed';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=20bbeed';
-import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=20bbeed';
-import { createSession } from '../../common/session.js?v=20bbeed';
-import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js?v=20bbeed';
-import { mountSudoku } from '../../sudoku/js/coop-view.js?v=20bbeed';
-import { mountLadder } from '../../ladder/js/room-view.js?v=20bbeed';
-import { mountQueens } from '../../queens/js/coop-view.js?v=20bbeed';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=20bbeed';
-import { mountZip } from '../../zip/js/race-view.js?v=20bbeed';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=20bbeed';
+import { RoomMeta, GAMES, COUNTS, gameChannel } from './room.js?v=233e17f';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=233e17f';
+import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=233e17f';
+import { createSession } from '../../common/session.js?v=233e17f';
+import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js?v=233e17f';
+import { getClient, isLocalMode } from '../../common/supabase.js?v=233e17f';
+import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=233e17f';
+import { mountSudoku } from '../../sudoku/js/coop-view.js?v=233e17f';
+import { mountLadder } from '../../ladder/js/room-view.js?v=233e17f';
+import { mountQueens } from '../../queens/js/coop-view.js?v=233e17f';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=233e17f';
+import { mountZip } from '../../zip/js/race-view.js?v=233e17f';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=233e17f';
 
 const app = document.getElementById('app');
 const CHOICE_KEY = 'tgame-room-choice';   // 마지막으로 고른 게임·난이도 (localStorage)
@@ -71,7 +73,10 @@ function showLobby() {
       main.querySelector('#room-form').addEventListener('submit', (e) => {
         e.preventDefault();
         // 이름을 비우면 자동 이름. 같은 이름의 방에 사람이 있으면 거기로, 없으면 새로 생긴다
-        const code = cleanRoomName(main.querySelector('#room-name').value) ?? makeRoomCode();
+        const typed = cleanRoomName(main.querySelector('#room-name').value);
+        const code = typed ?? makeRoomCode();
+        // 직접 적은 이름이면 표시를 남긴다 → 그 이름으로 새 방을 만들게 되면 오락실 게시판에 방 글 (arcade.js)
+        markNamed(sessionStorage, typed);
         location.hash = encodeURIComponent(code);
       });
     },
@@ -84,11 +89,12 @@ function showRoom(code) {
   app.innerHTML = `${header('<button class="share" id="share">🔗 링크 복사</button>')}<main class="lobby" id="entry"></main>`;
   onBack = () => { location.hash = ''; }; // 입장 화면·대기실에서 뒤로 → 방 만들기 화면
   app.querySelector('#share').addEventListener('click', (e) => copyLink(code, e.currentTarget));
+  const named = takeNamed(sessionStorage, code); // 방 만들기 화면에서 이 이름을 직접 적고 들어왔는지 (한 번만)
   let room = null;
   const stop = resolveIdentity(app.querySelector('#entry'), {
     title: '같이 하기 입장',
     subtitle: '친구가 보낸 방에 들어가요',
-    onReady: (me) => { room = openRoom(code, me); },
+    onReady: (me) => { room = openRoom(code, me, named); },
   });
   return { stop() { stop(); room?.stop(); } };
 }
@@ -105,7 +111,17 @@ async function copyLink(code, btn) {
   setTimeout(() => { btn.textContent = label; }, 1500);
 }
 
-function openRoom(code, me) {
+// 오락실 게시판에 방 글 만들기 (기다리지 않음, 실패하면 조용히 넘어감) → 글 번호가 오면 done(번호)
+function postToArcade(code, me, done) {
+  if (isLocalMode()) { console.info('[오락실 글] 서버 없는 시험 모드라 만들지 않음:', code); return; }
+  getClient()
+    .then((client) => createRoomPost({ rpc: (fn, args) => client.rpc(fn, args), room: code, me, storage: localStorage }))
+    .then((id) => { if (id) done(id); })
+    .catch(() => {});
+}
+
+// named: 방 만들기 화면에서 이 이름을 직접 적고 들어왔는지 → 그래서 내가 새 방을 만들게 되면 오락실 게시판에 글
+function openRoom(code, me, named = false) {
   const main = app.querySelector('#entry');
   main.innerHTML = `
     <section class="wait-room room-wait" id="wait"></section>
@@ -123,13 +139,19 @@ function openRoom(code, me) {
   let game = null;        // 지금 띄운 게임 화면 { stop, refresh? }
   let gameRound = 0;      // 띄운 게임의 판 번호
   let startedByMe = 0;    // 내가 시작 버튼을 눌러 시작한 판 번호 (그 판의 상태를 내가 만든다)
+  let postId = null;      // 내가 만든 오락실 게시판 방 글 번호 (대기실에 링크)
+  let closed = false;
 
   const meta = createSession({
     channel: `tgame-room:${code}`,
     me,
     Game: RoomMeta,
     // 방은 항상 이름으로만 정해진다: 같은 이름에 사람이 있으면 그 방으로, 아무도 없으면 이 이름으로 새 방
-    autoCreate: () => RoomMeta.create(lastChoice().kind, lastChoice().level, lastChoice().count),
+    // 이름을 직접 적고 들어와 새 방을 만든 경우에만 오락실 게시판에 방 글 (자동 이름·링크 입장·이미 있는 방은 여기로 안 옴)
+    autoCreate: () => {
+      if (named) postToArcade(code, me, (id) => { if (closed) return; postId = id; if (meta.game?.phase !== 'play') renderWait(); });
+      return RoomMeta.create(lastChoice().kind, lastChoice().level, lastChoice().count);
+    },
     hooks: {
       onEvent: (ev, mine) => {
         if (ev.type === 'start' && ev.player === me.id) startedByMe = ev.round;
@@ -185,6 +207,7 @@ function openRoom(code, me) {
     waitEl.innerHTML = `
       <h2>대기실</h2>
       <p class="room-name">방 이름 <b>${esc(code)}</b></p>
+      ${postId ? `<p class="room-post"><a href="${postHref(postId)}" target="_blank" rel="noopener">📝 오락실 게시판에 올린 방 글 보기</a></p>` : ''}
       <ul class="wait-list" aria-label="참가자">
         ${m.order.map((id) => {
           const p = m.players[id];
@@ -236,6 +259,7 @@ function openRoom(code, me) {
   sync();
   return {
     stop() {
+      closed = true;
       game?.stop();
       meta.close();
     },
