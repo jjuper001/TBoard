@@ -184,8 +184,21 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 .arcade-icon { width: 15px; height: 18px; vertical-align: -3px; margin-right: 5px; }
 
 /* ── 관리자 ───────────────────────────── */
-.admin-menu[hidden] { display: none; }
+#extra-menu[hidden] { display: none; }
 .tag-admin { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: #6b5bd2; border-radius: 3px; padding: 0 5px; line-height: 18px; margin-left: 4px; }
+/* 위쪽 회원 메뉴의 "⚙️ 관리자": 누르면 관리자 화면 (왼쪽 관리자 메뉴 대신, 2026-12-03). 휴대폰에서도 누르기 쉽게 조금 크게 */
+.auth-nav a.admin-link { display: inline-flex; align-items: center; gap: 3px; color: #fff; background: #6b5bd2; font-size: 12px; font-weight: 700; margin-left: 6px; padding: 2px 8px; line-height: 20px; border-radius: 10px; text-decoration: none; }
+.auth-nav a.admin-link:hover, .auth-nav a.admin-link:focus-visible { color: #fff; background: #5546b8; text-decoration: none; }
+.auth-nav a.admin-link.active { background: #4a3ca6; box-shadow: 0 0 0 2px #d9d4f6; }
+/* 오락실 게시판 (같이 하기와 연결, 2026-12-03) */
+.arcade-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff8ec; }
+.arcade-help { margin: 0; color: var(--text-sub); font-size: 13px; flex: 1 1 240px; }
+.arcade-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.arcade-actions .arcade-icon, .btn-arcade .arcade-icon { margin-right: 2px; }
+.arcade-go { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 20px; padding: 12px; border: 1px dashed #f2b33d; border-radius: var(--radius); background: #fff8ec; }
+.arcade-room { color: var(--text-sub); font-size: 13px; overflow-wrap: anywhere; }
+.arcade-note { margin: 0; color: var(--text-sub); }
+.jb-ed-note.arcade-note { color: #9a5b00; }
 .admin-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: -4px 0 16px; overflow-x: auto; }
 .admin-tabs a { padding: 8px 14px; color: var(--text-sub); border-bottom: 2px solid transparent; white-space: nowrap; }
 .admin-tabs a.active { color: var(--brand); border-bottom-color: var(--brand); font-weight: 700; }

@@ -45,12 +45,14 @@
         <ul id="board-menu"></ul>
       </nav>
 
-      <!-- 오락실(게임 모음). 게임(TGame)은 TTT001의 claude/TGame 브랜치에서 만들어 game/ 폴더로 배포한다
-           "💬 채팅"은 DB에 게시판 종류(R0003)가 없을 때만 보이는 예전 메뉴다 (그 뒤에는 채팅형 게시판이 게시판 목록에 있다. js/app.js renderSidebar) -->
-      <nav class="side-box menu chat-menu" aria-label="오락실 메뉴">
+      <!-- 예전 메뉴 상자: 보이는 줄이 없으면 상자째 숨긴다 (js/app.js renderSidebar)
+           "💬 채팅"은 DB에 게시판 종류(R0003)가 없을 때만, "오락실"(게임 모음 game/, TGame은 claude/TGame 브랜치)은 오락실 게시판(R0006)이 없을 때만 보인다
+           (그 뒤에는 채팅형 게시판·오락실 게시판이 위 게시판 목록에 있다)
+           관리자 메뉴는 없앴다: 위쪽 회원 메뉴의 "⚙️ 관리자"를 누르면 관리자 화면으로 간다 (2026-12-03) -->
+      <nav class="side-box menu chat-menu" aria-label="오락실 메뉴" id="extra-menu">
         <ul>
           <li id="chat-menu-item" hidden><a href="#/chat" id="chat-link"><span>💬 채팅</span></a></li>
-          <li><a href="game/" class="arcade-link"><span><svg class="arcade-icon" viewBox="0 0 20 24" aria-hidden="true">
+          <li id="arcade-menu-item"><a href="game/" class="arcade-link"><span><svg class="arcade-icon" viewBox="0 0 20 24" aria-hidden="true">
             <path d="M4 1h12l1 3v19H3V4z" fill="#d9483b"/>
             <path d="M3 4h14" stroke="#a5322a" stroke-width="1"/>
             <rect x="5" y="5.5" width="10" height="7" rx="1" fill="#1f2a44"/>
@@ -61,13 +63,6 @@
             <rect x="5" y="18" width="10" height="3.5" rx=".6" fill="#a5322a"/>
             <rect x="9" y="18.8" width="2" height="1.9" fill="#f2b33d"/>
           </svg>오락실</span></a></li>
-        </ul>
-      </nav>
-
-      <!-- 관리자에게만 보인다 (관리자 여부는 서버 is_admin()이 판단) -->
-      <nav class="side-box menu admin-menu" aria-label="관리자 메뉴" id="admin-menu" hidden>
-        <ul>
-          <li><a href="#/admin" id="admin-link"><span>⚙️ 관리자</span></a></li>
         </ul>
       </nav>
     </aside>

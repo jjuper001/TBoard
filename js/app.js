@@ -1,5 +1,8 @@
 // 화면 그리기와 주소(#/...) 처리
-import { createApi, BOARDS, LIMITS, titleFromFirstLine, CHAT_PAGE_SIZE, NOTICE_BOARD, boardName, isChatBoard, postBoards, chatBoards } from './api.js';
+import {
+  createApi, BOARDS, LIMITS, titleFromFirstLine, CHAT_PAGE_SIZE, NOTICE_BOARD, ARCADE_BOARD, boardName, isChatBoard, chatBoards,
+  writableBoards, arcadeRoomName, arcadeRoomHref, hasArcadeBoard,
+} from './api.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { renderRich } from './rich-view.js';
 import { ROOM_STATE_INFO, roomState } from './chat-rich.js';
@@ -10,7 +13,8 @@ import { imageUrlPattern } from './sanitize.js';
 
 const view = document.getElementById('view');
 const PAGE_SIZE = 15;
-const IMAGE_MAX_SIDE = 1600; // 안내 글용 (실제 값은 js/image-upload.js의 IMAGE_RULES.maxSide)
+const IMAGE_MAX_SIDE = 1600;
+const ROOM_NAME_MAX_TEXT = 30; // 안내 글용 (실제 값은 js/api.js의 ROOM_NAME_MAX) // 안내 글용 (실제 값은 js/image-upload.js의 IMAGE_RULES.maxSide)
 
 // ── 도우미 ──────────────────────────────────────────────
 const esc = (value) =>
@@ -151,10 +155,13 @@ function renderAuthNav(user) {
   const { name } = parseRoute();
   const here = name === 'login' || name === 'signup' ? '#/' : location.hash || '#/';
   const guest = user ? '' : guestName();
-  const adminMenu = document.getElementById('admin-menu');
-  if (adminMenu) adminMenu.hidden = !user?.isAdmin;
+  currentIsAdmin = Boolean(user?.isAdmin);
   if (user) {
-    nav.innerHTML = `<span class="user-name">${esc(user.name)}님${user.isAdmin ? '<span class="tag-admin">관리자</span>' : ''}</span><span class="sep">|</span>
+    // 관리자 표시(⚙️ 관리자)를 누르면 관리자 화면으로 간다 (2026-12-03 사용자 지시: 왼쪽 관리자 메뉴 대신)
+    const adminLink = user.isAdmin
+      ? `<a class="tag-admin admin-link${name === 'admin' ? ' active' : ''}" id="admin-link" href="#/admin" title="관리자 화면으로"${name === 'admin' ? ' aria-current="page"' : ''}><span aria-hidden="true">⚙️</span>관리자</a>`
+      : '';
+    nav.innerHTML = `<span class="user-name">${esc(user.name)}님${adminLink}</span><span class="sep">|</span>
        <button type="button" id="btn-logout">로그아웃</button>`;
   } else if (guest) {
     nav.innerHTML = `<span class="user-name">${guestMark(true)}${esc(guest)}님</span><span class="sep">|</span>
@@ -180,8 +187,19 @@ function renderAuthNav(user) {
   });
 }
 
+// 지금 사람이 관리자인지 (상단 회원 메뉴를 그릴 때 정한다. 왼쪽 글쓰기 단추 주소에 쓴다)
+let currentIsAdmin = false;
+
 // 채팅형 게시판 표시 (왼쪽 메뉴·관리자 화면)
 const CHAT_ICON = '<span class="board-icon" aria-hidden="true">💬</span>';
+// 오락실 게시판 표시 (왼쪽 메뉴). 예전 "오락실" 메뉴의 게임기 그림
+const ARCADE_SVG = `<svg class="arcade-icon" viewBox="0 0 20 24" aria-hidden="true">
+  <path d="M4 1h12l1 3v19H3V4z" fill="#d9483b"/><path d="M3 4h14" stroke="#a5322a" stroke-width="1"/>
+  <rect x="5" y="5.5" width="10" height="7" rx="1" fill="#1f2a44"/><rect x="6.3" y="6.8" width="7.4" height="4.4" rx=".5" fill="#4fd1a1"/>
+  <path d="M3 13.5h14l1 3H2z" fill="#f2b33d"/>
+  <circle cx="7" cy="14.6" r="1.1" fill="#1f2a44"/><path d="M7 14.6v-2.2" stroke="#1f2a44" stroke-width=".9"/>
+  <circle cx="11.5" cy="15" r=".8" fill="#3c7be0"/><circle cx="13.6" cy="15" r=".8" fill="#3c7be0"/>
+  <rect x="5" y="18" width="10" height="3.5" rx=".6" fill="#a5322a"/><rect x="9" y="18.8" width="2" height="1.9" fill="#f2b33d"/></svg>`;
 
 function renderSidebar(stats, activeBoard) {
   const counts = stats?.boards ?? {};
@@ -190,7 +208,7 @@ function renderSidebar(stats, activeBoard) {
   const item = (slug, name, count, extra = '') => `
     <li class="${extra}">
       <a href="${boardHref(slug)}" class="${slug === activeBoard ? 'active' : ''}"${slug === activeBoard ? ' aria-current="page"' : ''}>
-        <span>${extra.includes('chat') ? `${CHAT_ICON}<span class="sr-only">채팅 </span>` : ''}${esc(name)}${extra.includes('private') ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}</span><span class="count"${extra.includes('chat') && count !== '' ? ` title="채팅방 ${count}개"` : ''}>${count ?? ''}</span>
+        <span>${extra.includes('chat') ? `${CHAT_ICON}<span class="sr-only">채팅 </span>` : ''}${extra.includes('arcade') ? ARCADE_SVG : ''}${esc(name)}${extra.includes('private') ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}</span><span class="count"${extra.includes('chat') && count !== '' ? ` title="채팅방 ${count}개"` : ''}>${count ?? ''}</span>
       </a>
     </li>`;
   document.getElementById('board-menu').innerHTML =
@@ -198,7 +216,7 @@ function renderSidebar(stats, activeBoard) {
     BOARDS.map((b) => {
       const chat = b.kind === 'chat';
       const count = stats ? (chat ? rooms[b.slug] ?? 0 : counts[b.slug] ?? 0) : '';
-      return item(b.slug, b.name, count, [b.isPrivate ? 'private' : '', chat ? 'chat' : ''].join(' ').trim());
+      return item(b.slug, b.name, count, [b.isPrivate ? 'private' : '', chat ? 'chat' : '', b.slug === ARCADE_BOARD && !chat ? 'arcade' : ''].join(' ').trim());
     }).join('');
 
   const num = (n) => (stats ? n : '-');
@@ -208,12 +226,17 @@ function renderSidebar(stats, activeBoard) {
     <div><dt>댓글</dt><dd>${num(stats?.comments)}</dd></div>`;
 
   const write = document.querySelector('.btn-write');
-  write.href = postBoards().some((b) => b.slug === activeBoard) ? `#/write?board=${activeBoard}` : '#/write';
+  write.href = writableBoards({ isAdmin: currentIsAdmin }).some((b) => b.slug === activeBoard) ? `#/write?board=${activeBoard}` : '#/write';
   // 예전 "💬 채팅" 메뉴는 DB에 게시판 종류(R0003)가 없을 때만 보인다 (그 뒤에는 채팅형 게시판이 게시판 목록에 있다)
   const legacyChat = document.getElementById('chat-menu-item');
   if (legacyChat) legacyChat.hidden = Boolean(api?.chatBoardsReady());
   document.getElementById('chat-link')?.classList.toggle('active', activeBoard === 'chat' && !api?.chatBoardsReady());
-  document.getElementById('admin-link')?.classList.toggle('active', activeBoard === 'admin');
+  // 예전 "오락실" 메뉴(game/ 링크)는 오락실 게시판(R0006)이 없을 때만 보인다 (그 뒤에는 오락실 게시판이 게시판 목록에 있다)
+  const legacyArcade = document.getElementById('arcade-menu-item');
+  if (legacyArcade) legacyArcade.hidden = hasArcadeBoard();
+  // 상자 안에 보이는 메뉴가 하나도 없으면 상자도 숨긴다
+  const extraMenu = document.getElementById('extra-menu');
+  if (extraMenu) extraMenu.hidden = [legacyChat, legacyArcade].every((el) => !el || el.hidden);
 }
 
 // ── 목록 ────────────────────────────────────────────────
@@ -289,6 +312,17 @@ async function renderList(slug, params, isCurrent) {
   if (!isCurrent()) return board;
   const title = board === 'all' ? '전체글보기' : boardName(board);
   const showBoard = board === 'all';
+  // 글쓰기 단추: 공지사항은 관리자에게만
+  const canWriteHere = board === 'all' || writableBoards({ isAdmin: currentIsAdmin }).some((b) => b.slug === board);
+  // 오락실 게시판: 게임 모음·같이 하기로 가는 단추와 안내 (예전 왼쪽 "오락실" 메뉴 대신)
+  const arcadeHead = board === ARCADE_BOARD ? `
+    <div class="arcade-head">
+      <p class="arcade-help">글 제목이 <strong>같이 하기 방 이름</strong>이에요. 글 안의 <strong>오락실로 이동</strong>을 누르면 그 방으로 들어가요. 같이 하기에서 방 이름을 적어 방을 만들면 여기에 글이 생겨요.</p>
+      <div class="arcade-actions">
+        <a class="btn" href="game/">${ARCADE_SVG}오락실 가기</a>
+        <a class="btn" href="game/play/">같이 하기 방 만들기</a>
+      </div>
+    </div>` : '';
 
   const rows = [
     ...result.notices.map((p) => postRow(p, { showBoard, notice: true })),
@@ -303,11 +337,12 @@ async function renderList(slug, params, isCurrent) {
         <button class="btn" type="submit">검색</button>
       </form>
     </div>
+    ${arcadeHead}
     <ul class="post-list" aria-label="${esc(title)} 글 목록">
       ${rows || `<li class="post-empty empty">${q ? `‘${esc(q)}’에 대한 검색 결과가 없어요.` : '아직 글이 없어요. 첫 글을 남겨 보세요!'}</li>`}
     </ul>
     <div class="list-foot">
-      <a class="btn btn-primary" href="#/write${board !== 'all' ? `?board=${board}` : ''}">글쓰기</a>
+      ${canWriteHere ? `<a class="btn btn-primary" href="#/write${board !== 'all' ? `?board=${board}` : ''}">글쓰기</a>` : ''}
     </div>
     ${pagination(board, result.page, result.totalPages, q)}`;
 
@@ -322,6 +357,17 @@ async function renderList(slug, params, isCurrent) {
 }
 
 // ── 글 보기 ─────────────────────────────────────────────
+// 오락실 게시판 글: 제목 = 같이 하기 방 이름 → "오락실로 이동" 단추 (game/play/#<방 이름>)
+function arcadeBox(post) {
+  if (post.board !== ARCADE_BOARD) return '';
+  const href = arcadeRoomHref(post.title);
+  if (!href) return '<div class="arcade-go"><p class="arcade-note">제목에 방 이름으로 쓸 글자(한글·영문·숫자)가 없어 오락실로 이동할 수 없어요.</p></div>';
+  return `<div class="arcade-go">
+        <a class="btn btn-primary btn-arcade" href="${esc(href)}">${ARCADE_SVG}오락실로 이동</a>
+        <span class="arcade-room">같이 하기 방 <strong>${esc(arcadeRoomName(post.title))}</strong></span>
+      </div>`;
+}
+
 async function renderPost(id, isCurrent) {
   // 같은 글을 새로고침할 때마다 조회수가 오르지 않도록 브라우저 탭마다 한 번만 센다
   const seenKey = `ttt-seen-${id}`;
@@ -403,6 +449,7 @@ async function renderPost(id, isCurrent) {
         <span>댓글 ${post.comments.length}</span>
       </div>
       <div class="post-body" id="post-body">${post.content_format === 'html' ? '' : esc(post.content)}</div>
+      ${arcadeBox(post)}
       <div class="post-actions">
         <div>
           <a class="btn" href="${boardHref(post.board)}">목록</a>
@@ -581,7 +628,7 @@ async function renderForm({ editId, board }, isCurrent) {
   // 새 글: 글쓰기에 들어온 게시판(#/write?board=…). 없거나 글을 쓸 수 없는 게시판(채팅형 등)이면 자유게시판
   // 수정: 그 글의 게시판 그대로 (게시판 옮기기는 하지 않는다)
   // 작성자: 회원은 회원 이름, 비회원은 등록된 비회원 이름을 서버가 정한다 (화면에 칸을 두지 않는다)
-  const writable = postBoards();
+  const writable = writableBoards(user); // 공지사항은 관리자만
   const fallback = writable.find((b) => b.slug === 'free')?.slug ?? writable.find((b) => b.slug !== NOTICE_BOARD)?.slug ?? writable[0]?.slug;
   const selected = post?.board ?? (writable.some((b) => b.slug === board) ? board : fallback);
 
@@ -590,6 +637,7 @@ async function renderForm({ editId, board }, isCurrent) {
     <form class="form-grid" id="post-form" novalidate>
       <div class="field">
         <div id="f-editor" aria-label="제목(첫 줄)과 내용"><p class="loading">편집기를 불러오는 중…</p></div>
+        ${selected === ARCADE_BOARD ? `<p class="jb-ed-note arcade-note"><strong>오락실 게시판: 첫 줄(제목)이 같이 하기 방 이름이 돼요.</strong> 한글·영문·숫자·-·_만 남고(빈칸·기호는 빠짐) ${ROOM_NAME_MAX_TEXT}자까지, 영문은 대문자로 바뀌어요. 글에 "오락실로 이동" 단추가 생겨요.</p>` : ''}
         <p class="jb-ed-note"><strong>첫 줄이 글 제목이 돼요</strong> (${LIMITS.title}자까지). 사진은 긴 쪽 ${IMAGE_MAX_SIDE}px로 줄여서 올라가요 (글 하나에 ${LIMITS.images}장까지). <strong>사진의 촬영 위치·기기 정보가 함께 올라갑니다.</strong></p>
       </div>
       ${mode === 'guest-new' ? `
@@ -639,6 +687,7 @@ async function renderForm({ editId, board }, isCurrent) {
     let title;
     try {
       title = titleFromFirstLine(postEditor.getTitle());
+      if (selected === ARCADE_BOARD && !arcadeRoomName(title)) throw new Error('오락실 게시판은 첫 줄(제목)이 같이 하기 방 이름이에요. 한글·영문·숫자를 넣어 주세요.');
     } catch (err) {
       errorEl.textContent = err.message;
       postEditor.focus();
@@ -1753,7 +1802,7 @@ async function renderAdmin(params, isCurrent) {
     const chatRich = api.chatRichReady();
     const kindLabel = (b) => (b.kind === 'chat' ? `${CHAT_ICON} 채팅` : '<span class="board-icon" aria-hidden="true">📝</span> 게시판');
     body = `
-      <p class="admin-help">게시판 주소(영문)와 종류(게시판·채팅)는 만든 뒤에 바꿀 수 없어요. 💬 채팅 게시판에 들어가면 글 대신 채팅방 목록이 나와요. 🔒 비공개 게시판은 허용한 회원과 관리자만 보고 쓸 수 있어요. 공지사항은 지우거나 비공개로 바꿀 수 없어요.</p>
+      <p class="admin-help">게시판 주소(영문)와 종류(게시판·채팅)는 만든 뒤에 바꿀 수 없어요. 💬 채팅 게시판에 들어가면 글 대신 채팅방 목록이 나와요. 🔒 비공개 게시판은 허용한 회원과 관리자만 보고 쓸 수 있어요. <strong>공지사항은 관리자만 보고 쓰는 게시판</strong>이라 지우거나 공개로 바꿀 수 없고 허용 회원도 둘 수 없어요. 🕹️ 오락실(arcade) 게시판은 같이 하기와 이어져요 (글 제목 = 방 이름).</p>
       <div class="admin-scroll"><table class="admin-table">
         <thead><tr><th>주소</th><th>종류</th><th>이름</th><th>순서</th><th>글·방</th><th>비공개</th><th></th></tr></thead>
         <tbody>${BOARDS.map((b) => `
@@ -1766,7 +1815,7 @@ async function renderAdmin(params, isCurrent) {
             <td class="nowrap"><label><input type="checkbox" name="private" ${b.isPrivate ? 'checked' : ''} ${b.slug === NOTICE_BOARD ? 'disabled' : ''}> 🔒</label></td>
             <td><div class="actions">
               <button class="btn btn-small" type="button" data-save-board>저장</button>
-              ${b.isPrivate ? `<a class="btn btn-small" href="#/admin?tab=boards&members=${encodeURIComponent(b.slug)}">허용 회원</a>` : ''}
+              ${b.isPrivate && b.slug !== NOTICE_BOARD ? `<a class="btn btn-small" href="#/admin?tab=boards&members=${encodeURIComponent(b.slug)}">허용 회원</a>` : ''}
               ${b.slug === NOTICE_BOARD ? '' : '<button class="btn btn-small btn-danger" type="button" data-delete-board>삭제</button>'}
             </div></td>
           </tr>

@@ -18,7 +18,34 @@ export const BOARDS = [
 export const BOARD_KINDS = ['board', 'chat'];
 
 // 공지사항은 다른 게시판 첫 페이지 위에 고정되므로 지울 수 없다
+// 공지사항은 관리자만 보고 쓰는 게시판이다 (2026-12-03 사용자 지시). 보기는 DB가 막는다(R0006: 늘 비공개·허용 회원 없음),
+// 쓰기는 R0006 전에도 화면에서 관리자만 (writableBoards)
 export const NOTICE_BOARD = 'notice';
+
+// 오락실 게시판 (2026-12-03 사용자 지시, DB 변경 R0006 docs/arcade-notice/tdba-request.md)
+// 글 제목이 TGame "같이 하기" 방 이름이다. 글 안의 "오락실로 이동" 단추가 game/play/#<방 이름>으로 간다.
+// TGame에서 방 이름을 적어 방을 만들면 서버 함수 arcade_room_post가 이 게시판에 방 이름 제목의 글을 쓴다 (TGame 몫)
+export const ARCADE_BOARD = 'arcade';
+export const ROOM_NAME_MAX = 30;
+/**
+ * 글 제목 → 같이 하기 방 이름. TGame public/common/util.js의 cleanRoomName()과 **같은 규칙**이어야 한다
+ * (한글·영문·숫자·-·_ 만, 30자까지, 영문은 대문자). 쓸 수 없으면 null
+ */
+export function arcadeRoomName(raw) {
+  let s = String(raw ?? '');
+  try { s = decodeURIComponent(s); } catch { /* 그대로 */ }
+  s = s.normalize('NFC').replace(/[^\p{L}\p{N}_-]/gu, '').slice(0, ROOM_NAME_MAX).toUpperCase();
+  return s || null;
+}
+// 오락실 글의 "오락실로 이동" 주소 (사이트 맨 위 기준 상대 주소). 방 이름을 만들 수 없으면 null
+export function arcadeRoomHref(title) {
+  const name = arcadeRoomName(title);
+  return name ? `game/play/#${encodeURIComponent(name)}` : null;
+}
+// 오락실 게시판이 있는지 (R0006 뒤. 없으면 왼쪽 예전 "오락실" 메뉴를 그대로 보여 준다)
+export function hasArcadeBoard() {
+  return BOARDS.some((b) => b.slug === ARCADE_BOARD && b.kind !== 'chat');
+}
 export const BOARD_SLUG_RE = /^[a-z0-9-]{2,20}$/;
 
 // 게시판 주소(slug) 검사: 영문 소문자·숫자·하이픈 2~20자
@@ -90,6 +117,11 @@ export function isChatBoard(slug) {
 // 글을 쓸 수 있는 게시판 (채팅형 게시판은 뺀다)
 export function postBoards() {
   return BOARDS.filter((b) => b.kind !== 'chat');
+}
+
+// 이 사람이 글을 쓸 수 있는 게시판 (공지사항은 관리자만)
+export function writableBoards(user) {
+  return postBoards().filter((b) => b.slug !== NOTICE_BOARD || Boolean(user?.isAdmin));
 }
 
 // 채팅형 게시판 목록
@@ -519,8 +551,9 @@ export function createApi(client, { now = () => new Date() } = {}) {
     },
 
     async createPost(input) {
-      await api.requireLogin();
+      const user = await api.requireLogin();
       const row = validatePost(input);
+      if (row.board === NOTICE_BOARD && !user?.isAdmin) throw new Error('공지사항은 관리자만 쓸 수 있어요.');
       const data = unwrap(await client.from('tboard_posts').insert(row).select('id').single());
       return data.id;
     },
@@ -600,6 +633,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
     async guestCreatePost({ name, password, guestToken, ...input }) {
       const guest = validateGuest({ name, password });
       const row = validatePost(input);
+      if (row.board === NOTICE_BOARD) throw new Error('공지사항은 관리자만 쓸 수 있어요.');
       return unwrap(await client.rpc('guest_create_post', {
         p_board: row.board, p_title: row.title, p_content: row.content,
         p_password: guest.password, p_guest_token: String(guestToken ?? ''),
@@ -745,7 +779,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
 
     // 비공개(true)·공개(false) 설정. 비공개 게시판은 허용 회원과 관리자만 보고 쓸 수 있다
     async adminSetBoardPrivate(slug, isPrivate) {
-      if (slug === NOTICE_BOARD && isPrivate) throw new Error('공지사항 게시판은 비공개로 바꿀 수 없어요.');
+      if (slug === NOTICE_BOARD) throw new Error('공지사항 게시판은 관리자 전용이라 공개·비공개를 바꿀 수 없어요.');
       await adminRpc('admin_set_board_private', { p_slug: String(slug), p_private: Boolean(isPrivate) });
       await api.loadBoards();
     },
@@ -756,6 +790,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
     },
 
     async adminAddBoardMember(slug, userId) {
+      if (slug === NOTICE_BOARD) throw new Error('공지사항 게시판은 관리자 전용이라 허용 회원을 둘 수 없어요.');
       await adminRpc('admin_add_board_member', { p_slug: String(slug), p_user_id: userId });
     },
 
