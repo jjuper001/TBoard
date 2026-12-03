@@ -2,11 +2,11 @@
 // mountLadder(root, { channel, me, creating, leader })
 //   channel: 이번 게임의 동기화 채널, creating: 내가 시작한 사람이면 true (새 판을 만듦)
 //   대기실로 돌아가기는 같이 하기 방 맨 위의 뒤로 가기(‹) 버튼 (play/js/app.js)
-import { LadderRoom, MIN_LANES, MAX_LANES } from './ladder.js?v=c00d7fa';
-import { drawBoard, pickResult } from './board.js?v=c00d7fa';
-import { MAX_PLAYERS, esc } from '../../common/util.js?v=c00d7fa';
-import { createSession } from '../../common/session.js?v=c00d7fa';
-import { memberMark } from '../../common/identity.js?v=c00d7fa';
+import { LadderRoom, MIN_LANES, MAX_LANES } from './ladder.js?v=9c42c49';
+import { drawBoard, pickResult } from './board.js?v=9c42c49';
+import { MAX_PLAYERS, esc } from '../../common/util.js?v=9c42c49';
+import { createSession } from '../../common/session.js?v=9c42c49';
+import { memberMark } from '../../common/identity.js?v=9c42c49';
 
 export function mountLadder(root, { channel, me, creating = false, leader = null }) {
   root.innerHTML = `

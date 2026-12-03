@@ -3,20 +3,20 @@
 //   '#이름'   방: # 뒤 글자가 방 이름. 같은 이름으로 들어온 사람끼리 모이고, 아무도 없으면 그 이름으로 방이 새로 생김
 //            입장 → 대기실(게임·난이도 고르기, 초대 링크) → 게임
 // 방 상태는 채널 tgame-room:<코드>, 게임은 판마다 채널 tgame-<게임>:<코드>:<판 번호> (room.js의 gameChannel)
-import { RoomMeta, GAMES, COUNTS, gameChannel } from './room.js?v=c00d7fa';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=c00d7fa';
-import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=c00d7fa';
-import { createSession } from '../../common/session.js?v=c00d7fa';
-import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js?v=c00d7fa';
-import { getClient } from '../../common/supabase.js?v=c00d7fa';
-import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=c00d7fa';
-import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=c00d7fa';
-import { mountSudoku } from '../../sudoku/js/coop-view.js?v=c00d7fa';
-import { mountLadder } from '../../ladder/js/room-view.js?v=c00d7fa';
-import { mountQueens } from '../../queens/js/coop-view.js?v=c00d7fa';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=c00d7fa';
-import { mountZip } from '../../zip/js/race-view.js?v=c00d7fa';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=c00d7fa';
+import { RoomMeta, GAMES, COUNTS, gameChannel } from './room.js?v=9c42c49';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=9c42c49';
+import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=9c42c49';
+import { createSession } from '../../common/session.js?v=9c42c49';
+import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js?v=9c42c49';
+import { getClient } from '../../common/supabase.js?v=9c42c49';
+import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=9c42c49';
+import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=9c42c49';
+import { mountSudoku } from '../../sudoku/js/coop-view.js?v=9c42c49';
+import { mountLadder } from '../../ladder/js/room-view.js?v=9c42c49';
+import { mountQueens } from '../../queens/js/coop-view.js?v=9c42c49';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=9c42c49';
+import { mountZip } from '../../zip/js/race-view.js?v=9c42c49';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=9c42c49';
 
 const app = document.getElementById('app');
 const CHOICE_KEY = 'tgame-room-choice';   // 마지막으로 고른 게임·난이도 (localStorage)
@@ -113,13 +113,14 @@ async function copyLink(code, btn) {
 }
 
 // 오락실 게시판에 방 글 만들기 (기다리지 않음, 실패하면 조용히 넘어감) → 글 번호가 오면 done(번호)
-function postToArcade(code, me, done) {
+// 실패하면(함수 없음·비회원 이름 없음·연결 실패 등) fail() — 방 채팅 안내를 그 사정으로 바꾸려고
+function postToArcade(code, me, done, fail = () => {}) {
   // ?local 시험 모드에서는 만들지 않는다 (방 채팅 화면 시험 ?local&chat 만 가짜 서버로 부른다)
   if (!roomChatEnabled()) { console.info('[오락실 글] 서버 없는 시험 모드라 만들지 않음:', code); return; }
   getClient()
     .then((client) => createRoomPost({ rpc: (fn, args) => client.rpc(fn, args), room: code, me, storage: localStorage }))
-    .then((id) => { if (id) done(id); })
-    .catch(() => {});
+    .then((id) => { if (id) done(id); else fail(); })
+    .catch(() => fail());
 }
 
 // named: 방 만들기 화면에서 이 이름을 직접 적고 들어왔는지 → 그래서 내가 새 방을 만들게 되면 오락실 게시판에 글
@@ -155,8 +156,21 @@ function openRoom(code, me, named = false) {
     Game: RoomMeta,
     // 방은 항상 이름으로만 정해진다: 같은 이름에 사람이 있으면 그 방으로, 아무도 없으면 이 이름으로 새 방
     // 이름을 직접 적고 들어와 새 방을 만든 경우에만 오락실 게시판에 방 글 (자동 이름·링크 입장·이미 있는 방은 여기로 안 옴)
+    // 방 채팅 안내도 이 사정에 맞춘다: 이름을 적어 만든 방이면 "채팅을 여는 중", 아니면 "이름을 적어 만든 방에만 채팅이 있어요"
+    //   (자동 이름 방에 오락실 글을 만들지 않는 것은 사용자 결정 그대로. 글이 있는 방이면 안내 없이 채팅이 붙는다)
     autoCreate: () => {
-      if (named) postToArcade(code, me, (id) => { if (closed) return; postId = id; chat?.retry(); if (meta.game?.phase !== 'play') renderWait(); });
+      if (named) {
+        chat?.setContext('posting');
+        postToArcade(code, me, (id) => {
+          if (closed) return;
+          postId = id;
+          chat?.setContext(null);
+          chat?.retry(); // 하루 넘은 같은 이름 글의 채팅에 붙어 있었어도 새 글로 옮긴다 (모듈이 판단)
+          if (meta.game?.phase !== 'play') renderWait();
+        }, () => { if (!closed) chat?.setContext('failed'); });
+      } else {
+        chat?.setContext('unnamed');
+      }
       return RoomMeta.create(lastChoice().kind, lastChoice().level, lastChoice().count);
     },
     hooks: {
