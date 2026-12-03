@@ -289,12 +289,14 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 .chat-msg { display: flex; gap: 8px; margin-top: 10px; align-items: flex-start; }
 .chat-msg .avatar { width: 30px; height: 30px; font-size: 13px; }
 .chat-body { min-width: 0; max-width: 80%; }
-.chat-author { font-size: 12px; font-weight: 700; margin-bottom: 2px; }
+.chat-author { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
 .chat-line { display: flex; align-items: flex-end; gap: 6px; }
-.chat-bubble { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 4px 14px 14px 14px; padding: 7px 12px; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.chat-bubble { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 4px 14px 14px 14px; padding: 8px 13px; font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
 .chat-time { color: var(--text-sub); font-size: 11px; flex: none; }
-.chat-delete { border: none; background: none; color: var(--text-sub); font-size: 11px; cursor: pointer; padding: 0; flex: none; }
-.chat-delete:hover { color: var(--danger); text-decoration: underline; }
+/* 삭제 단추: 휴지통 아이콘 (2026-12-03) */
+.chat-delete { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text-sub); cursor: pointer; padding: 0; flex: none; opacity: .55; }
+.chat-delete svg { display: block; pointer-events: none; }
+.chat-delete:hover, .chat-delete:focus-visible { color: var(--danger); border-color: var(--danger); opacity: 1; }
 .chat-msg.mine { justify-content: flex-end; }
 .chat-msg.mine .chat-line { flex-direction: row-reverse; }
 .chat-msg.mine .chat-bubble { background: var(--brand); border-color: var(--brand); color: #fff; border-radius: 14px 4px 14px 14px; }

@@ -397,9 +397,20 @@ export function createApi(client, { now = () => new Date() } = {}) {
     },
 
     // 로그인 상태가 바뀌면(다른 탭 포함) callback 호출
+    // 로그인한 사람이 정말 바뀌었을 때만(로그인·로그아웃·다른 회원) callback을 부른다
+    // supabase-js는 화면이 가려졌다 다시 보이면(휴대폰에서 파일 고르는 창·다른 앱을 다녀오면) 같은 회원인데도 SIGNED_IN을 다시 알린다.
+    // 그때마다 화면 전체를 다시 그리면 채팅 입력창에 붙인 첨부 카드와 쓰던 글이 사라진다 (채팅방 요청 2026-12-03, 작업 로그 18장)
     onAuthChange(callback) {
-      return client.auth.onAuthStateChange((event) => {
-        if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') return;
+      let known; // 마지막으로 안 회원 id (null = 로그아웃, undefined = 아직 모름)
+      return client.auth.onAuthStateChange((event, session) => {
+        const id = session?.user?.id ?? null;
+        if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') { known = id; return; }
+        if (known !== undefined && id === known) {
+          // 같은 사람: 화면은 다시 그리지 않는다 (회원 정보가 바뀐 알림이면 다음에 새로 읽기만)
+          if (event === 'USER_UPDATED') cachedUser = undefined;
+          return;
+        }
+        known = id;
         cachedUser = undefined;
         // onAuthStateChange 안에서 바로 다른 Supabase 호출을 하면 멈출 수 있어 한 박자 늦춘다
         setTimeout(callback, 0);

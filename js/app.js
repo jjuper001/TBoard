@@ -1031,8 +1031,9 @@ async function renderChatRoom(id, isCurrent) {
       },
       toast,
     });
+    // 마감 방이어도 입력창 위 안내 줄은 두지 않는다 (사용자 요청 2026-12-03 "채팅방 마감된 방 안내는 지워줘", 작업 로그 18장).
+    // 마감은 방 머리의 🔒 마감 이름표와 "방을 마감했어요" 알림 줄로 알 수 있다
     foot.replaceChildren(composer.root);
-    if (state() === 'closed') foot.prepend(Object.assign(document.createElement('p'), { className: 'chat-note', textContent: '마감된 방이에요. 새로운 사람은 들어올 수 없고, 참가자는 계속 대화할 수 있어요.' }));
   }
   function dropComposer() {
     composer?.destroy();
@@ -1061,10 +1062,6 @@ async function renderChatRoom(id, isCurrent) {
         : `<a class="comment-login" href="${loginHref()}">로그인하거나 비회원으로 들어와서 대화에 참여해 보세요 ›</a>`;
     } else if (rich) {
       if (!composer) mountComposer();
-      else {
-        foot.querySelector('.chat-note')?.remove();
-        if (state() === 'closed') foot.prepend(Object.assign(document.createElement('p'), { className: 'chat-note', textContent: '마감된 방이에요. 새로운 사람은 들어올 수 없고, 참가자는 계속 대화할 수 있어요.' }));
-      }
     } else if (!foot.querySelector('#chat-form')) {
       foot.innerHTML = `<form class="chat-form" id="chat-form" autocomplete="off">
           <span class="writer-info"><strong>${user ? esc(user.name) : authorHtml(guest, true)}</strong></span>

@@ -153,12 +153,28 @@ function linkBoxFor(bubble, m) {
   return el('div', { class: 'chat-links' }, infos.map((info) => (info.youtube ? youtubeElement(info) : linkCardElement(info))));
 }
 
+// 휴지통 아이콘 (글자 "삭제" 대신. 화면 읽기 프로그램용으로 aria-label·title "삭제"는 남긴다)
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function trashIcon() {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: '15', height: '15', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' })) svg.setAttribute(k, v);
+  for (const d of ['M3 6h18', 'M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2', 'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6', 'M10 11v6', 'M14 11v6']) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+function deleteButton(id, label) {
+  return el('button', { type: 'button', class: 'chat-delete', 'data-delete-chat': id, title: '삭제', 'aria-label': label }, trashIcon());
+}
+
 // 메시지 한 개 → <li>
 // ctx: { authorNode(이름, 비회원인지) → 노드, timeText(시각) → 글자, canDelete, canReact, canReply, replyInfo(원글 번호) → { state, author, snippet } }
 export function messageElement(m, ctx) {
   if (m.format === 'system') {
     return el('li', { class: 'chat-system', 'data-id': m.id }, el('span', { text: m.content }),
-      ctx.canDelete ? el('button', { type: 'button', class: 'chat-delete', 'data-delete-chat': m.id, 'aria-label': '알림 줄 삭제', text: '삭제' }) : null);
+      ctx.canDelete ? deleteButton(m.id, '알림 줄 삭제') : null);
   }
   const files = m.files ?? [];
   const images = files.filter((f) => f.kind === 'image');
@@ -196,7 +212,7 @@ export function messageElement(m, ctx) {
   const actions = el('span', { class: 'chat-actions' },
     ctx.canReply ? el('button', { type: 'button', class: 'chat-reply-open', 'data-reply-open': m.id, title: '답글 달기', 'aria-label': '답글 달기', text: '↩' }) : null,
     ctx.canReact ? el('button', { type: 'button', class: 'chat-react-open', 'data-react-open': m.id, title: '반응 남기기', 'aria-label': '반응 남기기', text: '🙂' }) : null,
-    ctx.canDelete ? el('button', { type: 'button', class: 'chat-delete', 'data-delete-chat': m.id, 'aria-label': '메시지 삭제', text: '삭제' }) : null);
+    ctx.canDelete ? deleteButton(m.id, '메시지 삭제') : null);
 
   return el('li', { class: `chat-msg${m.mine ? ' mine' : ''}${linkBox ? ' has-links' : ''}`, 'data-id': m.id },
     m.mine ? null : el('div', { class: 'avatar', 'aria-hidden': 'true', text: String(m.author ?? '').slice(0, 1) }),
@@ -204,9 +220,9 @@ export function messageElement(m, ctx) {
       m.mine ? null : el('div', { class: 'chat-author' }, ctx.authorNode(m.author, m.is_guest)),
       el('div', { class: 'chat-line' },
         el('div', { class: 'chat-stack' }, replyRef, bubble, linkBox, fileBox),
-        el('span', { class: 'chat-time', text: ctx.timeText(m.created_at) }),
-        actions),
-      reactionBox));
+        el('span', { class: 'chat-time', text: ctx.timeText(m.created_at) })),
+      // 반응·답글·이모지·삭제 단추는 메시지 아래 줄에 둔다 (2026-12-03 사용자 요청: 옆에 있으면 글 풍선이 좁아지고 잘못 누르기 쉬움)
+      actions.childElementCount || reactionBox ? el('div', { class: 'chat-msg-foot' }, reactionBox, actions.childElementCount ? actions : null) : null));
 }
 
 // 그려 둔 사진들을 채운다
