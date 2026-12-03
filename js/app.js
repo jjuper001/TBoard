@@ -5,9 +5,9 @@ import {
 } from './api.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { renderRich } from './rich-view.js';
-import { ROOM_STATE_INFO, roomState } from './chat-rich.js';
+import { ROOM_STATE_INFO, replySnippet, roomState } from './chat-rich.js';
 import {
-  closePopover, createComposer, createPlainEngine, fillImages, messageElement, messageSignature, openLightbox, openReactionPicker, openStatePicker, saveBlob,
+  closePopover, createComposer, createPlainEngine, fillImages, messageElement, messageSignature, openFileViewer, openLightbox, openReactionPicker, openStatePicker,
 } from './chat-ui.js';
 import { imageUrlPattern } from './sanitize.js';
 
@@ -984,6 +984,8 @@ async function renderChatRoom(id, isCurrent) {
   const canWrite = () => canSpeak && entry.joined && state() !== 'ended' && (rich || state() === 'open');
   // 반응을 남길 수 있는지 (서식 채팅만): 입장 방은 말할 수 있는 누구나, 마감 방은 참가자
   const canReact = () => rich && canSpeak && (state() === 'open' || (state() === 'closed' && entry.joined));
+  // 답글을 달 수 있는지 (서식 채팅에서 글을 쓸 수 있을 때)
+  const canReply = (m) => rich && canWrite() && m.format !== 'system';
   const canDelete = (m) => (rich
     ? Boolean(user?.isAdmin) || (m.mine && m.format !== 'system' && state() !== 'ended')
     : m.mine && state() === 'open');
@@ -1022,8 +1024,8 @@ async function renderChatRoom(id, isCurrent) {
       tools: rich_?.FORMAT_TOOLS ?? null,
       makeEngine: (opts) => (rich_ ? rich_.createRichEngine(opts) : createPlainEngine(opts)),
       upload: uploadFile,
-      send: async ({ text, html, files }) => {
-        await api.sendChat(id, { content: text, html, files }, chatGuest());
+      send: async ({ text, html, files, replyTo }) => {
+        await api.sendChat(id, { content: text, html, files, replyTo }, chatGuest());
         await fetchNew();
         drawMessages({ stick: true });
       },
@@ -1075,6 +1077,24 @@ async function renderChatRoom(id, isCurrent) {
     }
   }
 
+  // 답글의 원글 찾기: 불러온 메시지에 없으면 서버에서 하나만 받아 둔다 (번호 → 메시지 | null(없음))
+  const replyCache = new Map();
+  const replyLoading = new Set();
+  function replyInfo(replyId) {
+    const n = Number(replyId);
+    const found = messages.get(n) ?? replyCache.get(n);
+    if (found) return { state: 'ok', author: found.author, snippet: replySnippet(found) };
+    if (replyCache.has(n)) return { state: 'gone' };
+    if (!replyLoading.has(n)) {
+      replyLoading.add(n);
+      api.getChatMessage(id, n, chatGuest())
+        .then((m) => { replyCache.set(n, m ?? null); })
+        .catch(() => { replyCache.set(n, null); })
+        .finally(() => { replyLoading.delete(n); if (!gone && isCurrent()) drawMessages(); });
+    }
+    return { state: 'loading' };
+  }
+
   const messageCtx = (m) => ({
     authorNode: (name, isGuest) => {
       const span = document.createElement('span');
@@ -1084,6 +1104,8 @@ async function renderChatRoom(id, isCurrent) {
     timeText: formatChatTime,
     canDelete: canDelete(m),
     canReact: canReact() && m.format !== 'system',
+    canReply: canReply(m),
+    replyInfo,
   });
 
   // 메시지 목록을 그린다. 바뀌지 않은 메시지는 그려 둔 요소를 다시 쓴다 (사진이 깜빡이지 않게). stick이면 맨 아래로 내린다
@@ -1102,7 +1124,7 @@ async function renderChatRoom(id, isCurrent) {
         lastDay = day;
       }
       const ctx = messageCtx(m);
-      const sig = messageSignature(m, [ctx.canDelete, ctx.canReact]);
+      const sig = messageSignature(m, [ctx.canDelete, ctx.canReact, ctx.canReply, m.replyTo ? replyInfo(m.replyTo) : null]);
       let hit = drawn.get(m.id);
       if (!hit || hit.sig !== sig) {
         hit = { sig, node: messageElement(m, ctx) };
@@ -1117,7 +1139,7 @@ async function renderChatRoom(id, isCurrent) {
     moreBtn.hidden = !hasMore;
     if (stick) box.scrollTop = box.scrollHeight;
     // 사진에 서명 주소를 넣는다 (볼 수 없는 사진은 자리 표시만)
-    if (rich) fillImages(list, (paths) => api.chatFileUrls(paths)).then(() => { if (stick && isCurrent()) box.scrollTop = box.scrollHeight; }).catch(() => {});
+    if (rich) fillImages(list, (paths) => api.chatFileUrls(paths), { local: (path) => api.localChatFile(path), fallback: (path) => api.downloadChatFile(path) }).then(() => { if (stick && isCurrent()) box.scrollTop = box.scrollHeight; }).catch(() => {});
   }
 
   // 마지막으로 받은 메시지 다음부터 새 메시지를 가져온다
@@ -1140,8 +1162,35 @@ async function renderChatRoom(id, isCurrent) {
     if (gone || !isCurrent()) return;
     const stick = nearBottom();
     messages.clear();
+    replyCache.clear(); // 지워진 원글이 있을 수 있다
     add(rows);
     drawMessages({ stick });
+  }
+
+  // 답글의 원글로 가기: 불러오지 않은 옛 메시지면 원글부터 지금 보이는 곳까지 이어서 받아 온다 (최대 2000개)
+  async function jumpTo(target) {
+    const n = Number(target);
+    if (!messages.has(n)) {
+      let after = n - 1;
+      const min = Math.min(...messages.keys());
+      for (let i = 0; i < 4 && (!Number.isFinite(min) || after < min - 1); i += 1) {
+        const rows = await api.listChat(id, { afterId: after, limit: 500 }, chatGuest());
+        if (gone || !isCurrent()) return;
+        if (!rows.length) break;
+        add(rows);
+        after = Math.max(...rows.map((m) => Number(m.id)));
+        if (rows.length < 500) break;
+      }
+      hasMore = true; // 원글보다 오래된 대화가 더 있을 수 있다 ("이전 대화 더 보기"가 확인한다)
+      drawMessages();
+    }
+    const node = list.querySelector(`.chat-msg[data-id="${n}"]`);
+    if (!node) return toast('원글을 찾을 수 없어요. 삭제된 메시지일 수 있어요.');
+    node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    node.classList.remove('flash');
+    void node.offsetWidth; // 같은 원글을 다시 눌러도 깜빡이게
+    node.classList.add('flash');
+    setTimeout(() => node.classList.remove('flash'), 2000);
   }
 
   function showGone() {
@@ -1264,8 +1313,19 @@ async function renderChatRoom(id, isCurrent) {
     }
   });
 
-  // 메시지 안의 단추들: 삭제, 반응, 사진 크게 보기, 파일 내려받기
+  // 메시지 안의 단추들: 삭제, 반응, 답글, 원글로 가기, 사진 크게 보기, 파일 보기
   list.addEventListener('click', async (e) => {
+    const replyBtn = e.target.closest('[data-reply-open]');
+    if (replyBtn) {
+      const m = messages.get(Number(replyBtn.dataset.replyOpen));
+      if (m && composer) composer.setReply({ id: m.id, author: m.author, snippet: replySnippet(m) });
+      return;
+    }
+    const jump = e.target.closest('[data-jump]');
+    if (jump) {
+      try { await jumpTo(jump.dataset.jump); } catch (err) { toast(err.message); }
+      return;
+    }
     const del = e.target.closest('[data-delete-chat]');
     if (del) {
       if (!confirm('이 메시지를 삭제할까요?')) return;
@@ -1299,11 +1359,7 @@ async function renderChatRoom(id, isCurrent) {
     }
     const file = e.target.closest('[data-file]');
     if (file) {
-      try {
-        saveBlob(await withBusy(file, () => api.downloadChatFile(file.dataset.file)), file.dataset.name);
-      } catch (err) {
-        toast(err.message);
-      }
+      openFileViewer({ name: file.dataset.name, size: Number(file.dataset.size) || 0, getBlob: () => api.downloadChatFile(file.dataset.file) });
     }
   });
 

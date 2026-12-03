@@ -4,7 +4,9 @@
 // - client(supabase 클라이언트)를 밖에서 받아서 브라우저와 테스트가 같이 쓴다.
 
 import { cleanImagePath, firstImage } from './sanitize.js';
-import { CHAT_BUCKET, CHAT_LIMITS, ROOM_STATES, cleanChatFilePath, cleanFileName, isReactionEmoji, roomState, validateChatMessage } from './chat-rich.js';
+import {
+  CHAT_BUCKET, CHAT_LIMITS, ROOM_STATES, cleanChatFilePath, cleanFileName, isReactionEmoji, roomState, splitReply, validateChatMessage, validateReplyMessage,
+} from './chat-rich.js';
 
 // 게시판 목록. 처음에는 기본 4개로 시작하고, 앱이 열리면 DB(tboard_boards)에서 불러와 바꾼다.
 // (관리자가 게시판을 만들고 고치고 지울 수 있다. 배열은 그대로 두고 내용만 바꿔서 다른 모듈도 같은 목록을 본다)
@@ -303,11 +305,22 @@ export function createApi(client, { now = () => new Date() } = {}) {
   // 방 정보에 상태(state)를 채운다. 상태 칸이 없는 DB는 열림 → open, 마감 → ended(읽기만)
   const normRoom = (room) => (room ? { ...room, state: roomState(room), is_open: roomState(room) === 'open' } : room);
   // 메시지에 형식·첨부·반응을 채운다 (예전 함수가 준 메시지는 일반 글자, 첨부·반응 없음)
-  const normMessage = (m) => ({
+  // 답글이면 서식 HTML 맨 앞의 답글 표시를 떼어 replyTo(원글 번호)로 둔다 (chat-rich.js의 splitReply)
+  const normMessage = (m) => {
+    const reply = m.format === 'html' && typeof m.html === 'string' ? splitReply(m.html) : { replyTo: null, html: null };
+    const format = ['text', 'html', 'system'].includes(m.format) ? m.format : 'text';
+    return normMessageRest(m, {
+      replyTo: reply.replyTo,
+      format: format === 'html' && !reply.html ? 'text' : format,
+      html: format === 'html' ? reply.html : null,
+    });
+  };
+  const normMessageRest = (m, { replyTo, format, html }) => ({
     ...m,
     mine: Boolean(m.mine), // 서버가 '내 메시지 아님'을 null로 줄 때가 있어(비회원 메시지를 회원이 볼 때) true/false로 맞춘다
-    format: ['text', 'html', 'system'].includes(m.format) ? m.format : 'text',
-    html: m.format === 'html' && typeof m.html === 'string' ? m.html : null,
+    format,
+    html,
+    replyTo,
     files: (Array.isArray(m.files) ? m.files : []).filter((f) => f && cleanChatFilePath(f.path) && ['image', 'file'].includes(f.kind)),
     reactions: (Array.isArray(m.reactions) ? m.reactions : []).filter((r) => r && isReactionEmoji(r.emoji))
       .map((r) => ({ emoji: r.emoji, count: Number(r.count) || 0, mine: Boolean(r.mine), names: Array.isArray(r.names) ? r.names.map(String) : [] })),
@@ -315,6 +328,8 @@ export function createApi(client, { now = () => new Date() } = {}) {
   // 채팅 첨부의 서명 주소를 잠깐 기억해 둔다 (경로 → { url, until })
   const signedUrls = new Map();
   const SIGN_SECONDS = 3600;
+  // 이 화면에서 방금 올린 첨부의 내용 (경로 → Blob). 보낸 사진을 서버에서 다시 받지 않고 바로 보여 준다
+  const localFiles = new Map();
 
   const listColumns = () => (hasThumbColumn ? `${LIST_COLUMNS}, ${THUMB_COLUMN}` : LIST_COLUMNS);
   // 썸네일 칸이 없다는 오류인지 (그렇다면 칸을 빼고 다시 읽게 표시한다)
@@ -912,12 +927,24 @@ export function createApi(client, { now = () => new Date() } = {}) {
       return (data ?? []).map(normMessage);
     },
 
+    // 메시지 하나 (답글의 원글 찾기). 없거나 지워졌으면 null
+    async getChatMessage(roomId, msgId, guest) {
+      const n = Number(msgId);
+      if (!Number.isSafeInteger(n) || n <= 0) return null;
+      const rows = await api.listChat(roomId, { afterId: n - 1, limit: 1 }, guest);
+      return rows[0] && Number(rows[0].id) === n ? rows[0] : null;
+    },
+
     // 메시지 보내기 → 메시지 번호
     // content: 보이는 일반 글자, html: 서식 HTML(없어도 됨), files: 먼저 올린 첨부 [{ path, kind, name, width, height }]
     // R0004 전: 일반 글자 300자만 (서식은 버리고 글자만 보낸다. 첨부는 보낼 수 없다)
-    async sendChat(roomId, { content, html = null, files = [] } = {}, guest) {
+    // replyTo: 답글을 달 원글 번호 (서식 채팅만. 번호는 서식 HTML 맨 앞 표시 문단에 담긴다 — chat-rich.js의 splitReply)
+    async sendChat(roomId, { content, html = null, files = [], replyTo = null } = {}, guest) {
       const list = Array.isArray(files) ? files : [];
-      const input = validateChatMessage({ text: content, html, files: list.length }, { rich: hasRich !== false });
+      if (replyTo && hasRich === false) throw new Error('답글은 DB 변경(R0004)이 적용된 뒤에 쓸 수 있어요.');
+      const input = replyTo
+        ? validateReplyMessage({ text: content, html, files: list.length, replyTo }, { rich: true })
+        : validateChatMessage({ text: content, html, files: list.length }, { rich: hasRich !== false });
       for (const f of list) {
         if (!cleanChatFilePath(f?.path) || !['image', 'file'].includes(f.kind)) throw new Error('첨부 정보가 올바르지 않아요.');
       }
@@ -992,15 +1019,26 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const body = blob.type === type ? blob : new Blob([blob], { type });
       const { error } = await client.storage.from(CHAT_BUCKET).upload(path, body, { contentType: type, cacheControl: '3600', upsert: false });
       if (error) {
-        if (/row-level security|unauthorized|not authorized/i.test(String(error.message ?? ''))) {
-          throw new Error('파일을 올리지 못했어요. 잠시 후 다시 시도해 주세요. (너무 많이 올렸거나 저장 공간이 찼을 수 있어요)');
+        // 서버가 준 오류 원문을 괄호로 같이 보여 준다 (실제 서버에서만 생기는 문제를 사용자가 그대로 알려 줄 수 있게 — 작업 로그 17장)
+        const raw = String(error.message ?? error.error ?? '').trim();
+        const detail = raw ? ` (서버: ${raw.slice(0, 120)})` : '';
+        if (/row-level security|unauthorized|not authorized|permission denied/i.test(raw)) {
+          throw new Error(`파일을 올리지 못했어요. 잠시 후 다시 시도해 주세요. 너무 많이 올렸거나 저장 공간이 찼을 수 있어요.${detail}`);
         }
-        if (/bucket not found/i.test(String(error.message ?? ''))) throw new Error('첨부 저장소가 아직 준비되지 않았어요.');
-        if (/exceeded the maximum allowed size|payload too large|entity too large/i.test(String(error.message ?? ''))) throw new Error('파일이 너무 커요.');
-        if (/mime type/i.test(String(error.message ?? ''))) throw new Error('올릴 수 없는 파일 형식이에요.');
-        throw translateError(error);
+        if (/bucket not found/i.test(raw)) throw new Error(`첨부 저장소가 아직 준비되지 않았어요.${detail}`);
+        if (/exceeded the maximum allowed size|payload too large|entity too large/i.test(raw)) throw new Error('파일이 너무 커요.');
+        if (/mime type/i.test(raw)) throw new Error(`올릴 수 없는 파일 형식이에요.${detail}`);
+        const err = translateError(error);
+        if (raw && !err.message.includes(raw)) err.message = `${err.message}${detail}`;
+        throw err;
       }
+      localFiles.set(path, body);
       return { path, kind, size: blob.size };
+    },
+
+    // 이 화면에서 올린 첨부의 내용 (없으면 null). 보낸 사진을 바로 보여 줄 때·보기·내려받기에 먼저 쓴다
+    localChatFile(path) {
+      return localFiles.get(path) ?? null;
     },
 
     // 첨부를 볼 수 있는 서명 주소 → Map(경로 → 주소 또는 null)
@@ -1036,6 +1074,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
     // 화면은 받은 내용을 "파일로 저장"만 한다 (chat-ui.js의 saveBlob) → 서버 주소로 화면을 옮기거나 브라우저가 열어 보는 일이 없다
     async downloadChatFile(path) {
       if (!cleanChatFilePath(path)) throw new Error('파일을 찾을 수 없어요.');
+      if (localFiles.has(path)) return localFiles.get(path);
       let res;
       try {
         res = await client.storage.from(CHAT_BUCKET).download(path);
