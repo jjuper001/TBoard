@@ -12,8 +12,12 @@ import {
 import { imageUrlPattern } from './sanitize.js';
 import { ancestorsOf } from './board-tree.js';
 import { enableBoardDrag } from './board-drag.js';
+import { VERSION } from './version.js';
 
 const view = document.getElementById('view');
+// 하단 문구: 번호는 js/version.js 한 곳에서만 관리한다
+const versionEl = document.getElementById('site-version');
+if (versionEl) versionEl.textContent = `J-Board v${VERSION}`;
 const PAGE_SIZE = 15;
 const IMAGE_MAX_SIDE = 1600;
 const ROOM_NAME_MAX_TEXT = 30; // 안내 글용 (실제 값은 js/api.js의 ROOM_NAME_MAX) // 안내 글용 (실제 값은 js/image-upload.js의 IMAGE_RULES.maxSide)
@@ -2073,12 +2077,12 @@ async function renderAdmin(params, isCurrent) {
     body = `
       <p class="admin-help board-move-help"><strong>줄을 꾹 눌러 끌면 게시판을 옮길 수 있어요</strong> (왼쪽 ⠿ 손잡이는 바로 끌 수 있어요). ${treeReady ? '위아래로 끌어 순서를 바꾸고, <strong>오른쪽으로 밀어 놓으면 앞 게시판의 하위</strong>가 돼요 (3단계까지). 왼쪽 메뉴가 그대로 트리로 보여요.' : '위아래로 끌어 순서를 바꿔요. 상하위 관계(메뉴 트리)는 DB 변경(R0008)이 적용된 뒤에 쓸 수 있어요.'} 키보드: 손잡이에서 Alt+↑↓${treeReady ? ' (순서), Alt+→ (하위로), Alt+← (위 단계로)' : ''}.</p>
       <p class="sr-only" id="board-drag-live" aria-live="polite"></p>
-      <p class="admin-help">게시판 주소(영문)와 종류(게시판·채팅)는 만든 뒤에 바꿀 수 없어요. 💬 채팅 게시판에 들어가면 글 대신 채팅방 목록이 나와요. 🔒 비공개 게시판은 허용한 회원과 관리자만 보고 쓸 수 있어요. <strong>공지사항은 관리자만 보고 쓰는 게시판</strong>이라 지우거나 공개로 바꿀 수 없고 허용 회원도 둘 수 없어요. 🕹️ 오락실(arcade) 게시판은 같이 하기와 이어져요 (글 제목 = 방 이름).${hasTrashBoard() ? ' 🗑 <strong>휴지통(trash)</strong>은 삭제한 글이 모이는 관리자 전용 게시판이라 지우거나 공개로 바꿀 수 없고 메뉴 맨 아래에 있어요.' : ''}</p>
+      <p class="admin-help">게시판 주소(영문)와 종류(게시판·채팅)는 만든 뒤에 바꿀 수 없어요. 💬 채팅 게시판에 들어가면 글 대신 채팅방 목록이 나와요. 🔒 비공개 게시판은 허용한 회원과 관리자만 보고 쓸 수 있어요. <strong>공지사항은 관리자만 보고 쓰는 게시판</strong>이라 지우거나 공개로 바꿀 수 없고 허용 회원도 둘 수 없어요. 🕹️ 오락실(arcade) 게시판은 같이 하기와 이어져요 (글 제목 = 방 이름).${hasTrashBoard() ? ' 🗑 <strong>휴지통(trash)</strong>은 삭제한 글이 모이는 관리자 전용 게시판이라 지우거나 공개로 바꿀 수 없어요. 다른 게시판처럼 끌어서 옮길 수 있고(예: 관리자용 게시판 아래), 어디에 두어도 관리자에게만 보여요. 휴지통 아래에는 게시판을 둘 수 없어요.' : ''}</p>
       <div class="admin-scroll"><table class="admin-table">
         <thead><tr><th class="drag-col"><span class="sr-only">옮기기</span></th><th>주소</th><th>종류</th><th>이름</th><th>글·방</th><th>비공개</th><th></th></tr></thead>
         <tbody>${BOARDS.map((b) => `
-          <tr data-board="${esc(b.slug)}" data-depth="${b.depth}" data-parent="${esc(b.parent ?? '')}" class="depth-${b.depth}"${b.slug === TRASH_BOARD ? ' data-fixed="1"' : ''}>
-            <td class="drag-col">${b.slug === TRASH_BOARD ? '' : `<button type="button" class="drag-handle" data-handle="${esc(b.slug)}" aria-label="${esc(b.name)} 게시판 옮기기 (끌거나 Alt+화살표)" title="끌어서 옮기기 (키보드: Alt+화살표)"><span aria-hidden="true">⠿</span></button>`}</td>
+          <tr data-board="${esc(b.slug)}" data-depth="${b.depth}" data-parent="${esc(b.parent ?? '')}" class="depth-${b.depth}">
+            <td class="drag-col"><button type="button" class="drag-handle" data-handle="${esc(b.slug)}" aria-label="${esc(b.name)} 게시판 옮기기 (끌거나 Alt+화살표)" title="끌어서 옮기기 (키보드: Alt+화살표)"><span aria-hidden="true">⠿</span></button></td>
             <td class="nowrap board-slug-cell"><span class="tree-indent">${b.depth > 1 ? '<span class="tree-mark" aria-hidden="true">└</span>' : ''}${esc(b.slug)}</span>${b.depth > 1 ? `<span class="sr-only"> (${b.depth}단계, 상위 ${esc(boardName(b.parent))})</span>` : ''}</td>
             <td class="nowrap board-kind" title="종류는 바꿀 수 없어요">${kindLabel(b)}</td>
             <td><input class="input" name="name" value="${esc(b.name)}" maxlength="${LIMITS.boardName}" aria-label="${esc(b.slug)} 게시판 이름"></td>

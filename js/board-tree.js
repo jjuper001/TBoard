@@ -1,15 +1,17 @@
 // 게시판 상하위 관계(트리) 규칙 — 순수 함수만 (DOM을 쓰지 않는다. 테스트에서도 import)
-// DB 변경 R0008 (docs/board-tree/tdba-request.md): tboard_boards.parent_slug, 3단계까지, 순환 불가, 휴지통은 상위·하위 없이 맨 아래
+// DB 변경 R0008 (docs/board-tree/tdba-request.md): tboard_boards.parent_slug, 3단계까지, 순환 불가, 휴지통 아래에는 하위 게시판을 둘 수 없음
+// 휴지통도 다른 게시판처럼 옮길 수 있다 (2026-12-03 사용자 지시 "휴지통도 위치 이동은 가능하게 바꿔줘 관리자 하위로 넣고 싶어.", 작업 로그 25장).
+// 휴지통이 누구에게 보이는지는 이 파일과 상관없다: 서버가 관리자에게만 휴지통 줄을 준다 (늘 비공개·허용 회원 없음, R0007)
 // 서버(트리거 tboard_boards_tree_guard·함수 admin_move_board)와 같은 규칙이어야 한다. 화면은 이 규칙으로 먼저 막고, 서버가 다시 막는다
 
 export const BOARD_MAX_DEPTH = 3; // 1단계(최상위) → 2단계 → 3단계
-export const TREE_TRASH = 'trash'; // 휴지통 게시판 주소 (js/api.js의 TRASH_BOARD와 같은 값)
+export const TREE_TRASH = 'trash'; // 휴지통 게시판 주소 (js/api.js의 TRASH_BOARD와 같은 값). 하위를 둘 수 없는 게시판(잎)
 
-const bySort = (a, b) => (a.slug === TREE_TRASH) - (b.slug === TREE_TRASH) || (Number(a.sort) || 0) - (Number(b.sort) || 0) || String(a.slug).localeCompare(String(b.slug));
+const bySort = (a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0) || String(a.slug).localeCompare(String(b.slug));
 
 /**
  * 게시판 목록 [{ slug, parent, sort, … }] → 메뉴에 보이는 순서(위에서 아래)로 편 목록 [{ …, parent, depth, childCount }]
- * - 형제끼리는 sort, slug 순. 휴지통은 최상위 맨 아래
+ * - 형제끼리는 sort, slug 순 (휴지통도 같다)
  * - 상위가 목록에 없거나(비공개라 안 보임) 규칙에 어긋나면(휴지통 아래, 4단계, 순환) 최상위로 본다 → parent는 null로 돌려준다
  */
 export function boardTree(boards) {
@@ -18,7 +20,7 @@ export function boardTree(boards) {
   const kids = new Map();
   const roots = [];
   for (const b of list) {
-    const p = b.parent && b.parent !== b.slug && b.parent !== TREE_TRASH && b.slug !== TREE_TRASH ? bySlug.get(b.parent) : null;
+    const p = b.parent && b.parent !== b.slug && b.parent !== TREE_TRASH ? bySlug.get(b.parent) : null;
     if (p) (kids.get(p.slug) ?? kids.set(p.slug, []).get(p.slug)).push(b);
     else roots.push(b);
   }
@@ -39,9 +41,6 @@ export function boardTree(boards) {
   while (later.length) walk(later.shift(), 1, null);
   // 순환에 갇혀 아무 데서도 닿지 못한 줄(서버가 막지만 혹시)은 최상위로
   for (const b of list) if (!seen.has(b.slug)) walk(b, 1, null);
-  // 최상위 순서를 다시 맞춘다 (올려 보낸 줄이 휴지통 뒤에 붙지 않게): 휴지통 덩어리를 맨 뒤로
-  const trashAt = out.findIndex((x) => x.slug === TREE_TRASH);
-  if (trashAt >= 0 && trashAt !== out.length - 1) out.push(...out.splice(trashAt, 1));
   return out;
 }
 
@@ -65,16 +64,15 @@ function blockOf(flat, slug) {
  */
 export function dropDepths(flat, slug, index, { maxDepth = BOARD_MAX_DEPTH } = {}) {
   const block = blockOf(flat, slug);
-  if (!block || slug === TREE_TRASH) return null;
+  if (!block) return null;
   const rest = [...flat.slice(0, block.start), ...flat.slice(block.end)];
   if (!Number.isInteger(index) || index < 0 || index > rest.length) return null;
   const prev = rest[index - 1];
   const next = rest[index];
-  if (prev?.slug === TREE_TRASH) return null; // 휴지통은 늘 맨 아래
   // 다음 줄보다 얕게 놓으면 다음 줄들이 옮긴 게시판의 하위로 딸려 들어가 버린다 → 다음 줄의 단계가 아래쪽 한계
   const min = next ? next.depth : 1;
-  // 앞줄의 하위까지 될 수 있다. 딸린 하위까지 3단계 안에 들어와야 한다
-  const max = Math.min(prev ? prev.depth + 1 : 1, BOARD_MAX_DEPTH - block.below, Math.max(1, maxDepth));
+  // 앞줄의 하위까지 될 수 있다 (휴지통은 하위를 둘 수 없어 그 단계까지만). 딸린 하위까지 3단계 안에 들어와야 한다
+  const max = Math.min(prev ? prev.depth + (prev.slug === TREE_TRASH ? 0 : 1) : 1, BOARD_MAX_DEPTH - block.below, Math.max(1, maxDepth));
   return min <= max ? { min, max } : null;
 }
 
@@ -109,15 +107,15 @@ export function dropTarget(flat, slug, index, depth, options = {}) {
  */
 export function moveStep(flat, slug, dir, { maxDepth = BOARD_MAX_DEPTH } = {}) {
   const block = blockOf(flat, slug);
-  if (!block || slug === TREE_TRASH) return null;
+  if (!block) return null;
   const me = flat[block.start];
-  const siblings = flat.filter((b) => b.parent === me.parent && b.depth === me.depth && b.slug !== TREE_TRASH);
+  const siblings = flat.filter((b) => b.parent === me.parent && b.depth === me.depth);
   const at = siblings.findIndex((b) => b.slug === slug); // 0부터
   if (dir === 'up') return at > 0 ? { parent: me.parent, position: at, depth: me.depth } : null;
   if (dir === 'down') return at < siblings.length - 1 ? { parent: me.parent, position: at + 2, depth: me.depth } : null;
   if (dir === 'in') {
     const before = siblings[at - 1];
-    if (!before || me.depth + 1 + block.below > Math.min(BOARD_MAX_DEPTH, maxDepth)) return null;
+    if (!before || before.slug === TREE_TRASH || me.depth + 1 + block.below > Math.min(BOARD_MAX_DEPTH, maxDepth)) return null;
     return { parent: before.slug, position: flat.filter((b) => b.parent === before.slug).length + 1, depth: me.depth + 1 };
   }
   if (dir === 'out') {

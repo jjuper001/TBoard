@@ -51,7 +51,7 @@ export function hasArcadeBoard() {
 }
 // 휴지통 게시판 (2026-12-03 사용자 지시, DB 변경 R0007 docs/trash-board/tdba-request.md)
 // 글을 삭제하면 지워지지 않고 이 게시판으로 옮겨진다. 늘 비공개·허용 회원 없음이라 관리자에게만 보인다 (보기는 DB가 막는다).
-// 관리자만 복원·완전 삭제를 한다. 글을 직접 쓸 수 없고, 메뉴에서는 늘 맨 아래에 둔다
+// 관리자만 복원·완전 삭제를 한다. 글을 직접 쓸 수 없고, 처음 자리는 메뉴 맨 아래이고 관리자가 다른 게시판처럼 옮길 수 있다(아래에 하위는 못 둠). 어디에 있어도 관리자만 본다
 export const TRASH_BOARD = 'trash';
 // 휴지통 게시판이 보이는지 (R0007 뒤의 관리자에게만 참)
 export function hasTrashBoard() {
@@ -69,7 +69,7 @@ export function requireBoardSlug(value) {
 // DB에서 받은 게시판 목록으로 BOARDS를 바꾼다 (빈 목록이면 그대로 둔다)
 // 상하위 관계(parent_slug, DB 변경 R0008 docs/board-tree/tdba-request.md)대로 메뉴에 보이는 순서(위에서 아래)로 펴서 둔다:
 // 게시판마다 parent(보이는 상위 주소 또는 null)·depth(1~3단계)·childCount(바로 아래 하위 수)가 붙는다.
-// 형제끼리는 sort, slug 순이고 휴지통은 순서 값과 관계없이 늘 맨 아래 (상위 칸이 없는 DB에서는 모두 1단계라 예전 순서와 같다)
+// 형제끼리는 sort, slug 순 (휴지통도 같다 — 관리자가 옮긴 자리에 그린다) (상위 칸이 없는 DB에서는 모두 1단계라 예전 순서와 같다)
 export function setBoards(rows) {
   if (!Array.isArray(rows) || !rows.length) return;
   BOARDS.splice(0, BOARDS.length, ...boardTree(rows
@@ -950,8 +950,9 @@ export function createApi(client, { now = () => new Date() } = {}) {
     async adminMoveBoard(slug, { parent = null, position = null } = {}) {
       const me = BOARDS.find((b) => b.slug === slug);
       if (!me) throw new Error('게시판을 찾을 수 없어요.');
-      if (slug === TRASH_BOARD) throw new Error('휴지통 게시판은 옮길 수 없어요. 늘 메뉴 맨 아래에 있어요.');
-      if (parent === TRASH_BOARD) throw new Error('휴지통 게시판 아래에는 게시판을 둘 수 없어요.');
+      // 휴지통도 다른 게시판처럼 옮길 수 있다 (2026-12-03 사용자 지시, 작업 로그 25장). 휴지통 아래에만 둘 수 없다.
+      // 어디에 두어도 휴지통은 늘 비공개·허용 회원 없음(R0007 제약)이라 관리자만 본다 — 화면이 아니라 서버가 가린다
+      if (parent === TRASH_BOARD) throw new Error('휴지통 게시판 아래에는 하위 게시판을 둘 수 없어요.');
       if (parent && !BOARDS.some((b) => b.slug === parent)) throw new Error('상위 게시판을 찾을 수 없어요.');
       const pos = position == null ? null : Math.max(1, Math.trunc(Number(position)) || 1);
       if (hasTree) {
@@ -968,7 +969,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
         if (parent) throw new Error('게시판 상하위 관계는 DB 변경(R0008)이 적용된 뒤에 쓸 수 있어요.');
         const user = await api.currentUser();
         if (!user?.isAdmin) throw new Error('관리자만 할 수 있어요.');
-        const order = BOARDS.filter((b) => b.slug !== slug && b.slug !== TRASH_BOARD);
+        const order = BOARDS.filter((b) => b.slug !== slug);
         order.splice(Math.min((pos ?? order.length + 1) - 1, order.length), 0, me);
         for (const [i, b] of order.entries()) {
           if (b.sort !== i + 1) unwrap(await client.rpc('admin_update_board', { p_slug: b.slug, p_name: b.name, p_sort: i + 1 }));
