@@ -14,7 +14,7 @@
 //   snapshot(), isNewer(s), players: { id: { name, member, ... } }
 //   handle(from, req, { fromHost }) → ev | null   방장만 부른다. ev를 바로 적용까지 한다
 //   apply(ev) → 'ok' | 'old' | 'gap'
-import { openRoom } from './room.js?v=233e17f';
+import { openRoom } from './room.js?v=6cd09cd';
 
 // leader(): (선택) 판정 담당으로 삼고 싶은 사람 id
 // autoCreate(): (선택) 아무도 없는 방이면 새 상태를 만든다 (방 이름으로 들어왔는데 처음인 경우)

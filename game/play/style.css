@@ -51,3 +51,17 @@
 .room-name b { color: var(--ink); }
 .room-post { margin: -6px 0 0; font-size: .85rem; }
 .room-post a { color: var(--accent); }
+
+/* 방 채팅 (글 형식 4단계): 대기실·게임 화면 아래. 모양은 J-Board css/chat.css (흰 바탕 가정 → 어두운 화면에서도 흰 상자) */
+.room-chat {
+  margin-top: 14px; padding: 10px; border-radius: 14px; background: #fff; color: #222; border: 1px solid #e3e3e3;
+  color-scheme: light; text-align: left;
+  /* 채팅 쪽 색 변수 (게임 변수 --line 등이 어두운 화면 값으로 번지지 않게 밝은 값으로) */
+  --surface: #fff; --text: #222; --text-sub: #767676; --line: #e5e5e5; --line-strong: #cfcfcf; --brand: #1f8a5b; --brand-soft: #e8f5ee; --radius: 8px;
+}
+.room-chat[hidden] { display: none; }
+/* 게임과 함께 보이므로 대화 상자를 조금 낮게 (휴대폰은 화면 높이의 40%) */
+.room-chat .chat-panel.compact .chat-box, .room-chat .chat-panel.compact .chat-box.rich { height: min(340px, 46vh); min-height: 200px; }
+.room-chat .btn-primary { color: #fff; } /* 게임 쪽 button { color: inherit } 규칙이 채팅 보내기 단추 글자색을 덮지 않게 */
+.room-chat-foot { margin: 8px 0 0; font-size: .82rem; color: #767676; text-align: center; }
+.room-chat-foot a { color: #1f8a5b; }

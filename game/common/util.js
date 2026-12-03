@@ -68,3 +68,13 @@ export function rng(seed) {
 export function isValidPlayer(p) {
   return !!p && cleanName(p.name) === p.name && COLORS.includes(p.color) && typeof p.member === 'boolean';
 }
+
+/**
+ * 키 입력이 글자를 쓰는 곳(입력 칸·편집기·방 채팅·떠 있는 창)에서 온 것인지 (DOM 요소를 받기만 함)
+ * → 게임 단축키(숫자·방향키·Backspace·N 등)는 이때 게임에 쓰지 않는다 (방 채팅에 쓰는 글자가 게임에 먹히지 않게)
+ */
+export function isTypingTarget(t) {
+  if (!t) return false;
+  if (t.isContentEditable) return true;
+  return Boolean(t.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), .room-chat, .chat-popover, dialog'));
+}

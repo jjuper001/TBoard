@@ -2,13 +2,13 @@
 // mountSudoku(root, { channel, me, level, leader })
 //   channel: 이번 게임의 동기화 채널, level: 내가 시작한 사람이면 난이도(새 판을 만듦), 아니면 null
 //   대기실로 돌아가기는 같이 하기 방 맨 위의 화살표 버튼 (play/js/app.js)
-import { PEERS, LEVELS } from './sudoku.js?v=233e17f';
-import { CoopGame, POINTS, MAX_PLAYERS } from './coop.js?v=233e17f';
-import { esc } from '../../common/util.js?v=233e17f';
-import { createSession } from '../../common/session.js?v=233e17f';
-import { memberMark } from '../../common/identity.js?v=233e17f';
-import { syncPlayerChips } from '../../common/rank-list.js?v=233e17f';
-import { makeTapper, toggleGuide } from './guide.js?v=233e17f';
+import { PEERS, LEVELS } from './sudoku.js?v=6cd09cd';
+import { CoopGame, POINTS, MAX_PLAYERS } from './coop.js?v=6cd09cd';
+import { esc, isTypingTarget } from '../../common/util.js?v=6cd09cd';
+import { createSession } from '../../common/session.js?v=6cd09cd';
+import { memberMark } from '../../common/identity.js?v=6cd09cd';
+import { syncPlayerChips } from '../../common/rank-list.js?v=6cd09cd';
+import { makeTapper, toggleGuide } from './guide.js?v=6cd09cd';
 
 const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 const levelName = (key) => LEVELS.find((l) => l.key === key)?.name ?? key;
@@ -319,7 +319,7 @@ export function mountSudoku(root, { channel, me, level = null, leader = null }) 
 
   function onKey(e) {
     if (dialog.open || e.altKey || e.metaKey || e.ctrlKey) return;
-    if (e.target.closest?.('input, textarea')) return;
+    if (isTypingTarget(e.target)) return; // 입력 칸·방 채팅에서 쓰는 글자는 게임에 안 씀
     if (/^[1-9]$/.test(e.key)) input(Number(e.key));
     else if (['Backspace', 'Delete', '0'].includes(e.key)) { if (selected !== null) notes[selected] = 0; render(); }
     else if (e.key === 'n' || e.key === 'N') { noteMode = !noteMode; render(); }
