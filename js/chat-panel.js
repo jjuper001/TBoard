@@ -542,11 +542,11 @@ export async function mountChatPanel({
     if (image) {
       const img = image.querySelector('img');
       if (!img?.src || image.classList.contains('locked')) return;
-      return openLightbox({ url: img.src, name: image.dataset.name, getBlob: () => api.downloadChatFile(image.dataset.image) });
+      return openLightbox({ url: img.src, name: image.dataset.name, getBlob: () => api.downloadChatFile(image.dataset.image), from: image });
     }
     const file = e.target.closest('[data-file]');
     if (file) {
-      openFileViewer({ name: file.dataset.name, size: Number(file.dataset.size) || 0, getBlob: () => api.downloadChatFile(file.dataset.file) });
+      openFileViewer({ name: file.dataset.name, size: Number(file.dataset.size) || 0, getBlob: () => api.downloadChatFile(file.dataset.file), from: file });
     }
   });
 

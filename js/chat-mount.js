@@ -18,6 +18,7 @@
 //   const chat = mountChat(box, { chatKey: 'arcade:TETRIS1', supabase: client, title: '방 채팅', compact: true });
 //   await chat.ready;      // → 'ready' | 'missing' | 'unavailable' | 'gone' | 'error' (던지지 않는다)
 //   chat.retry();          // 'missing'이었으면 다시 찾아 붙인다 (예: 게임이 시작돼 오락실 글이 생긴 뒤). 붙어 있으면 아무것도 안 함
+//                          // (붙이지 못한 동안은 모듈이 스스로도 다시 찾는다 — autoRetry, 작업 로그 32장)
 //   chat();                // = chat.destroy() 정리 (실시간 연결·입력창·떠 있는 창). 여러 번 불러도 된다
 //   chat.state / chat.chatId / chat.postId
 //
@@ -35,18 +36,33 @@
 //   isCurrent  () => 아직 이 화면인지 (게시판 주소 이동용. 기본 늘 true)
 //   texts      { loading, missing, unavailable, gone, goneLive, error } 안내 글 바꾸기 (goneLive: 보던 중에 마감·종료됐을 때, 없으면 패널이 준 글)
 //   renderNote (box, 글, 상태) => 안내를 직접 그리기 (기본은 제목 + 안내 한 줄)
-//   onState    (상태, { chatId, postId, text }) => 상태가 바뀔 때마다
+//   onState    (상태, { chatId, postId, text, room, stale }) => 상태가 바뀔 때마다
+//   autoRetry  붙이지 못한 동안(missing·unavailable·error) 스스로 다시 찾기 (기본 true: 3·6·12·20·30초 뒤, 그 뒤 60초마다. 화면이 가려져 있으면 쉼)
+//              false = 끔, 숫자 배열 = 기다릴 ms 목록(마지막 값을 되풀이). 'arcade:' 키가 하루 넘은 오락실 글(stale)에 붙었으면 60초마다
+//              그 방 이름의 새 글이 생겼는지 보고 생겼으면 새 채팅으로 옮긴다 (작업 로그 32장)
+//   theme      색 테마: 'board'(기본, 게시판 색 변수·지금 모양) | 'light' | 'dark' | 'auto'(기기 설정 따라) | 'game'(TGame 화면 변수 --bg·--panel·--ink·--accent… 따라)
+//   colors     색 하나하나 덮어쓰기 { brand: '#2f6fd0', boxBg: '#16181c', … } → 상자에 --chat-brand 등으로 (CHAT_COLOR_KEYS, 설계 문서 5장)
 import { createApi, arcadeRoomName } from './api.js';
 import { mountChatPanel } from './chat-panel.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 export const CHAT_STATES = ['loading', 'ready', 'missing', 'unavailable', 'gone', 'error'];
+// 스스로 다시 찾는 상태와 간격 (작업 로그 32장: 게임 화면이 "채팅 준비 중"에서 멈춰 있던 문제)
+export const RETRY_STATES = ['missing', 'unavailable', 'error'];
+export const RETRY_DELAYS = [3000, 6000, 12000, 20000, 30000, 60000];
+export const STALE_RECHECK_MS = 60000;
+// 색 테마 (css/chat.css의 [data-chat-theme])와 덮어쓸 수 있는 색 이름 (→ --chat-이름, 낙타 표기는 하이픈으로)
+export const CHAT_THEMES = ['board', 'light', 'dark', 'auto', 'game'];
+export const CHAT_COLOR_KEYS = ['bg', 'boxBg', 'surface', 'soft', 'text', 'textSub', 'textMid', 'line', 'lineStrong', 'brand', 'brandSoft', 'brandDark',
+  'brandLine', 'onBrand', 'mineBg', 'mineText', 'replyBg', 'link', 'danger', 'radius'];
 export const GUEST_TOKEN_KEY = 'ttt-guest-token';
 export const GUEST_NAME_KEY = 'ttt-guest-name';
 
 export const DEFAULT_TEXTS = {
   loading: '채팅을 불러오는 중…',
   missing: '채팅 준비 중이에요. 이 방의 오락실 글이 아직 없어요 (방 이름을 적어 만든 방이나 게임을 시작한 방에 채팅이 열려요).',
+  retrying: '글이 생기면 저절로 채팅이 열려요 (잠시마다 다시 찾는 중).',
+  retry: '다시 찾기',
   unavailable: '채팅 준비 중이에요. 아직 이 사이트에서 글에 붙는 채팅을 쓸 수 없어요 (DB 변경 R0009·R0010 적용 뒤에 열려요).',
   gone: '이 채팅은 마감되었거나 종료됐어요. 이미 참가한 사람만 볼 수 있어요.',
   error: '채팅을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.',
@@ -88,7 +104,7 @@ export function parseChatKey(key) {
  */
 export async function resolveChatKey(api, key, { create = false, guest } = {}) {
   const k = parseChatKey(key);
-  if (!k) return { state: 'error', chatId: null, postId: null, text: '채팅 키가 올바르지 않아요.' };
+  if (!k) return { state: 'error', chatId: null, postId: null, text: '채팅 키가 올바르지 않아요.', permanent: true };
   try {
     if (k.kind === 'chat') return { state: 'ready', chatId: k.id, postId: null };
     if (k.kind === 'post') {
@@ -99,15 +115,43 @@ export async function resolveChatKey(api, key, { create = false, guest } = {}) {
     // arcade: 찾기만 → 없고 create면 만든다
     if (!(await api.postTypesCheck())) return { state: 'unavailable', chatId: null, postId: null, room: k.room };
     const found = await api.findArcadeChat(k.room);
-    if (found?.chatId) return { state: 'ready', chatId: found.chatId, postId: found.postId, room: k.room };
+    if (found?.chatId && !(create && found.stale)) {
+      return { state: 'ready', chatId: found.chatId, postId: found.postId, room: k.room, ...(found.stale ? { stale: true } : {}) };
+    }
     if (create) {
       const made = await api.arcadeRoomChat(k.room, guest?.());
       if (made?.chatId) return { state: 'ready', chatId: made.chatId, postId: made.postId, room: k.room };
     }
+    if (found?.chatId) return { state: 'ready', chatId: found.chatId, postId: found.postId, room: k.room, stale: true };
     return { state: 'missing', chatId: null, postId: found?.postId ?? null, room: k.room };
   } catch (err) {
     return { state: 'error', chatId: null, postId: null, text: err?.message || DEFAULT_TEXTS.error };
   }
+}
+
+// ── 색 테마 ──
+const colorProp = (key) => `--chat-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+const SAFE_COLOR = /^[#\w\s.,%()+-]{1,60}$/;
+/**
+ * 상자에 색 테마를 입힌다 (css/chat.css의 [data-chat-theme]와 --chat-* 변수). 돌려준 함수를 부르면 원래대로
+ * theme: CHAT_THEMES 가운데 하나 ('board'·모르는 값은 테마 없음), colors: { brand: '#…', … } (CHAT_COLOR_KEYS만, 이상한 값은 버림)
+ */
+export function applyChatTheme(box, { theme = 'board', colors = null } = {}) {
+  if (!box?.style) return () => {};
+  const before = box.getAttribute?.('data-chat-theme') ?? null;
+  const set = [];
+  if (CHAT_THEMES.includes(theme) && theme !== 'board') box.setAttribute('data-chat-theme', theme);
+  for (const [key, value] of Object.entries(colors ?? {})) {
+    if (!CHAT_COLOR_KEYS.includes(key) || typeof value !== 'string' || !SAFE_COLOR.test(value.trim())) continue;
+    box.style.setProperty(colorProp(key), value.trim());
+    set.push(colorProp(key));
+  }
+  // 색만 준 경우에도 떠 있는 창이 같은 색을 물려받게 테마 표시를 둔다 (board = 테마 프리셋 없음)
+  if (set.length && !box.hasAttribute('data-chat-theme')) box.setAttribute('data-chat-theme', 'board');
+  return () => {
+    for (const prop of set) box.style.removeProperty(prop);
+    if (before == null) box.removeAttribute('data-chat-theme'); else box.setAttribute('data-chat-theme', before);
+  };
 }
 
 // ── 기본값 ──
@@ -162,9 +206,11 @@ function defaultToast(doc = globalThis.document) {
   };
 }
 
-function defaultNote(box, text, state, { title, headingTag }) {
+function defaultNote(box, text, state, { title, headingTag, sub = '', retryText = '', onRetry = null }) {
   const tag = headingTag === 'h1' ? 'h1' : 'h2';
-  box.innerHTML = `${title ? `<${tag} class="comments-title chat-mount-title">${esc(title)}</${tag}>` : ''}<p class="post-chat-note chat-mount-note" data-state="${esc(state)}">${esc(text)}</p>`;
+  box.innerHTML = `${title ? `<${tag} class="comments-title chat-mount-title">${esc(title)}</${tag}>` : ''}<p class="post-chat-note chat-mount-note" data-state="${esc(state)}">${esc(text)}</p>`
+    + (sub || onRetry ? `<p class="chat-mount-sub">${sub ? `<span>${esc(sub)}</span>` : ''}${onRetry ? `<button type="button" class="chat-mount-retry">↻ ${esc(retryText)}</button>` : ''}</p>` : '');
+  if (onRetry) box.querySelector('.chat-mount-retry')?.addEventListener('click', onRetry);
 }
 
 /**
@@ -177,6 +223,7 @@ export function mountChat(box, opts = {}) {
     supabase = null, guest = storageGuest(), toast = null, loginHref = defaultLoginHref,
     title = '채팅', headingTag = 'h2', compact = true, onGone = null,
     create = false, css = true, isCurrent = () => true, texts = {}, renderNote = null, onState = null,
+    autoRetry = true, theme = 'board', colors = null,
   } = opts;
   const key = chatKey ?? (givenChatId != null ? { chatId: givenChatId } : givenPostId != null ? { postId: givenPostId } : arcadeRoom != null ? { arcadeRoom } : null);
   const T = { ...DEFAULT_TEXTS, ...texts };
@@ -188,30 +235,94 @@ export function mountChat(box, opts = {}) {
   let state = 'loading';
   let chatId = null;
   let postId = givenPostId ?? null;
+  let room = null;
+  let stale = false;       // 'arcade:' 키가 하루 넘은 오락실 글에 붙음 → 같은 이름의 새 글이 생겼는지 가끔 본다
+  let permanent = false;   // 다시 찾아도 소용없는 오류 (키가 틀림·연결 없음)
+  let noteKey = '';        // 지금 그려 둔 안내 (같은 안내를 다시 그려 단추 초점이 사라지지 않게)
+  let timer = 0;
+  let tries = 0;
   const live = () => !closed && isCurrent();
+  const untheme = applyChatTheme(box, { theme, colors });
+  const retryDelays = Array.isArray(autoRetry) && autoRetry.length ? autoRetry : RETRY_DELAYS;
+  const canRetry = () => Boolean(autoRetry) && !permanent && RETRY_STATES.includes(state);
 
   const setState = (next, text) => {
+    const same = next === state && next !== 'ready' && noteKey === `${next}|${text}`;
     state = next;
+    if (same) return; // 스스로 다시 찾았는데 결과가 같음 → 안내도 알림도 그대로
+    noteKey = next === 'ready' ? '' : `${next}|${text}`;
     if (next !== 'ready' && box?.isConnected !== false && live()) {
       if (renderNote) renderNote(box, text, next);
-      else defaultNote(box, text, next, { title, headingTag });
+      else {
+        const retryable = RETRY_STATES.includes(next) && !permanent;
+        defaultNote(box, text, next, {
+          title, headingTag,
+          sub: retryable && autoRetry ? T.retrying : '',
+          retryText: T.retry,
+          onRetry: retryable ? () => { tries = 0; handle.retry(); } : null,
+        });
+      }
     }
-    try { onState?.(next, { chatId, postId, text }); } catch { /* 부른 쪽 오류는 무시 */ }
+    try { onState?.(next, { chatId, postId, text, room, stale }); } catch { /* 부른 쪽 오류는 무시 */ }
   };
 
-  async function attempt() {
+  // 스스로 다시 찾기 예약 (작업 로그 32장). 붙었으면(하루 넘은 글이 아니면)·마감되면·정리하면 멈춘다
+  function schedule() {
+    clearTimeout(timer);
+    timer = 0;
+    if (closed || !autoRetry) return;
+    let ms;
+    if (state === 'ready' && panel && stale) ms = STALE_RECHECK_MS;
+    else if (canRetry()) ms = retryDelays[Math.min(tries, retryDelays.length - 1)];
+    else return;
+    tries += 1;
+    timer = setTimeout(tick, ms);
+    timer?.unref?.(); // node 시험에서 프로세스를 붙잡지 않게
+  }
+  function tick() {
+    timer = 0;
+    if (!live()) return;
+    if (globalThis.document?.hidden) { // 화면이 가려져 있으면 쉬었다가 보이면 바로
+      timer = setTimeout(tick, 5000);
+      timer?.unref?.();
+      return;
+    }
+    if (state === 'ready' && panel) recheck();
+    else run({ quiet: true });
+  }
+  // 하루 넘은 오락실 글에 붙어 있을 때: 같은 방 이름의 새 글(새 채팅)이 생겼으면 옮겨 붙는다
+  async function recheck() {
+    if (!api || busy) return schedule();
+    let got = null;
+    try { got = await resolveChatKey(api, key, { create: false, guest }); } catch { got = null; }
+    if (!live()) return;
+    if (got?.state === 'ready' && got.chatId !== chatId) {
+      try { panel?.destroy(); } catch { /* 무시 */ }
+      panel = null;
+      tries = 0;
+      run();
+      return;
+    }
+    if (got?.state === 'ready') stale = Boolean(got.stale);
+    schedule();
+  }
+
+  async function attempt({ quiet = false } = {}) {
     if (css) ensureChatCss();
     if (!api) {
-      try { api = createApi(supabase ?? makeDefaultClient()); } catch (err) { setState('error', err.message || T.error); return state; }
+      try { api = createApi(supabase ?? makeDefaultClient()); } catch (err) { permanent = true; setState('error', err.message || T.error); return state; }
     }
-    if (state !== 'loading') setState('loading', T.loading);
+    if (state !== 'loading' && !quiet) setState('loading', T.loading);
     const got = await resolveChatKey(api, key, { create, guest });
     if (!live()) return state;
     postId = got.postId ?? postId;
+    room = got.room ?? room;
+    permanent = Boolean(got.permanent);
     if (got.state !== 'ready') {
       setState(got.state, got.state === 'error' ? (got.text || T.error) : T[got.state]);
       return state;
     }
+    stale = Boolean(got.stale);
     chatId = got.chatId;
     try {
       const p = await mountChatPanel({
@@ -219,6 +330,8 @@ export function mountChat(box, opts = {}) {
         api, roomId: chatId, guest, toast: say, loginHref, isCurrent: live,
         title, headingTag, compact,
         onGone: (text) => {
+          clearTimeout(timer);
+          timer = 0;
           panel?.destroy();
           panel = null;
           if (onGone) onGone(text);
@@ -237,10 +350,14 @@ export function mountChat(box, opts = {}) {
     return state;
   }
 
-  const run = () => {
+  const run = (o) => {
     if (busy) return busy;
-    busy = attempt().catch((err) => { if (live()) setState('error', err?.message || T.error); return state; })
-      .finally(() => { busy = null; });
+    busy = attempt(o).catch((err) => { if (live()) setState('error', err?.message || T.error); return state; })
+      .finally(() => {
+        busy = null;
+        if (state === 'ready' && !stale) tries = 0;
+        schedule();
+      });
     return busy;
   };
 
@@ -248,15 +365,27 @@ export function mountChat(box, opts = {}) {
   handle.destroy = () => {
     if (closed) return;
     closed = true;
+    clearTimeout(timer);
+    timer = 0;
     try { panel?.destroy(); } catch { /* 무시 */ }
     panel = null;
+    try { untheme(); } catch { /* 무시 */ }
   };
-  handle.retry = () => (closed || panel ? Promise.resolve(state) : run());
+  // 붙어 있으면 아무것도 안 함. 다만 하루 넘은 오락실 글에 붙어 있으면 새 글이 생겼는지 본다 (방을 만든 사람이 arcade_room_post를 부른 뒤)
+  handle.retry = () => {
+    if (closed) return Promise.resolve(state);
+    if (panel) return stale ? recheck().then(() => busy ?? state).then(() => state) : Promise.resolve(state);
+    tries = 0;
+    return run();
+  };
   Object.defineProperties(handle, {
     state: { get: () => state },
     chatId: { get: () => chatId },
     postId: { get: () => postId },
+    room: { get: () => room },
+    stale: { get: () => stale },
     mounted: { get: () => Boolean(panel) },
+    retrying: { get: () => Boolean(timer) },
   });
   if (box && live()) defaultOrCustomLoading();
   handle.ready = run();

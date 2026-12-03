@@ -835,19 +835,28 @@ export function createApi(client, { now = () => new Date() } = {}) {
       return { postId: postId || null, chatId: postId ? await api.postChatId(postId) : null, room: name, created: false };
     },
 
-    // 같이 하기 방 이름 → { postId, chatId, room } 또는 null — **찾기만 한다 (글·채팅을 만들지 않는다)** (채팅 모듈 js/chat-mount.js의 'arcade:' 키, 작업 로그 31장)
-    // 서버 함수 _arcade_room_find와 같은 규칙: 오락실 게시판의 오락실 글 가운데 제목 = 방 이름이고, 하루 안에 활동이 있었던 가장 새 글
-    //   R0011 뒤: 마지막 활동 = 글 만든 때와 채팅 마지막 대화 가운데 늦은 것. R0011 전: 글 만든 때 (그때 arcade_room_post의 규칙)
+    // 같이 하기 방 이름 → { postId, chatId, room, stale } 또는 null — **찾기만 한다 (글·채팅을 만들지 않는다)** (채팅 모듈 js/chat-mount.js의 'arcade:' 키, 작업 로그 31·32장)
+    // 1) 서버 함수 _arcade_room_find와 같은 규칙: 오락실 게시판의 오락실 글 가운데 제목이 방 이름이고, 하루 안에 활동이 있었던 가장 최근 글 (stale: false)
+    //    R0011 뒤: 마지막 활동 = 글 만든 때와 채팅 마지막 대화 가운데 늦은 것. R0011 전: 글 만든 때 (그때 arcade_room_post의 규칙)
+    // 2) 하루 안의 글이 없으면 그 이름의 가장 최근 글을 돌려준다 (stale: true) — 2026-12-03 사용자 신고 "오락실에서는 채팅이 되는데 게임으로 들어가면
+    //    채팅 준비 중에서 멈춘다": 오락실 글의 "오락실로 이동"으로 들어온 사람은 그 글의 채팅을 봐야 한다. 예전에는 글을 만든 지 하루가 지나면
+    //    (R0011 전에는 대화가 있어도) 찾지 못해 영영 "준비 중"이었다. 같은 이름으로 새 방 글이 생기면 모듈이 다시 찾아 새 채팅으로 옮긴다
+    // 제목 견주기: 제목이 방 이름과 똑같은 글을 먼저 찾고, 없으면 최근 오락실 글 200개에서 제목을 방 이름 규칙(arcadeRoomName — "오락실로 이동"
+    //    주소를 만드는 규칙)으로 다듬어 견준다 (예전 오락실 게시판 글을 R0010이 오락실 글로 바꾼 것은 제목에 띄어쓰기·소문자·기호가 있을 수 있다.
+    //    서버 arcade_room_post도 띄어쓰기·대소문자는 무시하고 견준다)
     // 글 테이블을 읽기만 하므로 R0011이 없어도, 로그인·비회원 이름이 없어도 된다. R0010 전 DB(오락실 글에 채팅방이 없음)면 null
     async findArcadeChat(room) {
       const name = arcadeRoomName(room);
       if (!name) throw new Error('방 이름은 1~30자의 한글·영문·숫자·-·_로 정해 주세요.');
       await detectPostType();
       if (hasPostType !== true) return null;
-      const res = await client.from('tboard_posts').select('id, created_at')
-        .eq('board', ARCADE_BOARD).eq('post_type', 'arcade').eq('title', name)
-        .order('id', { ascending: false }).limit(5);
-      const rows = unwrap(res) ?? [];
+      const arcadePosts = () => client.from('tboard_posts').select('id, title, created_at')
+        .eq('board', ARCADE_BOARD).eq('post_type', 'arcade');
+      let rows = unwrap(await arcadePosts().eq('title', name).order('id', { ascending: false }).limit(5)) ?? [];
+      if (!rows.length) {
+        const recent = unwrap(await arcadePosts().order('id', { ascending: false }).limit(200)) ?? [];
+        rows = recent.filter((p) => arcadeRoomName(p.title) === name).slice(0, 5);
+      }
       if (!rows.length) return null;
       const lastActive = await api.arcadeChatReady();
       let rooms = [];
@@ -856,14 +865,15 @@ export function createApi(client, { now = () => new Date() } = {}) {
         rooms = r.error ? [] : (r.data ?? []);
       }
       const dayAgo = now().getTime() - 24 * 60 * 60 * 1000;
-      for (const p of rows) {
+      const scored = rows.map((p) => {
         const r = rooms.find((x) => Number(x.post_id) === Number(p.id));
-        const t = Math.max(Date.parse(p.created_at) || 0, Date.parse(r?.last_message_at ?? '') || 0);
-        if (t <= dayAgo) continue;
-        const chatId = r ? Number(r.id) : await api.postChatId(p.id);
-        return chatId ? { postId: Number(p.id), chatId, room: name } : null;
-      }
-      return null;
+        return { p, r, t: Math.max(Date.parse(p.created_at) || 0, Date.parse(r?.last_message_at ?? '') || 0) };
+      });
+      // 하루 안: 번호가 큰(새) 글부터 (서버와 같음). 없으면 마지막 활동이 가장 늦은 글
+      const fresh = scored.find((x) => x.t > dayAgo);
+      const pick = fresh ?? scored.reduce((a, b) => (b.t > a.t ? b : a));
+      const chatId = pick.r ? Number(pick.r.id) : await api.postChatId(pick.p.id);
+      return chatId ? { postId: Number(pick.p.id), chatId, room: name, stale: !fresh } : null;
     },
 
     // 글의 채팅 고유번호 = 그 글에 붙은 채팅방 번호 (없거나 글을 읽을 수 없으면 null). 이 번호로 enterRoom·listChat·sendChat 등을 부른다

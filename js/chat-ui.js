@@ -21,6 +21,19 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
+// ── 채팅 색 테마 이어 주기 (작업 로그 32장, 설계 docs/chat-module/design.md 5장) ──
+// 떠 있는 창·사진 크게 보기·파일 보기는 body 바로 아래에 붙어 채팅 상자의 색 변수(--chat-*)를 물려받지 못한다
+// → 연 자리(from)에서 가장 가까운 테마 상자([data-chat-theme])의 테마 이름과 직접 준 색(style의 --chat-* 값)을 옮겨 준다
+export function inheritChatTheme(from, to) {
+  const host = from?.closest?.('[data-chat-theme]');
+  if (!host || !to) return;
+  to.dataset.chatTheme = host.dataset.chatTheme;
+  for (let i = 0; i < host.style.length; i += 1) {
+    const prop = host.style[i];
+    if (prop.startsWith('--chat-')) to.style.setProperty(prop, host.style.getPropertyValue(prop));
+  }
+}
+
 // ── 떠 있는 작은 창 (이모지·방 상태 고르기) ─────────────
 let popover = null;
 export function closePopover() {
@@ -30,6 +43,7 @@ export function closePopover() {
 export function openPopover(anchor, content, { align = 'left', label = '' } = {}) {
   closePopover();
   const box = el('div', { class: 'jb-popover chat-popover', role: 'dialog', 'aria-label': label || null }, content);
+  inheritChatTheme(anchor, box);
   document.body.appendChild(box);
   const rect = anchor.getBoundingClientRect();
   const vv = window.visualViewport;
@@ -278,8 +292,9 @@ function lockImage(holder, text) {
 }
 
 // 사진 크게 보기. getBlob() → 내려받을 파일 내용
-export function openLightbox({ url, name, getBlob }) {
+export function openLightbox({ url, name, getBlob, from = null }) {
   const dialog = el('dialog', { class: 'dialog chat-lightbox', 'aria-label': `사진 ${name}` });
+  inheritChatTheme(from, dialog);
   const close = () => { if (dialog.open) dialog.close(); dialog.remove(); };
   const download = el('button', { type: 'button', class: 'btn btn-small', text: '내려받기' });
   download.addEventListener('click', async () => {
@@ -313,9 +328,10 @@ export function saveBlob(blob, name) {
 // 첨부 파일 보기 창: 글자 파일은 글자로, 소리·동영상은 재생, PDF는 새 창, 그 밖은 내려받기
 // getBlob() → 파일 내용. 서버의 파일은 언제나 application/octet-stream이다 → 보기 직전에 화면 안에서만 형식을 붙인다
 // (HTML·SVG·스크립트는 애초에 올릴 수 없고, 글자 파일은 textContent로만 넣는다)
-export function openFileViewer({ name, size, getBlob }) {
+export function openFileViewer({ name, size, getBlob, from = null }) {
   const kind = fileViewKind(name);
   const dialog = el('dialog', { class: 'dialog chat-viewer', 'aria-label': `파일 ${name}` });
+  inheritChatTheme(from, dialog);
   const body = el('div', { class: 'chat-viewer-body' }, el('p', { class: 'chat-viewer-note', text: '불러오는 중…' }));
   const urls = [];
   const close = () => { if (dialog.open) dialog.close(); dialog.remove(); };
