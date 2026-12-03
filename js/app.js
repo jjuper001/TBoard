@@ -639,6 +639,7 @@ function arcadeBox(post) {
   return `<div class="arcade-go">
         <a class="btn btn-primary btn-arcade" href="${esc(href)}">${ARCADE_SVG}오락실로 이동</a>
         <span class="arcade-room">같이 하기 방 <strong>${esc(arcadeRoomName(post.title))}</strong></span>
+        ${post.hasChat && !post.inTrash ? '<p class="arcade-chat-note" id="arcade-chat-note">아래 채팅은 게임 화면(같이 하기 방) 아래 채팅과 같은 대화예요. 게임을 바꿔도 이 방의 대화는 이어져요.</p>' : ''}
       </div>`;
 }
 
@@ -664,7 +665,8 @@ async function renderPost(id, isCurrent) {
     return '<span></span>';
   };
 
-  const comments = post.comments.map((c) => `
+  // readOnly: 채팅이 붙은 글에 남은 예전 댓글(오락실 글이 R0011 전에 받은 댓글)은 지우기 단추 없이 읽기만
+  const commentItem = (c, readOnly = false) => `
     <li class="comment">
       <div class="avatar" aria-hidden="true">${esc(c.author.slice(0, 1))}</div>
       <div>
@@ -672,8 +674,15 @@ async function renderPost(id, isCurrent) {
         ${c.content_format === 'html' ? `<div class="comment-text" data-comment-html="${c.id}"></div>` : `<p class="comment-text">${esc(c.content)}</p>`}
         <div class="comment-date">${formatFullDate(c.created_at)}</div>
       </div>
-      ${commentDeleteButton(c)}
-    </li>`).join('');
+      ${readOnly ? '<span></span>' : commentDeleteButton(c)}
+    </li>`;
+  const comments = post.comments.map((c) => commentItem(c)).join('');
+  // 채팅이 붙은 글의 예전 댓글: 채팅 위에 접어서 읽기만 (지우지 않는다. 설계 docs/post-type/design.md 4장)
+  const oldComments = post.hasChat && post.comments.length ? `
+    <details class="comments old-comments" id="old-comments">
+      <summary>예전 댓글 <em>${post.comments.length}</em>개 <span class="old-comments-note">— 이 글은 이제 댓글 대신 채팅으로 이야기해요 (읽기만)</span></summary>
+      <ul class="comment-list">${post.comments.map((c) => commentItem(c, true)).join('')}</ul>
+    </details>` : '';
 
   // 댓글 입력: DB에 댓글 형식 칸(R0005)이 있으면 편집기(첫 줄은 평문 문단), 없으면 예전처럼 글자 칸
   const richComments = api.commentsRichReady();
@@ -744,8 +753,9 @@ async function renderPost(id, isCurrent) {
       </div>
     </article>
 
+    ${oldComments}
     ${post.hasChat ? `
-    <section class="comments post-chat" id="post-chat" aria-label="이 글의 채팅">
+    <section class="comments post-chat${post.post_type === 'arcade' ? ' arcade-chat' : ''}" id="post-chat" aria-label="이 글의 채팅"${post.chatId ? ` data-chat-id="${post.chatId}"` : ''}>
       <p class="loading" id="post-chat-loading">채팅을 불러오는 중…</p>
     </section>` : `
     <section class="comments" aria-labelledby="comments-title">
@@ -770,7 +780,8 @@ async function renderPost(id, isCurrent) {
         toast,
         loginHref,
         isCurrent,
-        title: '채팅',
+        // 오락실 글의 채팅 = 게임 화면(같이 하기 방) 아래 채팅과 같은 대화 (같은 채팅 고유번호)
+        title: post.post_type === 'arcade' ? '같이 하기 채팅' : '채팅',
         headingTag: 'h2',
         compact: true,
         onGone: () => chatNote('이 글의 채팅이 마감되었거나 종료됐어요. 이미 참가한 사람만 볼 수 있어요.'),

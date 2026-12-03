@@ -77,13 +77,14 @@ export const BOARD_SLUG_RE = /^[a-z0-9-]{2,20}$/;
 // 글마다 형식이 하나 있고 만든 뒤에는 바꿀 수 없다. 게시판-댓글이 아닌 글에는 채팅방이 하나 붙는다 (그 방 번호가 그 글의 채팅 고유번호)
 // enabled: 1단계(R0009 뒤)부터 글쓰기 화면에서 고를 수 있는지. stage: 켜지는 단계 — 1(R0009 뒤), 2(R0010 뒤, 모아 보기 방식)
 // chat: 그 형식의 글에 채팅방이 붙는지 (채팅 고유번호가 있는지)
-// chatLater: 채팅방은 붙어 있지만 화면은 아직 댓글을 보여 주는지 (오락실 글: 댓글 → 채팅은 글 형식 3단계. 서버도 3단계 전까지 오락실 글의 댓글을 받는다)
+// chatLater: 채팅방은 붙어 있지만 DB 변경 R0011(글 형식 3단계, docs/post-type-3/tdba-request.md)이 적용되기 전에는 화면이 댓글을 보여 주는지
+//   (오락실 글: R0010까지는 댓글, R0011 뒤에는 댓글 자리에 채팅 — 서버도 R0011 뒤에는 오락실 글의 새 댓글을 막는다. api.arcadeChatReady())
 // mark: 목록에서 제목 옆에 붙이는 표시
 export const POST_TYPES = [
   { value: 'board_comment', label: '게시판-댓글', hint: '글 아래에 댓글을 달아요 (지금까지의 글)', enabled: true, stage: 1, chat: false, mark: '' },
   { value: 'board_chat', label: '게시판-채팅', hint: '글 아래 댓글 자리에 채팅이 붙어요', enabled: true, stage: 1, chat: true, mark: '💬' },
   { value: 'chat', label: '채팅', hint: '제목(방 이름)만 쓰면 채팅방이 돼요. 채팅 메뉴에도 모여요', enabled: false, stage: 2, chat: true, mark: '💬' },
-  { value: 'arcade', label: '오락실', hint: '같이 하기 방 글이에요. 첫 줄(제목)이 방 이름이 되고 오락실 메뉴에도 모여요', enabled: false, stage: 2, chat: true, chatLater: true, mark: '🕹️' },
+  { value: 'arcade', label: '오락실', hint: '같이 하기 방 글이에요. 첫 줄(제목)이 방 이름이 되고 오락실 메뉴에도 모여요. 글 아래 채팅은 게임 화면 아래 채팅과 같아요', enabled: false, stage: 2, chat: true, chatLater: true, mark: '🕹️' },
 ];
 export const DEFAULT_POST_TYPE = 'board_comment';
 // 형식 정보 (모르는 값·없는 값은 게시판-댓글로 본다: 형식 칸이 없는 DB의 글, 이 화면보다 새 형식)
@@ -392,6 +393,9 @@ export function createApi(client, { now = () => new Date() } = {}) {
   // 글 형식 칸(tboard_posts.post_type, DB 변경 R0009 docs/post-type/tdba-request.md)이 있는지. 게시판 목록을 읽을 때 한 번 알아본다 (undefined = 아직 모름)
   // 없으면 글쓰기에 형식 고르기를 보이지 않고 모든 글을 게시판-댓글로 다룬다 (R0009 적용 전 DB에서도 지금처럼 동작한다)
   let hasPostType;
+  // 오락실 글의 채팅(DB 변경 R0011, docs/post-type-3/tdba-request.md: arcade_room_chat·오락실 글 댓글 막기)이 적용됐는지. undefined = 아직 모름
+  // 오락실 글을 열 때 한 번 알아본다 (arcadeChatReady). 없으면 오락실 글은 R0010 때처럼 댓글을 보여 준다
+  let hasArcadeChat;
   const typeColumn = () => (hasPostType === true ? ', post_type' : '');
   const missingFunction = (error) => Boolean(error) && (error.code === 'PGRST202' || error.code === '42883'
     || /could not find the function|function [^ ]* ?(\([^)]*\) )?does not exist/i.test(String(error.message ?? '')));
@@ -701,9 +705,9 @@ export function createApi(client, { now = () => new Date() } = {}) {
         trash = trashInfo(t.error ? null : t.data, post);
       }
       // 글 형식과 채팅 고유번호(글에 붙은 채팅방 번호). 휴지통 글의 채팅은 열지 않는다 (복원한 뒤에 본다)
-      // 오락실 글은 채팅방이 붙어 있어도 3단계 전까지 댓글을 보여 준다 (chatLater)
+      // 오락실 글은 채팅방이 붙어 있어도 R0011(글 형식 3단계) 전까지 댓글을 보여 준다 (chatLater). R0011 뒤에는 채팅이고, 예전 댓글은 oldComments로 읽기만
       const type = postTypeInfo(post.post_type);
-      const hasChat = type.chat && !type.chatLater;
+      const hasChat = type.chat && (!type.chatLater || await api.arcadeChatReady());
       const chatId = hasChat && !inTrash ? await api.postChatId(postId) : null;
       return {
         ...post,
@@ -711,6 +715,8 @@ export function createApi(client, { now = () => new Date() } = {}) {
         post_type: type.value,
         hasChat,
         chatId,
+        // 채팅이 붙은 글에 남아 있는 예전 댓글 (오락실 글이 R0011 전에 받은 댓글): 화면이 채팅 위에 접어서 읽기만 보여 준다
+        oldComments: hasChat ? (post.comments ?? []).length : 0,
         isNew: isNew(post.created_at, now()),
         inTrash,
         trash,
@@ -790,8 +796,42 @@ export function createApi(client, { now = () => new Date() } = {}) {
       }
     },
 
+    // 오락실 글의 채팅(R0011)이 적용된 DB인지: 서버 함수 arcade_room_chat을 빈 방 이름으로 불러 본다 (아무것도 만들지 않는다)
+    // 함수가 있으면 "방 이름은 …" 오류, 없으면 "함수를 찾지 못함" → 한 번 알면 이 화면에서는 다시 묻지 않는다 (다른 오류면 모르는 채로 두고 false)
+    // R0010(모아 보기 방식) 전에는 묻지 않고 false
+    async arcadeChatReady() {
+      if (hasArcadeChat !== undefined) return hasArcadeChat;
+      // R0010 전으로 알고 있으면 묻지 않는다 (게시판 목록을 아직 읽지 않은 화면 — 게임 화면 등 — 은 몰라도 바로 묻는다)
+      if (hasPostType === false || hasKindColumn === true) return false;
+      try {
+        const res = await client.rpc('arcade_room_chat', { p_room: '', p_guest_token: null });
+        if (missingFunction(res.error)) hasArcadeChat = false;
+        else if (res.error && /방 이름/.test(String(res.error.message ?? ''))) hasArcadeChat = true;
+        else if (!res.error) hasArcadeChat = true;
+      } catch { /* 모르는 채로 둔다 */ }
+      return hasArcadeChat === true;
+    },
+
+    // 같이 하기 방 이름 → { postId, chatId, room, created } (게임 화면 아래 채팅용, TGame 4단계 — 설계 docs/post-type/design.md 5장)
+    // R0011 뒤: 서버 함수 arcade_room_chat 한 번 (있는 방이면 로그인·비회원 이름 없이도 번호를 받는다)
+    // R0010까지: arcade_room_post(글을 찾거나 만듦, 회원·이름 있는 비회원만) → post_chat_id. R0010 전 DB면 chatId는 null (오락실 글에 채팅방이 없다)
+    // room: 방 이름 (TGame cleanRoomName·arcadeRoomName 규칙으로 다듬어 보낸다. 다듬을 수 없으면 오류)
+    async arcadeRoomChat(room, guest) {
+      const name = arcadeRoomName(room);
+      if (!name) throw new Error('방 이름은 1~30자의 한글·영문·숫자·-·_로 정해 주세요.');
+      const { token } = await api.chatActor(guest, { required: false });
+      if (await api.arcadeChatReady()) {
+        const data = unwrap(await client.rpc('arcade_room_chat', { p_room: name, p_guest_token: token }));
+        const chatId = Number(data?.chat_id);
+        return { postId: Number(data?.post_id) || null, chatId: Number.isSafeInteger(chatId) && chatId > 0 ? chatId : null, room: name, created: Boolean(data?.created) };
+      }
+      const postId = Number(unwrap(await client.rpc('arcade_room_post', { p_room: name, p_guest_token: token })));
+      return { postId: postId || null, chatId: postId ? await api.postChatId(postId) : null, room: name, created: false };
+    },
+
     // 글의 채팅 고유번호 = 그 글에 붙은 채팅방 번호 (없거나 글을 읽을 수 없으면 null). 이 번호로 enterRoom·listChat·sendChat 등을 부른다
     async postChatId(postId) {
+      await detectPostType(); // 게시판 목록을 읽지 않은 화면(게임 화면 등)에서도 글 형식 칸이 있는지 먼저 알아본다
       if (hasPostType !== true) return null;
       try {
         const res = await client.rpc('post_chat_id', { p_post: Number(postId) });
