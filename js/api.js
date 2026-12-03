@@ -49,6 +49,20 @@ export function arcadeRoomHref(title) {
 export function hasArcadeBoard() {
   return BOARDS.some((b) => b.slug === ARCADE_BOARD && b.kind !== 'chat');
 }
+// 채팅 게시판 (R0003이 만든 채팅형 게시판. 글 형식 2단계(R0010) 뒤에는 채팅·게시판-채팅 글을 모아 보는 곳)
+export const CHAT_BOARD = 'chat';
+
+// 모아 보기 방식인지 (글 형식 2단계, DB 변경 R0010 docs/post-type-2/tdba-request.md — 게시판 종류 칸이 없어지고 글 형식 칸이 있을 때).
+// createApi의 loadBoards가 정한다 (BOARDS처럼 모든 모듈이 같은 값을 본다)
+// 이 방식에서는 채팅(chat)·오락실(arcade) 게시판이 그 형식의 글을 모든 게시판에서 모아 보여 주는 곳이다
+let collectionMode = false;
+export function collectionsOn() {
+  return collectionMode;
+}
+// 모아 보는 게시판인지 (모아 보기 방식일 때 chat·arcade)
+export function isCollectionBoard(slug) {
+  return collectionMode && (slug === CHAT_BOARD || slug === ARCADE_BOARD) && BOARDS.some((b) => b.slug === slug);
+}
 // 휴지통 게시판 (2026-12-03 사용자 지시, DB 변경 R0007 docs/trash-board/tdba-request.md)
 // 글을 삭제하면 지워지지 않고 이 게시판으로 옮겨진다. 늘 비공개·허용 회원 없음이라 관리자에게만 보인다 (보기는 DB가 막는다).
 // 관리자만 복원·완전 삭제를 한다. 글을 직접 쓸 수 없고, 처음 자리는 메뉴 맨 아래이고 관리자가 다른 게시판처럼 옮길 수 있다(아래에 하위는 못 둠). 어디에 있어도 관리자만 본다
@@ -61,13 +75,15 @@ export const BOARD_SLUG_RE = /^[a-z0-9-]{2,20}$/;
 
 // 글 형식 (2026-12-03 사용자 지시 "게시판의 형식이 아니라 글의 형식으로", 설계 docs/post-type/design.md, DB 변경 R0009 docs/post-type/tdba-request.md)
 // 글마다 형식이 하나 있고 만든 뒤에는 바꿀 수 없다. 게시판-댓글이 아닌 글에는 채팅방이 하나 붙는다 (그 방 번호가 그 글의 채팅 고유번호)
-// enabled: 지금 글쓰기 화면에서 고를 수 있는지. chat·arcade는 다음 단계에서 켠다 (서버도 아직 막는다)
-// chat: 댓글 자리에 채팅이 붙는 형식인지
+// enabled: 1단계(R0009 뒤)부터 글쓰기 화면에서 고를 수 있는지. stage: 켜지는 단계 — 1(R0009 뒤), 2(R0010 뒤, 모아 보기 방식)
+// chat: 그 형식의 글에 채팅방이 붙는지 (채팅 고유번호가 있는지)
+// chatLater: 채팅방은 붙어 있지만 화면은 아직 댓글을 보여 주는지 (오락실 글: 댓글 → 채팅은 글 형식 3단계. 서버도 3단계 전까지 오락실 글의 댓글을 받는다)
+// mark: 목록에서 제목 옆에 붙이는 표시
 export const POST_TYPES = [
-  { value: 'board_comment', label: '게시판-댓글', hint: '글 아래에 댓글을 달아요 (지금까지의 글)', enabled: true, chat: false },
-  { value: 'board_chat', label: '게시판-채팅', hint: '글 아래 댓글 자리에 채팅이 붙어요', enabled: true, chat: true },
-  { value: 'chat', label: '채팅', hint: '제목만 쓰면 채팅방이 돼요', enabled: false, chat: true },
-  { value: 'arcade', label: '오락실', hint: '같이 하기 방 글', enabled: false, chat: true },
+  { value: 'board_comment', label: '게시판-댓글', hint: '글 아래에 댓글을 달아요 (지금까지의 글)', enabled: true, stage: 1, chat: false, mark: '' },
+  { value: 'board_chat', label: '게시판-채팅', hint: '글 아래 댓글 자리에 채팅이 붙어요', enabled: true, stage: 1, chat: true, mark: '💬' },
+  { value: 'chat', label: '채팅', hint: '제목(방 이름)만 쓰면 채팅방이 돼요. 채팅 메뉴에도 모여요', enabled: false, stage: 2, chat: true, mark: '💬' },
+  { value: 'arcade', label: '오락실', hint: '같이 하기 방 글이에요. 첫 줄(제목)이 방 이름이 되고 오락실 메뉴에도 모여요', enabled: false, stage: 2, chat: true, chatLater: true, mark: '🕹️' },
 ];
 export const DEFAULT_POST_TYPE = 'board_comment';
 // 형식 정보 (모르는 값·없는 값은 게시판-댓글로 본다: 형식 칸이 없는 DB의 글, 이 화면보다 새 형식)
@@ -75,16 +91,37 @@ export function postTypeInfo(value) {
   return POST_TYPES.find((t) => t.value === value) ?? POST_TYPES[0];
 }
 // 글쓰기 화면에서 고를 수 있는 형식들
-export function writablePostTypes() {
-  return POST_TYPES.filter((t) => t.enabled);
+// collections: 모아 보기 방식(R0010 뒤)이면 네 가지 모두. 그때 채팅 게시판에서는 채팅·게시판-채팅(채팅 모음에 나오는 형식),
+// 오락실 게시판에서는 오락실만 (그 게시판은 그 형식의 글을 모아 보는 곳이라 다른 형식의 글은 거기 보이지 않는다)
+export function writablePostTypes({ collections = false, board = null } = {}) {
+  if (!collections) return POST_TYPES.filter((t) => t.enabled);
+  if (board === CHAT_BOARD) return POST_TYPES.filter((t) => t.value === 'chat' || t.value === 'board_chat');
+  if (board === ARCADE_BOARD) return POST_TYPES.filter((t) => t.value === 'arcade');
+  return POST_TYPES.filter((t) => t.stage <= 2);
+}
+// 새 글의 처음 형식: 채팅 게시판은 채팅, 오락실 게시판은 오락실 (모아 보기 방식일 때), 그 밖에는 게시판-댓글
+export function defaultPostType({ collections = false, board = null } = {}) {
+  if (collections && board === CHAT_BOARD) return 'chat';
+  if (collections && board === ARCADE_BOARD) return 'arcade';
+  return DEFAULT_POST_TYPE;
 }
 // 글쓰기에서 받은 형식 검사 → 형식 값 (없으면 게시판-댓글)
-export function requirePostType(value) {
+export function requirePostType(value, { collections = false } = {}) {
   const type = value == null || value === '' ? DEFAULT_POST_TYPE : String(value);
   const info = POST_TYPES.find((t) => t.value === type);
   if (!info) throw new Error('글 형식을 골라 주세요.');
-  if (!info.enabled) throw new Error(`‘${info.label}’ 형식은 아직 쓸 수 없어요.`);
+  if (!info.enabled && !(collections && info.stage <= 2)) throw new Error(`‘${info.label}’ 형식은 아직 쓸 수 없어요.`);
   return type;
+}
+// 채팅 글의 제목 = 채팅방 이름 (1~30자, 서버 지킴이와 같은 규칙)
+export function requireChatTitle(value) {
+  return requireText(value, '채팅방 이름', ROOM_NAME_MAX);
+}
+// 오락실 글의 제목 = 같이 하기 방 이름 규칙으로 바꾼 것 (쓸 수 없으면 오류). 오락실 형식·오락실 게시판의 글에 쓴다
+export function arcadeTitle(value) {
+  const name = arcadeRoomName(String(value ?? '').trim());
+  if (!name) throw new Error('오락실 글은 첫 줄(제목)이 같이 하기 방 이름이에요. 한글·영문·숫자를 넣어 주세요.');
+  return name;
 }
 
 // 게시판 주소(slug) 검사: 영문 소문자·숫자·하이픈 2~20자
@@ -568,7 +605,9 @@ export function createApi(client, { now = () => new Date() } = {}) {
 
     // board: 게시판 slug 또는 'all'
     // 돌려주는 글마다 thumbUrl(본문 첫 사진의 공개 주소, 없으면 null)이 붙는다
-    async listPosts({ board = 'all', q = '', page = 1, pageSize = 15 } = {}) {
+    // collection: 'arcade'면 오락실 모아 보기 — 게시판과 상관없이 볼 수 있는 모든 오락실 형식 글(휴지통 제외. 모아 보기 방식 R0010 뒤에만)
+    async listPosts({ board = 'all', q = '', page = 1, pageSize = 15, collection = null } = {}) {
+      const arcadeAll = collection === 'arcade' && hasPostType === true;
       const keyword = sanitizeKeyword(q);
       // 본문 검색은 태그를 뺀 글자 칸(content_text)에서 한다. 그 칸이 없는 DB에서는 content로 찾는다
       let contentColumn = 'content_text';
@@ -578,7 +617,8 @@ export function createApi(client, { now = () => new Date() } = {}) {
           .select(listColumns(), { count: 'exact' })
           .order('id', { ascending: false })
           .range(from, from + pageSize - 1);
-        if (board !== 'all') req = req.eq('board', board);
+        if (arcadeAll) req = req.eq('post_type', 'arcade').neq('board', TRASH_BOARD);
+        else if (board !== 'all') req = req.eq('board', board);
         // 전체글보기에는 휴지통 글을 넣지 않는다 (휴지통 게시판이 보이는 사람 = 관리자에게만 필요하다)
         else if (hasTrashBoard()) req = req.neq('board', TRASH_BOARD);
         if (keyword) {
@@ -609,7 +649,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
 
       // 첫 페이지 상단에 최신 공지 3개 고정 (공지 게시판·검색 중에는 제외)
       let notices = [];
-      if (board !== 'notice' && !keyword && current === 1) {
+      if (board !== 'notice' && !arcadeAll && !keyword && current === 1) {
         const noticeQuery = () => client.from('tboard_posts').select(listColumns()).eq('board', 'notice')
           .order('id', { ascending: false }).limit(3);
         let res = await noticeQuery();
@@ -661,13 +701,15 @@ export function createApi(client, { now = () => new Date() } = {}) {
         trash = trashInfo(t.error ? null : t.data, post);
       }
       // 글 형식과 채팅 고유번호(글에 붙은 채팅방 번호). 휴지통 글의 채팅은 열지 않는다 (복원한 뒤에 본다)
+      // 오락실 글은 채팅방이 붙어 있어도 3단계 전까지 댓글을 보여 준다 (chatLater)
       const type = postTypeInfo(post.post_type);
-      const chatId = type.chat && !inTrash ? await api.postChatId(postId) : null;
+      const hasChat = type.chat && !type.chatLater;
+      const chatId = hasChat && !inTrash ? await api.postChatId(postId) : null;
       return {
         ...post,
         content_format: CONTENT_FORMATS.includes(post.content_format) ? post.content_format : 'text',
         post_type: type.value,
-        hasChat: type.chat,
+        hasChat,
         chatId,
         isNew: isNew(post.created_at, now()),
         inTrash,
@@ -687,10 +729,13 @@ export function createApi(client, { now = () => new Date() } = {}) {
     },
 
     // postType: 글 형식 (없으면 게시판-댓글). 게시판-댓글은 형식 칸을 보내지 않는다 (R0009 전 DB에는 칸이 없다. 칸의 기본값이 게시판-댓글)
+    // 채팅 글은 createChatPost로 만든다 (제목만, 방 번호를 돌려준다). 오락실 글은 제목을 같이 하기 방 이름 규칙으로 바꿔 넣는다
     async createPost({ postType, ...input }) {
       const user = await api.requireLogin();
       const row = validatePost(input);
-      const type = requirePostType(postType);
+      const type = requirePostType(postType, { collections: api.collectionsReady() });
+      if (type === 'chat') throw new Error('채팅 글은 채팅방 이름만 써서 만들어요.');
+      if (type === 'arcade') row.title = arcadeTitle(row.title);
       if (row.board === NOTICE_BOARD && !user?.isAdmin) throw new Error('공지사항은 관리자만 쓸 수 있어요.');
       if (type !== DEFAULT_POST_TYPE) {
         if (!api.postTypesReady()) throw new Error('글 형식은 DB 변경(R0009)이 적용된 뒤에 고를 수 있어요. 새로고침해 주세요.');
@@ -703,6 +748,46 @@ export function createApi(client, { now = () => new Date() } = {}) {
     // 글 형식을 고를 수 있는지 (DB에 R0009가 적용되어 글 형식 칸을 읽었을 때만 true)
     postTypesReady() {
       return hasPostType === true;
+    },
+
+    // 모아 보기 방식인지 (DB에 R0010이 적용됨 = 게시판 종류 칸이 없고 글 형식 칸이 있음). 채팅·오락실 형식을 쓰고, 채팅·오락실 메뉴가 모아 보기가 된다
+    collectionsReady() {
+      return hasPostType === true && hasKindColumn === false;
+    },
+
+    // 채팅 글 만들기 (모아 보기 방식): board 게시판에 제목(= 방 이름)만 있는 채팅 글을 만들고 그 채팅방 번호를 돌려준다. 만든 사람은 참가자가 된다
+    // 회원·비회원 모두 서버 함수 chat_create_room으로 만든다 (비밀번호 없이. 지금 채팅 메뉴에서 방을 만드는 것과 같다)
+    async createChatPost({ board = CHAT_BOARD, title } = {}, guest) {
+      if (!api.collectionsReady()) throw new Error('채팅 글은 DB 변경(R0010)이 적용된 뒤에 만들 수 있어요. 새로고침해 주세요.');
+      const name = requireChatTitle(title);
+      const slug = String(board || CHAT_BOARD);
+      if (slug === TRASH_BOARD || !BOARDS.some((b) => b.slug === slug)) throw new Error('게시판을 찾을 수 없어요. 새로고침한 뒤 다시 시도해 주세요.');
+      const actor = await api.chatActor(guest);
+      if (slug === NOTICE_BOARD && !(await api.currentUser())?.isAdmin) throw new Error('공지사항은 관리자만 쓸 수 있어요.');
+      return unwrap(await client.rpc('chat_create_room', {
+        p_name: name, p_guest_token: actor.token, p_guest_name: actor.name, p_board: slug,
+      }));
+    },
+
+    // 채팅 모아 보기 (모아 보기 방식): 볼 수 있는 모든 게시판의 채팅·게시판-채팅 글의 채팅방 (휴지통 글 제외, 최근 대화 순 200개)
+    // 방마다 state·joined·post_id(글 번호)·board_slug(글의 게시판)·post_type
+    async chatCollection(guest) {
+      const { token } = await api.chatActor(guest, { required: false });
+      const rows = unwrap(await client.rpc('chat_collection', { p_guest_token: token })) ?? [];
+      return rows.map((r) => ({ ...normRoom(r), joined: Boolean(r.joined), post_type: postTypeInfo(r.post_type).value }));
+    },
+
+    // 메뉴 숫자 (모아 보기 방식): { chat: 채팅 모음 방 수, arcade: 오락실 글 수 }. 모르면 null
+    async collectionCounts(guest) {
+      if (!api.collectionsReady()) return null;
+      try {
+        const { token } = await api.chatActor(guest, { required: false });
+        const res = await client.rpc('post_collection_counts', { p_guest_token: token });
+        if (res.error || !res.data) return null;
+        return { chat: Number(res.data.chat) || 0, arcade: Number(res.data.arcade) || 0 };
+      } catch {
+        return null;
+      }
     },
 
     // 글의 채팅 고유번호 = 그 글에 붙은 채팅방 번호 (없거나 글을 읽을 수 없으면 null). 이 번호로 enterRoom·listChat·sendChat 등을 부른다
@@ -718,9 +803,12 @@ export function createApi(client, { now = () => new Date() } = {}) {
     },
 
     // 글 형식은 만든 뒤 바꿀 수 없다: 수정은 형식 칸을 보내지 않는다 (서버도 막는다)
-    async updatePost(id, input) {
+    // postType: 그 글의 형식 (바꾸지 않고 검사에만 쓴다 — 오락실 글은 제목을 방 이름 규칙으로)
+    async updatePost(id, { postType, ...input }) {
       await api.requireLogin();
       const row = validatePost(input);
+      if (postType === 'chat') throw new Error('채팅 글은 고칠 수 없어요.');
+      if (postType === 'arcade') row.title = arcadeTitle(row.title);
       const data = unwrap(await client.from('tboard_posts').update(row).eq('id', Number(id)).select('id'));
       if (!data.length) throw new Error('내가 쓴 글만 수정할 수 있습니다. (관리자는 모든 글)');
     },
@@ -752,7 +840,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
     // 휴지통 글 목록 (최근에 삭제한 글이 위). 글마다 trash { from, fromName, by, byName, at, bySelf }
     async listTrash({ page = 1, pageSize = 15 } = {}) {
       const run = (from) => client.from('tboard_posts')
-        .select(`${LIST_COLUMNS}, ${TRASH_COLUMNS}`, { count: 'exact' })
+        .select(`${LIST_COLUMNS}, ${TRASH_COLUMNS}${typeColumn()}`, { count: 'exact' })
         .eq('board', TRASH_BOARD)
         .order('trashed_at', { ascending: false })
         .order('id', { ascending: false })
@@ -858,7 +946,9 @@ export function createApi(client, { now = () => new Date() } = {}) {
     async guestCreatePost({ name, password, guestToken, postType, ...input }) {
       const guest = validateGuest({ name, password });
       const row = validatePost(input);
-      const type = requirePostType(postType);
+      const type = requirePostType(postType, { collections: api.collectionsReady() });
+      if (type === 'chat') throw new Error('채팅 글은 채팅방 이름만 써서 만들어요.');
+      if (type === 'arcade') row.title = arcadeTitle(row.title);
       if (row.board === NOTICE_BOARD) throw new Error('공지사항은 관리자만 쓸 수 있어요.');
       const args = {
         p_board: row.board, p_title: row.title, p_content: row.content,
@@ -878,8 +968,10 @@ export function createApi(client, { now = () => new Date() } = {}) {
       if (!ok) throw new Error('비밀번호가 맞지 않습니다.');
     },
 
-    async guestUpdatePost(id, { password, ...input }) {
+    async guestUpdatePost(id, { password, postType, ...input }) {
       const row = validatePost(input);
+      if (postType === 'chat') throw new Error('채팅 글은 고칠 수 없어요.');
+      if (postType === 'arcade') row.title = arcadeTitle(row.title);
       unwrap(await client.rpc('guest_update_post', {
         p_id: Number(id), p_password: String(password ?? ''),
         p_board: row.board, p_title: row.title, p_content: row.content,
@@ -938,27 +1030,30 @@ export function createApi(client, { now = () => new Date() } = {}) {
     // 비공개 게시판은 볼 수 있는 사람(허용 회원·관리자)에게만 서버가 돌려준다
     // 종류 칸(kind)이 없는 DB(R0003 전)면 칸을 빼고 다시 읽고 예전 채팅 메뉴 방식으로 동작한다
     // recheck: 상위 칸이 없다고 기억해 두었어도 다시 알아본다 (관리자 게시판 탭. 화면을 연 채 R0008을 적용한 경우)
+    // 종류 칸이 R0010으로 없어진 DB도 같다: 종류 칸만 빼고(상위 칸은 그대로) 다시 읽고, 글 형식 칸이 있으면 모아 보기 방식이 된다 (collectionsReady)
     async loadBoards({ recheck = false } = {}) {
       if (recheck && hasTree === false) hasTree = undefined;
       const read = (columns) => client.from('tboard_boards').select(columns).order('sort');
       const lacks = (res, column) => Boolean(res?.error) && new RegExp(`\\b${column}\\b`).test(String(res.error.message ?? ''));
+      // 상위 칸(parent_slug, R0008)·종류 칸(kind, R0003 뒤 ~ R0010 전)이 있으면 같이 읽고, "칸이 없다"는 오류면 그 칸만 빼고 다시 읽는다
+      let withTree = hasTree !== false;
+      let withKind = hasKindColumn !== false;
       let res = null;
-      // 상위 칸(parent_slug, R0008)이 있으면 같이 읽고, "칸이 없다"는 오류면 빼고 다시 읽는다 (상하위 없이 예전처럼 한 줄 목록)
-      if (hasTree !== false) {
-        res = await read('slug, name, sort, is_private, kind, parent_slug');
-        if (lacks(res, 'parent_slug')) { hasTree = false; res = null; } else if (!res.error) hasTree = true;
+      for (let i = 0; i < 3; i += 1) {
+        res = await read(`slug, name, sort, is_private${withKind ? ', kind' : ''}${withTree ? ', parent_slug' : ''}`);
+        if (withTree && lacks(res, 'parent_slug')) { hasTree = false; withTree = false; continue; }
+        if (withKind && lacks(res, 'kind')) { hasKindColumn = false; withKind = false; continue; }
+        break;
       }
-      if (!res) res = await read('slug, name, sort, is_private, kind');
-      if (lacks(res, 'kind')) {
-        hasKindColumn = false;
-        res = await read('slug, name, sort, is_private');
-      } else if (!res.error) {
-        hasKindColumn = true;
+      if (!res.error) {
+        if (withTree) hasTree = true;
+        if (withKind) hasKindColumn = true;
       }
       if (res.error) res = await read('slug, name, sort');
       const { data, error } = res;
       if (!error) setBoards(data);
       await Promise.all([detectTrash(), detectPostType()]);
+      collectionMode = api.collectionsReady();
       return BOARDS;
     },
 
@@ -1012,8 +1107,9 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const k = kind || 'board';
       if (!BOARD_KINDS.includes(k)) throw new Error('게시판 종류를 골라 주세요.');
       const args = { p_slug: s, p_name: requireText(name, '게시판 이름', LIMITS.boardName) };
+      // 모아 보기 방식(R0010 뒤)에는 게시판 종류가 없다 (종류를 보내지 않는다)
       if (hasKindColumn) args.p_kind = k;
-      else if (k !== 'board') throw new Error('채팅 게시판은 DB 변경(R0003)이 적용된 뒤에 만들 수 있어요.');
+      else if (k !== 'board' && !api.collectionsReady()) throw new Error('채팅 게시판은 DB 변경(R0003)이 적용된 뒤에 만들 수 있어요.');
       await adminRpc('admin_create_board', args);
       await api.loadBoards();
     },
@@ -1093,6 +1189,8 @@ export function createApi(client, { now = () => new Date() } = {}) {
       if (BOARDS.some((b) => b.parent === slug)) throw new Error('하위 게시판이 있는 게시판은 지울 수 없어요. 하위 게시판을 먼저 다른 곳으로 옮기거나 지워 주세요.');
       if (moveTo && moveTo === slug) throw new Error('같은 게시판으로는 옮길 수 없어요.');
       if (moveTo && isChatBoard(moveTo) !== isChatBoard(slug)) throw new Error('같은 종류(게시판·채팅)의 게시판으로만 옮길 수 있어요.');
+      if (isCollectionBoard(slug)) throw new Error('채팅·오락실 게시판은 그 형식의 글을 모아 보는 곳이라 지울 수 없어요.');
+      if (moveTo && isCollectionBoard(moveTo)) throw new Error('채팅·오락실 게시판으로는 글을 옮길 수 없어요. 다른 게시판을 골라 주세요.');
       const n = await adminRpc('admin_delete_board', { p_slug: String(slug), p_move_to: moveTo || null });
       await api.loadBoards();
       return Number(n) || 0;
@@ -1172,7 +1270,9 @@ export function createApi(client, { now = () => new Date() } = {}) {
     },
 
     // board: 방을 만들 채팅형 게시판 (채팅형 게시판 방식일 때만 보낸다. 예전 방식 DB의 함수에는 이 인자가 없다)
+    // 모아 보기 방식(R0010 뒤)에서는 방 = 채팅 글이라 createChatPost로 만든다 (게시판이 없으면 채팅 게시판)
     async createRoom({ name, board }, guest) {
+      if (api.collectionsReady()) return api.createChatPost({ board: board || CHAT_BOARD, title: name }, guest);
       const roomName = requireText(name, '방 이름', LIMITS.roomName);
       const args = { p_name: roomName };
       if (hasKindColumn) {
