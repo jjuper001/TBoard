@@ -65,3 +65,6 @@
 .room-chat .btn-primary { color: #fff; } /* 게임 쪽 button { color: inherit } 규칙이 채팅 보내기 단추 글자색을 덮지 않게 */
 .room-chat-foot { margin: 8px 0 0; font-size: .82rem; color: #767676; text-align: center; }
 .room-chat-foot a { color: #1f8a5b; }
+/* 채팅 모듈(js/chat-mount.js)을 못 불러왔을 때의 안내 (그때는 chat.css가 없으므로 여기서) */
+.room-chat-title { margin: 0 0 6px; font-size: 1rem; }
+.room-chat-note { margin: 0; font-size: .88rem; color: #767676; }

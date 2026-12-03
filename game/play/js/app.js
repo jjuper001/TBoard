@@ -3,20 +3,20 @@
 //   '#이름'   방: # 뒤 글자가 방 이름. 같은 이름으로 들어온 사람끼리 모이고, 아무도 없으면 그 이름으로 방이 새로 생김
 //            입장 → 대기실(게임·난이도 고르기, 초대 링크) → 게임
 // 방 상태는 채널 tgame-room:<코드>, 게임은 판마다 채널 tgame-<게임>:<코드>:<판 번호> (room.js의 gameChannel)
-import { RoomMeta, GAMES, COUNTS, gameChannel } from './room.js?v=6cd09cd';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=6cd09cd';
-import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=6cd09cd';
-import { createSession } from '../../common/session.js?v=6cd09cd';
-import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js?v=6cd09cd';
-import { getClient } from '../../common/supabase.js?v=6cd09cd';
-import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=6cd09cd';
-import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=6cd09cd';
-import { mountSudoku } from '../../sudoku/js/coop-view.js?v=6cd09cd';
-import { mountLadder } from '../../ladder/js/room-view.js?v=6cd09cd';
-import { mountQueens } from '../../queens/js/coop-view.js?v=6cd09cd';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=6cd09cd';
-import { mountZip } from '../../zip/js/race-view.js?v=6cd09cd';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=6cd09cd';
+import { RoomMeta, GAMES, COUNTS, gameChannel } from './room.js?v=c00d7fa';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=c00d7fa';
+import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=c00d7fa';
+import { createSession } from '../../common/session.js?v=c00d7fa';
+import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js?v=c00d7fa';
+import { getClient } from '../../common/supabase.js?v=c00d7fa';
+import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=c00d7fa';
+import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=c00d7fa';
+import { mountSudoku } from '../../sudoku/js/coop-view.js?v=c00d7fa';
+import { mountLadder } from '../../ladder/js/room-view.js?v=c00d7fa';
+import { mountQueens } from '../../queens/js/coop-view.js?v=c00d7fa';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=c00d7fa';
+import { mountZip } from '../../zip/js/race-view.js?v=c00d7fa';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=c00d7fa';
 
 const app = document.getElementById('app');
 const CHOICE_KEY = 'tgame-room-choice';   // 마지막으로 고른 게임·난이도 (localStorage)
@@ -145,7 +145,7 @@ function openRoom(code, me, named = false) {
   let postId = null;      // 내가 만든 오락실 게시판 방 글 번호 (대기실에 링크)
   let closed = false;
   // 방 채팅 (글 형식 4단계): 게임이 아니라 방에 붙는다 → 대기실·게임 화면 아래에 계속 있고, 게임을 바꿔도 떼지 않는다
-  // 오락실 글이 있는 방에서만 붙는다 (찾기만 하고 만들지 않음). DB 변경 R0011이 없으면 아무것도 안 붙는다 (room-chat.js)
+  // J-Board 채팅 모듈에 채팅 키 arcade:<방 이름>으로 붙인다 (찾기만 하고 만들지 않음). 오락실 글이 없으면 상자에 "채팅 준비 중" 안내 (room-chat.js)
   const chat = mountRoomChat(main.querySelector('#room-chat'), code);
   let chatPhase = null;
 
@@ -156,7 +156,7 @@ function openRoom(code, me, named = false) {
     // 방은 항상 이름으로만 정해진다: 같은 이름에 사람이 있으면 그 방으로, 아무도 없으면 이 이름으로 새 방
     // 이름을 직접 적고 들어와 새 방을 만든 경우에만 오락실 게시판에 방 글 (자동 이름·링크 입장·이미 있는 방은 여기로 안 옴)
     autoCreate: () => {
-      if (named) postToArcade(code, me, (id) => { if (closed) return; postId = id; chat?.find(); if (meta.game?.phase !== 'play') renderWait(); });
+      if (named) postToArcade(code, me, (id) => { if (closed) return; postId = id; chat?.retry(); if (meta.game?.phase !== 'play') renderWait(); });
       return RoomMeta.create(lastChoice().kind, lastChoice().level, lastChoice().count);
     },
     hooks: {
@@ -198,8 +198,9 @@ function openRoom(code, me, named = false) {
     }
     waitEl.hidden = playing;
     if (!playing) renderWait();
-    // 아직 채팅이 없으면 대기실 ↔ 게임이 바뀔 때 다시 알아본다 (내가 들어온 뒤에 다른 사람이 오락실 글을 만든 경우)
-    if (m && chatPhase !== m.phase) { chatPhase = m.phase; chat?.find(); }
+    // 아직 채팅이 없으면 대기실 ↔ 게임이 바뀔 때(게임 시작 등) 다시 찾는다 (내가 들어온 뒤에 다른 사람이 오락실 글을 만든 경우)
+    // 처음 방 상태를 받을 때는 이미 붙이는 중이라 부르지 않는다
+    if (m && chatPhase !== m.phase) { const first = chatPhase === null; chatPhase = m.phase; if (!first) chat?.retry(); }
   }
 
   function renderWait() {
