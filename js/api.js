@@ -59,6 +59,34 @@ export function hasTrashBoard() {
 }
 export const BOARD_SLUG_RE = /^[a-z0-9-]{2,20}$/;
 
+// 글 형식 (2026-12-03 사용자 지시 "게시판의 형식이 아니라 글의 형식으로", 설계 docs/post-type/design.md, DB 변경 R0009 docs/post-type/tdba-request.md)
+// 글마다 형식이 하나 있고 만든 뒤에는 바꿀 수 없다. 게시판-댓글이 아닌 글에는 채팅방이 하나 붙는다 (그 방 번호가 그 글의 채팅 고유번호)
+// enabled: 지금 글쓰기 화면에서 고를 수 있는지. chat·arcade는 다음 단계에서 켠다 (서버도 아직 막는다)
+// chat: 댓글 자리에 채팅이 붙는 형식인지
+export const POST_TYPES = [
+  { value: 'board_comment', label: '게시판-댓글', hint: '글 아래에 댓글을 달아요 (지금까지의 글)', enabled: true, chat: false },
+  { value: 'board_chat', label: '게시판-채팅', hint: '글 아래 댓글 자리에 채팅이 붙어요', enabled: true, chat: true },
+  { value: 'chat', label: '채팅', hint: '제목만 쓰면 채팅방이 돼요', enabled: false, chat: true },
+  { value: 'arcade', label: '오락실', hint: '같이 하기 방 글', enabled: false, chat: true },
+];
+export const DEFAULT_POST_TYPE = 'board_comment';
+// 형식 정보 (모르는 값·없는 값은 게시판-댓글로 본다: 형식 칸이 없는 DB의 글, 이 화면보다 새 형식)
+export function postTypeInfo(value) {
+  return POST_TYPES.find((t) => t.value === value) ?? POST_TYPES[0];
+}
+// 글쓰기 화면에서 고를 수 있는 형식들
+export function writablePostTypes() {
+  return POST_TYPES.filter((t) => t.enabled);
+}
+// 글쓰기에서 받은 형식 검사 → 형식 값 (없으면 게시판-댓글)
+export function requirePostType(value) {
+  const type = value == null || value === '' ? DEFAULT_POST_TYPE : String(value);
+  const info = POST_TYPES.find((t) => t.value === type);
+  if (!info) throw new Error('글 형식을 골라 주세요.');
+  if (!info.enabled) throw new Error(`‘${info.label}’ 형식은 아직 쓸 수 없어요.`);
+  return type;
+}
+
 // 게시판 주소(slug) 검사: 영문 소문자·숫자·하이픈 2~20자
 export function requireBoardSlug(value) {
   const slug = String(value ?? '').trim().toLowerCase();
@@ -285,7 +313,7 @@ function unwrapWithCount({ data, error, count }) {
 
 function summarize(row, now) {
   const { comments, ...rest } = row;
-  return { ...rest, commentCount: comments?.[0]?.count ?? 0, isNew: isNew(row.created_at, now) };
+  return { ...rest, post_type: postTypeInfo(row.post_type).value, commentCount: comments?.[0]?.count ?? 0, isNew: isNew(row.created_at, now) };
 }
 
 // 휴지통 글의 삭제 정보 (화면용). row: 휴지통 칸, post: 그 글(작성자 견줌용)
@@ -324,6 +352,10 @@ export function createApi(client, { now = () => new Date() } = {}) {
   // 게시판 상위 칸(tboard_boards.parent_slug, DB 변경 R0008)이 있는지. 게시판 목록을 읽을 때 알게 된다 (undefined = 아직 모름)
   // 없으면 상하위 없이 예전처럼 한 줄 목록이고, 관리자 화면에서는 끌어서 순서만 바꾼다
   let hasTree;
+  // 글 형식 칸(tboard_posts.post_type, DB 변경 R0009 docs/post-type/tdba-request.md)이 있는지. 게시판 목록을 읽을 때 한 번 알아본다 (undefined = 아직 모름)
+  // 없으면 글쓰기에 형식 고르기를 보이지 않고 모든 글을 게시판-댓글로 다룬다 (R0009 적용 전 DB에서도 지금처럼 동작한다)
+  let hasPostType;
+  const typeColumn = () => (hasPostType === true ? ', post_type' : '');
   const missingFunction = (error) => Boolean(error) && (error.code === 'PGRST202' || error.code === '42883'
     || /could not find the function|function [^ ]* ?(\([^)]*\) )?does not exist/i.test(String(error.message ?? '')));
   // 새 함수를 불러 보고, 없는 DB면 예전 방식(legacy)으로 한다 → { rich, data }
@@ -367,7 +399,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
   // 이 화면에서 방금 올린 첨부의 내용 (경로 → Blob). 보낸 사진을 서버에서 다시 받지 않고 바로 보여 준다
   const localFiles = new Map();
 
-  const listColumns = () => (hasThumbColumn ? `${LIST_COLUMNS}, ${THUMB_COLUMN}` : LIST_COLUMNS);
+  const listColumns = () => `${hasThumbColumn ? `${LIST_COLUMNS}, ${THUMB_COLUMN}` : LIST_COLUMNS}${typeColumn()}`;
   // 썸네일 칸이 없다는 오류인지 (그렇다면 칸을 빼고 다시 읽게 표시한다)
   function missingThumbColumn(res) {
     if (!hasThumbColumn || !res?.error || !new RegExp(THUMB_COLUMN).test(String(res.error.message ?? ''))) return false;
@@ -425,6 +457,17 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const res = await client.from('tboard_posts').select('trashed_at').limit(1);
       if (!res.error) hasTrash = true;
       else if (res.error.code === '42703' || /trashed_at/.test(String(res.error.message ?? ''))) hasTrash = false;
+    } catch { /* 모르는 채로 둔다 */ }
+  }
+
+  // 글 형식(R0009)이 적용된 DB인지 한 번 알아본다: 글의 post_type 칸을 읽어 보고 "칸이 없다"는 오류면 적용 전
+  // (다른 오류면 모르는 채로 둔다 → 다음에 다시 알아본다)
+  async function detectPostType() {
+    if (hasPostType !== undefined) return;
+    try {
+      const res = await client.from('tboard_posts').select('post_type').limit(1);
+      if (!res.error) hasPostType = true;
+      else if (res.error.code === '42703' || /post_type/.test(String(res.error.message ?? ''))) hasPostType = false;
     } catch { /* 모르는 채로 둔다 */ }
   }
 
@@ -592,10 +635,11 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const postId = Number(id);
       if (!Number.isInteger(postId) || postId < 1) throw new Error('글을 찾을 수 없습니다.');
       if (countView) unwrap(await client.rpc('increment_views', { p_id: postId }));
+      await detectPostType(); // 글 형식 칸이 있는지 아직 모르면 먼저 알아본다 (게시판-채팅 글을 댓글 글로 잘못 그리지 않게)
       // 댓글 형식 칸(R0005)이 없는 DB면 "칸이 없다"는 오류가 온다 → 칸을 빼고 다시 읽는다 (그 댓글은 모두 일반 텍스트)
       const readPost = (withFormat) => client
         .from('tboard_posts')
-        .select(`${POST_COLUMNS}, comments:tboard_comments(id, user_id, author, is_guest, content, ${withFormat ? 'content_format, ' : ''}created_at)`)
+        .select(`${POST_COLUMNS}${typeColumn()}, comments:tboard_comments(id, user_id, author, is_guest, content, ${withFormat ? 'content_format, ' : ''}created_at)`)
         .eq('id', postId)
         .order('id', { referencedTable: 'comments', ascending: true })
         .maybeSingle();
@@ -616,9 +660,15 @@ export function createApi(client, { now = () => new Date() } = {}) {
         const t = await client.from('tboard_posts').select(TRASH_COLUMNS).eq('id', postId).maybeSingle();
         trash = trashInfo(t.error ? null : t.data, post);
       }
+      // 글 형식과 채팅 고유번호(글에 붙은 채팅방 번호). 휴지통 글의 채팅은 열지 않는다 (복원한 뒤에 본다)
+      const type = postTypeInfo(post.post_type);
+      const chatId = type.chat && !inTrash ? await api.postChatId(postId) : null;
       return {
         ...post,
         content_format: CONTENT_FORMATS.includes(post.content_format) ? post.content_format : 'text',
+        post_type: type.value,
+        hasChat: type.chat,
+        chatId,
         isNew: isNew(post.created_at, now()),
         inTrash,
         trash,
@@ -636,14 +686,38 @@ export function createApi(client, { now = () => new Date() } = {}) {
       };
     },
 
-    async createPost(input) {
+    // postType: 글 형식 (없으면 게시판-댓글). 게시판-댓글은 형식 칸을 보내지 않는다 (R0009 전 DB에는 칸이 없다. 칸의 기본값이 게시판-댓글)
+    async createPost({ postType, ...input }) {
       const user = await api.requireLogin();
       const row = validatePost(input);
+      const type = requirePostType(postType);
       if (row.board === NOTICE_BOARD && !user?.isAdmin) throw new Error('공지사항은 관리자만 쓸 수 있어요.');
+      if (type !== DEFAULT_POST_TYPE) {
+        if (!api.postTypesReady()) throw new Error('글 형식은 DB 변경(R0009)이 적용된 뒤에 고를 수 있어요. 새로고침해 주세요.');
+        row.post_type = type;
+      }
       const data = unwrap(await client.from('tboard_posts').insert(row).select('id').single());
       return data.id;
     },
 
+    // 글 형식을 고를 수 있는지 (DB에 R0009가 적용되어 글 형식 칸을 읽었을 때만 true)
+    postTypesReady() {
+      return hasPostType === true;
+    },
+
+    // 글의 채팅 고유번호 = 그 글에 붙은 채팅방 번호 (없거나 글을 읽을 수 없으면 null). 이 번호로 enterRoom·listChat·sendChat 등을 부른다
+    async postChatId(postId) {
+      if (hasPostType !== true) return null;
+      try {
+        const res = await client.rpc('post_chat_id', { p_post: Number(postId) });
+        const n = Number(res.data);
+        return !res.error && Number.isSafeInteger(n) && n > 0 ? n : null;
+      } catch {
+        return null;
+      }
+    },
+
+    // 글 형식은 만든 뒤 바꿀 수 없다: 수정은 형식 칸을 보내지 않는다 (서버도 막는다)
     async updatePost(id, input) {
       await api.requireLogin();
       const row = validatePost(input);
@@ -780,15 +854,20 @@ export function createApi(client, { now = () => new Date() } = {}) {
 
     // ── 비회원 글 (등록된 이름 + 비밀번호, 서버 함수로만 처리) ──
     // 작성자 이름은 서버가 이 기기에 등록된 이름으로 정한다 (name은 화면 검사용)
-    async guestCreatePost({ name, password, guestToken, ...input }) {
+    // postType: 글 형식 (없으면 게시판-댓글 → 예전 함수 그대로. 다른 형식은 R0009의 새 함수 guest_create_typed_post)
+    async guestCreatePost({ name, password, guestToken, postType, ...input }) {
       const guest = validateGuest({ name, password });
       const row = validatePost(input);
+      const type = requirePostType(postType);
       if (row.board === NOTICE_BOARD) throw new Error('공지사항은 관리자만 쓸 수 있어요.');
-      return unwrap(await client.rpc('guest_create_post', {
+      const args = {
         p_board: row.board, p_title: row.title, p_content: row.content,
         p_password: guest.password, p_guest_token: String(guestToken ?? ''),
         p_content_format: row.content_format,
-      }));
+      };
+      if (type === DEFAULT_POST_TYPE) return unwrap(await client.rpc('guest_create_post', args));
+      if (!api.postTypesReady()) throw new Error('글 형식은 DB 변경(R0009)이 적용된 뒤에 고를 수 있어요. 새로고침해 주세요.');
+      return unwrap(await client.rpc('guest_create_typed_post', { ...args, p_post_type: type }));
     },
 
     // 수정 화면에 들어가기 전에 비밀번호 확인
@@ -858,7 +937,9 @@ export function createApi(client, { now = () => new Date() } = {}) {
     // DB에서 게시판 목록을 읽어 BOARDS를 바꾼다. 실패하면 지금 목록을 그대로 쓴다
     // 비공개 게시판은 볼 수 있는 사람(허용 회원·관리자)에게만 서버가 돌려준다
     // 종류 칸(kind)이 없는 DB(R0003 전)면 칸을 빼고 다시 읽고 예전 채팅 메뉴 방식으로 동작한다
-    async loadBoards() {
+    // recheck: 상위 칸이 없다고 기억해 두었어도 다시 알아본다 (관리자 게시판 탭. 화면을 연 채 R0008을 적용한 경우)
+    async loadBoards({ recheck = false } = {}) {
+      if (recheck && hasTree === false) hasTree = undefined;
       const read = (columns) => client.from('tboard_boards').select(columns).order('sort');
       const lacks = (res, column) => Boolean(res?.error) && new RegExp(`\\b${column}\\b`).test(String(res.error.message ?? ''));
       let res = null;
@@ -877,7 +958,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       if (res.error) res = await read('slug, name, sort');
       const { data, error } = res;
       if (!error) setBoards(data);
-      await detectTrash();
+      await Promise.all([detectTrash(), detectPostType()]);
       return BOARDS;
     },
 

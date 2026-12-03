@@ -158,6 +158,23 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 /* ── 글쓰기 ───────────────────────────── */
 .write-title { font-size: 20px; margin: 0 0 18px; padding-bottom: 14px; border-bottom: 2px solid var(--text); }
 .write-title .write-board { font-size: 15px; font-weight: 400; color: var(--text-sub); }
+/* 글쓰기 제목 줄: 왼쪽에 "글쓰기 · 게시판", 오른쪽에 글 형식 고르기 (작업 로그 27장) */
+.write-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin: 0 0 18px; padding-bottom: 14px; border-bottom: 2px solid var(--text); }
+.write-head .write-title { margin: 0; padding: 0; border: 0; }
+.post-type-choice { display: inline-flex; flex-wrap: wrap; gap: 2px; border: 1px solid var(--line-strong); border-radius: 999px; padding: 2px; margin: 0; background: #fff; min-width: 0; }
+.post-type-option { position: relative; cursor: pointer; }
+.post-type-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.post-type-option span { display: block; padding: 6px 14px; border-radius: 999px; font-size: 13px; white-space: nowrap; color: var(--text-sub); }
+.post-type-option input:checked + span { background: var(--brand); color: #fff; font-weight: 700; }
+.post-type-option input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }
+.post-type-fixed { font-size: 13px; color: var(--text-sub); border: 1px solid var(--line-strong); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
+.post-type-hint { margin: -8px 0 14px; font-size: 13px; color: var(--text-sub); }
+.post-type-mark { margin-left: 4px; font-size: .9em; }
+/* 글 아래에 붙는 채팅 (게시판-채팅 글). 채팅방 화면과 같은 요소를 쓰고 상자 높이만 줄인다 */
+.post-chat .chat-room-head { margin-top: 0; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.post-chat .chat-room-head .board-title { font-size: 15px; }
+.post-chat-note { margin: 6px 0 0; color: var(--text-sub); font-size: 14px; }
+.chat-panel.compact .chat-box, .chat-panel.compact .chat-box.rich { height: min(440px, 62vh); min-height: 240px; background: #fff; }
 .comment-form .jb-ed { border-color: var(--line); }
 .form-grid { display: grid; gap: 12px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -403,6 +420,7 @@ a.room-item:hover { background: #fafafa; }
 .board-drop-line::before { content: ''; position: absolute; left: -5px; top: -4px; width: 11px; height: 11px; border-radius: 50%; background: inherit; }
 .board-drop-label { position: absolute; left: 12px; top: 5px; padding: 2px 8px; border-radius: 10px; background: var(--brand); color: #fff; font-size: 12px; white-space: nowrap; }
 .board-drop-line.same .board-drop-label { background: #888; }
+.admin-table tr.drop-into td { background: var(--brand-soft); box-shadow: inset 0 2px 0 var(--brand), inset 0 -2px 0 var(--brand); } /* 줄 가운데에 놓으면 그 게시판 안으로 (작업 로그 26장) */
 .board-move-help { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--notice-bg); }
 @media (max-width: 760px) {
   /* 휴대폰: 메뉴는 옆으로 미는 한 줄. 하위 게시판은 상위 바로 뒤에 "›"를 붙여 이어 놓고, 접기·펴기 단추는 상위 이름 옆에 둔다 */

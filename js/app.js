@@ -1,14 +1,13 @@
 // 화면 그리기와 주소(#/...) 처리
 import {
-  createApi, BOARDS, LIMITS, titleFromFirstLine, CHAT_PAGE_SIZE, NOTICE_BOARD, ARCADE_BOARD, boardName, isChatBoard, chatBoards,
+  createApi, BOARDS, LIMITS, titleFromFirstLine, NOTICE_BOARD, ARCADE_BOARD, boardName, isChatBoard, chatBoards,
   writableBoards, arcadeRoomName, arcadeRoomHref, hasArcadeBoard, TRASH_BOARD, hasTrashBoard, postBoards,
+  DEFAULT_POST_TYPE, postTypeInfo, writablePostTypes,
 } from './api.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { renderRich } from './rich-view.js';
-import { ROOM_STATE_INFO, replySnippet, roomState } from './chat-rich.js';
-import {
-  closePopover, createComposer, createPlainEngine, fillImages, messageElement, messageSignature, openFileViewer, openLightbox, openReactionPicker, openStatePicker,
-} from './chat-ui.js';
+import { roomState } from './chat-rich.js';
+import { liveStatusHtml, mountChatPanel, roomBadge, watchRooms } from './chat-panel.js';
 import { imageUrlPattern } from './sanitize.js';
 import { ancestorsOf } from './board-tree.js';
 import { enableBoardDrag } from './board-drag.js';
@@ -134,7 +133,8 @@ function parseRoute() {
   const hash = location.hash.replace(/^#/, '') || '/';
   const [path, query = ''] = hash.split('?');
   const params = new URLSearchParams(query);
-  const parts = path.split('/').filter(Boolean);
+  // 주소의 한글 등은 브라우저에 따라 %EA%B4… 처럼 바뀌어 오므로 되돌린다 (게시판 주소는 영문만 만들 수 있지만 DB에 직접 넣은 주소도 열리게. 작업 로그 26장)
+  const parts = path.split('/').filter(Boolean).map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
   return { name: parts[0] ?? 'board', arg: parts[1], params };
 }
 
@@ -143,7 +143,7 @@ function boardHref(slug, { page, q } = {}) {
   if (page && page > 1) params.set('page', page);
   if (q) params.set('q', q);
   const qs = params.toString();
-  return `#/board/${slug}${qs ? `?${qs}` : ''}`;
+  return `#/board/${encodeURIComponent(slug)}${qs ? `?${qs}` : ''}`;
 }
 
 // 로그인 후 돌아갈 주소. 내부 주소(#/...)만 허용한다.
@@ -315,6 +315,13 @@ function postThumb(post, notice) {
   return `<div class="post-thumb" aria-hidden="true">${icon}<img src="${esc(url)}" alt="" loading="lazy" decoding="async" width="160" height="120" referrerpolicy="no-referrer"></div>`;
 }
 
+// 글 형식 표시 (목록). 게시판-댓글이 아닌 글(댓글 자리에 채팅이 붙은 글)에만 붙인다
+function postTypeMark(post) {
+  const type = postTypeInfo(post.post_type);
+  if (!type.chat) return '';
+  return `<span class="post-type-mark" title="${esc(type.label)} 글: 댓글 자리에 채팅이 있어요"><span aria-hidden="true">💬</span><span class="sr-only">${esc(type.label)}</span></span>`;
+}
+
 function postRow(post, { showBoard, notice = false }) {
   const date = formatListDate(post.created_at);
   return `
@@ -324,7 +331,7 @@ function postRow(post, { showBoard, notice = false }) {
           ${notice ? '<span class="tag-notice">공지</span>' : ''}
           ${showBoard && !notice ? `<span class="board-label">${esc(boardName(post.board))}</span>` : ''}
           ${guestMark(post.is_guest)}<a class="post-title-link" href="#/post/${post.id}">${esc(post.title)}</a>
-          ${post.commentCount ? `<span class="comment-count" title="댓글 ${post.commentCount}개">[${post.commentCount}]</span>` : ''}
+          ${postTypeMark(post)}${post.commentCount ? `<span class="comment-count" title="댓글 ${post.commentCount}개">[${post.commentCount}]</span>` : ''}
           ${post.isNew ? '<span class="badge-new" title="새 글">N</span>' : ''}
         </div>
         <div class="post-card-meta">
@@ -631,7 +638,7 @@ async function renderPost(id, isCurrent) {
         <span class="post-author"><span class="avatar" aria-hidden="true">${esc(post.author.slice(0, 1))}</span>${authorHtml(post.author, post.is_guest)}${post.isMine ? '<span class="tag-me">내 글</span>' : ''}</span>
         <span>${formatFullDate(post.created_at)}${post.updated_at ? ' (수정됨)' : ''}</span>
         <span>조회 ${post.views}</span>
-        <span>댓글 ${post.comments.length}</span>
+        ${post.hasChat ? `<span class="post-type-info">💬 ${esc(postTypeInfo(post.post_type).label)}</span>` : `<span>댓글 ${post.comments.length}</span>`}
       </div>
       <div class="post-body" id="post-body">${post.content_format === 'html' ? '' : esc(post.content)}</div>
       ${arcadeBox(post)}
@@ -643,11 +650,46 @@ async function renderPost(id, isCurrent) {
       </div>
     </article>
 
+    ${post.hasChat ? `
+    <section class="comments post-chat" id="post-chat" aria-label="이 글의 채팅">
+      <p class="loading" id="post-chat-loading">채팅을 불러오는 중…</p>
+    </section>` : `
     <section class="comments" aria-labelledby="comments-title">
       <h2 class="comments-title" id="comments-title">댓글 <em>${post.comments.length}</em></h2>
       <ul class="comment-list">${comments}</ul>
       ${commentForm}
-    </section>`;
+    </section>`}`;
+
+  // 게시판-채팅 글: 댓글 자리에 이 글의 채팅을 붙인다 (채팅방 화면과 같은 코드. 방 번호 = 글의 채팅 고유번호)
+  // 글 보기는 먼저 그리고 채팅은 뒤이어 불러온다. 볼 수 없는 채팅(마감·종료된 채팅의 바깥 사람 등)이면 그 자리에 안내만 보여 준다
+  const chatMount = view.querySelector('#post-chat');
+  if (chatMount) {
+    const chatNote = (text) => { if (chatMount.isConnected) chatMount.innerHTML = `<h2 class="comments-title">채팅</h2><p class="post-chat-note" id="post-chat-note">${esc(text)}</p>`; };
+    if (post.inTrash) chatNote('휴지통에 있는 글의 채팅은 복원한 뒤에 볼 수 있어요. (대화는 글과 함께 보관돼요)');
+    else if (!post.chatId) chatNote('이 글의 채팅을 찾을 수 없어요. 새로고침해 주세요.');
+    else {
+      mountChatPanel({
+        mount: () => (chatMount.isConnected ? chatMount : null),
+        api,
+        roomId: post.chatId,
+        guest: chatGuest,
+        toast,
+        loginHref,
+        isCurrent,
+        title: '채팅',
+        headingTag: 'h2',
+        compact: true,
+        onGone: () => chatNote('이 글의 채팅이 마감되었거나 종료됐어요. 이미 참가한 사람만 볼 수 있어요.'),
+      }).then((panel) => {
+        if (!panel) return;
+        if (!isCurrent()) { panel.destroy(); return; }
+        chatCleanup = () => panel.destroy();
+      }).catch((err) => {
+        if (!isCurrent()) return;
+        chatNote(/마감|종료/.test(err.message) ? '이 글의 채팅은 마감되었거나 종료됐어요. 이미 참가한 사람만 볼 수 있어요.' : err.message);
+      });
+    }
+  }
 
   // 편집기로 쓴 글(html)은 정화한 뒤에 그린다. 옛 글(text)은 위에서 이스케이프해 넣은 그대로다
   if (post.content_format === 'html') renderRich(view.querySelector('#post-body'), post.content);
@@ -847,8 +889,25 @@ async function renderForm({ editId, board }, isCurrent) {
   const fallback = writable.find((b) => b.slug === 'free')?.slug ?? writable.find((b) => b.slug !== NOTICE_BOARD)?.slug ?? writable[0]?.slug;
   const selected = post?.board ?? (writable.some((b) => b.slug === board) ? board : fallback);
 
+  // 글 형식 (2026-12-03 사용자 지시: "글쓰기 · 자유게시판 오른쪽에 … 메뉴중 선택", 설계 docs/post-type/design.md)
+  // 새 글: DB에 글 형식 칸(R0009)이 있을 때만 고르게 한다. 없으면 고르기를 보이지 않고 게시판-댓글(지금까지의 글)로 쓴다
+  // 수정: 형식은 만든 뒤 바꿀 수 없다 → 지금 형식만 보여 준다
+  // 오락실 게시판은 고르기를 보이지 않는다 (오락실 글은 다음 단계에서 오락실 형식이 된다)
+  const typeChoices = !editing && api.postTypesReady() && selected !== ARCADE_BOARD ? writablePostTypes() : [];
+  const typePicker = typeChoices.length > 1 ? `
+      <fieldset class="post-type-choice" id="post-type">
+        <legend class="sr-only">글 형식</legend>
+        ${typeChoices.map((t) => `<label class="post-type-option" title="${esc(t.hint)}"><input type="radio" name="postType" value="${esc(t.value)}"${t.value === DEFAULT_POST_TYPE ? ' checked' : ''}><span>${esc(t.label)}</span></label>`).join('')}
+      </fieldset>` : '';
+  const typeFixed = editing && api.postTypesReady()
+    ? `<span class="post-type-fixed" id="post-type-fixed" title="글 형식은 글을 만든 뒤에 바꿀 수 없어요">${esc(postTypeInfo(post.post_type).label)}</span>` : '';
+  const typeHint = (value) => `<strong>${esc(postTypeInfo(value).label)}</strong> — ${esc(postTypeInfo(value).hint)}. 글 형식은 등록한 뒤에 바꿀 수 없어요.`;
+
   view.innerHTML = `
-    <h1 class="write-title">${editing ? '글 수정' : '글쓰기'} <span class="write-board">· ${esc(boardName(selected))}</span></h1>
+    <div class="write-head">
+      <h1 class="write-title">${editing ? '글 수정' : '글쓰기'} <span class="write-board">· ${esc(boardName(selected))}</span></h1>${typePicker}${typeFixed}
+    </div>
+    ${typePicker ? `<p class="post-type-hint" id="post-type-hint">${typeHint(DEFAULT_POST_TYPE)}</p>` : ''}
     <form class="form-grid" id="post-form" novalidate>
       <div class="field">
         <div id="f-editor" aria-label="제목(첫 줄)과 내용"><p class="loading">편집기를 불러오는 중…</p></div>
@@ -869,6 +928,11 @@ async function renderForm({ editId, board }, isCurrent) {
 
   const form = view.querySelector('#post-form');
   const errorEl = view.querySelector('#form-error');
+  // 고른 글 형식 (고르기가 없으면 게시판-댓글)
+  const pickedType = () => view.querySelector('#post-type input:checked')?.value ?? DEFAULT_POST_TYPE;
+  view.querySelector('#post-type')?.addEventListener('change', () => {
+    view.querySelector('#post-type-hint').innerHTML = typeHint(pickedType());
+  });
 
   // 편집기는 글쓰기 화면에서만 불러온다 (파일이 커서 다른 화면에서는 받지 않는다)
   // 옛 글(text)은 문단으로 바꿔 편집기에 열고, 저장하면 html 형식이 된다
@@ -908,7 +972,7 @@ async function renderForm({ editId, board }, isCurrent) {
       postEditor.focus();
       return;
     }
-    const data = { ...Object.fromEntries(new FormData(form)), board: selected, title, content: postEditor.getBodyHTML(), contentFormat: 'html' };
+    const data = { ...Object.fromEntries(new FormData(form)), board: selected, title, content: postEditor.getBodyHTML(), contentFormat: 'html', ...(editing ? {} : { postType: pickedType() }) };
     try {
       await withBusy(form.querySelector('button[type=submit]'), async () => {
         if (mode === 'member' && editing) {
@@ -947,7 +1011,6 @@ async function renderForm({ editId, board }, isCurrent) {
 let chatCleanup = null; // 채팅 화면을 떠날 때 실시간 연결·확인을 멈추는 함수
 let adminCleanup = null; // 관리자 게시판 화면을 떠나거나 다시 그릴 때 끌기 기능을 정리하는 함수
 let editorCleanup = null; // 글쓰기 화면을 떠날 때 편집기를 정리하는 함수
-const WEEKDAYS = '일월화수목금토';
 
 // 비회원 열쇠: 브라우저마다 한 번 만들어 두는 무작위 값
 // 서버는 이 열쇠로 기기를 구분한다 (비회원 이름 등록, 마감 채팅방 참가자 확인)
@@ -971,73 +1034,6 @@ function guestToken({ create = false } = {}) {
 function chatGuest() {
   const name = guestName();
   return { token: guestToken({ create: Boolean(name) }), name };
-}
-
-function formatChatTime(iso) {
-  const d = new Date(iso);
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function formatChatDay(iso) {
-  const d = new Date(iso);
-  return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}요일`;
-}
-
-// 방 상태 이름표. 서식 채팅(R0004 뒤)이면 3단계(입장·마감·종료), 아니면 예전 2단계(열림·마감)
-const roomBadge = (room, rich = api.chatRichReady()) => {
-  const state = roomState(room);
-  if (!rich) return state === 'open' ? '<span class="room-badge open">열림</span>' : '<span class="room-badge closed">🔒 마감</span>';
-  return `<span class="room-badge ${state}">${esc(ROOM_STATE_INFO[state].badge)}</span>`;
-};
-
-const liveStatusHtml = '<span class="chat-status" id="chat-status"><span class="dot"></span><span class="label">연결 중…</span></span>';
-
-function setLiveStatus(online) {
-  const el = view.querySelector('#chat-status');
-  if (!el) return;
-  el.classList.toggle('online', online);
-  el.querySelector('.label').textContent = online ? '실시간 연결됨' : '연결이 끊겨 5초마다 확인 중';
-}
-
-// 실시간 연결 + 끊겼을 때 5초 확인을 묶어서 관리한다
-// every: () => 밀리초. 실시간 알림이 오지 않는 사람(마감·종료 방의 비회원 참가자 등)이 연결과 상관없이 되풀이해 확인할 간격 (0이면 안 함)
-function watchRooms({ roomId, board, onChange, poll, every }) {
-  let closed = false;
-  let timer = null;
-  let extra = null;
-  const startPoll = () => { if (!timer) timer = setInterval(() => { if (!closed) poll().catch(() => {}); }, 5000); };
-  const stopPoll = () => { clearInterval(timer); timer = null; };
-  const scheduleExtra = () => {
-    const ms = every?.() || 0;
-    extra = setTimeout(async () => {
-      if (closed) return;
-      if (ms && !timer) await poll().catch(() => {});
-      if (!closed) scheduleExtra();
-    }, ms || 5000);
-  };
-  if (every) scheduleExtra();
-  const unsubscribe = api.subscribeRooms({
-    roomId,
-    board,
-    onChange: (row) => { if (!closed) onChange(row); },
-    onStatus: (status) => {
-      if (closed) return;
-      if (status === 'SUBSCRIBED') {
-        setLiveStatus(true);
-        stopPoll();
-        poll().catch(() => {}); // 연결되기 전에 바뀐 것 채우기
-      } else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
-        setLiveStatus(false);
-        startPoll();
-      }
-    },
-  });
-  return () => {
-    closed = true;
-    stopPoll();
-    clearTimeout(extra);
-    unsubscribe();
-  };
 }
 
 // 채팅방 목록으로 돌아가는 주소: 채팅형 게시판이면 그 게시판, 예전 방식이면 #/chat
@@ -1106,6 +1102,8 @@ async function renderChatList(isCurrent, board) {
     if (isCurrent()) draw();
   };
   chatCleanup = watchRooms({
+    api,
+    root: view,
     board,
     onChange: () => { clearTimeout(reloadTimer); reloadTimer = setTimeout(() => reload().catch(() => {}), 300); },
     poll: reload,
@@ -1133,488 +1131,47 @@ async function renderChatList(isCurrent, board) {
 }
 
 // ── 채팅방 화면 ─────────────────────────────────────────
-// 서식 채팅(R0004 뒤): 서식 입력창(도구 막대·이모지·첨부), 메시지의 서식·사진·파일·이모지 반응, 방 상태 3단계
-// 예전 방식(R0004 전): 일반 글자 입력, 열림/마감
+// 채팅 화면 자체(방 이름·상태, 메시지, 입력창)는 js/chat-panel.js가 그린다 (글 아래에 붙는 채팅과 같은 코드)
+// 글에 붙은 채팅방(방의 post_id, DB 변경 R0009)이면 그 글로 보낸다: 그 채팅은 글 화면에서 본다
 async function renderChatRoom(id, isCurrent) {
-  const user = await api.currentUser();
-  const guest = user ? '' : guestName();
-  const canSpeak = Boolean(user || guest); // 로그인했거나 비회원으로 들어왔는지
-
-  let room;
-  let entry;
-  let first;
+  let active = 'room';
+  let listHref = roomListHref();
+  const goneHtml = (text) => `
+    <div class="empty">
+      <p>${esc(text)}</p>
+      <a class="btn" href="${listHref}">채팅방 목록으로</a>
+    </div>`;
+  let panel = null;
   try {
-    entry = await api.enterRoom(id, chatGuest());
-    room = entry.room;
-    first = await api.listChat(id, {}, chatGuest());
+    panel = await mountChatPanel({
+      api,
+      roomId: id,
+      guest: chatGuest,
+      toast,
+      loginHref,
+      isCurrent,
+      onGone: (text) => { chatCleanup = null; view.innerHTML = goneHtml(text); },
+      mount: ({ room }) => {
+        if (room.post_id) {
+          location.replace(`#/post/${Number(room.post_id)}`);
+          return null;
+        }
+        // 채팅형 게시판 방식이면 방이 속한 게시판으로 돌아가고 왼쪽 메뉴에도 그 게시판을 표시한다
+        const board = room.board_slug && isChatBoard(room.board_slug) ? room.board_slug : null;
+        active = board ?? 'chat';
+        listHref = roomListHref(board);
+        view.innerHTML = `
+    <a class="post-board" href="${listHref}">‹ ${board ? `${esc(boardName(board))} 목록` : '채팅방 목록'}</a>
+    <div id="chat-panel"></div>`;
+        document.title = `${room.name} - ${board ? boardName(board) : '채팅'} - J-Board`;
+        return view.querySelector('#chat-panel');
+      },
+    });
   } catch (err) {
-    if (isCurrent()) {
-      view.innerHTML = `
-        <div class="empty">
-          <p>${esc(err.message)}</p>
-          <a class="btn" href="${roomListHref()}">채팅방 목록으로</a>
-        </div>`;
-    }
+    if (isCurrent()) view.innerHTML = goneHtml(err.message);
     return 'room';
   }
-  const rich = api.chatRichReady();
-  // 채팅형 게시판 방식이면 방이 속한 게시판으로 돌아가고 왼쪽 메뉴에도 그 게시판을 표시한다
-  const board = room.board_slug && isChatBoard(room.board_slug) ? room.board_slug : null;
-  const active = board ?? 'chat';
-  const listHref = roomListHref(board);
-  if (!isCurrent()) return active;
-
-  const messages = new Map(); // 번호 → 메시지
-  const drawn = new Map(); // 번호 → { sig, node } (그려 둔 메시지. 바뀌지 않았으면 다시 쓴다)
-  let hasMore = first.length >= CHAT_PAGE_SIZE;
-  let gone = false; // 방이 마감·종료되어 더 볼 수 없게 됨 (참가자가 아닌 방문자)
-  let composer = null; // 서식 입력창
-  const add = (rows) => rows.forEach((m) => m?.id && messages.set(Number(m.id), m));
-  add(first);
-
-  view.innerHTML = `
-    <a class="post-board" href="${listHref}">‹ ${board ? `${esc(boardName(board))} 목록` : '채팅방 목록'}</a>
-    <div class="board-head chat-room-head">
-      <h1 class="board-title" id="room-title"></h1>
-      <div class="chat-room-tools">
-        ${liveStatusHtml}
-        <span id="room-toggle-wrap"></span>
-      </div>
-    </div>
-    <div class="chat-box${rich ? ' rich' : ''}" id="chat-box">
-      <div class="chat-more"><button class="btn btn-small" type="button" id="chat-more" hidden>이전 대화 더 보기</button></div>
-      <ol class="chat-list" id="chat-list" role="log" aria-label="채팅 메시지"></ol>
-      <p class="chat-empty" id="chat-empty">아직 메시지가 없어요. 첫 인사를 남겨 보세요!</p>
-      <div class="chat-drop" id="chat-drop" hidden>여기에 놓으면 첨부돼요</div>
-    </div>
-    <div id="chat-foot"></div>`;
-
-  const box = view.querySelector('#chat-box');
-  const list = view.querySelector('#chat-list');
-  const moreBtn = view.querySelector('#chat-more');
-  const foot = view.querySelector('#chat-foot');
-  const nearBottom = () => box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-  const maxId = () => Math.max(0, ...messages.keys());
-  const state = () => roomState(room);
-  // 지금 글을 쓸 수 있는지: 참가자이고 종료가 아님 (예전 방식: 열린 방의 참가자)
-  const canWrite = () => canSpeak && entry.joined && state() !== 'ended' && (rich || state() === 'open');
-  // 반응을 남길 수 있는지 (서식 채팅만): 입장 방은 말할 수 있는 누구나, 마감 방은 참가자
-  const canReact = () => rich && canSpeak && (state() === 'open' || (state() === 'closed' && entry.joined));
-  // 답글을 달 수 있는지 (서식 채팅에서 글을 쓸 수 있을 때)
-  const canReply = (m) => rich && canWrite() && m.format !== 'system';
-  const canDelete = (m) => (rich
-    ? Boolean(user?.isAdmin) || (m.mine && m.format !== 'system' && state() !== 'ended')
-    : m.mine && state() === 'open');
-
-  const closedNote = () => {
-    const s = state();
-    if (!rich) return `마감된 방이에요. 새로운 사람은 들어올 수 없고, 참가자는 대화를 볼 수만 있어요.${entry.joined ? ' 다시 대화하려면 “방 열기”를 눌러 주세요.' : ''}`;
-    if (s === 'ended') return `종료된 방이에요. 참가자는 지난 대화를 볼 수만 있어요.${entry.can_manage ? ' 다시 대화하려면 “방 상태”에서 입장이나 마감으로 바꿔 주세요.' : ''}`;
-    return '마감된 방이에요. 참가자만 대화할 수 있어요. 관리자는 대화를 볼 수 있지만, 참가자가 아니라서 쓸 수 없어요.';
-  };
-
-  // 첨부 올리기: 사진은 줄이고 메타 정보를 다시 넣은 JPEG로(글쓰기 편집기와 같은 방식), 일반 파일은 그대로
-  async function uploadFile(file, { kind, name }) {
-    if (kind === 'image') {
-      const { prepareImage } = await import('./image-upload.js');
-      const prepared = await prepareImage(file);
-      const up = await api.uploadChatFile(prepared.blob, 'image');
-      return { path: up.path, kind: 'image', name: `${name.replace(/\.[^.]*$/, '') || '사진'}.jpg`, width: prepared.width, height: prepared.height, size: prepared.bytes };
-    }
-    const up = await api.uploadChatFile(file, 'file');
-    return { path: up.path, kind: 'file', name, size: file.size };
-  }
-
-  // 서식 입력창 만들기 (서식 편집기를 못 불러오면 일반 글상자로)
-  async function mountComposer() {
-    foot.innerHTML = '<p class="chat-closed chat-loading">입력창을 준비하는 중…</p>';
-    let rich_ = null;
-    try {
-      rich_ = await import('./chat-composer.js');
-    } catch { /* 일반 글상자로 */ }
-    if (gone || !isCurrent() || !canWrite() || composer) return;
-    const writerNode = document.createElement('strong');
-    writerNode.innerHTML = user ? esc(user.name) : authorHtml(guest, true);
-    composer = createComposer({
-      writerNode,
-      tools: rich_?.FORMAT_TOOLS ?? null,
-      makeEngine: (opts) => (rich_ ? rich_.createRichEngine(opts) : createPlainEngine(opts)),
-      upload: uploadFile,
-      send: async ({ text, html, files, replyTo }) => {
-        await api.sendChat(id, { content: text, html, files, replyTo }, chatGuest());
-        await fetchNew();
-        drawMessages({ stick: true });
-      },
-      toast,
-    });
-    // 마감 방이어도 입력창 위 안내 줄은 두지 않는다 (사용자 요청 2026-12-03 "채팅방 마감된 방 안내는 지워줘", 작업 로그 18장).
-    // 마감은 방 머리의 🔒 마감 이름표와 "방을 마감했어요" 알림 줄로 알 수 있다
-    foot.replaceChildren(composer.root);
-  }
-  function dropComposer() {
-    composer?.destroy();
-    composer = null;
-  }
-
-  // 방 이름·상태·상태 바꾸기 단추·입력창 (방 정보가 바뀔 때마다 다시 그림)
-  function drawRoom() {
-    view.querySelector('#room-title').innerHTML =
-      `${esc(room.name)} ${roomBadge(room, rich)}<span class="board-total">참가자 ${room.participant_count}명</span>`;
-    const wrap = view.querySelector('#room-toggle-wrap');
-    if (rich) {
-      wrap.innerHTML = entry.can_manage
-        ? '<button class="btn btn-small" type="button" id="room-state" aria-haspopup="menu">⚙ 방 상태</button>'
-        : '';
-    } else {
-      wrap.innerHTML = entry.joined
-        ? `<button class="btn btn-small" type="button" id="room-toggle">${state() === 'open' ? '🔒 방 닫기' : '방 열기'}</button>`
-        : '';
-    }
-    const hadFocus = foot.contains(document.activeElement);
-    if (!canWrite()) {
-      dropComposer();
-      foot.innerHTML = state() !== 'open'
-        ? `<p class="chat-closed">${esc(closedNote())}</p>`
-        : `<a class="comment-login" href="${loginHref()}">로그인하거나 비회원으로 들어와서 대화에 참여해 보세요 ›</a>`;
-    } else if (rich) {
-      if (!composer) mountComposer();
-    } else if (!foot.querySelector('#chat-form')) {
-      foot.innerHTML = `<form class="chat-form" id="chat-form" autocomplete="off">
-          <span class="writer-info"><strong>${user ? esc(user.name) : authorHtml(guest, true)}</strong></span>
-          <input class="input" name="content" maxlength="${LIMITS.chat}" placeholder="메시지를 입력하세요" aria-label="메시지" required>
-          <button class="btn btn-primary" type="submit">보내기</button>
-        </form>
-        <p class="error" id="chat-error"></p>`;
-      foot.querySelector('#chat-form').addEventListener('submit', onSend);
-      if (hadFocus) foot.querySelector('input').focus();
-    }
-  }
-
-  // 답글의 원글 찾기: 불러온 메시지에 없으면 서버에서 하나만 받아 둔다 (번호 → 메시지 | null(없음))
-  const replyCache = new Map();
-  const replyLoading = new Set();
-  function replyInfo(replyId) {
-    const n = Number(replyId);
-    const found = messages.get(n) ?? replyCache.get(n);
-    if (found) return { state: 'ok', author: found.author, snippet: replySnippet(found) };
-    if (replyCache.has(n)) return { state: 'gone' };
-    if (!replyLoading.has(n)) {
-      replyLoading.add(n);
-      api.getChatMessage(id, n, chatGuest())
-        .then((m) => { replyCache.set(n, m ?? null); })
-        .catch(() => { replyCache.set(n, null); })
-        .finally(() => { replyLoading.delete(n); if (!gone && isCurrent()) drawMessages(); });
-    }
-    return { state: 'loading' };
-  }
-
-  const messageCtx = (m) => ({
-    authorNode: (name, isGuest) => {
-      const span = document.createElement('span');
-      span.innerHTML = authorHtml(name, isGuest);
-      return span;
-    },
-    timeText: formatChatTime,
-    canDelete: canDelete(m),
-    canReact: canReact() && m.format !== 'system',
-    canReply: canReply(m),
-    replyInfo,
-  });
-
-  // 메시지 목록을 그린다. 바뀌지 않은 메시지는 그려 둔 요소를 다시 쓴다 (사진이 깜빡이지 않게). stick이면 맨 아래로 내린다
-  function drawMessages({ stick = false } = {}) {
-    const rows = [...messages.values()].sort((a, b) => a.id - b.id);
-    const nodes = [];
-    const seen = new Set();
-    let lastDay = '';
-    for (const m of rows) {
-      const day = formatChatDay(m.created_at);
-      if (day !== lastDay) {
-        const divider = document.createElement('li');
-        divider.className = 'chat-day';
-        divider.appendChild(Object.assign(document.createElement('span'), { textContent: day }));
-        nodes.push(divider);
-        lastDay = day;
-      }
-      const ctx = messageCtx(m);
-      const sig = messageSignature(m, [ctx.canDelete, ctx.canReact, ctx.canReply, m.replyTo ? replyInfo(m.replyTo) : null]);
-      let hit = drawn.get(m.id);
-      if (!hit || hit.sig !== sig) {
-        hit = { sig, node: messageElement(m, ctx) };
-        drawn.set(m.id, hit);
-      }
-      seen.add(m.id);
-      nodes.push(hit.node);
-    }
-    for (const key of [...drawn.keys()]) if (!seen.has(key)) drawn.delete(key);
-    list.replaceChildren(...nodes);
-    view.querySelector('#chat-empty').hidden = rows.length > 0;
-    moreBtn.hidden = !hasMore;
-    if (stick) box.scrollTop = box.scrollHeight;
-    // 사진에 서명 주소를 넣는다 (볼 수 없는 사진은 자리 표시만)
-    if (rich) fillImages(list, (paths) => api.chatFileUrls(paths), { local: (path) => api.localChatFile(path), fallback: (path) => api.downloadChatFile(path) }).then(() => { if (stick && isCurrent()) box.scrollTop = box.scrollHeight; }).catch(() => {});
-  }
-
-  // 마지막으로 받은 메시지 다음부터 새 메시지를 가져온다
-  async function fetchNew() {
-    const last = maxId();
-    const rows = last ? await api.listChat(id, { afterId: last, limit: 500 }, chatGuest())
-      : await api.listChat(id, {}, chatGuest());
-    if (gone || !isCurrent() || !rows.length) return;
-    const stick = nearBottom() || rows.some((m) => m.mine);
-    add(rows);
-    drawMessages({ stick });
-  }
-
-  // 누가 메시지를 지웠거나 반응을 눌렀을 때: 보고 있던 범위를 다시 받아온다
-  async function reloadLoaded() {
-    const min = Math.min(...messages.keys());
-    const rows = Number.isFinite(min)
-      ? await api.listChat(id, { afterId: min - 1, limit: 500 }, chatGuest())
-      : await api.listChat(id, {}, chatGuest());
-    if (gone || !isCurrent()) return;
-    const stick = nearBottom();
-    messages.clear();
-    replyCache.clear(); // 지워진 원글이 있을 수 있다
-    add(rows);
-    drawMessages({ stick });
-  }
-
-  // 답글의 원글로 가기: 불러오지 않은 옛 메시지면 원글부터 지금 보이는 곳까지 이어서 받아 온다 (최대 2000개)
-  async function jumpTo(target) {
-    const n = Number(target);
-    if (!messages.has(n)) {
-      let after = n - 1;
-      const min = Math.min(...messages.keys());
-      for (let i = 0; i < 4 && (!Number.isFinite(min) || after < min - 1); i += 1) {
-        const rows = await api.listChat(id, { afterId: after, limit: 500 }, chatGuest());
-        if (gone || !isCurrent()) return;
-        if (!rows.length) break;
-        add(rows);
-        after = Math.max(...rows.map((m) => Number(m.id)));
-        if (rows.length < 500) break;
-      }
-      hasMore = true; // 원글보다 오래된 대화가 더 있을 수 있다 ("이전 대화 더 보기"가 확인한다)
-      drawMessages();
-    }
-    const node = list.querySelector(`.chat-msg[data-id="${n}"]`);
-    if (!node) return toast('원글을 찾을 수 없어요. 삭제된 메시지일 수 있어요.');
-    node.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    node.classList.remove('flash');
-    void node.offsetWidth; // 같은 원글을 다시 눌러도 깜빡이게
-    node.classList.add('flash');
-    setTimeout(() => node.classList.remove('flash'), 2000);
-  }
-
-  function showGone() {
-    gone = true;
-    chatCleanup?.();
-    chatCleanup = null;
-    dropComposer();
-    closePopover();
-    view.innerHTML = `
-      <div class="empty">
-        <p>방이 마감되어 더 볼 수 없어요. 이미 참가한 사람만 들어갈 수 있어요.</p>
-        <a class="btn" href="${listHref}">채팅방 목록으로</a>
-      </div>`;
-  }
-
-  // 방 정보가 바뀌었을 때 (실시간 알림 또는 되풀이 확인). nextEntry: 방금 서버에서 다시 받은 내 자격 (없으면 상태가 바뀔 때 다시 받는다)
-  async function applyRoom(next, nextEntry) {
-    if (gone) return;
-    const prev = room;
-    const prevState = roomState(prev);
-    room = { ...room, ...next };
-    // 알림에 상태 칸이 없으면(예전 방식) 열림 여부로 맞추고, 그것도 없으면 그대로 둔다
-    room.state = next.state || next.is_open !== undefined ? roomState({ state: next.state, is_open: next.is_open }) : prevState;
-    room.is_open = room.state === 'open';
-    if (nextEntry) entry = nextEntry;
-    else if (prevState !== room.state) {
-      // 상태가 바뀌면 내 자격(쓸 수 있는지·볼 수 있는지)도 달라진다 → 서버에 다시 묻는다
-      try {
-        entry = await api.enterRoom(id, chatGuest());
-        room = { ...room, ...entry.room };
-      } catch (err) {
-        if (/마감|종료|찾을 수 없/.test(err.message)) return showGone();
-      }
-      if (gone || !isCurrent()) return;
-    }
-    if (state() !== 'open' && !entry.joined && !entry.can_manage) return showGone(); // 참가자가 아닌 방문자가 보던 방이 마감·종료됨
-    if (prevState !== state() || prev.participant_count !== room.participant_count || prev.name !== room.name) {
-      drawRoom();
-      if (prevState !== state()) {
-        drawMessages(); // 삭제·반응 단추 보이기/숨기기
-        toast(rich
-          ? { open: '방이 다시 열렸어요. 누구나 들어올 수 있어요.', closed: '방이 마감됐어요. 새로운 사람은 들어올 수 없어요.', ended: '대화가 종료됐어요. 이제 읽기만 할 수 있어요.' }[state()]
-          : state() === 'open' ? '방이 다시 열렸어요.' : '방이 마감됐어요. 이제 읽기만 할 수 있어요.');
-      }
-    }
-    if (room.delete_version !== prev.delete_version) await reloadLoaded();
-    if (room.last_message_id > maxId()) await fetchNew();
-  }
-
-  // 서버에서 방 정보와 내 자격을 다시 받아 맞춘다
-  async function refreshRoom() {
-    let next;
-    try {
-      next = await api.enterRoom(id, chatGuest());
-    } catch (err) {
-      if (!gone && isCurrent() && /마감|종료|찾을 수 없/.test(err.message)) showGone();
-      return;
-    }
-    if (gone || !isCurrent()) return;
-    await applyRoom(next.room, next);
-  }
-
-  drawRoom();
-  drawMessages({ stick: true });
-
-  chatCleanup = watchRooms({
-    roomId: id,
-    onChange: (row) => applyRoom(row).catch(() => {}),
-    poll: refreshRoom,
-    // 회원이 아니면(비회원·방문자) 마감·종료 방의 실시간 알림을 받지 못한다 (서버 읽기 규칙) → 되풀이해 확인한다
-    every: rich && !user ? () => (state() === 'open' ? 15000 : 5000) : null,
-  });
-  const stopWatch = chatCleanup;
-  chatCleanup = () => { stopWatch(); dropComposer(); closePopover(); };
-
-  // 이전 대화 더 보기: 보고 있던 위치를 그대로 유지한다
-  moreBtn.addEventListener('click', async () => {
-    try {
-      const older = await withBusy(moreBtn, () =>
-        api.listChat(id, { beforeId: Math.min(...messages.keys()) }, chatGuest()));
-      if (gone || !isCurrent()) return;
-      hasMore = older.length >= CHAT_PAGE_SIZE;
-      const prevHeight = box.scrollHeight;
-      add(older);
-      drawMessages();
-      box.scrollTop += box.scrollHeight - prevHeight;
-    } catch (err) {
-      toast(err.message);
-    }
-  });
-
-  // 방 상태 바꾸기 (서식 채팅: 입장·마감·종료 가운데 고르기 / 예전 방식: 열기·닫기)
-  view.querySelector('#room-toggle-wrap').addEventListener('click', async (e) => {
-    const stateBtn = e.target.closest('#room-state');
-    if (stateBtn) {
-      openStatePicker(stateBtn, {
-        current: state(),
-        onPick: async (next) => {
-          const ask = { closed: '방을 마감할까요?\n새로운 사람은 들어올 수 없고, 참가자는 계속 대화할 수 있어요.\n마감한 방은 참가자와 관리자에게만 보여요.', ended: '대화를 종료할까요?\n아무도 새 메시지를 보낼 수 없고, 참가자는 지난 대화를 볼 수만 있어요.\n나중에 다시 열 수 있어요.' }[next];
-          if (ask && !confirm(ask)) return;
-          try {
-            await withBusy(stateBtn, () => api.setRoomState(id, next, chatGuest()));
-            await refreshRoom();
-          } catch (err) {
-            toast(err.message);
-          }
-        },
-      });
-      return;
-    }
-    const btn = e.target.closest('#room-toggle');
-    if (!btn) return;
-    const open = state() !== 'open';
-    if (!open && !confirm('방을 닫을까요?\n새로운 사람은 들어올 수 없고, 참가자도 대화를 볼 수만 있어요.')) return;
-    try {
-      await withBusy(btn, () => api.setRoomOpen(id, open, chatGuest()));
-      await refreshRoom();
-    } catch (err) {
-      toast(err.message);
-    }
-  });
-
-  // 메시지 안의 단추들: 삭제, 반응, 답글, 원글로 가기, 사진 크게 보기, 파일 보기
-  list.addEventListener('click', async (e) => {
-    const replyBtn = e.target.closest('[data-reply-open]');
-    if (replyBtn) {
-      const m = messages.get(Number(replyBtn.dataset.replyOpen));
-      if (m && composer) composer.setReply({ id: m.id, author: m.author, snippet: replySnippet(m) });
-      return;
-    }
-    const jump = e.target.closest('[data-jump]');
-    if (jump) {
-      try { await jumpTo(jump.dataset.jump); } catch (err) { toast(err.message); }
-      return;
-    }
-    const del = e.target.closest('[data-delete-chat]');
-    if (del) {
-      if (!confirm('이 메시지를 삭제할까요?')) return;
-      const msgId = Number(del.dataset.deleteChat);
-      try {
-        await withBusy(del, () => api.deleteChat(msgId, chatGuest()));
-        messages.delete(msgId);
-        drawMessages();
-      } catch (err) {
-        toast(err.message);
-      }
-      return;
-    }
-    const react = async (msgId, emoji, btn) => {
-      try {
-        await withBusy(btn, () => api.reactChat(msgId, emoji, chatGuest()));
-        await reloadLoaded();
-      } catch (err) {
-        toast(err.message);
-      }
-    };
-    const chip = e.target.closest('[data-react]');
-    if (chip) return react(Number(chip.dataset.id), chip.dataset.react, chip);
-    const opener = e.target.closest('[data-react-open]');
-    if (opener) return openReactionPicker(opener, (emoji) => react(Number(opener.dataset.reactOpen), emoji, null));
-    const image = e.target.closest('[data-image]');
-    if (image) {
-      const img = image.querySelector('img');
-      if (!img?.src || image.classList.contains('locked')) return;
-      return openLightbox({ url: img.src, name: image.dataset.name, getBlob: () => api.downloadChatFile(image.dataset.image) });
-    }
-    const file = e.target.closest('[data-file]');
-    if (file) {
-      openFileViewer({ name: file.dataset.name, size: Number(file.dataset.size) || 0, getBlob: () => api.downloadChatFile(file.dataset.file) });
-    }
-  });
-
-  // 파일을 대화 창에 끌어 놓으면 첨부한다 (서식 채팅에서 글을 쓸 수 있을 때만)
-  if (rich) {
-    const drop = view.querySelector('#chat-drop');
-    const hasFiles = (e) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
-    box.addEventListener('dragover', (e) => {
-      if (!hasFiles(e) || !composer) return;
-      e.preventDefault();
-      drop.hidden = false;
-    });
-    box.addEventListener('dragleave', (e) => { if (!box.contains(e.relatedTarget)) drop.hidden = true; });
-    box.addEventListener('drop', (e) => {
-      drop.hidden = true;
-      if (!hasFiles(e) || !composer) return;
-      e.preventDefault();
-      composer.addFiles(e.dataTransfer.files);
-    });
-  }
-
-  // 보내기 — 예전 방식의 한 줄 입력창 (Enter 키로도 보내진다)
-  async function onSend(e) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const input = form.elements.content;
-    const errorEl = view.querySelector('#chat-error');
-    try {
-      await withBusy(form.querySelector('button[type=submit]'), async () => {
-        await api.sendChat(id, { content: input.value }, chatGuest());
-        await fetchNew();
-      });
-      input.value = '';
-      errorEl.textContent = '';
-      drawMessages({ stick: true });
-    } catch (err) {
-      errorEl.textContent = err.message;
-    }
-    input.focus();
-  }
-
-  document.title = `${room.name} - ${board ? boardName(board) : '채팅'} - J-Board`;
+  if (panel) chatCleanup = () => panel.destroy();
   return active;
 }
 
@@ -2056,7 +1613,8 @@ async function renderAdmin(params, isCurrent) {
     };
   } else {
     // 게시판 탭: 관리자는 비공개 게시판도 모두 보인다
-    await api.loadBoards();
+    // 상위 칸(R0008)이 없다고 기억해 두었어도 이 탭을 열 때마다 다시 알아본다 (화면을 연 채 DB 변경을 적용해도 새로 고침 없이 하위로 넣기가 되게. 작업 로그 26장)
+    await api.loadBoards({ recheck: true });
     const openSlug = params.get('members'); // 허용 회원을 펼쳐 볼 게시판
     let allowed = [];
     let allMembers = [];
@@ -2075,7 +1633,7 @@ async function renderAdmin(params, isCurrent) {
     const kindLabel = (b) => (b.slug === TRASH_BOARD ? `${TRASH_ICON} 휴지통` : b.kind === 'chat' ? `${CHAT_ICON} 채팅` : '<span class="board-icon" aria-hidden="true">📝</span> 게시판');
     const fixedPrivate = (b) => b.slug === NOTICE_BOARD || b.slug === TRASH_BOARD; // 늘 관리자 전용: 공개·허용 회원·삭제 불가
     body = `
-      <p class="admin-help board-move-help"><strong>줄을 꾹 눌러 끌면 게시판을 옮길 수 있어요</strong> (왼쪽 ⠿ 손잡이는 바로 끌 수 있어요). ${treeReady ? '위아래로 끌어 순서를 바꾸고, <strong>오른쪽으로 밀어 놓으면 앞 게시판의 하위</strong>가 돼요 (3단계까지). 왼쪽 메뉴가 그대로 트리로 보여요.' : '위아래로 끌어 순서를 바꿔요. 상하위 관계(메뉴 트리)는 DB 변경(R0008)이 적용된 뒤에 쓸 수 있어요.'} 키보드: 손잡이에서 Alt+↑↓${treeReady ? ' (순서), Alt+→ (하위로), Alt+← (위 단계로)' : ''}.</p>
+      <p class="admin-help board-move-help"><strong>줄을 꾹 눌러 끌면 게시판을 옮길 수 있어요</strong> (왼쪽 ⠿ 손잡이는 바로 끌 수 있어요). ${treeReady ? '위아래로 끌어 순서를 바꾸고, <strong>줄 가운데에 놓거나 오른쪽으로 밀면 하위</strong>가 돼요 (3단계까지). 왼쪽 메뉴가 그대로 트리로 보여요.' : '위아래로 끌어 순서를 바꿔요. 상하위 관계(메뉴 트리)는 DB 변경(R0008)이 적용된 뒤에 쓸 수 있어요.'} 키보드: 손잡이에서 Alt+↑↓${treeReady ? ' (순서), Alt+→ (하위로), Alt+← (위 단계로)' : ''}.</p>
       <p class="sr-only" id="board-drag-live" aria-live="polite"></p>
       <p class="admin-help">게시판 주소(영문)와 종류(게시판·채팅)는 만든 뒤에 바꿀 수 없어요. 💬 채팅 게시판에 들어가면 글 대신 채팅방 목록이 나와요. 🔒 비공개 게시판은 허용한 회원과 관리자만 보고 쓸 수 있어요. <strong>공지사항은 관리자만 보고 쓰는 게시판</strong>이라 지우거나 공개로 바꿀 수 없고 허용 회원도 둘 수 없어요. 🕹️ 오락실(arcade) 게시판은 같이 하기와 이어져요 (글 제목 = 방 이름).${hasTrashBoard() ? ' 🗑 <strong>휴지통(trash)</strong>은 삭제한 글이 모이는 관리자 전용 게시판이라 지우거나 공개로 바꿀 수 없어요. 다른 게시판처럼 끌어서 옮길 수 있고(예: 관리자용 게시판 아래), 어디에 두어도 관리자에게만 보여요. 휴지통 아래에는 게시판을 둘 수 없어요.' : ''}</p>
       <div class="admin-scroll"><table class="admin-table">
@@ -2143,6 +1701,7 @@ async function renderAdmin(params, isCurrent) {
         getFlat: () => BOARDS,
         maxDepth: treeReady ? 3 : 1,
         announce: (text) => { if (live) live.textContent = text; },
+        onNotice: (text) => toast(text), // 하위로 넣으려 했는데 DB 변경(R0008) 전이라 순서만 바뀔 때 (작업 로그 26장)
         onMove: async (slug, target) => {
           const y = window.scrollY;
           try {
