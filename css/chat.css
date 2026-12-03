@@ -79,6 +79,11 @@
 .post-chat .chat-room-head { margin-top: 0; padding-bottom: 10px; border-bottom: 1px solid var(--line, #e5e5e5); }
 .post-chat .chat-room-head .board-title { font-size: 15px; }
 .post-chat-note { margin: 6px 0 0; color: var(--text-sub, #767676); font-size: 14px; }
+/* 채팅 모듈(js/chat-mount.js)의 안내·알림 — 게시판 밖(게임 화면)에서도 보이게 기본값을 둔다 (작업 로그 31장) */
+.chat-mount-title { margin: 0 0 4px; font-size: 16px; }
+.chat-mount-note { padding: 10px 12px; border: 1px dashed var(--border, #d9d9d9); border-radius: var(--radius, 8px); background: var(--bg-soft, #fafafa); }
+.chat-mount-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 1000; margin: 0; max-width: min(92vw, 420px); padding: 10px 16px; border-radius: 8px; background: rgba(34, 34, 34, .92); color: #fff; font-size: 14px; text-align: center; }
+.chat-mount-toast[hidden] { display: none; }
 .chat-panel.compact .chat-box, .chat-panel.compact .chat-box.rich { height: min(440px, 62vh); min-height: 240px; background: #fff; }
 @media (max-width: 760px) {
   .chat-box { height: calc(100vh - 340px); }

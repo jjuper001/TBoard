@@ -77,14 +77,14 @@ export const BOARD_SLUG_RE = /^[a-z0-9-]{2,20}$/;
 // 글마다 형식이 하나 있고 만든 뒤에는 바꿀 수 없다. 게시판-댓글이 아닌 글에는 채팅방이 하나 붙는다 (그 방 번호가 그 글의 채팅 고유번호)
 // enabled: 1단계(R0009 뒤)부터 글쓰기 화면에서 고를 수 있는지. stage: 켜지는 단계 — 1(R0009 뒤), 2(R0010 뒤, 모아 보기 방식)
 // chat: 그 형식의 글에 채팅방이 붙는지 (채팅 고유번호가 있는지)
-// chatLater: 채팅방은 붙어 있지만 DB 변경 R0011(글 형식 3단계, docs/post-type-3/tdba-request.md)이 적용되기 전에는 화면이 댓글을 보여 주는지
-//   (오락실 글: R0010까지는 댓글, R0011 뒤에는 댓글 자리에 채팅 — 서버도 R0011 뒤에는 오락실 글의 새 댓글을 막는다. api.arcadeChatReady())
+//   오락실 글도 R0010 뒤에는 늘 채팅이다 (2026-12-03 작업 로그 31장: 예전에는 R0011 전까지 댓글을 보여 줘 "채팅창이 없다"는 신고가 왔다.
+//   채팅방은 R0010이 이미 붙여 두므로 R0011 없이도 채팅이 된다. R0011은 서버에서 새 댓글을 막고 방 이름 규칙을 "마지막 활동 뒤 하루"로 바꾼다)
 // mark: 목록에서 제목 옆에 붙이는 표시
 export const POST_TYPES = [
   { value: 'board_comment', label: '게시판-댓글', hint: '글 아래에 댓글을 달아요 (지금까지의 글)', enabled: true, stage: 1, chat: false, mark: '' },
   { value: 'board_chat', label: '게시판-채팅', hint: '글 아래 댓글 자리에 채팅이 붙어요', enabled: true, stage: 1, chat: true, mark: '💬' },
   { value: 'chat', label: '채팅', hint: '제목(방 이름)만 쓰면 채팅방이 돼요. 채팅 메뉴에도 모여요', enabled: false, stage: 2, chat: true, mark: '💬' },
-  { value: 'arcade', label: '오락실', hint: '같이 하기 방 글이에요. 첫 줄(제목)이 방 이름이 되고 오락실 메뉴에도 모여요. 글 아래 채팅은 게임 화면 아래 채팅과 같아요', enabled: false, stage: 2, chat: true, chatLater: true, mark: '🕹️' },
+  { value: 'arcade', label: '오락실', hint: '같이 하기 방 글이에요. 첫 줄(제목)이 방 이름이 되고 오락실 메뉴에도 모여요. 글 아래 채팅은 게임 화면 아래 채팅과 같아요', enabled: false, stage: 2, chat: true, mark: '🕹️' },
 ];
 export const DEFAULT_POST_TYPE = 'board_comment';
 // 형식 정보 (모르는 값·없는 값은 게시판-댓글로 본다: 형식 칸이 없는 DB의 글, 이 화면보다 새 형식)
@@ -705,9 +705,9 @@ export function createApi(client, { now = () => new Date() } = {}) {
         trash = trashInfo(t.error ? null : t.data, post);
       }
       // 글 형식과 채팅 고유번호(글에 붙은 채팅방 번호). 휴지통 글의 채팅은 열지 않는다 (복원한 뒤에 본다)
-      // 오락실 글은 채팅방이 붙어 있어도 R0011(글 형식 3단계) 전까지 댓글을 보여 준다 (chatLater). R0011 뒤에는 채팅이고, 예전 댓글은 oldComments로 읽기만
+      // 오락실 글도 채팅이다 (R0010이 채팅방을 붙여 둠. R0011 전에도 — 작업 로그 31장). 예전 댓글은 oldComments로 읽기만
       const type = postTypeInfo(post.post_type);
-      const hasChat = type.chat && (!type.chatLater || await api.arcadeChatReady());
+      const hasChat = type.chat;
       const chatId = hasChat && !inTrash ? await api.postChatId(postId) : null;
       return {
         ...post,
@@ -753,6 +753,12 @@ export function createApi(client, { now = () => new Date() } = {}) {
 
     // 글 형식을 고를 수 있는지 (DB에 R0009가 적용되어 글 형식 칸을 읽었을 때만 true)
     postTypesReady() {
+      return hasPostType === true;
+    },
+
+    // postTypesReady와 같지만 모르면 지금 알아본다 (게시판 목록을 읽지 않는 화면 — 게임 화면의 채팅 모듈 — 용)
+    async postTypesCheck() {
+      await detectPostType();
       return hasPostType === true;
     },
 
@@ -827,6 +833,37 @@ export function createApi(client, { now = () => new Date() } = {}) {
       }
       const postId = Number(unwrap(await client.rpc('arcade_room_post', { p_room: name, p_guest_token: token })));
       return { postId: postId || null, chatId: postId ? await api.postChatId(postId) : null, room: name, created: false };
+    },
+
+    // 같이 하기 방 이름 → { postId, chatId, room } 또는 null — **찾기만 한다 (글·채팅을 만들지 않는다)** (채팅 모듈 js/chat-mount.js의 'arcade:' 키, 작업 로그 31장)
+    // 서버 함수 _arcade_room_find와 같은 규칙: 오락실 게시판의 오락실 글 가운데 제목 = 방 이름이고, 하루 안에 활동이 있었던 가장 새 글
+    //   R0011 뒤: 마지막 활동 = 글 만든 때와 채팅 마지막 대화 가운데 늦은 것. R0011 전: 글 만든 때 (그때 arcade_room_post의 규칙)
+    // 글 테이블을 읽기만 하므로 R0011이 없어도, 로그인·비회원 이름이 없어도 된다. R0010 전 DB(오락실 글에 채팅방이 없음)면 null
+    async findArcadeChat(room) {
+      const name = arcadeRoomName(room);
+      if (!name) throw new Error('방 이름은 1~30자의 한글·영문·숫자·-·_로 정해 주세요.');
+      await detectPostType();
+      if (hasPostType !== true) return null;
+      const res = await client.from('tboard_posts').select('id, created_at')
+        .eq('board', ARCADE_BOARD).eq('post_type', 'arcade').eq('title', name)
+        .order('id', { ascending: false }).limit(5);
+      const rows = unwrap(res) ?? [];
+      if (!rows.length) return null;
+      const lastActive = await api.arcadeChatReady();
+      let rooms = [];
+      if (lastActive) {
+        const r = await client.from('tboard_chat_rooms').select('id, post_id, last_message_at').in('post_id', rows.map((p) => p.id));
+        rooms = r.error ? [] : (r.data ?? []);
+      }
+      const dayAgo = now().getTime() - 24 * 60 * 60 * 1000;
+      for (const p of rows) {
+        const r = rooms.find((x) => Number(x.post_id) === Number(p.id));
+        const t = Math.max(Date.parse(p.created_at) || 0, Date.parse(r?.last_message_at ?? '') || 0);
+        if (t <= dayAgo) continue;
+        const chatId = r ? Number(r.id) : await api.postChatId(p.id);
+        return chatId ? { postId: Number(p.id), chatId, room: name } : null;
+      }
+      return null;
     },
 
     // 글의 채팅 고유번호 = 그 글에 붙은 채팅방 번호 (없거나 글을 읽을 수 없으면 null). 이 번호로 enterRoom·listChat·sendChat 등을 부른다

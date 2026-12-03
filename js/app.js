@@ -8,6 +8,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { renderRich } from './rich-view.js';
 import { roomState } from './chat-rich.js';
 import { liveStatusHtml, mountChatPanel, roomBadge, watchRooms } from './chat-panel.js';
+import { mountChat } from './chat-mount.js';
 import { imageUrlPattern } from './sanitize.js';
 import { ancestorsOf } from './board-tree.js';
 import { enableBoardDrag } from './board-drag.js';
@@ -770,29 +771,31 @@ async function renderPost(id, isCurrent) {
   if (chatMount) {
     const chatNote = (text) => { if (chatMount.isConnected) chatMount.innerHTML = `<h2 class="comments-title">채팅</h2><p class="post-chat-note" id="post-chat-note">${esc(text)}</p>`; };
     if (post.inTrash) chatNote('휴지통에 있는 글의 채팅은 복원한 뒤에 볼 수 있어요. (대화는 글과 함께 보관돼요)');
-    else if (!post.chatId) chatNote('이 글의 채팅을 찾을 수 없어요. 새로고침해 주세요.');
     else {
-      mountChatPanel({
-        mount: () => (chatMount.isConnected ? chatMount : null),
+      // 채팅 모듈(js/chat-mount.js): 채팅 키 = 이 글의 채팅 고유번호. 게임 화면(TGame)도 같은 모듈을 쓴다
+      const chat = mountChat(chatMount, {
+        chatKey: post.chatId ? `chat:${post.chatId}` : `post:${post.id}`,
         api,
-        roomId: post.chatId,
         guest: chatGuest,
         toast,
         loginHref,
         isCurrent,
+        css: false, // index.html이 이미 불러옴
         // 오락실 글의 채팅 = 게임 화면(같이 하기 방) 아래 채팅과 같은 대화 (같은 채팅 고유번호)
         title: post.post_type === 'arcade' ? '같이 하기 채팅' : '채팅',
         headingTag: 'h2',
         compact: true,
-        onGone: () => chatNote('이 글의 채팅이 마감되었거나 종료됐어요. 이미 참가한 사람만 볼 수 있어요.'),
-      }).then((panel) => {
-        if (!panel) return;
-        if (!isCurrent()) { panel.destroy(); return; }
-        chatCleanup = () => panel.destroy();
-      }).catch((err) => {
-        if (!isCurrent()) return;
-        chatNote(/마감|종료/.test(err.message) ? '이 글의 채팅은 마감되었거나 종료됐어요. 이미 참가한 사람만 볼 수 있어요.' : err.message);
+        texts: {
+          missing: '채팅 준비 중이에요. 이 글의 채팅방을 찾지 못했어요. 잠시 뒤 새로고침해 주세요.',
+          gone: '이 글의 채팅은 마감되었거나 종료됐어요. 이미 참가한 사람만 볼 수 있어요.',
+          goneLive: '이 글의 채팅이 마감되었거나 종료됐어요. 이미 참가한 사람만 볼 수 있어요.',
+        },
+        renderNote: (box, text, state) => {
+          if (state === 'loading') { box.innerHTML = `<p class="loading" id="post-chat-loading">${esc(text)}</p>`; return; }
+          chatNote(text);
+        },
       });
+      chatCleanup = chat;
     }
   }
 
@@ -987,26 +990,28 @@ async function renderChatPost(post, user, isCurrent) {
     chatMount.innerHTML = `<h1 class="post-title">${esc(post.title)}</h1><p class="post-chat-note" id="post-chat-note">${esc(text)}</p>`;
   };
   if (post.inTrash) chatNote('휴지통에 있는 채팅 글이에요. 복원한 뒤에 대화를 볼 수 있어요. (대화는 글과 함께 보관돼요)');
-  else if (!post.chatId) chatNote('이 글의 채팅을 찾을 수 없어요. 새로고침해 주세요.');
   else {
-    mountChatPanel({
-      mount: () => (chatMount.isConnected ? chatMount : null),
+    // 채팅 모듈(js/chat-mount.js): 채팅 키 = 이 글의 채팅 고유번호
+    chatCleanup = mountChat(chatMount, {
+      chatKey: post.chatId ? `chat:${post.chatId}` : `post:${post.id}`,
       api,
-      roomId: post.chatId,
       guest: chatGuest,
       toast,
       loginHref,
       isCurrent,
+      css: false,
       title: post.title,
       headingTag: 'h1',
-      onGone: () => chatNote('이 채팅방은 마감되었거나 종료됐어요. 이미 참가한 사람만 볼 수 있어요.'),
-    }).then((panel) => {
-      if (!panel) return;
-      if (!isCurrent()) { panel.destroy(); return; }
-      chatCleanup = () => panel.destroy();
-    }).catch((err) => {
-      if (!isCurrent()) return;
-      chatNote(/마감|종료/.test(err.message) ? '이 채팅방은 마감되었거나 종료됐어요. 이미 참가한 사람만 볼 수 있어요.' : err.message);
+      compact: false,
+      texts: {
+        missing: '채팅 준비 중이에요. 이 글의 채팅방을 찾지 못했어요. 잠시 뒤 새로고침해 주세요.',
+        gone: '이 채팅방은 마감되었거나 종료됐어요. 이미 참가한 사람만 볼 수 있어요.',
+        goneLive: '이 채팅방은 마감되었거나 종료됐어요. 이미 참가한 사람만 볼 수 있어요.',
+      },
+      renderNote: (box, text, state) => {
+        if (state === 'loading') { box.innerHTML = `<h1 class="post-title">${esc(post.title)}</h1><p class="loading" id="post-chat-loading">${esc(text)}</p>`; return; }
+        chatNote(text);
+      },
     });
   }
   const deleteConfirm = () => (api.trashReady()
