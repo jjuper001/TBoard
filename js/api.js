@@ -4,6 +4,7 @@
 // - client(supabase 클라이언트)를 밖에서 받아서 브라우저와 테스트가 같이 쓴다.
 
 import { cleanImagePath, firstImage } from './sanitize.js';
+import { BOARD_MAX_DEPTH, boardTree } from './board-tree.js';
 import {
   CHAT_BUCKET, CHAT_LIMITS, ROOM_STATES, cleanChatFilePath, cleanFileName, isReactionEmoji, roomState, splitReply, validateChatMessage, validateReplyMessage,
 } from './chat-rich.js';
@@ -48,6 +49,14 @@ export function arcadeRoomHref(title) {
 export function hasArcadeBoard() {
   return BOARDS.some((b) => b.slug === ARCADE_BOARD && b.kind !== 'chat');
 }
+// 휴지통 게시판 (2026-12-03 사용자 지시, DB 변경 R0007 docs/trash-board/tdba-request.md)
+// 글을 삭제하면 지워지지 않고 이 게시판으로 옮겨진다. 늘 비공개·허용 회원 없음이라 관리자에게만 보인다 (보기는 DB가 막는다).
+// 관리자만 복원·완전 삭제를 한다. 글을 직접 쓸 수 없고, 메뉴에서는 늘 맨 아래에 둔다
+export const TRASH_BOARD = 'trash';
+// 휴지통 게시판이 보이는지 (R0007 뒤의 관리자에게만 참)
+export function hasTrashBoard() {
+  return BOARDS.some((b) => b.slug === TRASH_BOARD);
+}
 export const BOARD_SLUG_RE = /^[a-z0-9-]{2,20}$/;
 
 // 게시판 주소(slug) 검사: 영문 소문자·숫자·하이픈 2~20자
@@ -58,11 +67,13 @@ export function requireBoardSlug(value) {
 }
 
 // DB에서 받은 게시판 목록으로 BOARDS를 바꾼다 (빈 목록이면 그대로 둔다)
+// 상하위 관계(parent_slug, DB 변경 R0008 docs/board-tree/tdba-request.md)대로 메뉴에 보이는 순서(위에서 아래)로 펴서 둔다:
+// 게시판마다 parent(보이는 상위 주소 또는 null)·depth(1~3단계)·childCount(바로 아래 하위 수)가 붙는다.
+// 형제끼리는 sort, slug 순이고 휴지통은 순서 값과 관계없이 늘 맨 아래 (상위 칸이 없는 DB에서는 모두 1단계라 예전 순서와 같다)
 export function setBoards(rows) {
   if (!Array.isArray(rows) || !rows.length) return;
-  BOARDS.splice(0, BOARDS.length, ...rows
-    .map((r) => ({ slug: r.slug, name: r.name, sort: Number(r.sort) || 0, isPrivate: Boolean(r.is_private), kind: r.kind === 'chat' ? 'chat' : 'board' }))
-    .sort((a, b) => a.sort - b.sort || a.slug.localeCompare(b.slug)));
+  BOARDS.splice(0, BOARDS.length, ...boardTree(rows
+    .map((r) => ({ slug: r.slug, name: r.name, sort: Number(r.sort) || 0, isPrivate: Boolean(r.is_private), kind: r.kind === 'chat' ? 'chat' : 'board', parent: r.parent_slug ?? null }))));
 }
 
 // 서버(supabase/schema.sql)의 규칙과 같게 맞춘다
@@ -99,6 +110,8 @@ const LIST_COLUMNS = 'id, board, title, author, is_guest, user_id, views, create
 const THUMB_COLUMN = 'thumb_path';
 // 글 하나를 읽을 때 가져오는 칸 (검색용 content_text는 본문과 내용이 겹쳐서 가져오지 않는다)
 const POST_COLUMNS = 'id, board, title, content, content_format, user_id, author, is_guest, views, created_at, updated_at';
+// 휴지통 글에만 값이 있는 칸 (DB 변경 R0007): 삭제 시각, 원래 게시판, 삭제한 회원, 삭제한 사람 이름
+const TRASH_COLUMNS = 'trashed_at, trash_from_board, trashed_by, trashed_by_name';
 
 // 본문 형식: 'text' = 일반 텍스트(편집기 전의 글), 'html' = 편집기로 쓴 글(보여 줄 때 정화한다)
 export const CONTENT_FORMATS = ['text', 'html'];
@@ -116,9 +129,9 @@ export function isChatBoard(slug) {
   return BOARDS.some((b) => b.slug === slug && b.kind === 'chat');
 }
 
-// 글을 쓸 수 있는 게시판 (채팅형 게시판은 뺀다)
+// 글을 쓸 수 있는 게시판 (채팅형 게시판과 휴지통은 뺀다)
 export function postBoards() {
-  return BOARDS.filter((b) => b.kind !== 'chat');
+  return BOARDS.filter((b) => b.kind !== 'chat' && b.slug !== TRASH_BOARD);
 }
 
 // 이 사람이 글을 쓸 수 있는 게시판 (공지사항은 관리자만)
@@ -158,6 +171,7 @@ export function normalizeEmail(value) {
 
 export function requireBoard(slug) {
   if (isChatBoard(slug)) throw new Error('채팅 게시판에는 글을 쓸 수 없어요. 다른 게시판을 골라 주세요.');
+  if (slug === TRASH_BOARD) throw new Error('휴지통에는 글을 쓸 수 없어요.');
   if (!BOARDS.some((b) => b.slug === slug)) throw new Error('게시판을 선택해 주세요.');
   return slug;
 }
@@ -274,6 +288,22 @@ function summarize(row, now) {
   return { ...rest, commentCount: comments?.[0]?.count ?? 0, isNew: isNew(row.created_at, now) };
 }
 
+// 휴지통 글의 삭제 정보 (화면용). row: 휴지통 칸, post: 그 글(작성자 견줌용)
+// bySelf: 작성자 본인이 지웠는지 (회원 글은 삭제한 회원 = 작성자, 비회원 글은 비밀번호로 지운 경우)
+export function trashInfo(row, post) {
+  const from = row?.trash_from_board ?? null;
+  const by = row?.trashed_by ?? null;
+  return {
+    from,
+    fromName: from ? boardName(from) : null,
+    fromExists: Boolean(from && BOARDS.some((b) => b.slug === from && b.kind !== 'chat' && b.slug !== TRASH_BOARD)),
+    by,
+    byName: row?.trashed_by_name ?? null,
+    at: row?.trashed_at ?? null,
+    bySelf: by ? by === post?.user_id : Boolean(post?.is_guest),
+  };
+}
+
 // ── API ────────────────────────────────────────────────
 export function createApi(client, { now = () => new Date() } = {}) {
   let cachedUser; // undefined = 아직 모름, null = 로그아웃
@@ -288,6 +318,12 @@ export function createApi(client, { now = () => new Date() } = {}) {
   let hasRich;
   // 댓글 형식 칸(tboard_comments.content_format, DB 변경 R0005)이 있는지. 글을 읽을 때 알게 된다 (undefined = 아직 모름)
   let hasCommentFormat;
+  // 휴지통(DB 변경 R0007, docs/trash-board/tdba-request.md)이 적용됐는지. undefined = 아직 모름
+  // 게시판 목록을 읽을 때 글의 trashed_at 칸을 한 번 읽어 보고 안다. 적용 전 DB에서는 예전처럼 글을 바로 지운다
+  let hasTrash;
+  // 게시판 상위 칸(tboard_boards.parent_slug, DB 변경 R0008)이 있는지. 게시판 목록을 읽을 때 알게 된다 (undefined = 아직 모름)
+  // 없으면 상하위 없이 예전처럼 한 줄 목록이고, 관리자 화면에서는 끌어서 순서만 바꾼다
+  let hasTree;
   const missingFunction = (error) => Boolean(error) && (error.code === 'PGRST202' || error.code === '42883'
     || /could not find the function|function [^ ]* ?(\([^)]*\) )?does not exist/i.test(String(error.message ?? '')));
   // 새 함수를 불러 보고, 없는 DB면 예전 방식(legacy)으로 한다 → { rich, data }
@@ -378,6 +414,18 @@ export function createApi(client, { now = () => new Date() } = {}) {
     ]);
     if (error) throw translateError(error);
     return { id: authUser.id, email: authUser.email, name: profile?.name ?? authUser.email, isAdmin: admin };
+  }
+
+  // 휴지통(R0007)이 적용된 DB인지 한 번 알아본다: 글의 trashed_at 칸을 읽어 보고 "칸이 없다"는 오류면 적용 전
+  // (다른 오류면 모르는 채로 둔다 → 다음에 다시 알아본다)
+  async function detectTrash() {
+    if (hasTrash !== undefined) return;
+    if (hasTrashBoard()) { hasTrash = true; return; }
+    try {
+      const res = await client.from('tboard_posts').select('trashed_at').limit(1);
+      if (!res.error) hasTrash = true;
+      else if (res.error.code === '42703' || /trashed_at/.test(String(res.error.message ?? ''))) hasTrash = false;
+    } catch { /* 모르는 채로 둔다 */ }
   }
 
   // 관리자 전용 함수 호출 (서버도 관리자인지 다시 확인한다)
@@ -488,6 +536,8 @@ export function createApi(client, { now = () => new Date() } = {}) {
           .order('id', { ascending: false })
           .range(from, from + pageSize - 1);
         if (board !== 'all') req = req.eq('board', board);
+        // 전체글보기에는 휴지통 글을 넣지 않는다 (휴지통 게시판이 보이는 사람 = 관리자에게만 필요하다)
+        else if (hasTrashBoard()) req = req.neq('board', TRASH_BOARD);
         if (keyword) {
           const p = `"*${keyword}*"`;
           req = req.or(`title.ilike.${p},${contentColumn}.ilike.${p},author.ilike.${p}`);
@@ -559,14 +609,24 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const post = unwrap(res);
       if (!post) throw new Error('글을 찾을 수 없습니다. 삭제되었을 수 있어요.');
       const user = await api.currentUser();
+      // 휴지통 글(관리자만 읽힌다)이면 원래 게시판·삭제한 사람·삭제 시각을 따로 읽는다
+      const inTrash = post.board === TRASH_BOARD;
+      let trash = null;
+      if (inTrash) {
+        const t = await client.from('tboard_posts').select(TRASH_COLUMNS).eq('id', postId).maybeSingle();
+        trash = trashInfo(t.error ? null : t.data, post);
+      }
       return {
         ...post,
         content_format: CONTENT_FORMATS.includes(post.content_format) ? post.content_format : 'text',
         isNew: isNew(post.created_at, now()),
-        canEdit: Boolean(user && (post.user_id === user.id || user.isAdmin)),
+        inTrash,
+        trash,
+        // 휴지통 글은 고칠 수 없다 (먼저 복원)
+        canEdit: Boolean(!inTrash && user && (post.user_id === user.id || user.isAdmin)),
         isMine: Boolean(user && post.user_id === user.id),
         // 비회원 글은 로그인과 관계없이 비밀번호를 알면 수정·삭제할 수 있다
-        guestEditable: Boolean(post.is_guest),
+        guestEditable: Boolean(post.is_guest && !inTrash),
         comments: (post.comments ?? []).map((c) => ({
           ...c,
           content_format: CONTENT_FORMATS.includes(c.content_format) ? c.content_format : 'text',
@@ -591,10 +651,74 @@ export function createApi(client, { now = () => new Date() } = {}) {
       if (!data.length) throw new Error('내가 쓴 글만 수정할 수 있습니다. (관리자는 모든 글)');
     },
 
+    // 글 삭제. 휴지통(R0007)이 적용된 DB에서는 지우지 않고 휴지통 게시판으로 옮긴다 (서버 함수 post_trash)
+    // 적용 전 DB(함수가 없다는 오류)에서는 예전처럼 바로 지운다. 돌려주는 값: { trashed } — 휴지통으로 옮겼으면 true
     async deletePost(id) {
       await api.requireLogin();
+      if (hasTrash !== false) {
+        const res = await client.rpc('post_trash', { p_id: Number(id) });
+        if (!missingFunction(res.error)) {
+          unwrap(res);
+          hasTrash = true;
+          return { trashed: true };
+        }
+        hasTrash = false;
+      }
       const data = unwrap(await client.from('tboard_posts').delete().eq('id', Number(id)).select('id'));
       if (!data.length) throw new Error('내가 쓴 글만 삭제할 수 있습니다. (관리자는 모든 글)');
+      return { trashed: false };
+    },
+
+    // 휴지통이 적용된 DB인지 (R0007 뒤에만 true. 모를 때는 false → 화면은 예전 글로 안내한다)
+    trashReady() {
+      return hasTrash === true;
+    },
+
+    // ── 휴지통 (관리자) ───────────────────────────────────
+    // 휴지통 글 목록 (최근에 삭제한 글이 위). 글마다 trash { from, fromName, by, byName, at, bySelf }
+    async listTrash({ page = 1, pageSize = 15 } = {}) {
+      const run = (from) => client.from('tboard_posts')
+        .select(`${LIST_COLUMNS}, ${TRASH_COLUMNS}`, { count: 'exact' })
+        .eq('board', TRASH_BOARD)
+        .order('trashed_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, from + pageSize - 1);
+      let current = Math.max(1, Number(page) || 1);
+      let { data, count } = unwrapWithCount(await run((current - 1) * pageSize));
+      const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
+      if (current > totalPages) {
+        current = totalPages;
+        ({ data } = unwrapWithCount(await run((current - 1) * pageSize)));
+      }
+      const t = now();
+      return {
+        posts: data.map((r) => ({ ...summarize(r, t), trash: trashInfo(r, r) })),
+        total: count ?? 0,
+        page: current,
+        totalPages,
+      };
+    },
+
+    // 복원. board를 주지 않으면 원래 게시판으로 (원래 게시판이 없어졌으면 서버가 "게시판을 골라 주세요"로 거절한다)
+    // 돌려주는 값: 옮겨진 게시판 주소
+    async adminRestorePost(id, board = null) {
+      if (board && (board === TRASH_BOARD || isChatBoard(board))) throw new Error('복원할 글 게시판을 골라 주세요.');
+      return adminRpc('admin_restore_post', { p_id: Number(id), ...(board ? { p_board: String(board) } : {}) });
+    },
+
+    // 완전 삭제: 휴지통에 있는 글만 지울 수 있다 (댓글·비회원 비밀번호도 함께 지워지고 되살릴 수 없다)
+    async adminPurgePost(id) {
+      const user = await api.currentUser();
+      if (!user?.isAdmin) throw new Error('관리자만 할 수 있어요.');
+      const data = unwrap(await client.from('tboard_posts').delete().eq('id', Number(id)).eq('board', TRASH_BOARD).select('id'));
+      if (!data.length) throw new Error('휴지통에 있는 글만 완전히 지울 수 있어요.');
+    },
+
+    // 휴지통 비우기 → 지운 글 수
+    async adminEmptyTrash() {
+      const user = await api.currentUser();
+      if (!user?.isAdmin) throw new Error('관리자만 할 수 있어요.');
+      return unwrap(await client.from('tboard_posts').delete().eq('board', TRASH_BOARD).select('id')).length;
     },
 
     // ── 본문 사진 ─────────────────────────────────────────
@@ -684,8 +808,10 @@ export function createApi(client, { now = () => new Date() } = {}) {
       }));
     },
 
+    // 비회원 글 삭제 (비밀번호 확인). 휴지통(R0007)이 적용된 DB에서는 서버가 지우지 않고 휴지통으로 옮긴다 (함수 이름·인자는 같다)
     async guestDeletePost(id, password) {
       unwrap(await client.rpc('guest_delete_post', { p_id: Number(id), p_password: String(password ?? '') }));
+      return { trashed: api.trashReady() };
     },
 
     // contentFormat 'html'(편집기로 쓴 댓글)은 R0005 뒤에만 보낸다. 일반 텍스트는 예전 인자 그대로 (R0005 전 DB에서도 된다)
@@ -733,16 +859,31 @@ export function createApi(client, { now = () => new Date() } = {}) {
     // 비공개 게시판은 볼 수 있는 사람(허용 회원·관리자)에게만 서버가 돌려준다
     // 종류 칸(kind)이 없는 DB(R0003 전)면 칸을 빼고 다시 읽고 예전 채팅 메뉴 방식으로 동작한다
     async loadBoards() {
-      let { data, error } = await client.from('tboard_boards').select('slug, name, sort, is_private, kind').order('sort');
-      if (error && /\bkind\b/.test(String(error.message ?? ''))) {
+      const read = (columns) => client.from('tboard_boards').select(columns).order('sort');
+      const lacks = (res, column) => Boolean(res?.error) && new RegExp(`\\b${column}\\b`).test(String(res.error.message ?? ''));
+      let res = null;
+      // 상위 칸(parent_slug, R0008)이 있으면 같이 읽고, "칸이 없다"는 오류면 빼고 다시 읽는다 (상하위 없이 예전처럼 한 줄 목록)
+      if (hasTree !== false) {
+        res = await read('slug, name, sort, is_private, kind, parent_slug');
+        if (lacks(res, 'parent_slug')) { hasTree = false; res = null; } else if (!res.error) hasTree = true;
+      }
+      if (!res) res = await read('slug, name, sort, is_private, kind');
+      if (lacks(res, 'kind')) {
         hasKindColumn = false;
-        ({ data, error } = await client.from('tboard_boards').select('slug, name, sort, is_private').order('sort'));
-      } else if (!error) {
+        res = await read('slug, name, sort, is_private');
+      } else if (!res.error) {
         hasKindColumn = true;
       }
-      if (error) ({ data, error } = await client.from('tboard_boards').select('slug, name, sort').order('sort'));
+      if (res.error) res = await read('slug, name, sort');
+      const { data, error } = res;
       if (!error) setBoards(data);
+      await detectTrash();
       return BOARDS;
+    },
+
+    // 게시판 상하위 관계를 쓸 수 있는지 (DB에 R0008이 적용되어 상위 칸을 읽었을 때만 true)
+    boardTreeReady() {
+      return hasTree === true;
     },
 
     // 채팅형 게시판 방식인지 (DB에 R0003이 적용되어 게시판 종류를 읽었을 때만 true)
@@ -803,9 +944,43 @@ export function createApi(client, { now = () => new Date() } = {}) {
       await api.loadBoards();
     },
 
+    // 게시판 옮기기 (관리자 화면에서 꾹 눌러 끌어 놓기·Alt+화살표): parent 아래(null이면 최상위) position번째(1부터)로
+    // R0008 뒤: 서버 함수 admin_move_board가 상위와 형제 순서를 한 번에 바꾼다 (3단계·순환은 서버가 다시 막는다)
+    // R0008 전: 상하위가 없으므로 최상위 순서만 바꾼다 — 순서 값이 달라지는 게시판마다 예전 함수 admin_update_board를 부른다
+    async adminMoveBoard(slug, { parent = null, position = null } = {}) {
+      const me = BOARDS.find((b) => b.slug === slug);
+      if (!me) throw new Error('게시판을 찾을 수 없어요.');
+      if (slug === TRASH_BOARD) throw new Error('휴지통 게시판은 옮길 수 없어요. 늘 메뉴 맨 아래에 있어요.');
+      if (parent === TRASH_BOARD) throw new Error('휴지통 게시판 아래에는 게시판을 둘 수 없어요.');
+      if (parent && !BOARDS.some((b) => b.slug === parent)) throw new Error('상위 게시판을 찾을 수 없어요.');
+      const pos = position == null ? null : Math.max(1, Math.trunc(Number(position)) || 1);
+      if (hasTree) {
+        // 화면에서 먼저 막는다: 자기 자신·자기 하위 아래, 3단계 넘김 (서버 오류보다 빠르고 알기 쉽게)
+        const start = BOARDS.indexOf(me);
+        let below = 0;
+        const under = new Set([slug]);
+        for (let i = start + 1; i < BOARDS.length && BOARDS[i].depth > me.depth; i++) { below = Math.max(below, BOARDS[i].depth - me.depth); under.add(BOARDS[i].slug); }
+        if (parent && under.has(parent)) throw new Error('게시판을 자기 자신이나 자기 하위 게시판 아래로 옮길 수 없어요.');
+        const depth = parent ? BOARDS.find((b) => b.slug === parent).depth + 1 : 1;
+        if (depth + below > BOARD_MAX_DEPTH) throw new Error(`게시판은 ${BOARD_MAX_DEPTH}단계까지만 둘 수 있어요.`);
+        await adminRpc('admin_move_board', { p_slug: String(slug), p_parent: parent || null, p_position: pos });
+      } else {
+        if (parent) throw new Error('게시판 상하위 관계는 DB 변경(R0008)이 적용된 뒤에 쓸 수 있어요.');
+        const user = await api.currentUser();
+        if (!user?.isAdmin) throw new Error('관리자만 할 수 있어요.');
+        const order = BOARDS.filter((b) => b.slug !== slug && b.slug !== TRASH_BOARD);
+        order.splice(Math.min((pos ?? order.length + 1) - 1, order.length), 0, me);
+        for (const [i, b] of order.entries()) {
+          if (b.sort !== i + 1) unwrap(await client.rpc('admin_update_board', { p_slug: b.slug, p_name: b.name, p_sort: i + 1 }));
+        }
+      }
+      await api.loadBoards();
+    },
+
     // 비공개(true)·공개(false) 설정. 비공개 게시판은 허용 회원과 관리자만 보고 쓸 수 있다
     async adminSetBoardPrivate(slug, isPrivate) {
       if (slug === NOTICE_BOARD) throw new Error('공지사항 게시판은 관리자 전용이라 공개·비공개를 바꿀 수 없어요.');
+      if (slug === TRASH_BOARD) throw new Error('휴지통 게시판은 관리자 전용이라 공개·비공개를 바꿀 수 없어요.');
       await adminRpc('admin_set_board_private', { p_slug: String(slug), p_private: Boolean(isPrivate) });
       await api.loadBoards();
     },
@@ -817,6 +992,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
 
     async adminAddBoardMember(slug, userId) {
       if (slug === NOTICE_BOARD) throw new Error('공지사항 게시판은 관리자 전용이라 허용 회원을 둘 수 없어요.');
+      if (slug === TRASH_BOARD) throw new Error('휴지통 게시판은 관리자 전용이라 허용 회원을 둘 수 없어요.');
       await adminRpc('admin_add_board_member', { p_slug: String(slug), p_user_id: userId });
     },
 
@@ -825,10 +1001,14 @@ export function createApi(client, { now = () => new Date() } = {}) {
     },
 
     // 게시판 삭제. moveTo가 있으면 글을 그 게시판으로 옮기고, 없으면(null) 글·댓글도 함께 지운다
+    // (휴지통(R0007)이 적용된 DB에서는 "함께 지우기"가 글을 휴지통으로 보낸다. 채팅형 게시판의 방·대화는 그대로 지워진다)
     // 돌려주는 값: 옮기거나 지운 글 수
     // 채팅형 게시판이면 글 대신 채팅방을 옮기거나(같은 채팅형 게시판으로) 지운다 → 돌려주는 값은 방 수
     async adminDeleteBoard(slug, moveTo = null) {
       if (slug === NOTICE_BOARD) throw new Error('공지사항 게시판은 지울 수 없어요.');
+      if (slug === TRASH_BOARD) throw new Error('휴지통 게시판은 지울 수 없어요.');
+      if (moveTo === TRASH_BOARD) throw new Error('휴지통으로는 옮길 수 없어요.');
+      if (BOARDS.some((b) => b.parent === slug)) throw new Error('하위 게시판이 있는 게시판은 지울 수 없어요. 하위 게시판을 먼저 다른 곳으로 옮기거나 지워 주세요.');
       if (moveTo && moveTo === slug) throw new Error('같은 게시판으로는 옮길 수 없어요.');
       if (moveTo && isChatBoard(moveTo) !== isChatBoard(slug)) throw new Error('같은 종류(게시판·채팅)의 게시판으로만 옮길 수 있어요.');
       const n = await adminRpc('admin_delete_board', { p_slug: String(slug), p_move_to: moveTo || null });

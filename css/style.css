@@ -76,7 +76,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn-danger { color: var(--danger); }
 .btn-ghost { border-color: transparent; color: var(--text-sub); }
 .btn-small { height: 28px; padding: 0 10px; font-size: 12px; }
-.btn-write { height: 44px; font-size: 15px; }
 .btn:focus-visible, .input:focus-visible, a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .input { width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); }
 textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertical; line-height: 1.6; }
@@ -334,7 +333,7 @@ a.room-item:hover { background: #fafafa; }
   .auth-card { margin: 4px auto; }
   .banner { padding: 22px 0 20px; }
   .banner-title { font-size: 22px; }
-  /* 사이드바를 풀어서 메뉴 → 글쓰기 → 본문 순서로 배치 */
+  /* 사이드바를 풀어서 메뉴 → 본문 순서로 배치 (메뉴 아래 글쓰기 단추는 2026-12-03에 없앴다) */
   .layout { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
   .sidebar { display: contents; }
   .cafe-info { display: none; }
@@ -350,7 +349,6 @@ a.room-item:hover { background: #fafafa; }
   .chat-box { height: calc(100vh - 340px); }
   .chat-body { max-width: 85%; }
   .menu-title { display: none; }
-  .btn-write { order: 2; height: 40px; }
   .content { padding: 16px; }
   .search { width: 100%; }
   .search .input { flex: 1; width: auto; }
@@ -363,3 +361,57 @@ a.room-item:hover { background: #fafafa; }
   .comments { padding: 14px; }
 }
 .content[aria-busy="true"] { opacity: 0.6; transition: opacity .15s; }
+
+/* ── 휴지통 (관리자만 보는 게시판: 삭제한 글이 모인다. DB 변경 R0007) ── */
+.trash-help { margin: 12px 0 0; padding: 10px 12px; background: var(--bg-soft, #f6f7f8); border: 1px solid var(--line); border-radius: 6px; color: var(--text-sub); font-size: 13px; }
+.trash-card .trash-actions { position: relative; z-index: 2; display: flex; gap: 6px; flex: 0 0 auto; }
+.trash-card .meta-trash { color: #b3261e; }
+.trash-note { margin: 8px 0 0; padding: 10px 12px; background: #fdecea; border: 1px solid #f5c2bd; border-radius: 6px; color: #7a1c15; font-size: 13px; }
+.board-title .board-icon, .post-board .board-icon { margin-right: 4px; }
+@media (max-width: 640px) {
+  .trash-card { flex-wrap: wrap; }
+  .trash-card .trash-actions { width: 100%; justify-content: flex-end; }
+}
+
+/* ── 게시판 상하위 관계: 왼쪽 메뉴 트리 (DB 변경 R0008) ── */
+.menu li { position: relative; }
+.menu ul.sub { margin: 0 0 0 18px; padding: 0; border-left: 1px solid var(--line); }
+.menu ul.sub[hidden] { display: none; }
+.menu ul.sub a { padding-left: 12px; }
+.menu li.has-sub > a { padding-right: 36px; }
+.menu-toggle { position: absolute; top: 4px; right: 6px; width: 26px; height: 26px; border: 0; border-radius: 4px; background: none; color: var(--text-sub); font-size: 12px; line-height: 1; cursor: pointer; }
+.menu-toggle:hover, .menu-toggle:focus-visible { background: var(--bg); color: var(--text); }
+
+/* ── 관리자: 게시판 줄을 꾹 눌러 끌어서 옮기기 (js/board-drag.js) ── */
+.admin-scroll { position: relative; }
+.admin-table .drag-col { width: 34px; padding-left: 2px; padding-right: 0; }
+.drag-handle { width: 30px; height: 30px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text-sub); font-size: 16px; line-height: 1; cursor: grab; touch-action: none; }
+.drag-handle:hover, .drag-handle:focus-visible { border-color: var(--line-strong); background: var(--bg); color: var(--text); }
+.admin-table tr[data-board] td { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.admin-table tr[data-board] td .input { -webkit-user-select: text; user-select: text; }
+/* 좁은 화면에서 이름 칸이 글자 하나 너비로 찌그러지지 않게 (모자라는 만큼은 표를 옆으로 민다) */
+.admin-table [name=name] { min-width: 120px; }
+.admin-table tr.depth-2 .tree-indent { padding-left: 18px; }
+.admin-table tr.depth-3 .tree-indent { padding-left: 36px; }
+.tree-mark { color: var(--text-sub); margin-right: 4px; }
+.admin-table tr.drag-armed td { background: #f3f8f5; transition: background .3s; }
+.admin-table tr.dragging td { background: var(--brand-soft); opacity: .65; }
+.admin-table.drag-on { cursor: grabbing; }
+.admin-table.drag-on .drag-handle { cursor: grabbing; }
+.board-drop-line { position: absolute; right: 8px; height: 3px; border-radius: 2px; background: var(--brand); pointer-events: none; z-index: 5; }
+.board-drop-line.same { background: var(--line-strong); }
+.board-drop-line::before { content: ''; position: absolute; left: -5px; top: -4px; width: 11px; height: 11px; border-radius: 50%; background: inherit; }
+.board-drop-label { position: absolute; left: 12px; top: 5px; padding: 2px 8px; border-radius: 10px; background: var(--brand); color: #fff; font-size: 12px; white-space: nowrap; }
+.board-drop-line.same .board-drop-label { background: #888; }
+.board-move-help { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--notice-bg); }
+@media (max-width: 760px) {
+  /* 휴대폰: 메뉴는 옆으로 미는 한 줄. 하위 게시판은 상위 바로 뒤에 "›"를 붙여 이어 놓고, 접기·펴기 단추는 상위 이름 옆에 둔다 */
+  /* 메뉴 상자를 화면 너비에 맞춘다 (게시판이 많으면 내용 너비만큼 늘어나 쪽 전체가 옆으로 밀리던 것을 막는다. 넘치는 만큼은 메뉴 줄 안에서 민다) */
+  .menu { align-self: stretch; min-width: 0; }
+  .menu li.has-sub { display: flex; align-items: center; gap: 4px; }
+  .menu li.has-sub > a { padding-right: 12px; }
+  .menu ul.sub { display: flex; overflow: visible; margin: 0; padding: 0; border: 0; gap: 4px; }
+  .menu ul.sub a { padding-left: 12px; }
+  .menu ul.sub > li > a::before { content: '›'; color: var(--text-sub); margin-right: 2px; }
+  .menu-toggle { position: static; flex: none; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 50%; }
+}

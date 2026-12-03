@@ -1,7 +1,7 @@
 // 화면 그리기와 주소(#/...) 처리
 import {
   createApi, BOARDS, LIMITS, titleFromFirstLine, CHAT_PAGE_SIZE, NOTICE_BOARD, ARCADE_BOARD, boardName, isChatBoard, chatBoards,
-  writableBoards, arcadeRoomName, arcadeRoomHref, hasArcadeBoard,
+  writableBoards, arcadeRoomName, arcadeRoomHref, hasArcadeBoard, TRASH_BOARD, hasTrashBoard, postBoards,
 } from './api.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { renderRich } from './rich-view.js';
@@ -10,6 +10,8 @@ import {
   closePopover, createComposer, createPlainEngine, fillImages, messageElement, messageSignature, openFileViewer, openLightbox, openReactionPicker, openStatePicker,
 } from './chat-ui.js';
 import { imageUrlPattern } from './sanitize.js';
+import { ancestorsOf } from './board-tree.js';
+import { enableBoardDrag } from './board-drag.js';
 
 const view = document.getElementById('view');
 const PAGE_SIZE = 15;
@@ -187,7 +189,7 @@ function renderAuthNav(user) {
   });
 }
 
-// 지금 사람이 관리자인지 (상단 회원 메뉴를 그릴 때 정한다. 왼쪽 글쓰기 단추 주소에 쓴다)
+// 지금 사람이 관리자인지 (상단 회원 메뉴를 그릴 때 정한다. 목록 아래 글쓰기 단추를 보여 줄지 정할 때 쓴다)
 let currentIsAdmin = false;
 
 // 채팅형 게시판 표시 (왼쪽 메뉴·관리자 화면)
@@ -201,23 +203,78 @@ const ARCADE_SVG = `<svg class="arcade-icon" viewBox="0 0 20 24" aria-hidden="tr
   <circle cx="11.5" cy="15" r=".8" fill="#3c7be0"/><circle cx="13.6" cy="15" r=".8" fill="#3c7be0"/>
   <rect x="5" y="18" width="10" height="3.5" rx=".6" fill="#a5322a"/><rect x="9" y="18.8" width="2" height="1.9" fill="#f2b33d"/></svg>`;
 
+// 휴지통 게시판 표시 (왼쪽 메뉴·관리자 화면). 관리자에게만 보이는 게시판이다
+const TRASH_ICON = '<span class="board-icon" aria-hidden="true">🗑</span>';
+
+// 메뉴 트리에서 접어 둔 게시판(하위를 숨긴 상위 게시판)의 주소들. 이 기기에 기억한다
+const MENU_CLOSED_KEY = 'ttt-menu-closed';
+function closedMenus() {
+  try {
+    const list = JSON.parse(localStorage.getItem(MENU_CLOSED_KEY) || '[]');
+    return new Set(Array.isArray(list) ? list.map(String) : []);
+  } catch { return new Set(); }
+}
+function saveClosedMenus(set) {
+  try { localStorage.setItem(MENU_CLOSED_KEY, JSON.stringify([...set])); } catch { /* 무시 */ }
+}
+let menuStats = null; // 메뉴를 마지막으로 그릴 때 쓴 값 (접기·펴기 단추를 누르면 같은 값으로 다시 그린다)
+let menuActive = null;
+
 function renderSidebar(stats, activeBoard) {
   const counts = stats?.boards ?? {};
   const rooms = stats?.rooms ?? {};
+  // 다른 게시판으로 옮겨 가면 그 게시판의 상위들은 펼친다 (접어 두었어도. 지금 어디에 있는지 보이게)
+  const closed = closedMenus();
+  if (activeBoard !== menuActive) {
+    const before = closed.size;
+    for (const slug of ancestorsOf(BOARDS, activeBoard)) closed.delete(slug);
+    if (closed.size !== before) saveClosedMenus(closed);
+  }
+  menuStats = stats;
+  menuActive = activeBoard;
   // 채팅형 게시판은 이름 앞에 💬, 숫자는 방 수 (화면 읽기 프로그램에는 "채팅"과 "방 N개"로 읽힌다)
-  const item = (slug, name, count, extra = '') => `
-    <li class="${extra}">
+  // sub: 하위 게시판 목록(ul)과 접기·펴기 단추. 상하위 관계(DB 변경 R0008)대로 트리로 그린다
+  const item = (slug, name, count, extra = '', sub = '') => `
+    <li class="${extra}" data-slug="${esc(slug)}">
       <a href="${boardHref(slug)}" class="${slug === activeBoard ? 'active' : ''}"${slug === activeBoard ? ' aria-current="page"' : ''}>
-        <span>${extra.includes('chat') ? `${CHAT_ICON}<span class="sr-only">채팅 </span>` : ''}${extra.includes('arcade') ? ARCADE_SVG : ''}${esc(name)}${extra.includes('private') ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}</span><span class="count"${extra.includes('chat') && count !== '' ? ` title="채팅방 ${count}개"` : ''}>${count ?? ''}</span>
-      </a>
+        <span>${extra.includes('chat') ? `${CHAT_ICON}<span class="sr-only">채팅 </span>` : ''}${extra.includes('arcade') ? ARCADE_SVG : ''}${extra.includes('trash') ? TRASH_ICON : ''}${esc(name)}${extra.includes('private') ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}</span><span class="count"${extra.includes('chat') && count !== '' ? ` title="채팅방 ${count}개"` : ''}>${count ?? ''}</span>
+      </a>${sub}
     </li>`;
-  document.getElementById('board-menu').innerHTML =
-    item('all', '전체글보기', stats?.posts, 'menu-all') +
-    BOARDS.map((b) => {
-      const chat = b.kind === 'chat';
-      const count = stats ? (chat ? rooms[b.slug] ?? 0 : counts[b.slug] ?? 0) : '';
-      return item(b.slug, b.name, count, [b.isPrivate ? 'private' : '', chat ? 'chat' : '', b.slug === ARCADE_BOARD && !chat ? 'arcade' : ''].join(' ').trim());
-    }).join('');
+  const node = (b) => {
+    const chat = b.kind === 'chat';
+    const count = stats ? (chat ? rooms[b.slug] ?? 0 : counts[b.slug] ?? 0) : '';
+    const kids = BOARDS.filter((c) => c.parent === b.slug);
+    const isClosed = kids.length > 0 && closed.has(b.slug);
+    const sub = kids.length ? `
+      <button type="button" class="menu-toggle" data-menu-toggle="${esc(b.slug)}" aria-expanded="${isClosed ? 'false' : 'true'}" aria-label="${esc(b.name)} 하위 게시판 ${isClosed ? '펼치기' : '접기'}" title="하위 게시판 ${isClosed ? '펼치기' : '접기'}">${isClosed ? '▸' : '▾'}</button>
+      <ul class="sub"${isClosed ? ' hidden' : ''}>${kids.map(node).join('')}</ul>` : '';
+    const extra = [`depth-${b.depth}`, b.isPrivate ? 'private' : '', chat ? 'chat' : '', b.slug === ARCADE_BOARD && !chat ? 'arcade' : '', b.slug === TRASH_BOARD ? 'trash' : '', kids.length ? 'has-sub' : '', isClosed ? 'closed' : ''].join(' ').replace(/\s+/g, ' ').trim();
+    return item(b.slug, b.name, count, extra, sub);
+  };
+  const menu = document.getElementById('board-menu');
+  menu.innerHTML = item('all', '전체글보기', stats?.posts, 'menu-all') + BOARDS.filter((b) => b.depth === 1).map(node).join('');
+  if (!menu.dataset.bound) {
+    // 접기·펴기 단추 (메뉴를 다시 그려도 한 번만 건다)
+    menu.dataset.bound = '1';
+    menu.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-menu-toggle]');
+      if (!btn) return;
+      e.preventDefault();
+      const set = closedMenus();
+      const slug = btn.dataset.menuToggle;
+      if (set.has(slug)) set.delete(slug); else set.add(slug);
+      saveClosedMenus(set);
+      renderSidebar(menuStats, menuActive);
+      document.querySelector(`[data-menu-toggle="${CSS.escape(slug)}"]`)?.focus();
+    });
+  }
+  // 휴대폰(메뉴가 옆으로 미는 한 줄)에서는 지금 게시판이 줄 밖에 있으면 보이는 곳으로 민다 (쪽 전체는 움직이지 않게 메뉴 줄만)
+  const current = menu.querySelector('a.active');
+  if (current && menu.scrollWidth > menu.clientWidth + 1) {
+    const box = menu.getBoundingClientRect();
+    const a = current.getBoundingClientRect();
+    if (a.left < box.left || a.right > box.right) menu.scrollLeft += a.left - box.left - 24;
+  }
 
   const num = (n) => (stats ? n : '-');
   document.getElementById('cafe-stats').innerHTML = `
@@ -225,8 +282,7 @@ function renderSidebar(stats, activeBoard) {
     <div><dt>전체글</dt><dd>${num(stats?.posts)}</dd></div>
     <div><dt>댓글</dt><dd>${num(stats?.comments)}</dd></div>`;
 
-  const write = document.querySelector('.btn-write');
-  write.href = writableBoards({ isAdmin: currentIsAdmin }).some((b) => b.slug === activeBoard) ? `#/write?board=${activeBoard}` : '#/write';
+  // 메뉴 쪽 "글쓰기" 단추는 없앴다 (2026-12-03 사용자 지시). 글쓰기는 게시판마다 목록 아래의 글쓰기 단추로 들어간다 (renderList의 .list-foot)
   // 예전 "💬 채팅" 메뉴는 DB에 게시판 종류(R0003)가 없을 때만 보인다 (그 뒤에는 채팅형 게시판이 게시판 목록에 있다)
   const legacyChat = document.getElementById('chat-menu-item');
   if (legacyChat) legacyChat.hidden = Boolean(api?.chatBoardsReady());
@@ -306,6 +362,8 @@ function pagination(slug, page, totalPages, q) {
 async function renderList(slug, params, isCurrent) {
   // 채팅형 게시판이면 글 목록 대신 채팅방 목록
   if (isChatBoard(slug)) return renderChatList(isCurrent, slug);
+  // 휴지통 게시판(관리자에게만 보인다)은 복원·완전 삭제를 하는 목록
+  if (slug === TRASH_BOARD && hasTrashBoard()) return renderTrash(params, isCurrent);
   const board = slug === 'all' || BOARDS.some((b) => b.slug === slug) ? slug : 'all';
   const q = params.get('q') ?? '';
   const result = await api.listPosts({ board, q, page: params.get('page'), pageSize: PAGE_SIZE });
@@ -356,6 +414,119 @@ async function renderList(slug, params, isCurrent) {
   return board;
 }
 
+// ── 휴지통 (관리자) ─────────────────────────────────────
+// 삭제한 글이 모이는 게시판. 관리자만 보고(서버가 막는다), 원래 게시판으로 복원하거나 완전히 지운다 (DB 변경 R0007)
+const trashByText = (t) => `${esc(t.byName ?? '알 수 없음')}${t.bySelf ? ' (작성자 본인)' : t.by ? ' (관리자)' : ''}`;
+
+// 원래 게시판이 없어진 글을 복원할 때 옮길 게시판을 고르게 한다 → 게시판 주소 또는 null(취소)
+function askRestoreBoard(post) {
+  const boards = postBoards();
+  const dialog = document.createElement('dialog');
+  dialog.className = 'dialog';
+  dialog.innerHTML = `
+    <form method="dialog">
+      <h2 class="dialog-title">복원할 게시판 고르기</h2>
+      <p class="dialog-desc">‘${esc(post.title)}’의 원래 게시판${post.trash?.from ? `(${esc(post.trash.from)})` : ''}이 없어졌어요. 어느 게시판으로 복원할까요?</p>
+      <div class="dialog-choice">
+        <select class="input" name="board" aria-label="복원할 게시판">
+          ${boards.map((b) => `<option value="${esc(b.slug)}">${esc(b.name)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" data-cancel>취소</button>
+        <button type="submit" class="btn btn-primary" ${boards.length ? '' : 'disabled'}>복원</button>
+      </div>
+    </form>`;
+  document.body.append(dialog);
+  return new Promise((resolve) => {
+    const finish = (value) => { dialog.close(); dialog.remove(); resolve(value); };
+    dialog.querySelector('[data-cancel]').addEventListener('click', () => finish(null));
+    dialog.addEventListener('cancel', (e) => { e.preventDefault(); finish(null); });
+    dialog.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      finish(String(new FormData(e.currentTarget).get('board') || '') || null);
+    });
+    dialog.showModal();
+  });
+}
+
+// 복원: 원래 게시판이 있으면 그리로, 없어졌으면 게시판을 고르게 한다 → 옮겨진 게시판 주소 또는 null(취소)
+async function restorePost(post) {
+  let target = null;
+  if (!post.trash?.fromExists) {
+    target = await askRestoreBoard(post);
+    if (!target) return null;
+  }
+  return api.adminRestorePost(post.id, target);
+}
+
+async function renderTrash(params, isCurrent) {
+  const result = await api.listTrash({ page: params.get('page'), pageSize: PAGE_SIZE });
+  if (!isCurrent()) return TRASH_BOARD;
+  const title = boardName(TRASH_BOARD);
+  const rows = result.posts.map((p) => `
+    <li class="post-card trash-card" data-trash-post="${p.id}">
+      <div class="post-card-body">
+        <div class="post-card-title">
+          <span class="board-label">${esc(p.trash.fromName ?? '게시판 모름')}${p.trash.from && !p.trash.fromExists ? ' (없어짐)' : ''}</span>
+          ${guestMark(p.is_guest)}<a class="post-title-link" href="#/post/${p.id}">${esc(p.title)}</a>
+          ${p.commentCount ? `<span class="comment-count" title="댓글 ${p.commentCount}개">[${p.commentCount}]</span>` : ''}
+        </div>
+        <div class="post-card-meta">
+          <span class="meta-author">${esc(p.author)}</span>
+          <span class="meta-date">쓴 날 ${formatListDate(p.created_at)}</span>
+          <span class="meta-trash">삭제 ${p.trash.at ? formatFullDate(p.trash.at) : '-'} · ${trashByText(p.trash)}</span>
+          <span class="meta-no">No. ${p.id}</span>
+        </div>
+      </div>
+      <div class="trash-actions">
+        <button class="btn btn-small" type="button" data-restore="${p.id}">복원</button>
+        <button class="btn btn-small btn-danger" type="button" data-purge="${p.id}">완전 삭제</button>
+      </div>
+    </li>`).join('');
+
+  view.innerHTML = `
+    <div class="board-head">
+      <h1 class="board-title">${TRASH_ICON}${esc(title)}<span class="board-total">${result.total}개의 글</span></h1>
+      ${result.total ? '<button class="btn btn-danger" type="button" id="btn-empty-trash">휴지통 비우기</button>' : ''}
+    </div>
+    <p class="trash-help">삭제한 글이 여기로 옮겨져요. <strong>관리자에게만 보여요.</strong> 복원하면 원래 게시판에 댓글과 함께 돌아가고, 완전 삭제하면 글·댓글이 지워져 되살릴 수 없어요.</p>
+    <ul class="post-list trash-list" aria-label="${esc(title)} 글 목록">
+      ${rows || '<li class="post-empty empty">휴지통이 비어 있어요.</li>'}
+    </ul>
+    ${pagination(TRASH_BOARD, result.page, result.totalPages, '')}`;
+
+  const postOf = (id) => result.posts.find((p) => String(p.id) === String(id));
+  view.querySelectorAll('[data-restore]').forEach((btn) => btn.addEventListener('click', async () => {
+    const post = postOf(btn.dataset.restore);
+    try {
+      const to = await withBusy(btn, () => restorePost(post));
+      if (!to) return;
+      toast(`‘${boardName(to)}’ 게시판으로 복원했어요.`);
+      render();
+    } catch (err) { toast(err.message); }
+  }));
+  view.querySelectorAll('[data-purge]').forEach((btn) => btn.addEventListener('click', async () => {
+    const post = postOf(btn.dataset.purge);
+    if (!confirm(`‘${post.title}’ 글을 완전히 지울까요?\n댓글도 함께 지워지고 되살릴 수 없어요.`)) return;
+    try {
+      await withBusy(btn, () => api.adminPurgePost(post.id));
+      toast('글을 완전히 지웠어요.');
+      render();
+    } catch (err) { toast(err.message); }
+  }));
+  view.querySelector('#btn-empty-trash')?.addEventListener('click', async (e) => {
+    if (!confirm(`휴지통의 글 ${result.total}개를 모두 완전히 지울까요?\n댓글도 함께 지워지고 되살릴 수 없어요.`)) return;
+    try {
+      const n = await withBusy(e.currentTarget, () => api.adminEmptyTrash());
+      toast(`휴지통을 비웠어요. (글 ${n}개)`);
+      render();
+    } catch (err) { toast(err.message); }
+  });
+  document.title = `${title} - J-Board`;
+  return TRASH_BOARD;
+}
+
 // ── 글 보기 ─────────────────────────────────────────────
 // 오락실 게시판 글: 제목 = 같이 하기 방 이름 → "오락실로 이동" 단추 (game/play/#<방 이름>)
 function arcadeBox(post) {
@@ -382,6 +553,7 @@ async function renderPost(id, isCurrent) {
   const guest = user ? '' : guestName();
 
   const commentDeleteButton = (c) => {
+    if (post.inTrash) return '<span></span>'; // 휴지통 글은 그대로 보관한다 (복원하면 댓글도 그대로 돌아간다)
     if (c.canDelete) return `<button class="btn btn-small btn-ghost" type="button" data-delete-comment="${c.id}">삭제</button>`;
     if (c.guestDeletable) return `<button class="btn btn-small btn-ghost" type="button" data-guest-delete-comment="${c.id}">삭제</button>`;
     return '<span></span>';
@@ -404,7 +576,9 @@ async function renderPost(id, isCurrent) {
     ? '<div id="c-editor" aria-label="댓글 내용"><p class="loading">편집기를 불러오는 중…</p></div>'
     : `<textarea class="input" name="content" placeholder="댓글을 남겨보세요" maxlength="${LIMITS.comment}" aria-label="댓글 내용" required></textarea>`;
   let commentForm;
-  if (user) {
+  if (post.inTrash) {
+    commentForm = '<p class="comment-login">휴지통에 있는 글에는 댓글을 쓸 수 없어요.</p>';
+  } else if (user) {
     commentForm = `<form class="comment-form" id="comment-form">
         <div class="writer-info"><strong>${esc(user.name)}</strong></div>
         ${commentInput}
@@ -426,7 +600,13 @@ async function renderPost(id, isCurrent) {
   }
 
   let actions = '';
-  if (post.canEdit) {
+  if (post.inTrash) {
+    // 휴지통 글(관리자만 읽힌다): 복원·완전 삭제만
+    actions = `<div>
+          <button class="btn" type="button" id="btn-restore-post">복원</button>
+          <button class="btn btn-danger" type="button" id="btn-purge-post">완전 삭제</button>
+        </div>`;
+  } else if (post.canEdit) {
     actions = `<div>
           <a class="btn" href="#/edit/${post.id}">수정</a>
           <button class="btn btn-danger" type="button" id="btn-delete-post">삭제</button>
@@ -440,7 +620,8 @@ async function renderPost(id, isCurrent) {
 
   view.innerHTML = `
     <article>
-      <a class="post-board" href="${boardHref(post.board)}">${esc(boardName(post.board))} ›</a>
+      <a class="post-board" href="${boardHref(post.board)}">${post.inTrash ? TRASH_ICON : ''}${esc(boardName(post.board))} ›</a>
+      ${post.inTrash ? `<p class="trash-note" id="trash-note"><strong>휴지통에 있는 글이에요.</strong> 관리자에게만 보여요. 원래 게시판: ${esc(post.trash.fromName ?? '모름')}${post.trash.from && !post.trash.fromExists ? ' (없어짐)' : ''} · 삭제: ${post.trash.at ? formatFullDate(post.trash.at) : '-'} · ${trashByText(post.trash)}</p>` : ''}
       <h1 class="post-title">${esc(post.title)}</h1>
       <div class="post-info">
         <span class="post-author"><span class="avatar" aria-hidden="true">${esc(post.author.slice(0, 1))}</span>${authorHtml(post.author, post.is_guest)}${post.isMine ? '<span class="tag-me">내 글</span>' : ''}</span>
@@ -495,13 +676,41 @@ async function renderPost(id, isCurrent) {
     });
   }
 
+  // 글 삭제 안내: 휴지통(R0007)이 적용된 DB에서는 지워지지 않고 휴지통(관리자만 봄)으로 옮겨진다. 적용 전에는 예전처럼 바로 지워진다
+  const deleteConfirm = () => (api.trashReady()
+    ? '이 글을 삭제할까요?\n삭제한 글은 휴지통으로 옮겨져 관리자만 볼 수 있어요. (댓글도 함께 옮겨져요)'
+    : '이 글을 삭제할까요? 댓글도 함께 지워져요.');
+  const deletedToast = (res) => (res?.trashed ? '글을 삭제했어요. 휴지통으로 옮겼어요.' : '글을 삭제했어요.');
+
   // 회원 글 삭제
   view.querySelector('#btn-delete-post')?.addEventListener('click', async (e) => {
-    if (!confirm('이 글을 삭제할까요? 댓글도 함께 지워져요.')) return;
+    if (!confirm(deleteConfirm())) return;
     try {
-      await withBusy(e.currentTarget, () => api.deletePost(post.id));
-      toast('글을 삭제했어요.');
+      const res = await withBusy(e.currentTarget, () => api.deletePost(post.id));
+      toast(deletedToast(res));
       location.hash = boardHref(post.board);
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  // 휴지통 글: 복원 / 완전 삭제 (관리자)
+  view.querySelector('#btn-restore-post')?.addEventListener('click', async (e) => {
+    try {
+      const to = await withBusy(e.currentTarget, () => restorePost(post));
+      if (!to) return;
+      toast(`‘${boardName(to)}’ 게시판으로 복원했어요.`);
+      render();
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+  view.querySelector('#btn-purge-post')?.addEventListener('click', async (e) => {
+    if (!confirm('이 글을 완전히 지울까요?\n댓글도 함께 지워지고 되살릴 수 없어요.')) return;
+    try {
+      await withBusy(e.currentTarget, () => api.adminPurgePost(post.id));
+      toast('글을 완전히 지웠어요.');
+      location.hash = boardHref(TRASH_BOARD);
     } catch (err) {
       toast(err.message);
     }
@@ -522,11 +731,12 @@ async function renderPost(id, isCurrent) {
 
   // 비회원 글 삭제
   view.querySelector('#btn-guest-delete')?.addEventListener('click', async (e) => {
+    if (api.trashReady() && !confirm(deleteConfirm())) return;
     const pw = await askPassword('글 삭제 — 비밀번호 확인');
     if (pw === null) return;
     try {
-      await withBusy(e.currentTarget, () => api.guestDeletePost(post.id, pw));
-      toast('글을 삭제했어요.');
+      const res = await withBusy(e.currentTarget, () => api.guestDeletePost(post.id, pw));
+      toast(deletedToast(res));
       location.hash = boardHref(post.board);
     } catch (err) {
       toast(err.message);
@@ -603,6 +813,7 @@ async function renderForm({ editId, board }, isCurrent) {
 
   const post = editing ? await api.getPost(editId) : null;
   if (!isCurrent()) return 'all';
+  if (post?.inTrash) throw new Error('휴지통에 있는 글은 고칠 수 없어요. 먼저 복원해 주세요.');
 
   // 어떤 방식으로 저장할지: 'member' | 'guest-new' | 'guest-edit'
   let mode;
@@ -730,6 +941,7 @@ async function renderForm({ editId, board }, isCurrent) {
 // 실시간: 방 정보(chat_rooms)가 바뀌었다는 알림을 받으면 서버 함수로 메시지를 다시 가져온다
 //         연결이 끊기면 5초마다 방 정보를 확인한다
 let chatCleanup = null; // 채팅 화면을 떠날 때 실시간 연결·확인을 멈추는 함수
+let adminCleanup = null; // 관리자 게시판 화면을 떠나거나 다시 그릴 때 끌기 기능을 정리하는 함수
 let editorCleanup = null; // 글쓰기 화면을 떠날 때 편집기를 정리하는 함수
 const WEEKDAYS = '일월화수목금토';
 
@@ -1719,7 +1931,9 @@ const shortDate = (iso) => (iso ? formatFullDate(iso) : '-');
 function askBoardDelete(board, count) {
   const chat = board.kind === 'chat';
   const what = chat ? '채팅방' : '글';
-  const others = BOARDS.filter((b) => b.slug !== board.slug && (b.kind === 'chat') === chat);
+  const others = BOARDS.filter((b) => b.slug !== board.slug && b.slug !== TRASH_BOARD && (b.kind === 'chat') === chat);
+  // 휴지통(R0007)이 적용된 DB에서는 "글도 함께 삭제"가 글을 휴지통으로 보낸다 (채팅형 게시판의 방·대화는 그대로 지워진다)
+  const toTrash = !chat && api.trashReady();
   const dialog = document.createElement('dialog');
   dialog.className = 'dialog';
   dialog.innerHTML = `
@@ -1731,7 +1945,7 @@ function askBoardDelete(board, count) {
         <select class="input" name="moveTo" aria-label="옮길 게시판" ${others.length ? '' : 'disabled'}>
           ${others.map((b) => `<option value="${esc(b.slug)}">${esc(b.name)}</option>`).join('')}
         </select>
-        <label><input type="radio" name="how" value="delete" ${others.length ? '' : 'checked'}> ${chat ? '채팅방·대화' : '글·댓글'}도 함께 삭제 (되돌릴 수 없어요)</label>
+        <label><input type="radio" name="how" value="delete" ${others.length ? '' : 'checked'}> ${toTrash ? '글을 휴지통으로 보내기 (게시판만 지워져요. 복원할 때 게시판을 골라요)' : `${chat ? '채팅방·대화' : '글·댓글'}도 함께 삭제 (되돌릴 수 없어요)`}</label>
       </div>
       <div class="dialog-actions">
         <button type="button" class="btn" data-cancel>취소</button>
@@ -1747,7 +1961,7 @@ function askBoardDelete(board, count) {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
       if (f.get('how') === 'delete') {
-        if (!confirm(`'${board.name}' 게시판과 ${what} ${count}개를 모두 지울까요? 되돌릴 수 없어요.`)) return;
+        if (!confirm(toTrash ? `'${board.name}' 게시판을 지우고 글 ${count}개를 휴지통으로 보낼까요?` : `'${board.name}' 게시판과 ${what} ${count}개를 모두 지울까요? 되돌릴 수 없어요.`)) return;
         finish({ moveTo: null });
       } else {
         finish({ moveTo: String(f.get('moveTo')) });
@@ -1850,26 +2064,30 @@ async function renderAdmin(params, isCurrent) {
     const roomCounts = stats?.rooms ?? {};
     const countOf = (b) => Number(b.kind === 'chat' ? roomCounts[b.slug] : counts[b.slug]) || 0;
     const ready = api.chatBoardsReady(); // DB에 게시판 종류(R0003)가 있는지
+    const treeReady = api.boardTreeReady(); // DB에 게시판 상위 칸(R0008)이 있는지
     await api.roomCounts(chatGuest()).catch(() => null); // 서식 채팅(R0004)이 적용됐는지 알아본다
     if (!isCurrent()) return 'admin';
     const chatRich = api.chatRichReady();
-    const kindLabel = (b) => (b.kind === 'chat' ? `${CHAT_ICON} 채팅` : '<span class="board-icon" aria-hidden="true">📝</span> 게시판');
+    const kindLabel = (b) => (b.slug === TRASH_BOARD ? `${TRASH_ICON} 휴지통` : b.kind === 'chat' ? `${CHAT_ICON} 채팅` : '<span class="board-icon" aria-hidden="true">📝</span> 게시판');
+    const fixedPrivate = (b) => b.slug === NOTICE_BOARD || b.slug === TRASH_BOARD; // 늘 관리자 전용: 공개·허용 회원·삭제 불가
     body = `
-      <p class="admin-help">게시판 주소(영문)와 종류(게시판·채팅)는 만든 뒤에 바꿀 수 없어요. 💬 채팅 게시판에 들어가면 글 대신 채팅방 목록이 나와요. 🔒 비공개 게시판은 허용한 회원과 관리자만 보고 쓸 수 있어요. <strong>공지사항은 관리자만 보고 쓰는 게시판</strong>이라 지우거나 공개로 바꿀 수 없고 허용 회원도 둘 수 없어요. 🕹️ 오락실(arcade) 게시판은 같이 하기와 이어져요 (글 제목 = 방 이름).</p>
+      <p class="admin-help board-move-help"><strong>줄을 꾹 눌러 끌면 게시판을 옮길 수 있어요</strong> (왼쪽 ⠿ 손잡이는 바로 끌 수 있어요). ${treeReady ? '위아래로 끌어 순서를 바꾸고, <strong>오른쪽으로 밀어 놓으면 앞 게시판의 하위</strong>가 돼요 (3단계까지). 왼쪽 메뉴가 그대로 트리로 보여요.' : '위아래로 끌어 순서를 바꿔요. 상하위 관계(메뉴 트리)는 DB 변경(R0008)이 적용된 뒤에 쓸 수 있어요.'} 키보드: 손잡이에서 Alt+↑↓${treeReady ? ' (순서), Alt+→ (하위로), Alt+← (위 단계로)' : ''}.</p>
+      <p class="sr-only" id="board-drag-live" aria-live="polite"></p>
+      <p class="admin-help">게시판 주소(영문)와 종류(게시판·채팅)는 만든 뒤에 바꿀 수 없어요. 💬 채팅 게시판에 들어가면 글 대신 채팅방 목록이 나와요. 🔒 비공개 게시판은 허용한 회원과 관리자만 보고 쓸 수 있어요. <strong>공지사항은 관리자만 보고 쓰는 게시판</strong>이라 지우거나 공개로 바꿀 수 없고 허용 회원도 둘 수 없어요. 🕹️ 오락실(arcade) 게시판은 같이 하기와 이어져요 (글 제목 = 방 이름).${hasTrashBoard() ? ' 🗑 <strong>휴지통(trash)</strong>은 삭제한 글이 모이는 관리자 전용 게시판이라 지우거나 공개로 바꿀 수 없고 메뉴 맨 아래에 있어요.' : ''}</p>
       <div class="admin-scroll"><table class="admin-table">
-        <thead><tr><th>주소</th><th>종류</th><th>이름</th><th>순서</th><th>글·방</th><th>비공개</th><th></th></tr></thead>
+        <thead><tr><th class="drag-col"><span class="sr-only">옮기기</span></th><th>주소</th><th>종류</th><th>이름</th><th>글·방</th><th>비공개</th><th></th></tr></thead>
         <tbody>${BOARDS.map((b) => `
-          <tr data-board="${esc(b.slug)}">
-            <td class="nowrap">${esc(b.slug)}</td>
+          <tr data-board="${esc(b.slug)}" data-depth="${b.depth}" data-parent="${esc(b.parent ?? '')}" class="depth-${b.depth}"${b.slug === TRASH_BOARD ? ' data-fixed="1"' : ''}>
+            <td class="drag-col">${b.slug === TRASH_BOARD ? '' : `<button type="button" class="drag-handle" data-handle="${esc(b.slug)}" aria-label="${esc(b.name)} 게시판 옮기기 (끌거나 Alt+화살표)" title="끌어서 옮기기 (키보드: Alt+화살표)"><span aria-hidden="true">⠿</span></button>`}</td>
+            <td class="nowrap board-slug-cell"><span class="tree-indent">${b.depth > 1 ? '<span class="tree-mark" aria-hidden="true">└</span>' : ''}${esc(b.slug)}</span>${b.depth > 1 ? `<span class="sr-only"> (${b.depth}단계, 상위 ${esc(boardName(b.parent))})</span>` : ''}</td>
             <td class="nowrap board-kind" title="종류는 바꿀 수 없어요">${kindLabel(b)}</td>
             <td><input class="input" name="name" value="${esc(b.name)}" maxlength="${LIMITS.boardName}" aria-label="${esc(b.slug)} 게시판 이름"></td>
-            <td><input class="input sort" name="sort" type="number" value="${b.sort}" aria-label="${esc(b.slug)} 순서"></td>
             <td class="num nowrap">${b.kind === 'chat' ? `방 ${countOf(b)}` : `글 ${countOf(b)}`}</td>
-            <td class="nowrap"><label><input type="checkbox" name="private" ${b.isPrivate ? 'checked' : ''} ${b.slug === NOTICE_BOARD ? 'disabled' : ''}> 🔒</label></td>
+            <td class="nowrap"><label><input type="checkbox" name="private" ${b.isPrivate ? 'checked' : ''} ${fixedPrivate(b) ? 'disabled' : ''}> 🔒</label></td>
             <td><div class="actions">
               <button class="btn btn-small" type="button" data-save-board>저장</button>
-              ${b.isPrivate && b.slug !== NOTICE_BOARD ? `<a class="btn btn-small" href="#/admin?tab=boards&members=${encodeURIComponent(b.slug)}">허용 회원</a>` : ''}
-              ${b.slug === NOTICE_BOARD ? '' : '<button class="btn btn-small btn-danger" type="button" data-delete-board>삭제</button>'}
+              ${b.isPrivate && !fixedPrivate(b) ? `<a class="btn btn-small" href="#/admin?tab=boards&members=${encodeURIComponent(b.slug)}">허용 회원</a>` : ''}
+              ${fixedPrivate(b) ? '' : '<button class="btn btn-small btn-danger" type="button" data-delete-board>삭제</button>'}
             </div></td>
           </tr>
           ${openSlug === b.slug ? `
@@ -1913,13 +2131,35 @@ async function renderAdmin(params, isCurrent) {
       </section>`;
     bind = () => {
       const rowBoard = (el) => BOARDS.find((b) => b.slug === el.closest('[data-board]').dataset.board);
+      // 줄을 꾹 눌러 끌어서 순서·상하위 바꾸기 (js/board-drag.js). 상위 칸이 없는 DB(R0008 전)에서는 순서만
+      const live = view.querySelector('#board-drag-live');
+      adminCleanup = enableBoardDrag({
+        table: view.querySelector('.admin-table'),
+        wrap: view.querySelector('.admin-scroll'),
+        getFlat: () => BOARDS,
+        maxDepth: treeReady ? 3 : 1,
+        announce: (text) => { if (live) live.textContent = text; },
+        onMove: async (slug, target) => {
+          const y = window.scrollY;
+          try {
+            await api.adminMoveBoard(slug, target);
+            toast('게시판을 옮겼어요.');
+          } catch (err) {
+            toast(err.message);
+          }
+          // 다시 그려도 보던 자리와 손잡이 초점을 지킨다 (키보드로 이어서 옮길 수 있게)
+          await render();
+          window.scrollTo(0, y);
+          view.querySelector(`[data-handle="${CSS.escape(slug)}"]`)?.focus({ preventScroll: true });
+        },
+      });
       view.querySelectorAll('[data-save-board]').forEach((btn) => btn.addEventListener('click', async () => {
         const row = btn.closest('[data-board]');
         const board = rowBoard(btn);
         const priv = row.querySelector('[name=private]').checked;
         try {
           await withBusy(btn, async () => {
-            await api.adminUpdateBoard(board.slug, { name: row.querySelector('[name=name]').value, sort: row.querySelector('[name=sort]').value });
+            await api.adminUpdateBoard(board.slug, { name: row.querySelector('[name=name]').value, sort: board.sort }); // 순서는 끌어서 바꾼다
             if (priv !== board.isPrivate) await api.adminSetBoardPrivate(board.slug, priv);
           });
           toast('게시판을 저장했어요.');
@@ -1940,7 +2180,7 @@ async function renderAdmin(params, isCurrent) {
         }
         try {
           const n = await withBusy(btn, () => api.adminDeleteBoard(board.slug, moveTo));
-          toast(count ? `게시판을 지웠어요. ${what} ${n}개를 ${moveTo ? '옮겼어요' : '함께 지웠어요'}.` : '게시판을 지웠어요.');
+          toast(count ? `게시판을 지웠어요. ${what} ${n}개를 ${moveTo ? '옮겼어요' : board.kind !== 'chat' && api.trashReady() ? '휴지통으로 보냈어요' : '함께 지웠어요'}.` : '게시판을 지웠어요.');
           render();
         } catch (err) { toast(err.message); }
       }));
@@ -2032,6 +2272,11 @@ async function render() {
   if (chatCleanup) {
     chatCleanup();
     chatCleanup = null;
+  }
+  // 관리자 게시판 화면의 끌기 기능을 정리한다
+  if (adminCleanup) {
+    adminCleanup();
+    adminCleanup = null;
   }
   // 글쓰기 화면을 떠날 때는 편집기(떠 있는 메뉴·이벤트)를 정리한다
   if (editorCleanup) {
