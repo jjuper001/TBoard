@@ -31,6 +31,12 @@
 //   toast      (글) => 잠깐 보이는 알림. 기본은 화면 아래 작은 알림 (.chat-mount-toast)
 //   loginHref  로그인 화면 주소 (글자 또는 () => 글자). 기본은 게시판 로그인 화면(사이트 맨 위 #/login, 비회원 탭이 먼저)
 //   title, headingTag('h2' 기본), compact(true 기본), onGone   → mountChatPanel에 그대로
+//   header     머리 줄(제목·상태 이름표·참가자 수·연결 표시·방 상태 단추)을 그릴지. **기본 false** (2026-12-04 사용자 지시
+//              "게시판의 채팅·오락실 글의 채팅·게임의 채팅은 댓글을 대신하는 것이라 상태 변경이 필요 없고 항상 열린 상태, 제목·참가자 수 등이 필요 없어",
+//              작업 로그 33장). 머리 줄이 없으면 상태를 바꿀 단추가 없어 늘 열린 채로 쓴다. 제목(title)은 안내 글·화면 읽기 이름에만 쓴다.
+//              채팅방처럼 머리 줄이 필요한 곳(채팅 글 화면)만 true
+//   resizable  대화 상자 아래 손잡이로 높이 조절 (기본 true, 마우스·손가락 끌기·키보드 ↑↓·두 번 누르면 처음 높이)
+//   heightKey  바꾼 높이를 이 기기에 기억할 이름 (기본 compact면 'compact', 아니면 'room'. 게임은 'game' 등 따로 줄 수 있음, null = 기억 안 함)
 //   create     'arcade:' 키에서 글이 없으면 만들지 (기본 false)
 //   css        chat.css를 불러올지 (기본 true. 이미 있으면 다시 넣지 않는다)
 //   isCurrent  () => 아직 이 화면인지 (게시판 주소 이동용. 기본 늘 true)
@@ -224,6 +230,7 @@ export function mountChat(box, opts = {}) {
     title = '채팅', headingTag = 'h2', compact = true, onGone = null,
     create = false, css = true, isCurrent = () => true, texts = {}, renderNote = null, onState = null,
     autoRetry = true, theme = 'board', colors = null,
+    header = false, resizable = true, heightKey,
   } = opts;
   const key = chatKey ?? (givenChatId != null ? { chatId: givenChatId } : givenPostId != null ? { postId: givenPostId } : arcadeRoom != null ? { arcadeRoom } : null);
   const T = { ...DEFAULT_TEXTS, ...texts };
@@ -256,7 +263,7 @@ export function mountChat(box, opts = {}) {
       else {
         const retryable = RETRY_STATES.includes(next) && !permanent;
         defaultNote(box, text, next, {
-          title, headingTag,
+          title: header ? title : null, headingTag,
           sub: retryable && autoRetry ? T.retrying : '',
           retryText: T.retry,
           onRetry: retryable ? () => { tries = 0; handle.retry(); } : null,
@@ -328,7 +335,7 @@ export function mountChat(box, opts = {}) {
       const p = await mountChatPanel({
         mount: () => (live() && box?.isConnected !== false ? box : null),
         api, roomId: chatId, guest, toast: say, loginHref, isCurrent: live,
-        title, headingTag, compact,
+        title, headingTag, compact, header, resizable, ...(heightKey === undefined ? {} : { heightKey }),
         onGone: (text) => {
           clearTimeout(timer);
           timer = 0;
@@ -393,6 +400,6 @@ export function mountChat(box, opts = {}) {
 
   function defaultOrCustomLoading() {
     if (renderNote) renderNote(box, T.loading, 'loading');
-    else defaultNote(box, T.loading, 'loading', { title, headingTag });
+    else defaultNote(box, T.loading, 'loading', { title: header ? title : null, headingTag });
   }
 }

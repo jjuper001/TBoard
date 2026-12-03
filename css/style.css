@@ -406,3 +406,27 @@ a.room-item:hover { background: #fafafa; }
   .menu ul.sub > li > a::before { content: '›'; color: var(--text-sub); margin-right: 2px; }
   .menu-toggle { position: static; flex: none; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 50%; }
 }
+
+/* 게시판 관리: 목록(종류 아이콘·이름·글 수·잠김·수정/삭제)과 수정 화면 (2026-12-04 사용자 지시, 작업 로그 33장) */
+.board-table .board-name-cell .tree-indent { display: inline-flex; align-items: center; gap: 6px; }
+.board-table .board-kind { display: inline-flex; align-items: center; }
+.board-table .board-name-text { font-weight: 700; overflow-wrap: anywhere; }
+.board-table .board-lock { text-align: center; width: 1%; }
+.board-edit { margin-top: 10px; padding: 16px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); }
+.board-edit .board-create-title { margin: 0; }
+.board-edit-fixed { margin: 0; color: var(--text-sub); font-size: 13px; }
+.board-edit .check-line { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
+.board-edit .check-line .hint { margin-left: 2px; }
+.board-members { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin: 0; min-width: 0; }
+.board-members[hidden] { display: none; }
+.board-members legend { font-size: 13px; font-weight: 700; padding: 0 4px; }
+.board-members .admin-help { margin: 0 0 8px; }
+.board-members-filter { margin-bottom: 8px; }
+.board-members-list { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; }
+.board-members-list li { border-bottom: 1px solid var(--line); }
+.board-members-list li:last-child { border-bottom: 0; }
+.board-members-list li[hidden] { display: none; }
+.board-members-list label { display: flex; align-items: center; gap: 6px; padding: 8px 2px; cursor: pointer; flex-wrap: wrap; font-weight: 400; margin: 0; }
+.board-members-list small { color: var(--text-sub); overflow-wrap: anywhere; }
+.board-edit .post-actions { margin-top: 4px; }
+.comment-login.member-only { font-size: 14px; }

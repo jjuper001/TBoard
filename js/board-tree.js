@@ -144,3 +144,21 @@ export function describeTarget(flat, target) {
   const parent = target.parent ? flat.find((b) => b.slug === target.parent) : null;
   return parent ? `‘${parent.name ?? parent.slug}’ 아래 ${target.position}번째 (${target.depth}단계)` : `최상위 ${target.position}번째 (1단계)`;
 }
+
+/**
+ * 게시판 수정 화면의 "상위 게시판" 고르기 (2026-12-04 사용자 지시 "게시판 관리는 수정 페이지가 별도로", 작업 로그 33장)
+ * flat: 트리 순서로 편 목록 (BOARDS: slug·depth). slug 게시판을 둘 수 있는 상위 게시판 주소 목록 (최상위 = 목록 밖의 null)
+ * 자기 자신·자기 하위·휴지통은 안 되고, 옮긴 뒤 자기 아래 단계까지 maxDepth를 넘지 않아야 한다 (서버 트리거와 같은 규칙)
+ */
+export function parentChoices(flat, slug, { maxDepth = BOARD_MAX_DEPTH } = {}) {
+  const start = flat.findIndex((b) => b.slug === slug);
+  if (start < 0) return [];
+  const me = flat[start];
+  const under = new Set([slug]);
+  let below = 0;
+  for (let i = start + 1; i < flat.length && flat[i].depth > me.depth; i += 1) {
+    under.add(flat[i].slug);
+    below = Math.max(below, flat[i].depth - me.depth);
+  }
+  return flat.filter((b) => !under.has(b.slug) && b.slug !== TREE_TRASH && (b.depth || 1) + 1 + below <= maxDepth).map((b) => b.slug);
+}

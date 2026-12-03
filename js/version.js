@@ -4,4 +4,4 @@
 //  - 가운데: 운영 서버 배포 때 TSystem이 이 파일의 아래 한 줄만 고친다
 //  - 메인: 사용자가 올려 달라고 할 때만 TBoard가 node scripts/version-tool.mjs major 로 올린다
 // 아래 한 줄의 모양(따옴표·세미콜론 포함)을 바꾸지 않는다. 배포 도구와 TSystem이 이 줄을 글자로 찾아 고친다.
-export const VERSION = '0.1.5';
+export const VERSION = '0.1.6';

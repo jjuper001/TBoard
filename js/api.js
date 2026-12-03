@@ -558,7 +558,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
     async signup({ email, name, password }) {
       const input = {
         email: normalizeEmail(email),
-        name: requireText(name, '이름', LIMITS.name),
+        name: requireText(name, '닉네임', LIMITS.name), // 회원 이름은 화면에서 "닉네임"이라 부른다 (2026-12-04 사용자 지시, 작업 로그 33장)
         password: requirePassword(password),
       };
       const data = unwrap(
