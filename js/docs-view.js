@@ -1,6 +1,8 @@
 // 문서 게시판 화면 (게시판 종류 "문서", 설계 docs/board-types/design.md 3-3)
 // 목록: #/board/<주소> — Docs/<docs_path>의 파일을 글 목록과 같은 카드로
 // 보기: #/board/<주소>?file=<파일 이름> — 마크다운(정화)·HTML(sandbox iframe)·텍스트(pre)·PDF(Blob iframe)·이미지(img)
+// 전체 화면: 보기 화면의 "전체 화면" 단추 → 앱 틀 없이 문서만 화면 가득 (2026-12-04 사용자 지시, 작업 로그 40장)
+// 화면에는 안내 멘트·주소 글자·바깥 링크를 두지 않는다 (2026-12-04 사용자 지시 "글은 쓸 수 없어요 멘트 빼줘", "문서로 들어가면 링크가 나오는데 이것도 빼줘")
 // 글쓰기·댓글·채팅은 없다. 내용은 DB가 아니라 파일 (규칙·주소는 js/docs-board.js, 저장소는 js/config.js의 DOCS_SOURCE)
 import createDOMPurify from '../vendor/purify-3.5.0.js';
 import {
@@ -24,6 +26,7 @@ function errorBox(err, retryId) {
 
 // 문서 게시판 그리기 → 그 게시판 주소 (메뉴에서 강조)
 export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn = globalThis.fetch, force = false }) {
+  closeDocFullscreen({ fromRoute: true });
   if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
   const file = params.get('file');
   if (file) return renderDocFile({ view, board, name: file, isCurrent, fetchFn });
@@ -32,8 +35,7 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
   const head = (extra = '') => `
     <div class="board-head">
       <h1 class="board-title"><span class="board-icon" aria-hidden="true">📄</span>${esc(board.name)}${extra}</h1>
-    </div>
-    <p class="docs-source">글은 쓸 수 없어요</p>`;
+    </div>`;
   view.innerHTML = `${head()}<ul class="post-list docs-list" aria-busy="true"><li class="post-empty empty">문서 목록을 불러오는 중…</li></ul>`;
   let list;
   try {
@@ -63,8 +65,7 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
     ${list.note ? `<p class="docs-note" role="status">${esc(list.note)} <button class="btn btn-small" type="button" id="docs-retry">↻ 다시 시도</button></p>` : ''}
     <ul class="post-list docs-list" aria-label="${esc(board.name)} 문서 목록">
       ${rows || '<li class="post-empty empty">이 폴더에는 아직 파일이 없어요.</li>'}
-    </ul>
-    ${list.dirs.length ? `<p class="docs-dirs">📁 하위 폴더 ${list.dirs.length}개(${list.dirs.map(esc).join(', ')})는 목록에 보이지 않아요. 보려면 그 폴더를 고른 문서 게시판을 따로 만들어요.</p>` : ''}`;
+    </ul>`;
   view.querySelector('#docs-retry')?.addEventListener('click', () => renderDocsBoard({ view, board, params, isCurrent, fetchFn, force: true }));
   return board.slug;
 }
@@ -72,23 +73,35 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
 async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
   let path;
   try { path = cleanDocsPath(board.docsPath ?? ''); } catch (err) { view.innerHTML = `<div class="empty"><p>${esc(err.message)}</p></div>`; return board.slug; }
-  const back = `<a class="post-board" href="#/board/${encodeURIComponent(board.slug)}" id="doc-back">‹ ${esc(board.name)}</a>`;
+  // 목록으로 돌아가기: 링크 글자 대신 단추 (사용자 지시로 문서 보기 화면에 링크 모양을 두지 않는다)
+  const back = `<button class="btn btn-small doc-back" type="button" id="doc-back">‹ ${esc(board.name)}</button>`;
+  const bindBack = () => view.querySelector('#doc-back')?.addEventListener('click', () => { location.hash = `#/board/${encodeURIComponent(board.slug)}`; });
   if (!isSafeSegment(name)) {
-    view.innerHTML = `${back}<div class="empty"><p>파일 이름이 올바르지 않아요.</p></div>`;
+    view.innerHTML = `<div class="doc-toolbar">${back}</div><div class="empty"><p>파일 이름이 올바르지 않아요.</p></div>`;
+    bindBack();
     return board.slug;
   }
   const kind = docKind(name);
   const info = DOC_KINDS[kind];
   const raw = docsRawUrl(path, name);
-  const top = `${back}
+  // 파일 경로(Docs/폴더/파일) 글자는 주소처럼 보여 빼고 종류만 남긴다. 미리 볼 수 없는 형식에는 전체 화면 단추가 없다
+  const top = `
+    <div class="doc-toolbar">${back}
+      ${kind === 'other' ? '' : `<button class="btn btn-small doc-fs-open" type="button" id="doc-fs-open" aria-label="문서 전체 화면으로 보기">⛶ 전체 화면</button>`}
+    </div>
     <article class="post doc-view" data-kind="${esc(kind)}">
       <header class="post-header">
         <h1 class="post-title"><span class="doc-kind" aria-hidden="true">${info.icon}</span>${esc(docTitle(name))}</h1>
-        <div class="post-meta"><span>${esc(info.label)}</span><span>${esc(docsFullPath(path, name))}</span></div>
+        <div class="post-meta"><span>${esc(info.label)}</span></div>
       </header>
       <div class="doc-body" id="doc-body"><p class="empty">불러오는 중…</p></div>
+      <button class="doc-fs-close" type="button" id="doc-fs-close" aria-label="전체 화면 닫기" title="전체 화면 닫기" hidden>✕</button>
     </article>`;
   view.innerHTML = top;
+  bindBack();
+  const article = view.querySelector('.doc-view');
+  view.querySelector('#doc-fs-open')?.addEventListener('click', (e) => openDocFullscreen(article, e.currentTarget));
+  view.querySelector('#doc-fs-close').addEventListener('click', () => closeDocFullscreen());
   const body = view.querySelector('#doc-body');
   document.title = `${docTitle(name)} - ${board.name} - J-Board`;
   const fail = (err) => {
@@ -139,6 +152,89 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
     fail(err);
   }
   return board.slug;
+}
+
+// ── 전체 화면 (2026-12-04 사용자 지시 "전체화면 버튼 만들어서 우리 프레임 없이 전체 화면으로 볼 수 있도록") ──
+// 기본은 앱 안 전체 화면: 문서 상자(.doc-view)를 화면 전체에 덮고(position: fixed; inset: 0) 앱 틀(위 메뉴·사이드 메뉴·하단·제목줄)은 가린다.
+// 휴대폰(iOS Safari처럼 요소 전체 화면이 없는 곳)에서도 되도록 이것을 기본으로 하고, 브라우저가 되면 Fullscreen API도 덧붙인다(실패해도 앱 안 모드로 계속).
+// 나오기: ✕ 단추·Esc·뒤로가기. 닫으면 원래 스크롤 위치·문서 상태 그대로 (문서를 다시 그리지 않는다).
+// HTML 문서의 sandbox="" iframe은 그대로 옮기지 않고 그 자리에서 크기만 바뀐다 → 보안 규칙(sandbox·srcdoc)이 그대로다.
+let fs = null; // { article, opener, scrollY, pushed, onKey, onPop, onFsChange }
+
+const fsElement = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
+
+export function docFullscreenOpen() { return !!fs; }
+
+export function openDocFullscreen(article, opener = null) {
+  if (fs || !article) return;
+  const state = { article, opener, scrollY: window.scrollY, pushed: false };
+  fs = state;
+  // 뒤로가기로 닫기: 같은 주소로 방문 기록을 하나 넣는다 (주소가 같아 hashchange·다시 그리기는 일어나지 않는다).
+  // 스크롤을 막기 전에 넣어야 지금 스크롤 위치가 그 기록에 남는다
+  try { history.pushState({ docFullscreen: true }, '', location.href); state.pushed = true; } catch { /* 방문 기록을 못 쓰면 뒤로가기만 안 된다 */ }
+  article.classList.add('doc-fs');
+  document.documentElement.classList.add('doc-fs-on');
+  const close = article.querySelector('#doc-fs-close');
+  if (close) close.hidden = false;
+  article.setAttribute('role', 'dialog');
+  article.setAttribute('aria-modal', 'true');
+  article.setAttribute('aria-label', '문서 전체 화면');
+  state.onPop = () => { if (fs === state) { state.pushed = false; closeDocFullscreen(); } };
+  state.onKey = (e) => { if (e.key === 'Escape' && fs === state) { e.preventDefault(); closeDocFullscreen(); } };
+  // 브라우저 전체 화면을 Esc 등으로 빠져나오면 앱 안 전체 화면도 닫는다
+  state.onFsChange = () => {
+    if (fs !== state) return;
+    if (fsElement()) state.native = true;
+    else if (state.native) closeDocFullscreen();
+  };
+  window.addEventListener('popstate', state.onPop);
+  document.addEventListener('keydown', state.onKey);
+  document.addEventListener('fullscreenchange', state.onFsChange);
+  document.addEventListener('webkitfullscreenchange', state.onFsChange);
+  const req = article.requestFullscreen ?? article.webkitRequestFullscreen;
+  if (req) {
+    try {
+      const p = req.call(article);
+      if (p && typeof p.then === 'function') p.then(() => { if (fs === state) state.native = true; }, () => { /* 막혀도 앱 안 전체 화면으로 계속 */ });
+      else state.native = !!fsElement();
+    } catch { /* 지원하지 않으면 앱 안 전체 화면만 */ }
+  }
+  (close ?? article).focus?.({ preventScroll: true });
+}
+
+// fromRoute: 다른 화면으로 넘어가며 정리할 때 (방문 기록을 되돌리지 않고 스크롤도 건드리지 않는다)
+export function closeDocFullscreen({ fromRoute = false } = {}) {
+  const state = fs;
+  if (!state) return;
+  fs = null;
+  window.removeEventListener('popstate', state.onPop);
+  document.removeEventListener('keydown', state.onKey);
+  document.removeEventListener('fullscreenchange', state.onFsChange);
+  document.removeEventListener('webkitfullscreenchange', state.onFsChange);
+  const { article } = state;
+  article.classList.remove('doc-fs');
+  document.documentElement.classList.remove('doc-fs-on');
+  article.removeAttribute('role');
+  article.removeAttribute('aria-modal');
+  article.removeAttribute('aria-label');
+  const close = article.querySelector('#doc-fs-close');
+  if (close) close.hidden = true;
+  if (fsElement()) {
+    const exit = document.exitFullscreen ?? document.webkitExitFullscreen;
+    try { const p = exit?.call(document); p?.catch?.(() => {}); } catch { /* 무시 */ }
+  }
+  if (fromRoute) return;
+  // ✕·Esc로 닫으면 넣어 둔 방문 기록을 하나 되돌린다 (주소가 같아 화면은 다시 그려지지 않는다)
+  const y = state.scrollY;
+  if (state.pushed && history.state?.docFullscreen) {
+    window.addEventListener('popstate', () => window.scrollTo(0, y), { once: true });
+    history.back();
+  }
+  // 브라우저가 방문 기록의 스크롤을 되살리며 덮어쓸 수 있어 한 번 더 맞춘다
+  window.scrollTo(0, y);
+  requestAnimationFrame(() => window.scrollTo(0, y));
+  setTimeout(() => window.scrollTo(0, y), 50);
+  if (state.opener?.isConnected) state.opener.focus({ preventScroll: true });
 }
 
 // 관리자 화면: Docs 아래 폴더 고르기 (폴더마다 목록 조회 1번, 5분 저장). 고르면 onPick(경로)

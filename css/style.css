@@ -434,7 +434,6 @@ a.room-item:hover { background: #fafafa; }
 /* ── 게시판 종류: 폴더·종합·문서 (R0012, 작업 로그 36장) ── */
 .folder-help, .aggregate-help, .docs-source { margin: 0 0 10px; color: var(--text-sub); font-size: 13px; }
 .docs-source code, .docs-base { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-.docs-source a { color: var(--brand-dark); text-decoration: underline; }
 .docs-note { margin: 0 0 10px; padding: 8px 10px; border-radius: var(--radius); background: #fff7e6; border: 1px solid #f3d9a4; font-size: 13px; }
 .docs-dirs, .docs-public-note { color: var(--text-sub); font-size: 12px; margin: 10px 0 0; }
 .docs-error { padding: 24px 12px; }
@@ -444,7 +443,6 @@ a.room-item:hover { background: #fafafa; }
 .meta-size, .meta-name { color: var(--text-sub); }
 .doc-card .post-card-title, .folder-card .post-card-title { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .doc-view .post-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--text-sub); font-size: 12px; }
-.doc-view .post-meta a { color: var(--brand-dark); text-decoration: underline; }
 .doc-body { padding: 16px 0; min-height: 120px; }
 .doc-html, .doc-pdf { display: block; width: 100%; height: 80vh; min-height: 360px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
 .doc-image { display: block; max-width: 100%; height: auto; margin: 0 auto; }
@@ -463,3 +461,25 @@ a.room-item:hover { background: #fafafa; }
 .docs-picker { margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .docs-picker-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
 .docs-picker-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ── 문서 보기 단추 줄·전체 화면 (2026-12-04 사용자 지시, 작업 로그 40장) ──
+   목록으로 돌아가기는 링크 글자 대신 단추. 전체 화면 = 문서 상자를 화면 전체에 덮어 앱 틀(위 메뉴·사이드 메뉴·하단·제목줄)을 가린다.
+   HTML 문서의 sandbox iframe은 그 자리에서 크기만 바뀐다 (js/docs-view.js openDocFullscreen) */
+.doc-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.doc-toolbar .btn { min-height: 44px; height: auto; padding: 0 14px; font-size: 13px; }
+.doc-back { color: var(--brand-dark); font-weight: 700; }
+.doc-fs-open { margin-left: auto; }
+.doc-fs-close[hidden] { display: none; }
+html.doc-fs-on, html.doc-fs-on body { overflow: hidden; }
+.doc-view.doc-fs { position: fixed; inset: 0; z-index: 2000; margin: 0; padding: 0; width: auto; max-width: none; height: auto; border: 0; border-radius: 0; background: var(--surface, #fff); display: flex; flex-direction: column; overflow: hidden; }
+.doc-view.doc-fs .post-header { display: none; }
+.doc-view.doc-fs .doc-body { flex: 1 1 auto; min-height: 0; padding: 0; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.doc-view.doc-fs:not([data-kind="html"]):not([data-kind="pdf"]) .doc-body { padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.doc-view.doc-fs .doc-markdown { max-width: 900px; margin: 0 auto; }
+.doc-view.doc-fs .doc-html, .doc-view.doc-fs .doc-pdf { width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 0; }
+.doc-view.doc-fs .doc-text { min-height: 100%; margin: 0; border: 0; border-radius: 0; }
+.doc-view.doc-fs[data-kind="image"] .doc-body { display: flex; align-items: center; justify-content: center; background: #111; }
+.doc-view.doc-fs .doc-image { max-width: 100%; max-height: 100%; object-fit: contain; }
+.doc-fs-close { position: fixed; top: max(8px, env(safe-area-inset-top, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); z-index: 2001; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgba(255, 255, 255, .7); border-radius: 50%; background: rgba(0, 0, 0, .45); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; opacity: .7; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.doc-fs-close:hover, .doc-fs-close:focus-visible { opacity: 1; }
+.doc-fs-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

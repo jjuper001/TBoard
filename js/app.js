@@ -5,7 +5,7 @@ import {
   DEFAULT_POST_TYPE, postTypeInfo, writablePostTypes, defaultPostType, CHAT_BOARD, isCollectionBoard, collectionsOn, arcadeTitle,
   BOARD_TYPES, DEFAULT_BOARD_TYPE, FIXED_NORMAL_BOARDS, boardTypeInfo, boardTypeOf, aggregateBoards,
 } from './api.js';
-import { renderDocsBoard, openDocsPicker } from './docs-view.js';
+import { renderDocsBoard, openDocsPicker, closeDocFullscreen } from './docs-view.js';
 import { docsFullPath } from './docs-board.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { renderRich } from './rich-view.js';
@@ -2276,6 +2276,8 @@ async function render() {
     return;
   }
 
+  // 문서 전체 화면이 열린 채 다른 화면으로 가면 닫는다 (앱 틀이 가려진 채 남지 않게)
+  closeDocFullscreen({ fromRoute: true });
   // 채팅 화면을 떠나거나 다시 그릴 때는 실시간 연결을 먼저 끊는다
   if (chatCleanup) {
     chatCleanup();
