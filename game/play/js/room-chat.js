@@ -15,7 +15,7 @@
 // - 색은 게임 화면 변수를 따른다 (theme: 'game' → 게임이 밝을 때·어두울 때 같이 바뀜, 설계 docs/chat-module/design.md 5장)
 // - 이 파일의 createRoomChat은 모듈 불러오기·연결·화면 자리를 밖에서 받는다 (tests/room-chat.test.js에서 가짜로 시험)
 
-import { getClient } from '../../common/supabase.js?v=9c42c49';
+import { getClient } from '../../common/supabase.js?v=ef9dd8d';
 
 // 사이트 맨 위의 채팅 모듈 (이 파일 = game/play/js/room-chat.js → 세 단계 위가 사이트 맨 위)
 // new URL로 만드는 것은 배포 도구(publish.sh)가 주소에 게임 버전(?v=)을 붙이지 않게 하려는 것:
@@ -87,7 +87,7 @@ export function guestOf(storage) {
  * @param {string} o.code 방 이름 (cleanRoomName 결과)
  * @param {() => Promise<null | {mountChat: Function}>} o.loadMount 채팅 모듈 (못 불러오면 null)
  * @param {() => Promise<any>} [o.getClient] 게임과 같이 쓰는 Supabase 연결 (로그인 정보를 같이 쓰려고 넘긴다)
- * @param {{body: any, show: (on: boolean) => void, link: (href: string|null) => void, note: (text: string) => void,
+ * @param {{body: any, show: (on: boolean) => void, note: (text: string) => void,
  *   notice: (n: {state: string, text: string, sub: string, retry: (() => void) | null, why: string}) => void, clear: () => void}} o.view 화면 자리
  * @param {() => {token: string, name: string}} o.guest
  * @param {(text: string) => void} [o.toast]
@@ -107,7 +107,6 @@ export function createRoomChat({ code, loadMount, getClient: client = async () =
     state = next;
     if (closed) return;
     if (next === 'ready') shown = null;
-    view.link(next === 'ready' && info?.postId ? postHref(info.postId) : null);
   }
 
   // 모듈이 채팅 대신 안내를 그릴 때 (renderNote). 오락실 글이 없을 때 글은 이 화면의 사정에 따라
@@ -226,16 +225,11 @@ function showToast(text) {
 /** 같이 하기 방 화면에 방 채팅 붙이기. box = 빈 <section> */
 export function mountRoomChat(box, code) {
   if (!roomChatEnabled()) return null;
-  box.innerHTML = '<div class="room-chat-body"></div><p class="room-chat-foot" hidden></p>';
+  box.innerHTML = '<div class="room-chat-body"></div>';
   const body = box.querySelector('.room-chat-body');
-  const foot = box.querySelector('.room-chat-foot');
   const view = {
     body,
     show: (on) => { box.hidden = !on; },
-    link: (href) => {
-      foot.hidden = !href;
-      foot.innerHTML = href ? `<a href="${href}" target="_blank" rel="noopener">📝 오락실 글에서 이 대화 보기</a>` : '';
-    },
     note: (text) => {
       body.innerHTML = '<h2 class="room-chat-title">방 채팅</h2><p class="room-chat-note"></p>';
       body.querySelector('.room-chat-note').textContent = text;
@@ -262,7 +256,7 @@ export function mountRoomChat(box, code) {
         body.append(line);
       }
     },
-    clear: () => { body.replaceChildren(); foot.hidden = true; foot.textContent = ''; },
+    clear: () => { body.replaceChildren(); },
   };
   return createRoomChat({ code, loadMount: loadChatMount, getClient, view, guest: guestOf(localStorage), toast: showToast });
 }

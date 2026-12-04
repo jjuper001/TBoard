@@ -3,20 +3,20 @@
 //   '#이름'   방: # 뒤 글자가 방 이름. 같은 이름으로 들어온 사람끼리 모이고, 아무도 없으면 그 이름으로 방이 새로 생김
 //            입장 → 대기실(게임·난이도 고르기, 초대 링크) → 게임
 // 방 상태는 채널 tgame-room:<코드>, 게임은 판마다 채널 tgame-<게임>:<코드>:<판 번호> (room.js의 gameChannel)
-import { RoomMeta, GAMES, COUNTS, gameChannel } from './room.js?v=9c42c49';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=9c42c49';
-import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=9c42c49';
-import { createSession } from '../../common/session.js?v=9c42c49';
-import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js?v=9c42c49';
-import { getClient } from '../../common/supabase.js?v=9c42c49';
-import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=9c42c49';
-import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=9c42c49';
-import { mountSudoku } from '../../sudoku/js/coop-view.js?v=9c42c49';
-import { mountLadder } from '../../ladder/js/room-view.js?v=9c42c49';
-import { mountQueens } from '../../queens/js/coop-view.js?v=9c42c49';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=9c42c49';
-import { mountZip } from '../../zip/js/race-view.js?v=9c42c49';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=9c42c49';
+import { RoomMeta, GAMES, COUNTS, gameChannel } from './room.js?v=ef9dd8d';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=ef9dd8d';
+import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=ef9dd8d';
+import { createSession } from '../../common/session.js?v=ef9dd8d';
+import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js?v=ef9dd8d';
+import { getClient } from '../../common/supabase.js?v=ef9dd8d';
+import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=ef9dd8d';
+import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=ef9dd8d';
+import { mountSudoku } from '../../sudoku/js/coop-view.js?v=ef9dd8d';
+import { mountLadder } from '../../ladder/js/room-view.js?v=ef9dd8d';
+import { mountQueens } from '../../queens/js/coop-view.js?v=ef9dd8d';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=ef9dd8d';
+import { mountZip } from '../../zip/js/race-view.js?v=ef9dd8d';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=ef9dd8d';
 
 const app = document.getElementById('app');
 const CHOICE_KEY = 'tgame-room-choice';   // 마지막으로 고른 게임·난이도 (localStorage)
@@ -42,7 +42,14 @@ function header(side = '<span></span>') {
 }
 document.addEventListener('click', (e) => { if (e.target.closest('#back')) onBack(); });
 
+// 대기실에서 뒤로 가기(‹·브라우저 뒤로 모두)로 방 만들기 화면(#없음)으로 나가려 할 때 갈 오락실 글 주소를 돌려주는 함수 (openRoom이 정함)
+let leaveToPost = null;
+
 function route() {
+  // 대기실에서 뒤로 가서 방을 떠나는 경우: 그 방의 오락실 게시판 글이 있으면 방 만들기 화면 대신 그 글로 (사용자 요청 2026-12-04)
+  const postUrl = !location.hash.slice(1) && leaveToPost ? leaveToPost() : null;
+  leaveToPost = null;
+  if (postUrl) { active?.stop(); active = null; location.replace(postUrl); return; }
   active?.stop();
   active = null;
   onBack = () => { location.href = '../'; };
@@ -148,6 +155,12 @@ function openRoom(code, me, named = false) {
   // 방 채팅 (글 형식 4단계): 게임이 아니라 방에 붙는다 → 대기실·게임 화면 아래에 계속 있고, 게임을 바꿔도 떼지 않는다
   // J-Board 채팅 모듈에 채팅 키 arcade:<방 이름>으로 붙인다 (찾기만 하고 만들지 않음). 오락실 글이 없으면 상자에 "채팅 준비 중" 안내 (room-chat.js)
   const chat = mountRoomChat(main.querySelector('#room-chat'), code);
+  // 대기실에서 뒤로 가기 → 이 방의 오락실 게시판 글 (채팅이 붙은 글 번호, 없으면 내가 만든 글 번호). 글 번호를 모르면 예전처럼 방 만들기 화면
+  leaveToPost = () => {
+    if (meta.game?.phase === 'play') return null;
+    const id = chat?.postId ?? postId;
+    return id ? postHref(id) : null;
+  };
   let chatPhase = null;
 
   const meta = createSession({

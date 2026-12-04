@@ -3,8 +3,8 @@
 // - 공개할 때: 이름표(이름 전체)가 줄을 따라 천천히 내려가고 지나간 길이 그려진다 (2~3초)
 //   게임의 핵심이라 휴대폰의 "동작 줄이기"·"애니메이션 제거" 설정이 켜져 있어도 내려가는 모습은 보여 준다
 // - 결과 고르기 창: 당첨 / 꽝 / 직접 입력
-import { trace, WIN, LOSE, RESULT_MAX } from './ladder.js?v=9c42c49';
-import { esc } from '../../common/util.js?v=9c42c49';
+import { trace, WIN, LOSE, RESULT_MAX } from './ladder.js?v=ef9dd8d';
+import { esc } from '../../common/util.js?v=ef9dd8d';
 
 const LANE_W = 100; // SVG 안에서 줄 간격
 const ROW_H = 40;   // SVG 안에서 높이 한 칸

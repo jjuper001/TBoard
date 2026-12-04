@@ -64,8 +64,6 @@
 .room-chat .chat-panel.compact .chat-box, .room-chat .chat-panel.compact .chat-box.rich { height: min(340px, 46vh); min-height: 200px; }
 /* 게임 쪽 button { color: inherit } 규칙이 채팅 단추 글자색을 덮지 않게 (강조 색 위 글자 = 테마 값, 어두운 화면은 진한 글자) */
 .room-chat .btn-primary { color: var(--chat-on-brand, #fff); }
-.room-chat-foot { margin: 8px 0 0; font-size: .82rem; color: var(--muted); text-align: center; }
-.room-chat-foot a { color: var(--accent); }
 /* 채팅 모듈(js/chat-mount.js)을 못 불러왔을 때의 안내 (그때는 chat.css가 없으므로 여기서) */
 .room-chat-title { margin: 0 0 6px; font-size: 1rem; }
 .room-chat-note { margin: 0; font-size: .88rem; color: var(--muted); }
