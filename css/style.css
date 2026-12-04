@@ -441,7 +441,24 @@ a.room-item:hover { background: #fafafa; }
 .doc-kind { margin-right: 4px; }
 .doc-ext { margin-left: 6px; padding: 0 5px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); color: var(--text-sub); font-size: 11px; text-transform: uppercase; }
 .meta-size, .meta-name { color: var(--text-sub); }
+/* 문서 목록 정렬 단추·수정일 (작업 로그 44장). 단추는 휴대폰에서 누르기 편하게 높이 44px */
+.docs-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+.docs-sort-btn { height: 44px; min-width: 44px; padding: 0 14px; font-size: 14px; }
+.docs-sort-btn[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 700; }
+.docs-sort-status { color: var(--text-sub); font-size: 12px; }
+.docs-dates-note .btn-small { vertical-align: middle; }
+.meta-date { color: var(--text-sub); }
 .doc-card .post-card-title, .folder-card .post-card-title { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+/* 문서 삭제 요청 (관리자에게만, R0013, 작업 로그 45장). 카드 전체를 덮는 제목 링크(z-index 1)보다 위, 단추는 휴대폰에서 누르기 편하게 44px */
+.doc-actions { position: relative; z-index: 2; display: flex; align-items: center; gap: 6px; flex: none; margin-left: auto; }
+.doc-del-btn { min-height: 44px; min-width: 44px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+.doc-del-request { color: #b42318; }
+.doc-del-mark { display: inline-flex; align-items: center; min-height: 28px; padding: 0 8px; border-radius: 999px; background: #fdecea; border: 1px solid #f5c2bd; color: #b42318; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.doc-pending-delete .post-title-link { color: var(--text-sub); text-decoration: line-through; }
+@media (max-width: 480px) {
+  .doc-card.has-actions { flex-wrap: wrap; row-gap: 6px; }
+  .doc-card.has-actions .doc-actions { width: 100%; justify-content: flex-end; }
+}
 .doc-view .post-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--text-sub); font-size: 12px; }
 .doc-body { padding: 16px 0; min-height: 120px; }
 .doc-pdf { display: block; width: 100%; height: 80vh; min-height: 360px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }

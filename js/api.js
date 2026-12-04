@@ -5,7 +5,7 @@
 
 import { cleanImagePath, firstImage } from './sanitize.js';
 import { BOARD_MAX_DEPTH, boardTree, hiddenByAncestor } from './board-tree.js';
-import { cleanDocsPath } from './docs-board.js';
+import { cleanDocsPath, cleanDocDeletePath } from './docs-board.js';
 import {
   CHAT_BUCKET, CHAT_LIMITS, ROOM_STATES, cleanChatFilePath, cleanFileName, isReactionEmoji, roomState, splitReply, validateChatMessage, validateReplyMessage,
 } from './chat-rich.js';
@@ -449,6 +449,9 @@ export function createApi(client, { now = () => new Date() } = {}) {
   // 오락실 글의 채팅(DB 변경 R0011, docs/post-type-3/tdba-request.md: arcade_room_chat·오락실 글 댓글 막기)이 적용됐는지. undefined = 아직 모름
   // 오락실 글을 열 때 한 번 알아본다 (arcadeChatReady). 없으면 오락실 글은 R0010 때처럼 댓글을 보여 준다
   let hasArcadeChat;
+  // 문서 삭제 요청 함수(DB 변경 R0013, docs/doc-delete/tdba-request.md)가 있는지. undefined = 아직 모름, false면 다시 묻지 않는다
+  // 없으면(적용 전) 문서 게시판의 🗑 삭제 요청 단추·삭제 예정 표시를 그리지 않는다 (안내 없이, 기존 화면 그대로)
+  let hasDocDelete;
   const typeColumn = () => (hasPostType === true ? ', post_type' : '');
   const missingFunction = (error) => Boolean(error) && (error.code === 'PGRST202' || error.code === '42883'
     || /could not find the function|function [^ ]* ?(\([^)]*\) )?does not exist/i.test(String(error.message ?? '')));
@@ -1301,6 +1304,39 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const path = t === 'docs' ? cleanDocsPath(docsPath) : null;
       await adminRpc('admin_set_board_type', { p_slug: String(slug), p_type: t, p_docs_path: path });
       await api.loadBoards();
+    },
+
+    // ── 문서 삭제 요청 (R0013, 2026-12-04 작업 로그 45장) ──
+    // 파일은 바로 지워지지 않는다: DB 표에 요청만 적고, TBoard 작업자가 "문서게시판 삭제 파일 정리해줘"를 받으면 저장소에서 지운다
+    // 대기 중인 요청 → { ready, items: [{ id, path, requestedBy, requestedAt, devDeletedAt, note }] }
+    // 관리자가 아니거나 함수가 없거나(적용 전) 읽기에 실패하면 ready: false (화면은 단추를 그리지 않는다. 일반 회원·비회원은 서버에 묻지도 않는다)
+    async docDeleteRequests() {
+      const off = { ready: false, items: [] };
+      if (hasDocDelete === false) return off;
+      const user = await api.currentUser();
+      if (!user?.isAdmin) return off;
+      let res;
+      try { res = await client.rpc('admin_list_doc_delete_requests'); } catch { return off; }
+      if (missingFunction(res.error)) { hasDocDelete = false; return off; }
+      if (res.error) return off;
+      hasDocDelete = true;
+      return {
+        ready: true,
+        items: (res.data ?? []).map((r) => ({
+          id: r.id, path: r.doc_path, requestedBy: r.requested_by_name, requestedAt: r.requested_at, devDeletedAt: r.dev_deleted_at ?? null, note: r.note ?? null,
+        })),
+      };
+    },
+    // 삭제 요청 추가 (이미 대기 중이면 그대로) → { id, path, created }
+    async requestDocDelete(docPath) {
+      const path = cleanDocDeletePath(docPath);
+      const data = await adminRpc('admin_request_doc_delete', { p_path: path });
+      return { id: data?.id ?? null, path: data?.doc_path ?? path, created: Boolean(data?.created) };
+    },
+    // 대기 중인 삭제 요청 취소 → 취소했으면 true (대기 요청이 없었으면 false)
+    async cancelDocDelete(docPath) {
+      const path = cleanDocDeletePath(docPath);
+      return Boolean(await adminRpc('admin_cancel_doc_delete', { p_path: path }));
     },
 
     async adminUpdateBoard(slug, { name, sort }) {

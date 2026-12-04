@@ -2,6 +2,8 @@
 // 게시판 내용은 DB가 아니라 공개 저장소의 파일이다 (DB에는 게시판의 폴더 경로 docs_path만).
 //   목록: GitHub 공개 API (미인증, IP마다 시간당 60번 → 이 기기에 5분 저장 + ETag로 다시 묻기, 304는 한도를 쓰지 않는다)
 //   내용: raw.githubusercontent.com (API 한도와 무관)
+//   수정일: 파일마다 GitHub 공개 API 커밋 목록(path 필터, 1건)의 마지막 커밋 날짜 — 같은 한도를 쓴다.
+//     이 기기에 파일 경로 + 목록의 sha(파일 내용이 바뀌면 바뀜)로 저장해 두고, sha가 같으면 다시 묻지 않는다 (작업 로그 44장)
 // 이 파일은 DOM을 쓰지 않는다 (테스트에서도 import). 화면은 js/docs-view.js
 import { DOCS_SOURCE } from './config.js';
 
@@ -9,7 +11,11 @@ export const DOCS_PATH_MAX = 200;
 export const DOCS_LIST_MAX_AGE = 5 * 60 * 1000; // 목록을 다시 묻지 않는 시간 (5분)
 export const DOCS_FILE_MAX_AGE = 5 * 60 * 1000;
 export const DOCS_FILE_CACHE_MAX = 200 * 1024; // 이 탭에 저장해 두는 파일 내용의 최대 글자 수
-const LIST_KEY = 'jb-docs-list:';
+export const DOCS_DATE_CONCURRENCY = 3; // 수정일을 한꺼번에 묻는 최대 수 (한 번에 몰리지 않게)
+// 목록 저장 키. 2026-12-04 목록에 sha를 담기 시작해 키를 바꿨다 (예전 저장 목록에는 sha가 없어 수정일 저장과 맞출 수 없음)
+const LIST_KEY = 'jb-docs-list2:';
+const DATES_KEY = 'jb-docs-dates:';
+const SORT_KEY = 'jb-docs-sort';
 const FILE_KEY = 'jb-docs-file:';
 
 // 경로 한 조각: 비어 있지 않고 '.'으로 시작하지 않으며 '/'·'\'·제어 문자가 없다 (DB 제약 tboard_boards_docs_path_check와 같은 규칙)
@@ -29,6 +35,31 @@ export function cleanDocsPath(value) {
     throw new Error('문서 폴더 경로가 올바르지 않아요. Docs 아래 폴더 이름을 /로 이어 적어 주세요 (.. · // · \\ · .으로 시작하는 이름은 쓸 수 없어요).');
   }
   return path;
+}
+
+// ── 문서 삭제 요청 (DB 변경 R0013 docs/doc-delete/tdba-request.md, 2026-12-04 작업 로그 45장) ──
+// 관리자가 🗑 삭제 요청을 누르면 DB 표 tboard_docs_delete_requests에 저장소 안 경로(예: Docs/Apt/파일.html)만 적는다.
+// 파일은 바로 지워지지 않고 TBoard 작업자가 "문서게시판 삭제 파일 정리해줘"를 받으면 지운다 (docs/doc-delete/cleanup-procedure.md)
+export const DOC_DELETE_PATH_MAX = 300;
+// DB 제약 tboard_docs_delete_requests_path_check와 같은 규칙: Docs/로 시작하고 그 뒤 조각마다 isSafeSegment (폴더 끝 '/'·'..'·'.github'·절대 경로 금지)
+export function cleanDocDeletePath(value, src = DOCS_SOURCE) {
+  const path = String(value ?? '').trim();
+  const parts = path.split('/');
+  if (path.length > DOC_DELETE_PATH_MAX || parts.length < 2 || parts[0] !== src.base || !parts.slice(1).every(isSafeSegment)) {
+    throw new Error('삭제할 문서 경로가 올바르지 않아요. Docs/ 아래 파일 경로만 쓸 수 있어요 (.. · // · \\ · .으로 시작하는 이름은 쓸 수 없어요).');
+  }
+  return path;
+}
+// 문서 게시판 폴더(docs_path)와 파일 이름 → 삭제 요청에 적을 경로 (Docs/<폴더>/<파일>)
+export function docDeletePath(path, name, src = DOCS_SOURCE) {
+  if (!isSafeSegment(name)) throw new Error('파일 이름이 올바르지 않아요.');
+  return cleanDocDeletePath(docsFullPath(cleanDocsPath(path), name, src), src);
+}
+// 대기 중인 삭제 요청 목록 → { 경로: 요청 } (화면이 카드마다 "삭제 예정"을 찾는 데 쓴다)
+export function docDeleteIndex(items = []) {
+  const map = new Map();
+  for (const item of items ?? []) if (item?.path) map.set(item.path, item);
+  return map;
 }
 
 // 조각마다 인코딩한 주소 경로 (빈 조각은 뺀다)
@@ -93,6 +124,8 @@ export function formatSize(bytes) {
 
 // GitHub 목록 응답 → { files: [{ name, size, kind }], dirs: [이름] }. 이상한 이름은 뺀다
 // 정렬: README가 맨 위, 나머지는 이름 내림차순 (날짜로 시작하는 이름이면 새 파일이 위 — 목록 API에는 날짜가 없다)
+// 화면은 이 순서를 그대로 쓰지 않고 sortDocs()로 다시 정렬한다 (수정일 최신순·이름순, 작업 로그 44장)
+// sha: 파일 내용의 해시 (내용이 바뀌면 바뀐다) — 수정일 저장을 다시 쓸지 정하는 데 쓴다
 export function parseListing(json) {
   if (!Array.isArray(json)) throw new DocsError('문서 폴더가 아니에요. 관리자 화면에서 문서 폴더를 다시 골라 주세요.', { kind: 'notdir' });
   const files = [];
@@ -100,7 +133,7 @@ export function parseListing(json) {
   for (const item of json) {
     if (!item || !isSafeSegment(item.name)) continue;
     if (item.type === 'dir') dirs.push(item.name);
-    else if (item.type === 'file') files.push({ name: item.name, size: Math.max(0, Number(item.size) || 0), kind: docKind(item.name) });
+    else if (item.type === 'file') files.push({ name: item.name, size: Math.max(0, Number(item.size) || 0), kind: docKind(item.name), sha: typeof item.sha === 'string' ? item.sha : '' });
   }
   const readme = (n) => /^readme(\.|$)/i.test(n);
   files.sort((a, b) => (readme(b.name) - readme(a.name)) || b.name.localeCompare(a.name, 'ko', { numeric: true }));
@@ -168,6 +201,136 @@ export async function listDocs(path, { fetch: fetchFn = globalThis.fetch, storag
   const data = parseListing(json);
   writeJson(storage, key, { at: t, etag: res.headers?.get?.('etag') ?? null, data });
   return { ...data, cachedAt: t, fromCache: false, stale: false, note: '' };
+}
+
+// ── 수정일 (마지막 커밋 날짜) — 2026-12-04 사용자 요청 "리스트를 수정일 최신순으로 정렬", 작업 로그 44장 ──
+// 목록 파일(매니페스트)은 만들지 않는다: 호출 한도에 걸리면 그때 만들기로 함 (사용자 결정 2026-12-04, 설계 3-9)
+// 파일 하나 = 커밋 목록 API 1번: /repos/<저장소>/commits?path=<Docs/폴더/파일>&sha=<브랜치>&per_page=1
+export function docsCommitsUrl(path, name, src = DOCS_SOURCE) {
+  return `https://api.github.com/repos/${encodeURIComponent(src.owner)}/${encodeURIComponent(src.repo)}/commits?path=${encodeURIComponent(docsFullPath(path, name, src))}&sha=${encodeURIComponent(src.branch)}&per_page=1`;
+}
+const validDate = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
+
+// 이 기기에 저장해 둔 수정일 중 지금 목록과 sha가 같은 것만 → { dates: { 파일 이름: ISO 날짜 }, need: [다시 물을 파일] }
+// sha가 없는 파일(예전 응답 등)은 저장한 날짜를 믿지 않고 다시 묻는다
+export function cachedDocDates(path, files, { storage = globalThis.localStorage, src = DOCS_SOURCE } = {}) {
+  const clean = cleanDocsPath(path);
+  const saved = readJson(storage, cacheKey(DATES_KEY, clean, src))?.files ?? {};
+  const dates = {};
+  const need = [];
+  for (const f of files ?? []) {
+    const c = saved[f.name];
+    if (f.sha && c && c.sha === f.sha && validDate(c.date)) dates[f.name] = c.date;
+    else need.push(f);
+  }
+  return { dates, need };
+}
+
+// 파일마다 마지막 커밋 날짜를 가져온다 → { dates, missing: [날짜 없는 파일 이름], error: DocsError|null, calls: 실제로 부른 수 }
+// - 저장해 둔 날짜(sha 같음)는 다시 묻지 않는다
+// - 한꺼번에 concurrency개까지만 묻는다
+// - 호출 한도에 걸리면 남은 파일은 묻지 않고 멈춘다 (나머지는 날짜 없음). 네트워크·그 밖 오류는 그 파일만 날짜 없음
+// - 절대 throw하지 않는다: 날짜를 못 가져와도 목록은 그대로 보여야 한다
+export async function fetchDocDates(path, files, { fetch: fetchFn = globalThis.fetch, storage = globalThis.localStorage, concurrency = DOCS_DATE_CONCURRENCY, src = DOCS_SOURCE } = {}) {
+  let clean;
+  try { clean = cleanDocsPath(path); } catch (err) { return { dates: {}, missing: (files ?? []).map((f) => f.name), error: new DocsError(err.message, { kind: 'badpath' }), calls: 0 }; }
+  const list = files ?? [];
+  const { dates, need } = cachedDocDates(clean, list, { storage, src });
+  const fresh = {}; // 이번에 받은 { 이름: { sha, date } }
+  let error = null;
+  let stopped = false;
+  let calls = 0;
+  const queue = [...need];
+  const worker = async () => {
+    while (queue.length && !stopped) {
+      const f = queue.shift();
+      if (!isSafeSegment(f?.name)) continue;
+      let res;
+      calls += 1;
+      try {
+        res = await fetchFn(docsCommitsUrl(clean, f.name, src), { headers: { Accept: 'application/vnd.github+json' } });
+      } catch {
+        error ??= new DocsError('수정일을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.', { kind: 'network' });
+        continue;
+      }
+      if (!res.ok) {
+        const err = docsErrorFromResponse(res, clean);
+        if (err.kind === 'ratelimit') {
+          stopped = true; // 남은 파일은 묻지 않는다 (어차피 모두 거절됨)
+          error = new DocsError(`수정일 조회 한도(이 인터넷 주소에서 시간당 60번)를 넘었어요.${err.resetAt ? ` ${hhmm(err.resetAt)}쯤 다시 시도해 주세요.` : ' 잠시 뒤 다시 시도해 주세요.'}`, { kind: 'ratelimit', resetAt: err.resetAt, status: err.status });
+        } else if (!error || error.kind !== 'ratelimit') {
+          error = new DocsError(`수정일을 불러오지 못했어요 (응답 ${res.status}).`, { kind: 'http', status: res.status });
+        }
+        continue;
+      }
+      let json;
+      try { json = await res.json(); } catch { json = null; }
+      const c = Array.isArray(json) ? json[0]?.commit : null;
+      const date = c?.committer?.date ?? c?.author?.date ?? null;
+      if (validDate(date)) {
+        dates[f.name] = date;
+        if (f.sha) fresh[f.name] = { sha: f.sha, date };
+      }
+    }
+  };
+  const n = Math.max(1, Math.min(Number(concurrency) || 1, queue.length || 1));
+  await Promise.all(Array.from({ length: n }, worker));
+  // 저장: 지금 목록에 있는 파일만 남긴다 (지운 파일의 날짜는 버림)
+  const key = cacheKey(DATES_KEY, clean, src);
+  const saved = readJson(storage, key)?.files ?? {};
+  const keep = {};
+  for (const f of list) {
+    if (fresh[f.name]) keep[f.name] = fresh[f.name];
+    else if (f.sha && saved[f.name]?.sha === f.sha && validDate(saved[f.name]?.date)) keep[f.name] = saved[f.name];
+  }
+  if (need.length || Object.keys(saved).length !== Object.keys(keep).length) writeJson(storage, key, { files: keep });
+  const missing = list.filter((f) => !dates[f.name]).map((f) => f.name);
+  return { dates, missing, error: missing.length ? error : null, calls };
+}
+
+// 날짜를 못 가져온 문서가 있을 때 목록 위에 보일 짧은 안내 (없으면 '')
+export function docDatesNote({ missing = [], error = null } = {}) {
+  if (!missing.length) return '';
+  const head = error?.message ?? '일부 문서의 수정일을 알 수 없어요.';
+  return `${head} 수정일이 없는 문서 ${missing.length}개는 목록 아래에 이름순으로 두었어요.`;
+}
+
+// 정렬 방식: 'date' = 수정일 최신순(기본), 'name' = 이름순
+export const DOC_SORTS = { date: '수정일 최신순', name: '이름순' };
+const isReadme = (n) => /^readme(\.|$)/i.test(n);
+const byName = (a, b) => (isReadme(b.name) - isReadme(a.name)) || a.name.localeCompare(b.name, 'ko', { numeric: true });
+// files를 바꾸지 않고 정렬한 새 배열
+// - 이름순: README가 맨 위, 나머지는 가나다·숫자 차례(오름차순)
+// - 수정일 최신순: 날짜가 있는 문서를 새것부터, 날짜가 같으면 이름순. 날짜가 없는 문서는 그 아래에 이름순
+export function sortDocs(files, mode = 'date', dates = {}) {
+  const list = [...(files ?? [])];
+  if (mode !== 'date') return list.sort(byName);
+  const t = (f) => (validDate(dates?.[f.name]) ? Date.parse(dates[f.name]) : null);
+  const dated = list.filter((f) => t(f) != null).sort((a, b) => (t(b) - t(a)) || byName(a, b));
+  const rest = list.filter((f) => t(f) == null).sort(byName);
+  return [...dated, ...rest];
+}
+// 목록에 보일 짧은 수정일: 올해면 12/04, 다른 해면 25/12/04 (이 기기 시간대)
+export function formatDocDate(iso, now = Date.now()) {
+  if (!validDate(iso)) return '';
+  const d = new Date(iso);
+  const p = (n) => String(n).padStart(2, '0');
+  const md = `${p(d.getMonth() + 1)}/${p(d.getDate())}`;
+  return d.getFullYear() === new Date(now).getFullYear() ? md : `${String(d.getFullYear()).slice(2)}/${md}`;
+}
+// 마우스를 올리면 보일 전체 수정 시각: 2026-12-04 17:50
+export function formatDocDateFull(iso) {
+  if (!validDate(iso)) return '';
+  const d = new Date(iso);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+// 고른 정렬은 같은 탭(세션) 동안 유지한다 (sessionStorage, 막혀 있으면 기본값)
+export function readDocsSort(storage = globalThis.sessionStorage) {
+  try { const v = storage?.getItem(SORT_KEY); return v === 'name' || v === 'date' ? v : 'date'; } catch { return 'date'; }
+}
+export function writeDocsSort(mode, storage = globalThis.sessionStorage) {
+  try { storage?.setItem(SORT_KEY, mode === 'name' ? 'name' : 'date'); } catch { /* 저장 못 하면 이번 화면에서만 */ }
 }
 
 // 글자 파일(마크다운·HTML·텍스트) 내용. 이 탭에 5분 저장 (작은 파일만)
