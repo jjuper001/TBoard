@@ -337,6 +337,7 @@ export function createDocsSanitizer(DOMPurify, { rawPrefix = docsRawPrefix() } =
   return { sanitize: (html) => purify.sanitize(String(html ?? ''), config) };
 }
 
+// (2026-12-04부터 화면에서는 쓰지 않음 — HTML 문서는 목록에서 처음부터 새 창으로 열린다, 작업 로그 43장. 단위 시험이 있어 남겨 둔다)
 // HTML 문서를 sandbox iframe의 srcdoc으로: 스크립트 금지 정책 + 상대 주소(그림)는 raw 폴더 주소로, 링크는 새 창
 // (iframe에는 sandbox=""를 붙여 스크립트·폼·팝업·같은 출처를 모두 막는다 — 이 함수는 두 번째 겹)
 export function htmlDocSrcdoc(html, baseHref) {

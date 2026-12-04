@@ -1,14 +1,16 @@
 // 문서 게시판 화면 (게시판 종류 "문서", 설계 docs/board-types/design.md 3-3)
 // 목록: #/board/<주소> — Docs/<docs_path>의 파일을 글 목록과 같은 카드로
-// 보기: #/board/<주소>?file=<파일 이름> — 마크다운(정화)·HTML(sandbox iframe)·텍스트(pre)·PDF(Blob iframe)·이미지(img)
-// 전체 화면: 보기 화면의 "전체 화면" 단추 → 앱 틀 없이 문서만 화면 가득 (2026-12-04 사용자 지시, 작업 로그 40장)
-//   단 HTML 문서는 원래 주소(이 사이트의 Docs/…, 상대 주소)를 새 창으로 연다 (2026-12-04 사용자 지시, 작업 로그 42장)
+// 보기: #/board/<주소>?file=<파일 이름> — 마크다운(정화)·텍스트(pre)·PDF(Blob iframe)·이미지(img)
+// HTML 문서는 화면 안에서 보지 않는다: 목록에서 누르면 처음부터 원래 주소(이 사이트의 Docs/…, 상대 주소)를 새 창으로 연다
+//   (2026-12-04 사용자 결정, 작업 로그 43장. 화면 안 sandbox iframe은 스크립트가 안 돌아 문서가 깨져 보여서 없앴다).
+//   예전 링크 #/board/<주소>?file=<HTML 파일>로 들어오면 새 창 열기 링크만 보여 준다
+// 전체 화면: 보기 화면의 "전체 화면" 단추 → 앱 틀 없이 문서만 화면 가득 (2026-12-04 사용자 지시, 작업 로그 40장) — 마크다운·텍스트·이미지·PDF
 // 화면에는 안내 멘트·주소 글자·바깥 링크를 두지 않는다 (2026-12-04 사용자 지시 "글은 쓸 수 없어요 멘트 빼줘", "문서로 들어가면 링크가 나오는데 이것도 빼줘")
 // 글쓰기·댓글·채팅은 없다. 내용은 DB가 아니라 파일 (규칙·주소는 js/docs-board.js, 저장소는 js/config.js의 DOCS_SOURCE)
 import createDOMPurify from '../vendor/purify-3.5.0.js';
 import {
   DOC_KINDS, DocsError, cleanDocsPath, createDocsSanitizer, docKind, docTitle, docsRawUrl, docsFullPath, formatSize,
-  docSiteHref, htmlDocSrcdoc, isSafeSegment, listDocs, markdownToHtml, readDocText, docsRawPrefix, docExt,
+  docSiteHref, isSafeSegment, listDocs, markdownToHtml, readDocText, docsRawPrefix, docExt,
 } from './docs-board.js';
 
 let sanitizer = null;
@@ -23,6 +25,16 @@ function errorBox(err, retryId) {
       <p>${ratelimit ? '⏳ ' : '⚠ '}${esc(err?.message ?? String(err))}</p>
       <button class="btn" type="button" id="${retryId}">↻ 다시 시도</button>
     </div>`;
+}
+
+// 목록의 문서 제목 링크. HTML은 처음부터 원래 주소(사이트 기준 상대 주소)를 새 창으로, 나머지는 게시판 안 보기 화면
+function docLink(board, path, f) {
+  if (f.kind === 'html') {
+    try {
+      return `<a class="post-title-link doc-newwin" href="${esc(docSiteHref(path, f.name))}" target="_blank" rel="noopener noreferrer">${esc(docTitle(f.name))}</a>`;
+    } catch { /* 이름이 안전하지 않으면 보기 화면의 안내로 */ }
+  }
+  return `<a class="post-title-link" href="${esc(fileHref(board.slug, f.name))}">${esc(docTitle(f.name))}</a>`;
 }
 
 // 문서 게시판 그리기 → 그 게시판 주소 (메뉴에서 강조)
@@ -55,7 +67,7 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
       <div class="post-card-body">
         <div class="post-card-title">
           <span class="doc-kind" title="${esc(kind.label)}" aria-hidden="true">${kind.icon}</span>
-          <a class="post-title-link" href="${esc(fileHref(board.slug, f.name))}">${esc(docTitle(f.name))}</a>
+          ${docLink(board, path, f)}
           ${docExt(f.name) ? `<span class="doc-ext">${esc(docExt(f.name))}</span>` : ''}
         </div>
         <div class="post-card-meta"><span class="meta-author">${esc(kind.label)}</span><span class="meta-size">${esc(formatSize(f.size))}</span><span class="meta-name">${esc(f.name)}</span></div>
@@ -85,13 +97,26 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
   const kind = docKind(name);
   const info = DOC_KINDS[kind];
   const raw = docsRawUrl(path, name);
-  // 파일 경로(Docs/폴더/파일) 글자는 주소처럼 보여 빼고 종류만 남긴다. 미리 볼 수 없는 형식에는 전체 화면 단추가 없다
-  // HTML 문서의 전체 화면은 새 창으로 원래 주소를 연다 (2026-12-04 사용자 지시, 작업 로그 42장, 설계 3-7):
-  // 여기 iframe은 sandbox=""라 문서의 스크립트·단추가 동작하지 않는다(그대로 둔다). 새 창에서는 직접 열 때처럼 동작한다
+  // 파일 경로(Docs/폴더/파일) 글자는 주소처럼 보여 빼고 종류만 남긴다. 미리 볼 수 없는 형식·HTML에는 전체 화면 단추가 없다
+  // HTML 문서는 화면 안에서 보지 않는다(작업 로그 43장): 예전 링크로 들어온 경우 새 창 열기 링크만 보여 준다
+  if (kind === 'html') {
+    let href = null;
+    try { href = docSiteHref(path, name); } catch { /* 위 isSafeSegment가 걸러서 오지 않음 */ }
+    document.title = `${docTitle(name)} - ${board.name} - J-Board`;
+    view.innerHTML = `
+    <div class="doc-toolbar">${back}</div>
+    <article class="post doc-view" data-kind="html">
+      <header class="post-header">
+        <h1 class="post-title"><span class="doc-kind" aria-hidden="true">${info.icon}</span>${esc(docTitle(name))}</h1>
+        <div class="post-meta"><span>${esc(info.label)}</span></div>
+      </header>
+      <div class="doc-body" id="doc-body"><a class="btn doc-open-new" id="doc-open-new" href="${esc(href)}" target="_blank" rel="noopener noreferrer">새 창에서 열기</a></div>
+    </article>`;
+    bindBack();
+    return board.slug;
+  }
   const fsButton = kind === 'other' ? ''
-    : kind === 'html'
-      ? `<a class="btn btn-small doc-fs-open" id="doc-fs-open" href="${esc(docSiteHref(path, name))}" target="_blank" rel="noopener noreferrer" aria-label="문서 전체 화면으로 보기 (새 창)" title="새 창에서 열어요">⛶ 전체 화면</a>`
-      : `<button class="btn btn-small doc-fs-open" type="button" id="doc-fs-open" aria-label="문서 전체 화면으로 보기">⛶ 전체 화면</button>`;
+    : `<button class="btn btn-small doc-fs-open" type="button" id="doc-fs-open" aria-label="문서 전체 화면으로 보기">⛶ 전체 화면</button>`;
   const top = `
     <div class="doc-toolbar">${back}
       ${fsButton}
@@ -107,7 +132,7 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
   view.innerHTML = top;
   bindBack();
   const article = view.querySelector('.doc-view');
-  if (kind !== 'html') view.querySelector('#doc-fs-open')?.addEventListener('click', (e) => openDocFullscreen(article, e.currentTarget));
+  view.querySelector('#doc-fs-open')?.addEventListener('click', (e) => openDocFullscreen(article, e.currentTarget));
   view.querySelector('#doc-fs-close').addEventListener('click', () => closeDocFullscreen());
   const body = view.querySelector('#doc-body');
   document.title = `${docTitle(name)} - ${board.name} - J-Board`;
@@ -142,15 +167,6 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
       } else if (kind === 'markdown') {
         const html = markdownToHtml(text, { rawBase: docsRawUrl(path), rawPrefix: docsRawPrefix(), linkFor: (file) => fileHref(board.slug, file) });
         body.innerHTML = `<div class="jb-rich doc-markdown">${docsSanitizer().sanitize(html)}</div>`;
-      } else if (kind === 'html') {
-        // 스크립트·폼·팝업·같은 출처 모두 금지 (sandbox=""), 내용은 srcdoc으로 (iframe에는 같은 사이트 주소를 넣지 않는다. 스크립트가 필요하면 ⛶ 전체 화면 = 새 창)
-        const frame = document.createElement('iframe');
-        frame.className = 'doc-html';
-        frame.setAttribute('sandbox', '');
-        frame.setAttribute('referrerpolicy', 'no-referrer');
-        frame.title = name;
-        frame.srcdoc = htmlDocSrcdoc(text, docsRawUrl(path));
-        body.replaceChildren(frame);
       } else {
         body.innerHTML = `<pre class="doc-text">${esc(text)}</pre>`;
       }

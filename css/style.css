@@ -444,7 +444,7 @@ a.room-item:hover { background: #fafafa; }
 .doc-card .post-card-title, .folder-card .post-card-title { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .doc-view .post-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--text-sub); font-size: 12px; }
 .doc-body { padding: 16px 0; min-height: 120px; }
-.doc-html, .doc-pdf { display: block; width: 100%; height: 80vh; min-height: 360px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.doc-pdf { display: block; width: 100%; height: 80vh; min-height: 360px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
 .doc-image { display: block; max-width: 100%; height: auto; margin: 0 auto; }
 .doc-text { white-space: pre-wrap; word-break: break-word; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; font-size: 13px; overflow: auto; }
 .doc-markdown .table-wrap { overflow-x: auto; }
@@ -469,14 +469,15 @@ a.room-item:hover { background: #fafafa; }
 .doc-toolbar .btn { min-height: 44px; height: auto; padding: 0 14px; font-size: 13px; }
 .doc-back { color: var(--brand-dark); font-weight: 700; }
 .doc-fs-open { margin-left: auto; }
+.doc-open-new { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; }
 .doc-fs-close[hidden] { display: none; }
 html.doc-fs-on, html.doc-fs-on body { overflow: hidden; }
 .doc-view.doc-fs { position: fixed; inset: 0; z-index: 2000; margin: 0; padding: 0; width: auto; max-width: none; height: auto; border: 0; border-radius: 0; background: var(--surface, #fff); display: flex; flex-direction: column; overflow: hidden; }
 .doc-view.doc-fs .post-header { display: none; }
 .doc-view.doc-fs .doc-body { flex: 1 1 auto; min-height: 0; padding: 0; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-.doc-view.doc-fs:not([data-kind="html"]):not([data-kind="pdf"]) .doc-body { padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.doc-view.doc-fs:not([data-kind="pdf"]) .doc-body { padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 .doc-view.doc-fs .doc-markdown { max-width: 900px; margin: 0 auto; }
-.doc-view.doc-fs .doc-html, .doc-view.doc-fs .doc-pdf { width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 0; }
+.doc-view.doc-fs .doc-pdf { width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 0; }
 .doc-view.doc-fs .doc-text { min-height: 100%; margin: 0; border: 0; border-radius: 0; }
 .doc-view.doc-fs[data-kind="image"] .doc-body { display: flex; align-items: center; justify-content: center; background: #111; }
 .doc-view.doc-fs .doc-image { max-width: 100%; max-height: 100%; object-fit: contain; }
