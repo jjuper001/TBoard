@@ -164,7 +164,6 @@ function memberLoginHref(next = location.hash || '#/') {
 }
 // 비회원이 할 수 없는 일 (2026-12-04 사용자 지시 "비회원의 경우 채팅방에서 대화랑 게임 참여는 할 수 있지만 글쓰기 방만들기는 안되도록", 작업 로그 33장)
 // 비회원도 채팅 대화·이모지 반응·댓글·게임 참여, 이미 쓴 비회원 글 수정·삭제(비밀번호)는 그대로 할 수 있다
-const MEMBER_ONLY_WRITE = '글쓰기는 회원만 할 수 있어요. 회원으로 로그인해 주세요.';
 const MEMBER_ONLY_ROOM = '채팅방 만들기는 회원만 할 수 있어요. 회원으로 로그인해 주세요.';
 const memberOnlyNote = (text, id = '') => `<a class="comment-login member-only"${id ? ` id="${id}"` : ''} href="${memberLoginHref()}">${esc(text)} ›</a>`;
 
@@ -450,7 +449,7 @@ async function renderList(slug, params, isCurrent) {
       ${rows || `<li class="post-empty empty">${q ? `‘${esc(q)}’에 대한 검색 결과가 없어요.` : aggregate ? (aggregateBoards(board).length ? '하위 게시판에 아직 글이 없어요.' : '아직 하위 게시판이 없어요. 관리자 화면에서 이 게시판 아래로 게시판을 옮겨 주세요.') : '아직 글이 없어요. 첫 글을 남겨 보세요!'}</li>`}
     </ul>
     <div class="list-foot">
-      ${!canWriteHere ? '' : listUser ? `<a class="btn btn-primary" href="#/write${board !== 'all' ? `?board=${board}` : ''}">글쓰기</a>` : memberOnlyNote('글쓰기는 회원만 할 수 있어요. 회원으로 로그인', 'write-member-only')}
+      ${canWriteHere && listUser ? `<a class="btn btn-primary" href="#/write${board !== 'all' ? `?board=${board}` : ''}">글쓰기</a>` : ''}
     </div>
     ${pagination(board, result.page, result.totalPages, q)}`;
 
@@ -1117,10 +1116,11 @@ async function renderForm({ editId, board }, isCurrent) {
   const guest = user ? '' : guestName();
 
   // 새 글은 회원만 (비회원은 이미 쓴 글을 비밀번호로 고치는 것만, 작업 로그 33장)
+  // 비회원·로그인하지 않은 사람이 글쓰기 주소로 와도 안내 문구 없이 조용히 목록으로 돌려보낸다 (2026-12-04 사용자 지시, 작업 로그 39장)
   if (!editing && !user) {
-    toast(MEMBER_ONLY_WRITE);
-    location.replace(memberLoginHref());
-    return 'all';
+    const back = board && BOARDS.some((b) => b.slug === board) ? boardHref(board) : '#/';
+    location.replace(back);
+    return board && BOARDS.some((b) => b.slug === board) ? board : 'all';
   }
 
   const post = editing ? await api.getPost(editId) : null;
@@ -1976,14 +1976,14 @@ async function renderAdmin(params, isCurrent) {
           ${lockReason ? `<p class="admin-help" id="${prefix}-type-lock">${esc(lockReason)}</p>` : ''}
         </fieldset>
         <div class="field docs-path-field" id="${prefix}-docs"${current === 'docs' ? '' : ' hidden'}>
-          <label for="${prefix}-docs-path">문서 폴더 <span class="hint">공개 저장소의 Docs 아래 폴더 (비우면 Docs 바로 아래)</span></label>
+          <label for="${prefix}-docs-path">문서 폴더 <span class="hint">Docs 아래 폴더 (비우면 Docs 바로 아래)</span></label>
           <div class="admin-add"><span class="docs-base">Docs/</span><input class="input" id="${prefix}-docs-path" name="docsPath" value="${esc(docsPath ?? '')}" maxlength="200" placeholder="예: Apt">
             <button class="btn" type="button" id="${prefix}-docs-browse">폴더 고르기</button></div>
           <div class="docs-picker" id="${prefix}-docs-picker" hidden></div>
-          <p class="admin-help docs-public-note">⚠ 문서 게시판의 파일은 공개 저장소(GitHub)에 있어요. <strong>게시판을 🔒비공개로 해도 파일 내용은 누구나 볼 수 있어요.</strong> 비밀 문서는 Docs에 두지 마세요.</p>
+          <p class="admin-help docs-public-note">⚠ 문서 게시판의 파일은 <strong>게시판을 🔒비공개로 해도 누구나 볼 수 있어요.</strong> 비밀 문서는 Docs에 두지 마세요.</p>
         </div>`;
     };
-    // 종류 고르기 동작: 문서를 고르면 폴더 칸을 보이고, "폴더 고르기"는 GitHub에서 Docs 아래 폴더를 보여 준다
+    // 종류 고르기 동작: 문서를 고르면 폴더 칸을 보이고, "폴더 고르기"는 Docs 아래 폴더를 보여 준다
     const bindTypePicker = (root, prefix) => {
       const docsBox = root.querySelector(`#${prefix}-docs`);
       if (!docsBox) return;

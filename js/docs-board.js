@@ -55,7 +55,7 @@ export function docsWebUrl(path, name = '', src = DOCS_SOURCE) {
   return `https://github.com/${encodeURIComponent(src.owner)}/${encodeURIComponent(src.repo)}/${name ? 'blob' : 'tree'}/${encodeURIComponent(src.branch)}/${encodePath(docsFullPath(path, name, src))}`;
 }
 
-// 파일 종류 (확장자로). maxBytes: 미리 보기로 받는 최대 크기 (넘으면 GitHub 링크만)
+// 파일 종류 (확장자로). maxBytes: 미리 보기로 받는 최대 크기 (넘으면 미리 보지 않음)
 export const DOC_KINDS = {
   markdown: { label: '마크다운', icon: '📝', exts: ['md', 'markdown'], maxBytes: 2 * 1024 * 1024 },
   html: { label: 'HTML', icon: '🌐', exts: ['html', 'htm'], maxBytes: 2 * 1024 * 1024 },
@@ -117,10 +117,10 @@ export function docsErrorFromResponse(res, path) {
   const h = (k) => (typeof res?.headers?.get === 'function' ? res.headers.get(k) : null);
   if ((res.status === 403 || res.status === 429) && (h('x-ratelimit-remaining') === '0' || res.status === 429)) {
     const reset = Number(h('x-ratelimit-reset')) * 1000 || null;
-    return new DocsError(`GitHub 조회 한도(이 인터넷 주소에서 시간당 60번)를 넘었어요.${reset ? ` ${hhmm(reset)}쯤 다시 시도해 주세요.` : ' 잠시 뒤 다시 시도해 주세요.'}`, { kind: 'ratelimit', resetAt: reset, status: res.status });
+    return new DocsError(`문서 목록 조회 한도(이 인터넷 주소에서 시간당 60번)를 넘었어요.${reset ? ` ${hhmm(reset)}쯤 다시 시도해 주세요.` : ' 잠시 뒤 다시 시도해 주세요.'}`, { kind: 'ratelimit', resetAt: reset, status: res.status });
   }
   if (res.status === 404) return new DocsError(`문서 폴더를 찾을 수 없어요 (${docsFullPath(path)}). 관리자 화면에서 문서 폴더를 다시 골라 주세요.`, { kind: 'notfound', status: 404 });
-  return new DocsError(`GitHub에서 목록을 받지 못했어요 (응답 ${res.status}). 잠시 뒤 다시 시도해 주세요.`, { kind: 'http', status: res.status });
+  return new DocsError(`목록을 불러오지 못했어요 (응답 ${res.status}). 잠시 뒤 다시 시도해 주세요.`, { kind: 'http', status: res.status });
 }
 
 const readJson = (storage, key) => {
@@ -150,7 +150,7 @@ export async function listDocs(path, { fetch: fetchFn = globalThis.fetch, storag
   try {
     res = await fetchFn(docsApiUrl(clean, src), { headers: { Accept: 'application/vnd.github+json', ...(cached?.etag ? { 'If-None-Match': cached.etag } : {}) } });
   } catch {
-    return fallback(new DocsError('GitHub에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.', { kind: 'network' }));
+    return fallback(new DocsError('목록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.', { kind: 'network' }));
   }
   if (res.status === 304 && cached?.data) {
     writeJson(storage, key, { ...cached, at: t });
@@ -158,7 +158,7 @@ export async function listDocs(path, { fetch: fetchFn = globalThis.fetch, storag
   }
   if (!res.ok) return fallback(docsErrorFromResponse(res, clean));
   let json;
-  try { json = await res.json(); } catch { return fallback(new DocsError('GitHub 응답을 읽지 못했어요.', { kind: 'http', status: res.status })); }
+  try { json = await res.json(); } catch { return fallback(new DocsError('목록을 읽지 못했어요.', { kind: 'http', status: res.status })); }
   const data = parseListing(json);
   writeJson(storage, key, { at: t, etag: res.headers?.get?.('etag') ?? null, data });
   return { ...data, cachedAt: t, fromCache: false, stale: false, note: '' };

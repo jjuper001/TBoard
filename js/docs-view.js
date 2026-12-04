@@ -4,7 +4,7 @@
 // 글쓰기·댓글·채팅은 없다. 내용은 DB가 아니라 파일 (규칙·주소는 js/docs-board.js, 저장소는 js/config.js의 DOCS_SOURCE)
 import createDOMPurify from '../vendor/purify-3.5.0.js';
 import {
-  DOC_KINDS, DocsError, cleanDocsPath, createDocsSanitizer, docKind, docTitle, docsRawUrl, docsWebUrl, docsFullPath, formatSize,
+  DOC_KINDS, DocsError, cleanDocsPath, createDocsSanitizer, docKind, docTitle, docsRawUrl, docsFullPath, formatSize,
   htmlDocSrcdoc, isSafeSegment, listDocs, markdownToHtml, readDocText, docsRawPrefix, docExt,
 } from './docs-board.js';
 
@@ -12,7 +12,6 @@ let sanitizer = null;
 const docsSanitizer = () => (sanitizer ??= createDocsSanitizer(createDOMPurify));
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fileHref = (slug, name) => `#/board/${encodeURIComponent(slug)}?file=${encodeURIComponent(name)}`;
-const PUBLIC_NOTE = '이 게시판의 파일은 공개 저장소에 있어 게시판을 비공개로 해도 파일 내용은 누구나 볼 수 있어요.';
 let pdfUrl = null; // 지난 PDF 보기의 Blob 주소 (다음 화면에서 풀어 준다)
 
 function errorBox(err, retryId) {
@@ -34,7 +33,7 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
     <div class="board-head">
       <h1 class="board-title"><span class="board-icon" aria-hidden="true">📄</span>${esc(board.name)}${extra}</h1>
     </div>
-    <p class="docs-source">문서 폴더 <a href="${esc(docsWebUrl(path))}" target="_blank" rel="noopener noreferrer"><code>${esc(docsFullPath(path))}</code></a> · 글은 쓸 수 없어요</p>`;
+    <p class="docs-source">글은 쓸 수 없어요</p>`;
   view.innerHTML = `${head()}<ul class="post-list docs-list" aria-busy="true"><li class="post-empty empty">문서 목록을 불러오는 중…</li></ul>`;
   let list;
   try {
@@ -65,8 +64,7 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
     <ul class="post-list docs-list" aria-label="${esc(board.name)} 문서 목록">
       ${rows || '<li class="post-empty empty">이 폴더에는 아직 파일이 없어요.</li>'}
     </ul>
-    ${list.dirs.length ? `<p class="docs-dirs">📁 하위 폴더 ${list.dirs.length}개(${list.dirs.map(esc).join(', ')})는 목록에 보이지 않아요. 보려면 그 폴더를 고른 문서 게시판을 따로 만들어요.</p>` : ''}
-    <p class="docs-public-note">⚠ ${esc(PUBLIC_NOTE)}</p>`;
+    ${list.dirs.length ? `<p class="docs-dirs">📁 하위 폴더 ${list.dirs.length}개(${list.dirs.map(esc).join(', ')})는 목록에 보이지 않아요. 보려면 그 폴더를 고른 문서 게시판을 따로 만들어요.</p>` : ''}`;
   view.querySelector('#docs-retry')?.addEventListener('click', () => renderDocsBoard({ view, board, params, isCurrent, fetchFn, force: true }));
   return board.slug;
 }
@@ -81,14 +79,12 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
   }
   const kind = docKind(name);
   const info = DOC_KINDS[kind];
-  const web = docsWebUrl(path, name);
   const raw = docsRawUrl(path, name);
   const top = `${back}
     <article class="post doc-view" data-kind="${esc(kind)}">
       <header class="post-header">
         <h1 class="post-title"><span class="doc-kind" aria-hidden="true">${info.icon}</span>${esc(docTitle(name))}</h1>
-        <div class="post-meta"><span>${esc(info.label)}</span><span>${esc(docsFullPath(path, name))}</span>
-          <a href="${esc(web)}" target="_blank" rel="noopener noreferrer" id="doc-github">GitHub에서 보기 ↗</a></div>
+        <div class="post-meta"><span>${esc(info.label)}</span><span>${esc(docsFullPath(path, name))}</span></div>
       </header>
       <div class="doc-body" id="doc-body"><p class="empty">불러오는 중…</p></div>
     </article>`;
@@ -111,18 +107,18 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
       const blob = new Blob([await res.arrayBuffer()], { type: 'application/pdf' });
       if (!isCurrent()) return board.slug;
       if (blob.size > info.maxBytes) {
-        body.innerHTML = `<p class="empty">파일이 커서(${esc(formatSize(blob.size))}) 여기서는 보이지 않아요. <a href="${esc(web)}" target="_blank" rel="noopener noreferrer">GitHub에서 보기</a></p>`;
+        body.innerHTML = `<p class="empty">파일이 커서(${esc(formatSize(blob.size))}) 여기서는 보이지 않아요.</p>`;
       } else {
         pdfUrl = URL.createObjectURL(blob);
         body.innerHTML = `<iframe class="doc-pdf" src="${esc(pdfUrl)}" title="${esc(name)}"></iframe>`;
       }
     } else if (kind === 'other') {
-      body.innerHTML = `<p class="empty">이 형식(${esc(docExt(name) || '확장자 없음')})은 미리 볼 수 없어요. <a href="${esc(web)}" target="_blank" rel="noopener noreferrer">GitHub에서 보기</a></p>`;
+      body.innerHTML = `<p class="empty">이 형식(${esc(docExt(name) || '확장자 없음')})은 미리 볼 수 없어요.</p>`;
     } else {
       const text = await readDocText(path, name, { fetch: fetchFn });
       if (!isCurrent()) return board.slug;
       if (text.length > info.maxBytes) {
-        body.innerHTML = `<p class="empty">파일이 커서 여기서는 보이지 않아요. <a href="${esc(web)}" target="_blank" rel="noopener noreferrer">GitHub에서 보기</a></p>`;
+        body.innerHTML = `<p class="empty">파일이 커서 여기서는 보이지 않아요.</p>`;
       } else if (kind === 'markdown') {
         const html = markdownToHtml(text, { rawBase: docsRawUrl(path), rawPrefix: docsRawPrefix(), linkFor: (file) => fileHref(board.slug, file) });
         body.innerHTML = `<div class="jb-rich doc-markdown">${docsSanitizer().sanitize(html)}</div>`;
@@ -145,7 +141,7 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
   return board.slug;
 }
 
-// 관리자 화면: Docs 아래 폴더 고르기 (폴더마다 GitHub API 1번, 5분 저장). 고르면 onPick(경로)
+// 관리자 화면: Docs 아래 폴더 고르기 (폴더마다 목록 조회 1번, 5분 저장). 고르면 onPick(경로)
 // box: 고르는 창을 그릴 곳
 export async function openDocsPicker(box, { start = '', onPick, fetchFn = globalThis.fetch }) {
   const show = async (path, force = false) => {

@@ -4,7 +4,7 @@
 // - client(supabase 클라이언트)를 밖에서 받아서 브라우저와 테스트가 같이 쓴다.
 
 import { cleanImagePath, firstImage } from './sanitize.js';
-import { BOARD_MAX_DEPTH, boardTree } from './board-tree.js';
+import { BOARD_MAX_DEPTH, boardTree, hiddenByAncestor } from './board-tree.js';
 import { cleanDocsPath } from './docs-board.js';
 import {
   CHAT_BUCKET, CHAT_LIMITS, ROOM_STATES, cleanChatFilePath, cleanFileName, isReactionEmoji, roomState, splitReply, validateChatMessage, validateReplyMessage,
@@ -75,7 +75,7 @@ export function hasTrashBoard() {
 export const BOARD_SLUG_RE = /^[a-z0-9-]{2,20}$/;
 
 // 게시판 종류 (2026-12-04 사용자 지시, 설계 docs/board-types/design.md, DB 변경 R0012: tboard_boards.board_type·docs_path)
-// 일반만 글을 쓴다. 폴더 = 하위 게시판 모음, 종합 = 하위 전체(3단계까지)의 글 모아 보기, 문서 = 공개 저장소 Docs 폴더의 파일 (내용은 DB에 없음)
+// 일반만 글을 쓴다. 폴더 = 하위 게시판 모음, 종합 = 하위 전체(3단계까지)의 글 모아 보기, 문서 = Docs 폴더의 파일 (내용은 DB에 없음)
 // R0012 전 DB(칸이 없음)에서는 모든 게시판이 일반이다
 export const BOARD_TYPES = [
   { value: 'normal', label: '일반', icon: '📝', hint: '글을 쓰고 댓글·채팅을 달아요 (지금까지의 게시판)' },
@@ -170,9 +170,20 @@ export function requireBoardSlug(value) {
 // 상하위 관계(parent_slug, DB 변경 R0008 docs/board-tree/tdba-request.md)대로 메뉴에 보이는 순서(위에서 아래)로 펴서 둔다:
 // 게시판마다 parent(보이는 상위 주소 또는 null)·depth(1~3단계)·childCount(바로 아래 하위 수)가 붙는다.
 // 형제끼리는 sort, slug 순 (휴지통도 같다 — 관리자가 옮긴 자리에 그린다) (상위 칸이 없는 DB에서는 모두 1단계라 예전 순서와 같다)
+// 상위(조상) 가운데 하나라도 이 사람이 읽을 수 없으면(서버가 그 상위를 안 줌) 그 하위 게시판도 보이지 않는다 (2026-12-04 사용자 지시, 작업 로그 39장).
+// 그런 게시판은 BOARDS에 넣지 않고 HIDDEN_BOARDS에 주소만 적어 둔다 → 메뉴·목록·전체글보기·종합·글 보기·직접 주소에서 모두 빠진다 (서버는 아직 하위 글을 주므로 화면이 거른다)
+export const HIDDEN_BOARDS = new Set();
+export function isHiddenBoard(slug) {
+  return HIDDEN_BOARDS.has(slug);
+}
 export function setBoards(rows) {
   if (!Array.isArray(rows) || !rows.length) return;
+  const rowsAll = rows.map((r) => ({ slug: r.slug, parent: r.parent_slug ?? null }));
+  const hidden = hiddenByAncestor(rowsAll);
+  HIDDEN_BOARDS.clear();
+  for (const slug of hidden) HIDDEN_BOARDS.add(slug);
   BOARDS.splice(0, BOARDS.length, ...boardTree(rows
+    .filter((r) => !hidden.has(r.slug))
     .map((r) => ({
       slug: r.slug, name: r.name, sort: Number(r.sort) || 0, isPrivate: Boolean(r.is_private), kind: r.kind === 'chat' ? 'chat' : 'board', parent: r.parent_slug ?? null,
       // 게시판 종류 (R0012). 모르는 값·칸 없음은 일반. 문서 게시판만 폴더 경로가 있다
@@ -645,6 +656,14 @@ export function createApi(client, { now = () => new Date() } = {}) {
     // ── 목록 / 통계 ───────────────────────────────────────
     async stats() {
       const s = unwrap(await client.rpc('board_stats'));
+      // 숨겨진 하위 게시판의 글 수는 전체 글 수·게시판별 수에서 뺀다 (서버는 하위 게시판의 읽기 권한만 보고 센다)
+      if (HIDDEN_BOARDS.size) {
+        const per = { ...(s.boards ?? {}) };
+        let cut = 0;
+        for (const slug of HIDDEN_BOARDS) { cut += Number(per[slug]) || 0; delete per[slug]; }
+        s.boards = per;
+        s.posts = Math.max(0, (Number(s.posts) || 0) - cut);
+      }
       // rooms: 채팅형 게시판마다 볼 수 있는 방 수 (R0003 뒤. 그 전에는 없음)
       return { users: s.users, posts: s.posts, comments: s.comments, boards: s.boards ?? {}, rooms: s.rooms ?? {} };
     },
@@ -666,10 +685,12 @@ export function createApi(client, { now = () => new Date() } = {}) {
           .order('id', { ascending: false })
           .range(from, from + pageSize - 1);
         if (arcadeAll) req = req.eq('post_type', 'arcade').neq('board', TRASH_BOARD);
-        else if (Array.isArray(boards)) req = req.in('board', boards.filter((b) => b !== TRASH_BOARD));
+        else if (Array.isArray(boards)) req = req.in('board', boards.filter((b) => b !== TRASH_BOARD && !HIDDEN_BOARDS.has(b)));
         else if (board !== 'all') req = req.eq('board', board);
         // 전체글보기에는 휴지통 글을 넣지 않는다 (휴지통 게시판이 보이는 사람 = 관리자에게만 필요하다)
         else if (hasTrashBoard()) req = req.neq('board', TRASH_BOARD);
+        // 상위를 읽을 수 없어 숨겨진 하위 게시판의 글은 모아 보는 목록(전체글보기·오락실 모음)에 넣지 않는다
+        if (HIDDEN_BOARDS.size && (arcadeAll || board === 'all') && !Array.isArray(boards)) req = req.not('board', 'in', `(${[...HIDDEN_BOARDS].join(',')})`);
         if (keyword) {
           const p = `"*${keyword}*"`;
           req = req.or(`title.ilike.${p},${contentColumn}.ilike.${p},author.ilike.${p}`);
@@ -698,7 +719,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
 
       // 첫 페이지 상단에 최신 공지 3개 고정 (공지 게시판·검색 중에는 제외)
       let notices = [];
-      if (board !== 'notice' && !arcadeAll && !keyword && current === 1) {
+      if (board !== 'notice' && !arcadeAll && !keyword && current === 1 && !HIDDEN_BOARDS.has('notice')) {
         const noticeQuery = () => client.from('tboard_posts').select(listColumns()).eq('board', 'notice')
           .order('id', { ascending: false }).limit(3);
         let res = await noticeQuery();
@@ -740,7 +761,8 @@ export function createApi(client, { now = () => new Date() } = {}) {
         hasCommentFormat = true;
       }
       const post = unwrap(res);
-      if (!post) throw new Error('글을 찾을 수 없습니다. 삭제되었을 수 있어요.');
+      // 상위를 읽을 수 없어 숨겨진 게시판의 글은 직접 주소로 와도 없는 글처럼 (게시판이 안 보이는 것과 같은 기준)
+      if (!post || HIDDEN_BOARDS.has(post.board)) throw new Error('글을 찾을 수 없습니다. 삭제되었을 수 있어요.');
       const user = await api.currentUser();
       // 휴지통 글(관리자만 읽힌다)이면 원래 게시판·삭제한 사람·삭제 시각을 따로 읽는다
       const inTrash = post.board === TRASH_BOARD;
@@ -831,7 +853,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
     async chatCollection(guest) {
       const { token } = await api.chatActor(guest, { required: false });
       const rows = unwrap(await client.rpc('chat_collection', { p_guest_token: token })) ?? [];
-      return rows.map((r) => ({ ...normRoom(r), joined: Boolean(r.joined), post_type: postTypeInfo(r.post_type).value }));
+      return rows.filter((r) => !HIDDEN_BOARDS.has(r.board_slug)).map((r) => ({ ...normRoom(r), joined: Boolean(r.joined), post_type: postTypeInfo(r.post_type).value }));
     },
 
     // 메뉴 숫자 (모아 보기 방식): { chat: 채팅 모음 방 수, arcade: 오락실 글 수 }. 모르면 null

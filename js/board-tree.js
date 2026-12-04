@@ -10,6 +10,28 @@ export const TREE_TRASH = 'trash'; // 휴지통 게시판 주소 (js/api.js의 T
 const bySort = (a, b) => (Number(a.sort) || 0) - (Number(b.sort) || 0) || String(a.slug).localeCompare(String(b.slug));
 
 /**
+ * 조상 가운데 하나라도 이 사람이 읽을 수 없는 게시판의 주소들 (2026-12-04 사용자 지시 "상위 게시판 및 폴더에 권한이 없을때 하위 게시판 리스트도 안보이도록", 작업 로그 39장)
+ * boards = 서버가 이 사람에게 준 게시판 목록 [{ slug, parent }] (읽을 수 없는 게시판은 서버가 아예 주지 않는다).
+ * 상위(parent)가 목록에 없으면 그 상위는 읽을 수 없다는 뜻이라 그 하위와 하위의 하위가 모두 숨겨진다.
+ * 규칙에 어긋난 자료(자기 자신·휴지통 아래·순환)는 숨기지 않는다 (boardTree가 최상위로 본다)
+ */
+export function hiddenByAncestor(boards) {
+  const list = boards ?? [];
+  const bySlug = new Map(list.map((b) => [b.slug, b]));
+  const hidden = new Set();
+  const isHidden = (b, path) => {
+    const p = b.parent ?? b.parent_slug ?? null;
+    if (!p || p === b.slug || p === TREE_TRASH) return false;
+    const up = bySlug.get(p);
+    if (!up) return true; // 상위를 서버가 주지 않았다 = 이 사람이 읽을 수 없는 상위
+    if (path.has(p)) return false; // 순환
+    return isHidden(up, new Set([...path, b.slug]));
+  };
+  for (const b of list) if (isHidden(b, new Set([b.slug]))) hidden.add(b.slug);
+  return hidden;
+}
+
+/**
  * 게시판 목록 [{ slug, parent, sort, … }] → 메뉴에 보이는 순서(위에서 아래)로 편 목록 [{ …, parent, depth, childCount }]
  * - 형제끼리는 sort, slug 순 (휴지통도 같다)
  * - 상위가 목록에 없거나(비공개라 안 보임) 규칙에 어긋나면(휴지통 아래, 4단계, 순환) 최상위로 본다 → parent는 null로 돌려준다
