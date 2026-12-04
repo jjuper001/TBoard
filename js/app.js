@@ -3,7 +3,10 @@ import {
   createApi, BOARDS, LIMITS, titleFromFirstLine, NOTICE_BOARD, ARCADE_BOARD, boardName, isChatBoard, chatBoards,
   writableBoards, arcadeRoomName, arcadeRoomHref, hasArcadeBoard, TRASH_BOARD, hasTrashBoard, postBoards,
   DEFAULT_POST_TYPE, postTypeInfo, writablePostTypes, defaultPostType, CHAT_BOARD, isCollectionBoard, collectionsOn, arcadeTitle,
+  BOARD_TYPES, DEFAULT_BOARD_TYPE, FIXED_NORMAL_BOARDS, boardTypeInfo, boardTypeOf, aggregateBoards,
 } from './api.js';
+import { renderDocsBoard, openDocsPicker } from './docs-view.js';
+import { docsFullPath } from './docs-board.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { renderRich } from './rich-view.js';
 import { roomState } from './chat-rich.js';
@@ -251,7 +254,7 @@ function renderSidebar(stats, activeBoard) {
   const item = (slug, name, count, extra = '', sub = '') => `
     <li class="${extra}" data-slug="${esc(slug)}">
       <a href="${boardHref(slug)}" class="${slug === activeBoard ? 'active' : ''}"${slug === activeBoard ? ' aria-current="page"' : ''}>
-        <span>${extra.includes('chat') ? `${CHAT_ICON}<span class="sr-only">채팅 </span>` : ''}${extra.includes('arcade') ? ARCADE_SVG : ''}${extra.includes('trash') ? TRASH_ICON : ''}${esc(name)}${extra.includes('private') ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}</span><span class="count"${extra.includes('chat') && count !== '' ? ` title="채팅방 ${count}개"` : ''}>${count ?? ''}</span>
+        <span>${/\btype-(folder|aggregate|docs)\b/.test(extra) ? `<span class="board-icon" aria-hidden="true">${boardTypeInfo(/\btype-(\w+)/.exec(extra)[1]).icon}</span><span class="sr-only">${boardTypeInfo(/\btype-(\w+)/.exec(extra)[1]).label} 게시판 </span>` : ''}${extra.includes('chat') ? `${CHAT_ICON}<span class="sr-only">채팅 </span>` : ''}${extra.includes('arcade') ? ARCADE_SVG : ''}${extra.includes('trash') ? TRASH_ICON : ''}${esc(name)}${extra.includes('private') ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}</span><span class="count"${extra.includes('chat') && count !== '' ? ` title="채팅방 ${count}개"` : ''}>${count ?? ''}</span>
       </a>${sub}
     </li>`;
   // 모아 보기 방식(R0010 뒤): 채팅·오락실 게시판의 숫자는 모아 보는 수 (채팅 = 볼 수 있는 채팅방 수, 오락실 = 오락실 글 수)
@@ -259,13 +262,16 @@ function renderSidebar(stats, activeBoard) {
   const node = (b) => {
     const collected = isCollectionBoard(b.slug);
     const chat = b.kind === 'chat' || (collected && b.slug === CHAT_BOARD);
-    const count = !stats ? '' : collected ? (coll?.[b.slug] ?? '') : chat ? rooms[b.slug] ?? 0 : counts[b.slug] ?? 0;
+    // 게시판 종류(R0012): 폴더·문서는 숫자 없음, 종합은 모아 보는 (볼 수 있는) 하위 게시판 글 수의 합
+    const type = b.type ?? DEFAULT_BOARD_TYPE;
+    const count = !stats ? '' : collected ? (coll?.[b.slug] ?? '') : chat ? rooms[b.slug] ?? 0
+      : type === 'folder' || type === 'docs' ? '' : type === 'aggregate' ? aggregateBoards(b.slug).reduce((n, x) => n + (Number(counts[x]) || 0), 0) : counts[b.slug] ?? 0;
     const kids = BOARDS.filter((c) => c.parent === b.slug);
     const isClosed = kids.length > 0 && closed.has(b.slug);
     const sub = kids.length ? `
       <button type="button" class="menu-toggle" data-menu-toggle="${esc(b.slug)}" aria-expanded="${isClosed ? 'false' : 'true'}" aria-label="${esc(b.name)} 하위 게시판 ${isClosed ? '펼치기' : '접기'}" title="하위 게시판 ${isClosed ? '펼치기' : '접기'}">${isClosed ? '▸' : '▾'}</button>
       <ul class="sub"${isClosed ? ' hidden' : ''}>${kids.map(node).join('')}</ul>` : '';
-    const extra = [`depth-${b.depth}`, b.isPrivate ? 'private' : '', chat ? 'chat' : '', b.slug === ARCADE_BOARD && !chat ? 'arcade' : '', b.slug === TRASH_BOARD ? 'trash' : '', kids.length ? 'has-sub' : '', isClosed ? 'closed' : ''].join(' ').replace(/\s+/g, ' ').trim();
+    const extra = [`depth-${b.depth}`, type !== DEFAULT_BOARD_TYPE ? `type-${type}` : '', b.isPrivate ? 'private' : '', chat ? 'chat' : '', b.slug === ARCADE_BOARD && !chat ? 'arcade' : '', b.slug === TRASH_BOARD ? 'trash' : '', kids.length ? 'has-sub' : '', isClosed ? 'closed' : ''].join(' ').replace(/\s+/g, ' ').trim();
     return item(b.slug, b.name, count, extra, sub);
   };
   const menu = document.getElementById('board-menu');
@@ -395,16 +401,26 @@ async function renderList(slug, params, isCurrent) {
   const arcadeAll = isCollectionBoard(slug) && slug === ARCADE_BOARD;
   // 휴지통 게시판(관리자에게만 보인다)은 복원·완전 삭제를 하는 목록
   if (slug === TRASH_BOARD && hasTrashBoard()) return renderTrash(params, isCurrent);
+  // 게시판 종류 (R0012, 설계 docs/board-types/design.md): 폴더 = 하위 게시판 모음, 문서 = Docs 폴더의 파일, 종합 = 하위 전체의 글 (아래 목록과 같은 모양)
+  const typed = BOARDS.find((b) => b.slug === slug);
+  const boardType = typed?.type ?? DEFAULT_BOARD_TYPE;
+  if (typed && boardType === 'folder') return renderFolder(typed, isCurrent);
+  if (typed && boardType === 'docs') {
+    const shown = await renderDocsBoard({ view, board: typed, params, isCurrent });
+    if (isCurrent() && !params.get('file')) document.title = `${typed.name} - J-Board`;
+    return shown;
+  }
+  const aggregate = boardType === 'aggregate';
   const board = slug === 'all' || BOARDS.some((b) => b.slug === slug) ? slug : 'all';
   const q = params.get('q') ?? '';
-  const result = await api.listPosts({ board, q, page: params.get('page'), pageSize: PAGE_SIZE, collection: arcadeAll ? 'arcade' : null });
+  const result = await api.listPosts({ board, q, page: params.get('page'), pageSize: PAGE_SIZE, collection: arcadeAll ? 'arcade' : null, boards: aggregate ? aggregateBoards(board) : null });
   if (!isCurrent()) return board;
   const title = board === 'all' ? '전체글보기' : boardName(board);
-  const showBoard = board === 'all' || arcadeAll;
+  const showBoard = board === 'all' || arcadeAll || aggregate;
   // 글쓰기 단추: 회원에게만 (비회원·방문자는 회원 로그인 안내, 작업 로그 33장), 공지사항은 관리자에게만
   const listUser = await api.currentUser();
   if (!isCurrent()) return board;
-  const canWriteHere = board === 'all' || writableBoards({ isAdmin: currentIsAdmin }).some((b) => b.slug === board);
+  const canWriteHere = (board === 'all' || writableBoards({ isAdmin: currentIsAdmin }).some((b) => b.slug === board)) && !aggregate;
   // 오락실 게시판: 게임 모음·같이 하기로 가는 단추와 안내 (예전 왼쪽 "오락실" 메뉴 대신)
   const arcadeHead = board === ARCADE_BOARD ? `
     <div class="arcade-head">
@@ -429,8 +445,9 @@ async function renderList(slug, params, isCurrent) {
       </form>
     </div>
     ${arcadeHead}
+    ${aggregate ? `<p class="aggregate-help" id="aggregate-help">🗂️ <strong>종합 게시판</strong>: 하위 게시판${aggregateBoards(board).length ? `(${aggregateBoards(board).map((x) => esc(boardName(x))).join(', ')})` : ''}의 글을 모아 보여 줘요. 글은 각 게시판에서 써요.</p>` : ''}
     <ul class="post-list" aria-label="${esc(title)} 글 목록">
-      ${rows || `<li class="post-empty empty">${q ? `‘${esc(q)}’에 대한 검색 결과가 없어요.` : '아직 글이 없어요. 첫 글을 남겨 보세요!'}</li>`}
+      ${rows || `<li class="post-empty empty">${q ? `‘${esc(q)}’에 대한 검색 결과가 없어요.` : aggregate ? (aggregateBoards(board).length ? '하위 게시판에 아직 글이 없어요.' : '아직 하위 게시판이 없어요. 관리자 화면에서 이 게시판 아래로 게시판을 옮겨 주세요.') : '아직 글이 없어요. 첫 글을 남겨 보세요!'}</li>`}
     </ul>
     <div class="list-foot">
       ${!canWriteHere ? '' : listUser ? `<a class="btn btn-primary" href="#/write${board !== 'all' ? `?board=${board}` : ''}">글쓰기</a>` : memberOnlyNote('글쓰기는 회원만 할 수 있어요. 회원으로 로그인', 'write-member-only')}
@@ -445,6 +462,35 @@ async function renderList(slug, params, isCurrent) {
   });
   document.title = `${title} - J-Board`;
   return board;
+}
+
+// ── 폴더 게시판 (게시판 종류 "폴더", R0012): 글 대신 하위 게시판 카드 목록 ───
+// 하위 게시판은 이 사람이 볼 수 있는 것만 (BOARDS = 서버가 준 게시판). 글쓰기 단추 없음
+function renderFolder(board, isCurrent) {
+  const counts = lastStats?.boards ?? {};
+  const kids = BOARDS.filter((b) => b.parent === board.slug);
+  const card = (b) => {
+    const t = boardTypeInfo(b.type);
+    const sub = BOARDS.filter((x) => x.parent === b.slug).length;
+    const n = (b.type ?? DEFAULT_BOARD_TYPE) === 'normal' ? `글 ${Number(counts[b.slug]) || 0}` : (b.type === 'aggregate' ? `글 ${aggregateBoards(b.slug).reduce((m, x) => m + (Number(counts[x]) || 0), 0)}` : t.label);
+    return `
+      <li class="post-card folder-card" data-board="${esc(b.slug)}">
+        <div class="post-card-body">
+          <div class="post-card-title"><span class="board-icon" aria-hidden="true">${b.slug === TRASH_BOARD ? '🗑' : t.icon}</span><a class="post-title-link" href="${boardHref(b.slug)}">${esc(b.name)}</a>${b.isPrivate ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}</div>
+          <div class="post-card-meta"><span>${esc(t.label)}</span><span>${esc(n)}</span>${sub ? `<span>하위 ${sub}개</span>` : ''}</div>
+        </div>
+      </li>`;
+  };
+  view.innerHTML = `
+    <div class="board-head">
+      <h1 class="board-title"><span class="board-icon" aria-hidden="true">📁</span>${esc(board.name)}<span class="board-total">하위 게시판 ${kids.length}개</span></h1>
+    </div>
+    <p class="folder-help">📁 <strong>폴더</strong>: 하위 게시판을 모아 두는 곳이라 글은 쓸 수 없어요.</p>
+    <ul class="post-list folder-list" aria-label="${esc(board.name)} 하위 게시판">
+      ${kids.map(card).join('') || '<li class="post-empty empty">아직 하위 게시판이 없어요.</li>'}
+    </ul>`;
+  document.title = `${board.name} - J-Board`;
+  return board.slug;
 }
 
 // ── 채팅 모아 보기 (모아 보기 방식, DB 변경 R0010 뒤) ───
@@ -1764,7 +1810,7 @@ const shortDate = (iso) => (iso ? formatFullDate(iso) : '-');
 function askBoardDelete(board, count) {
   const chat = board.kind === 'chat';
   const what = chat ? '채팅방' : '글';
-  const others = BOARDS.filter((b) => b.slug !== board.slug && b.slug !== TRASH_BOARD && (b.kind === 'chat') === chat && !isCollectionBoard(b.slug));
+  const others = BOARDS.filter((b) => b.slug !== board.slug && b.slug !== TRASH_BOARD && (b.kind === 'chat') === chat && !isCollectionBoard(b.slug) && (chat || (b.type ?? DEFAULT_BOARD_TYPE) === DEFAULT_BOARD_TYPE));
   // 휴지통(R0007)이 적용된 DB에서는 "글도 함께 삭제"가 글을 휴지통으로 보낸다 (채팅형 게시판의 방·대화는 그대로 지워진다)
   const toTrash = !chat && api.trashReady();
   const dialog = document.createElement('dialog');
@@ -1906,11 +1952,47 @@ async function renderAdmin(params, isCurrent) {
     const collections = api.collectionsReady();
     const kindOf = (b) => (b.slug === TRASH_BOARD ? { icon: TRASH_ICON, label: '휴지통' }
       : isCollectionBoard(b.slug) ? (b.slug === CHAT_BOARD ? { icon: CHAT_ICON, label: '채팅 모음' } : { icon: '<span class="board-icon" aria-hidden="true">🕹️</span>', label: '오락실 모음' })
-        : b.kind === 'chat' ? { icon: CHAT_ICON, label: '채팅' } : { icon: '<span class="board-icon" aria-hidden="true">📝</span>', label: '게시판' });
+        : b.kind === 'chat' ? { icon: CHAT_ICON, label: '채팅' }
+          : (b.type ?? DEFAULT_BOARD_TYPE) !== DEFAULT_BOARD_TYPE ? { icon: `<span class="board-icon" aria-hidden="true">${boardTypeInfo(b.type).icon}</span>`, label: `${boardTypeInfo(b.type).label} 게시판` }
+            : { icon: '<span class="board-icon" aria-hidden="true">📝</span>', label: '게시판' });
     const kindLabel = (b) => `${kindOf(b).icon} ${kindOf(b).label}`;
     const fixedPrivate = (b) => b.slug === NOTICE_BOARD || b.slug === TRASH_BOARD; // 늘 관리자 전용: 공개·허용 회원·삭제 불가
     const noDelete = (b) => fixedPrivate(b) || isCollectionBoard(b.slug); // 채팅·오락실 모음도 지울 수 없다
     const countText = (b) => (b.kind === 'chat' ? `방 ${countOf(b)}` : `글 ${countOf(b)}`);
+    // 게시판 종류 고르기 (R0012 뒤, 설계 docs/board-types/design.md). prefix: 칸 id 앞부분, current: 지금 종류, docsPath: 지금 문서 폴더
+    // lockReason: 일반 말고는 고를 수 없는 까닭 (글이 있음 등). 공지사항·휴지통·채팅·오락실은 고르기 대신 안내
+    const typesReady = api.boardTypesReady();
+    const typePicker = (prefix, { current = DEFAULT_BOARD_TYPE, docsPath = '', lockReason = '', fixedSlug = false } = {}) => {
+      if (!typesReady) return `<p class="admin-help" id="${prefix}-types-later">게시판 종류(일반·폴더·종합·문서)는 DB 변경(R0012)이 적용된 뒤에 고를 수 있어요. 지금은 모두 일반 게시판이에요.</p>`;
+      if (fixedSlug) return `<p class="admin-help" id="${prefix}-type-fixed">이 게시판은 늘 <strong>일반</strong> 게시판이에요 (공지사항·휴지통·채팅·오락실은 종류를 바꿀 수 없어요).</p>`;
+      return `
+        <fieldset class="kind-choice board-type-choice" id="${prefix}-types">
+          <legend>게시판 종류</legend>
+          ${BOARD_TYPES.map((t) => {
+            const off = t.value !== DEFAULT_BOARD_TYPE && t.value !== current && Boolean(lockReason);
+            return `<label class="kind-option${off ? ' disabled' : ''}"><input type="radio" name="type" value="${t.value}"${t.value === current ? ' checked' : ''}${off ? ' disabled' : ''}>
+              <span><strong><span class="board-icon" aria-hidden="true">${t.icon}</span> ${esc(t.label)}</strong><small>${esc(t.hint)}</small></span></label>`;
+          }).join('')}
+          ${lockReason ? `<p class="admin-help" id="${prefix}-type-lock">${esc(lockReason)}</p>` : ''}
+        </fieldset>
+        <div class="field docs-path-field" id="${prefix}-docs"${current === 'docs' ? '' : ' hidden'}>
+          <label for="${prefix}-docs-path">문서 폴더 <span class="hint">공개 저장소의 Docs 아래 폴더 (비우면 Docs 바로 아래)</span></label>
+          <div class="admin-add"><span class="docs-base">Docs/</span><input class="input" id="${prefix}-docs-path" name="docsPath" value="${esc(docsPath ?? '')}" maxlength="200" placeholder="예: Apt">
+            <button class="btn" type="button" id="${prefix}-docs-browse">폴더 고르기</button></div>
+          <div class="docs-picker" id="${prefix}-docs-picker" hidden></div>
+          <p class="admin-help docs-public-note">⚠ 문서 게시판의 파일은 공개 저장소(GitHub)에 있어요. <strong>게시판을 🔒비공개로 해도 파일 내용은 누구나 볼 수 있어요.</strong> 비밀 문서는 Docs에 두지 마세요.</p>
+        </div>`;
+    };
+    // 종류 고르기 동작: 문서를 고르면 폴더 칸을 보이고, "폴더 고르기"는 GitHub에서 Docs 아래 폴더를 보여 준다
+    const bindTypePicker = (root, prefix) => {
+      const docsBox = root.querySelector(`#${prefix}-docs`);
+      if (!docsBox) return;
+      root.querySelectorAll(`#${prefix}-types [name=type]`).forEach((r) => r.addEventListener('change', () => { docsBox.hidden = r.value !== 'docs' || !r.checked; }));
+      const input = root.querySelector(`#${prefix}-docs-path`);
+      root.querySelector(`#${prefix}-docs-browse`).addEventListener('click', () => openDocsPicker(root.querySelector(`#${prefix}-docs-picker`), {
+        start: input.value, onPick: (path) => { input.value = path; input.focus(); },
+      }));
+    };
 
     // 게시판 삭제 (목록·수정 화면 같은 동작)
     const deleteBoard = async (board, btn) => {
@@ -1965,11 +2047,21 @@ async function renderAdmin(params, isCurrent) {
         <a class="post-board" href="#/admin?tab=boards" id="be-back">‹ 게시판 목록</a>
         <form class="form-grid board-edit" id="board-edit-form" novalidate data-board="${esc(b.slug)}">
           <h2 class="board-create-title">게시판 수정: ${esc(b.name)}</h2>
+          <div class="field board-slug-field">
+            <label for="be-slug">게시판 아이디(주소) <span class="hint">만든 뒤에는 바꿀 수 없어요</span></label>
+            <div class="admin-add"><input class="input" id="be-slug" value="${esc(b.slug)}" readonly aria-readonly="true">
+              <a class="btn btn-small" href="${boardHref(b.slug)}" id="be-open">게시판 열기 ›</a></div>
+          </div>
           <p class="board-edit-fixed"><span class="board-kind">${kindLabel(b)}</span> · ${esc(countText(b))}${b.depth > 1 ? ` · 상위 ${esc(boardName(b.parent))}` : ''}</p>
           <div class="field">
             <label for="be-name">게시판 이름</label>
             <input class="input" id="be-name" name="name" value="${esc(b.name)}" maxlength="${LIMITS.boardName}" required>
           </div>
+          ${b.kind === 'chat' ? '' : typePicker('be', {
+            current: b.type ?? DEFAULT_BOARD_TYPE, docsPath: b.docsPath ?? '',
+            fixedSlug: FIXED_NORMAL_BOARDS.includes(b.slug),
+            lockReason: countOf(b) > 0 && (b.type ?? DEFAULT_BOARD_TYPE) === DEFAULT_BOARD_TYPE ? `글이 ${countOf(b)}개 있어 일반으로만 둘 수 있어요. 글을 다른 게시판으로 옮기거나 지운 뒤 바꿀 수 있어요.` : '',
+          })}
           ${parentPicker}
           <div class="field">
             <label class="check-line"><input type="checkbox" id="be-private" name="private"${b.isPrivate ? ' checked' : ''}${fixed ? ' disabled' : ''}> 🔒 비공개 <span class="hint">${fixed ? '늘 관리자 전용이라 바꿀 수 없어요' : '허용한 회원과 관리자만 보고 쓸 수 있어요'}</span></label>
@@ -1986,6 +2078,7 @@ async function renderAdmin(params, isCurrent) {
         </form>`;
       bind = () => {
         const form = view.querySelector('#board-edit-form');
+        bindTypePicker(form, 'be');
         const priv = form.querySelector('#be-private');
         const box = form.querySelector('#be-members');
         const countEl = form.querySelector('#be-members-count');
@@ -2009,9 +2102,15 @@ async function renderAdmin(params, isCurrent) {
           const parentSel = form.querySelector('#be-parent');
           const parent = parentSel ? parentSel.value || null : b.parent ?? null;
           const picked = new Set([...form.querySelectorAll('[name=member]:checked')].map((c) => c.value));
+          const typeInput = form.querySelector('#be-types [name=type]:checked');
+          const newType = typeInput ? typeInput.value : (b.type ?? DEFAULT_BOARD_TYPE);
+          const newDocs = newType === 'docs' ? form.querySelector('#be-docs-path').value : null;
           try {
             await withBusy(form.querySelector('#be-save'), async () => {
               if (name.trim() !== b.name) await api.adminUpdateBoard(b.slug, { name, sort: b.sort }); // 순서는 목록에서 끌어서
+              if (typeInput && (newType !== (b.type ?? DEFAULT_BOARD_TYPE) || (newType === 'docs' && (newDocs ?? '').trim().replace(/^\/+|\/+$/g, '') !== (b.docsPath ?? '')))) {
+                await api.adminSetBoardType(b.slug, { type: newType, docsPath: newDocs });
+              }
               if (!fixed && isPrivate !== b.isPrivate) await api.adminSetBoardPrivate(b.slug, isPrivate);
               if (parentSel && (parent ?? null) !== (b.parent ?? null)) await api.adminMoveBoard(b.slug, { parent, position: null });
               // 허용 회원은 비공개일 때만 맞춘다 (공개로 바꾸면 고른 회원은 그대로 두어 다시 비공개로 하면 이어진다)
@@ -2060,6 +2159,7 @@ async function renderAdmin(params, isCurrent) {
           <label class="kind-option${ready ? '' : ' disabled'}"><input type="radio" name="kind" value="chat" ${ready ? '' : 'disabled'}>
             <span><strong>${CHAT_ICON} 채팅</strong><small>${ready ? '들어가면 채팅방 목록이 나오고 방에서 대화해요' : 'DB 변경(R0003)이 적용된 뒤에 만들 수 있어요'}</small></span></label>
         </fieldset>`}
+        ${typePicker('bc')}
         <div class="admin-add">
           <input class="input" name="slug" placeholder="주소 (예: photo)" maxlength="20" aria-label="새 게시판 주소">
           <input class="input" name="name" placeholder="이름 (예: 사진게시판)" maxlength="${LIMITS.boardName}" aria-label="새 게시판 이름">
@@ -2114,6 +2214,7 @@ async function renderAdmin(params, isCurrent) {
             out.textContent = err.message;
           }
         });
+        bindTypePicker(view.querySelector('#board-add-form'), 'bc');
         view.querySelector('#board-add-form').addEventListener('submit', async (e) => {
           e.preventDefault();
           const f = Object.fromEntries(new FormData(e.currentTarget));

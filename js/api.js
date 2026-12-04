@@ -5,6 +5,7 @@
 
 import { cleanImagePath, firstImage } from './sanitize.js';
 import { BOARD_MAX_DEPTH, boardTree } from './board-tree.js';
+import { cleanDocsPath } from './docs-board.js';
 import {
   CHAT_BUCKET, CHAT_LIMITS, ROOM_STATES, cleanChatFilePath, cleanFileName, isReactionEmoji, roomState, splitReply, validateChatMessage, validateReplyMessage,
 } from './chat-rich.js';
@@ -73,6 +74,39 @@ export function hasTrashBoard() {
 }
 export const BOARD_SLUG_RE = /^[a-z0-9-]{2,20}$/;
 
+// 게시판 종류 (2026-12-04 사용자 지시, 설계 docs/board-types/design.md, DB 변경 R0012: tboard_boards.board_type·docs_path)
+// 일반만 글을 쓴다. 폴더 = 하위 게시판 모음, 종합 = 하위 전체(3단계까지)의 글 모아 보기, 문서 = 공개 저장소 Docs 폴더의 파일 (내용은 DB에 없음)
+// R0012 전 DB(칸이 없음)에서는 모든 게시판이 일반이다
+export const BOARD_TYPES = [
+  { value: 'normal', label: '일반', icon: '📝', hint: '글을 쓰고 댓글·채팅을 달아요 (지금까지의 게시판)' },
+  { value: 'folder', label: '폴더', icon: '📁', hint: '글은 쓸 수 없고 하위 게시판을 모아 두는 곳이에요' },
+  { value: 'aggregate', label: '종합', icon: '🗂️', hint: '하위 게시판(3단계 아래까지)의 글을 모아 보여 줘요. 글은 쓸 수 없어요' },
+  { value: 'docs', label: '문서', icon: '📄', hint: 'Docs 아래 폴더의 파일을 글 목록처럼 보여 줘요. 글은 쓸 수 없어요' },
+];
+export const DEFAULT_BOARD_TYPE = 'normal';
+// 늘 일반인 특수 게시판 (DB 제약 tboard_boards_special_type과 같다)
+export const FIXED_NORMAL_BOARDS = ['notice', 'trash', 'chat', 'arcade'];
+export function boardTypeInfo(value) {
+  return BOARD_TYPES.find((t) => t.value === value) ?? BOARD_TYPES[0];
+}
+// 게시판의 종류 (모르는 게시판·칸이 없는 DB는 일반)
+export function boardTypeOf(slug) {
+  return BOARDS.find((b) => b.slug === slug)?.type ?? DEFAULT_BOARD_TYPE;
+}
+// 종합 게시판이 모아 보는 게시판들: 메뉴 트리에서 그 게시판 아래의 모든 게시판(최대 3단계라 손자까지) 가운데 일반 게시판, 휴지통 제외.
+// BOARDS에는 이 사람이 볼 수 있는 게시판만 있다 (비공개 하위 게시판은 허용 회원·관리자에게만) → 못 읽는 게시판의 글은 섞이지 않는다 (서버 정책도 다시 거른다)
+export function aggregateBoards(slug) {
+  const out = [];
+  const walk = (parent) => {
+    for (const b of BOARDS.filter((x) => x.parent === parent)) {
+      if (b.slug !== TRASH_BOARD && (b.type ?? DEFAULT_BOARD_TYPE) === 'normal') out.push(b.slug);
+      walk(b.slug);
+    }
+  };
+  walk(slug);
+  return out;
+}
+
 // 글 형식 (2026-12-03 사용자 지시 "게시판의 형식이 아니라 글의 형식으로", 설계 docs/post-type/design.md, DB 변경 R0009 docs/post-type/tdba-request.md)
 // 글마다 형식이 하나 있고 만든 뒤에는 바꿀 수 없다. 게시판-댓글이 아닌 글에는 채팅방이 하나 붙는다 (그 방 번호가 그 글의 채팅 고유번호)
 // enabled: 1단계(R0009 뒤)부터 글쓰기 화면에서 고를 수 있는지. stage: 켜지는 단계 — 1(R0009 뒤), 2(R0010 뒤, 모아 보기 방식)
@@ -139,7 +173,12 @@ export function requireBoardSlug(value) {
 export function setBoards(rows) {
   if (!Array.isArray(rows) || !rows.length) return;
   BOARDS.splice(0, BOARDS.length, ...boardTree(rows
-    .map((r) => ({ slug: r.slug, name: r.name, sort: Number(r.sort) || 0, isPrivate: Boolean(r.is_private), kind: r.kind === 'chat' ? 'chat' : 'board', parent: r.parent_slug ?? null }))));
+    .map((r) => ({
+      slug: r.slug, name: r.name, sort: Number(r.sort) || 0, isPrivate: Boolean(r.is_private), kind: r.kind === 'chat' ? 'chat' : 'board', parent: r.parent_slug ?? null,
+      // 게시판 종류 (R0012). 모르는 값·칸 없음은 일반. 문서 게시판만 폴더 경로가 있다
+      type: BOARD_TYPES.some((t) => t.value === r.board_type) ? r.board_type : DEFAULT_BOARD_TYPE,
+      docsPath: r.board_type === 'docs' && typeof r.docs_path === 'string' ? r.docs_path : null,
+    }))));
 }
 
 // 서버(supabase/schema.sql)의 규칙과 같게 맞춘다
@@ -195,9 +234,9 @@ export function isChatBoard(slug) {
   return BOARDS.some((b) => b.slug === slug && b.kind === 'chat');
 }
 
-// 글을 쓸 수 있는 게시판 (채팅형 게시판과 휴지통은 뺀다)
+// 글을 쓸 수 있는 게시판 (채팅형 게시판·휴지통·일반이 아닌 게시판(폴더·종합·문서, R0012)은 뺀다)
 export function postBoards() {
-  return BOARDS.filter((b) => b.kind !== 'chat' && b.slug !== TRASH_BOARD);
+  return BOARDS.filter((b) => b.kind !== 'chat' && b.slug !== TRASH_BOARD && (b.type ?? DEFAULT_BOARD_TYPE) === 'normal');
 }
 
 // 이 사람이 글을 쓸 수 있는 게시판 (공지사항은 관리자만)
@@ -238,6 +277,7 @@ export function normalizeEmail(value) {
 export function requireBoard(slug) {
   if (isChatBoard(slug)) throw new Error('채팅 게시판에는 글을 쓸 수 없어요. 다른 게시판을 골라 주세요.');
   if (slug === TRASH_BOARD) throw new Error('휴지통에는 글을 쓸 수 없어요.');
+  if (boardTypeOf(slug) !== DEFAULT_BOARD_TYPE) throw new Error(`${boardTypeInfo(boardTypeOf(slug)).label} 게시판에는 글을 쓸 수 없어요. 일반 게시판을 골라 주세요.`);
   if (!BOARDS.some((b) => b.slug === slug)) throw new Error('게시판을 선택해 주세요.');
   return slug;
 }
@@ -362,7 +402,7 @@ export function trashInfo(row, post) {
   return {
     from,
     fromName: from ? boardName(from) : null,
-    fromExists: Boolean(from && BOARDS.some((b) => b.slug === from && b.kind !== 'chat' && b.slug !== TRASH_BOARD)),
+    fromExists: Boolean(from && BOARDS.some((b) => b.slug === from && b.kind !== 'chat' && b.slug !== TRASH_BOARD && (b.type ?? DEFAULT_BOARD_TYPE) === 'normal')),
     by,
     byName: row?.trashed_by_name ?? null,
     at: row?.trashed_at ?? null,
@@ -390,6 +430,8 @@ export function createApi(client, { now = () => new Date() } = {}) {
   // 게시판 상위 칸(tboard_boards.parent_slug, DB 변경 R0008)이 있는지. 게시판 목록을 읽을 때 알게 된다 (undefined = 아직 모름)
   // 없으면 상하위 없이 예전처럼 한 줄 목록이고, 관리자 화면에서는 끌어서 순서만 바꾼다
   let hasTree;
+  // 게시판 종류 칸(tboard_boards.board_type·docs_path, DB 변경 R0012 docs/board-types/tdba-request.md)이 있는지 (undefined = 아직 모름)
+  let hasBoardType;
   // 글 형식 칸(tboard_posts.post_type, DB 변경 R0009 docs/post-type/tdba-request.md)이 있는지. 게시판 목록을 읽을 때 한 번 알아본다 (undefined = 아직 모름)
   // 없으면 글쓰기에 형식 고르기를 보이지 않고 모든 글을 게시판-댓글로 다룬다 (R0009 적용 전 DB에서도 지금처럼 동작한다)
   let hasPostType;
@@ -610,8 +652,10 @@ export function createApi(client, { now = () => new Date() } = {}) {
     // board: 게시판 slug 또는 'all'
     // 돌려주는 글마다 thumbUrl(본문 첫 사진의 공개 주소, 없으면 null)이 붙는다
     // collection: 'arcade'면 오락실 모아 보기 — 게시판과 상관없이 볼 수 있는 모든 오락실 형식 글(휴지통 제외. 모아 보기 방식 R0010 뒤에만)
-    async listPosts({ board = 'all', q = '', page = 1, pageSize = 15, collection = null } = {}) {
+    // boards: 종합 게시판(R0012)일 때 모아 볼 게시판 주소들 (aggregateBoards). 비어 있으면 서버에 묻지 않고 빈 목록
+    async listPosts({ board = 'all', q = '', page = 1, pageSize = 15, collection = null, boards = null } = {}) {
       const arcadeAll = collection === 'arcade' && hasPostType === true;
+      if (Array.isArray(boards) && !boards.length) return { posts: [], notices: [], total: 0, page: 1, totalPages: 1 };
       const keyword = sanitizeKeyword(q);
       // 본문 검색은 태그를 뺀 글자 칸(content_text)에서 한다. 그 칸이 없는 DB에서는 content로 찾는다
       let contentColumn = 'content_text';
@@ -622,6 +666,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
           .order('id', { ascending: false })
           .range(from, from + pageSize - 1);
         if (arcadeAll) req = req.eq('post_type', 'arcade').neq('board', TRASH_BOARD);
+        else if (Array.isArray(boards)) req = req.in('board', boards.filter((b) => b !== TRASH_BOARD));
         else if (board !== 'all') req = req.eq('board', board);
         // 전체글보기에는 휴지통 글을 넣지 않는다 (휴지통 게시판이 보이는 사람 = 관리자에게만 필요하다)
         else if (hasTrashBoard()) req = req.neq('board', TRASH_BOARD);
@@ -1125,14 +1170,19 @@ export function createApi(client, { now = () => new Date() } = {}) {
       // 상위 칸(parent_slug, R0008)·종류 칸(kind, R0003 뒤 ~ R0010 전)이 있으면 같이 읽고, "칸이 없다"는 오류면 그 칸만 빼고 다시 읽는다
       let withTree = hasTree !== false;
       let withKind = hasKindColumn !== false;
+      // 게시판 종류 칸(board_type·docs_path, R0012)도 같은 방식으로: 없다는 오류면 빼고 다시 읽는다 (그때 모든 게시판이 일반)
+      if (recheck && hasBoardType === false) hasBoardType = undefined;
+      let withType = hasBoardType !== false;
       let res = null;
-      for (let i = 0; i < 3; i += 1) {
-        res = await read(`slug, name, sort, is_private${withKind ? ', kind' : ''}${withTree ? ', parent_slug' : ''}`);
+      for (let i = 0; i < 4; i += 1) {
+        res = await read(`slug, name, sort, is_private${withKind ? ', kind' : ''}${withTree ? ', parent_slug' : ''}${withType ? ', board_type, docs_path' : ''}`);
+        if (withType && (lacks(res, 'board_type') || lacks(res, 'docs_path'))) { hasBoardType = false; withType = false; continue; }
         if (withTree && lacks(res, 'parent_slug')) { hasTree = false; withTree = false; continue; }
         if (withKind && lacks(res, 'kind')) { hasKindColumn = false; withKind = false; continue; }
         break;
       }
       if (!res.error) {
+        if (withType) hasBoardType = true;
         if (withTree) hasTree = true;
         if (withKind) hasKindColumn = true;
       }
@@ -1142,6 +1192,11 @@ export function createApi(client, { now = () => new Date() } = {}) {
       await Promise.all([detectTrash(), detectPostType()]);
       collectionMode = api.collectionsReady();
       return BOARDS;
+    },
+
+    // 게시판 종류(일반·폴더·종합·문서)를 쓸 수 있는지 (DB에 R0012가 적용되어 종류 칸을 읽었을 때만 true)
+    boardTypesReady() {
+      return hasBoardType === true;
     },
 
     // 게시판 상하위 관계를 쓸 수 있는지 (DB에 R0008이 적용되어 상위 칸을 읽었을 때만 true)
@@ -1187,9 +1242,14 @@ export function createApi(client, { now = () => new Date() } = {}) {
       cachedUser = undefined; // 자기 자신을 바꿨을 수도 있으니 다시 확인
     },
 
-    // kind: 'board'(글 게시판, 기본) 또는 'chat'(채팅형 게시판). 만든 뒤에는 바꿀 수 없다
-    async adminCreateBoard({ slug, name, kind = 'board' }) {
+    // kind: 'board'(글 게시판, 기본) 또는 'chat'(채팅형 게시판, R0003 뒤 ~ R0010 전). 만든 뒤에는 바꿀 수 없다
+    // type·docsPath: 게시판 종류(R0012 뒤). 일반이 아니면 만든 뒤 admin_set_board_type을 부른다 (실패하면 일반 게시판으로 남고 오류로 알린다)
+    async adminCreateBoard({ slug, name, kind = 'board', type = DEFAULT_BOARD_TYPE, docsPath = null }) {
       const s = requireBoardSlug(slug);
+      const t = type || DEFAULT_BOARD_TYPE;
+      if (!BOARD_TYPES.some((x) => x.value === t)) throw new Error('게시판 종류를 골라 주세요.');
+      if (t !== DEFAULT_BOARD_TYPE && !api.boardTypesReady()) throw new Error('게시판 종류(폴더·종합·문서)는 DB 변경(R0012)이 적용된 뒤에 고를 수 있어요.');
+      const path = t === 'docs' ? cleanDocsPath(docsPath) : null;
       if (BOARDS.some((b) => b.slug === s)) throw new Error('이미 있는 게시판 주소예요.');
       const k = kind || 'board';
       if (!BOARD_KINDS.includes(k)) throw new Error('게시판 종류를 골라 주세요.');
@@ -1198,6 +1258,26 @@ export function createApi(client, { now = () => new Date() } = {}) {
       if (hasKindColumn) args.p_kind = k;
       else if (k !== 'board' && !api.collectionsReady()) throw new Error('채팅 게시판은 DB 변경(R0003)이 적용된 뒤에 만들 수 있어요.');
       await adminRpc('admin_create_board', args);
+      if (t !== DEFAULT_BOARD_TYPE) {
+        try {
+          await adminRpc('admin_set_board_type', { p_slug: s, p_type: t, p_docs_path: path });
+        } catch (err) {
+          await api.loadBoards();
+          throw new Error(`게시판은 만들었지만 종류를 바꾸지 못해 일반 게시판으로 남았어요. 수정 화면에서 다시 골라 주세요. (${err.message})`);
+        }
+      }
+      await api.loadBoards();
+    },
+
+    // 게시판 종류 바꾸기 (R0012 뒤): type = normal | folder | aggregate | docs, docsPath = 문서 게시판의 Docs 아래 폴더
+    // 글이 있는 게시판은 일반만(서버 트리거가 다시 막는다), 공지사항·휴지통·채팅·오락실은 늘 일반
+    async adminSetBoardType(slug, { type = DEFAULT_BOARD_TYPE, docsPath = null } = {}) {
+      if (!api.boardTypesReady()) throw new Error('게시판 종류(폴더·종합·문서)는 DB 변경(R0012)이 적용된 뒤에 고를 수 있어요.');
+      const t = type || DEFAULT_BOARD_TYPE;
+      if (!BOARD_TYPES.some((x) => x.value === t)) throw new Error('게시판 종류를 골라 주세요.');
+      if (t !== DEFAULT_BOARD_TYPE && FIXED_NORMAL_BOARDS.includes(slug)) throw new Error('공지사항·휴지통·채팅·오락실 게시판은 늘 일반 게시판이에요.');
+      const path = t === 'docs' ? cleanDocsPath(docsPath) : null;
+      await adminRpc('admin_set_board_type', { p_slug: String(slug), p_type: t, p_docs_path: path });
       await api.loadBoards();
     },
 
@@ -1228,7 +1308,13 @@ export function createApi(client, { now = () => new Date() } = {}) {
         if (parent && under.has(parent)) throw new Error('게시판을 자기 자신이나 자기 하위 게시판 아래로 옮길 수 없어요.');
         const depth = parent ? BOARDS.find((b) => b.slug === parent).depth + 1 : 1;
         if (depth + below > BOARD_MAX_DEPTH) throw new Error(`게시판은 ${BOARD_MAX_DEPTH}단계까지만 둘 수 있어요.`);
-        await adminRpc('admin_move_board', { p_slug: String(slug), p_parent: parent || null, p_position: pos });
+        try {
+          await adminRpc('admin_move_board', { p_slug: String(slug), p_parent: parent || null, p_position: pos });
+        } catch (err) {
+          // 실제 DB에 R0008 예전 판(휴지통 옮기기 막힘)이 있으면 서버가 이 문구를 돌려준다 → 고치는 DB 변경을 알려 준다 (작업 로그 36장, R0012)
+          if (/휴지통 게시판은 (옮길 수 없어요|상위·하위)/.test(err.message)) throw new Error(`${err.message} — DB의 게시판 옮기기 함수가 예전 판(R0008 고치기 전)이에요. DB 변경 R0012를 적용하면 휴지통도 옮길 수 있어요.`);
+          throw err;
+        }
       } else {
         if (parent) throw new Error('게시판 상하위 관계는 DB 변경(R0008)이 적용된 뒤에 쓸 수 있어요.');
         const user = await api.currentUser();
