@@ -50,6 +50,12 @@ export function docsRawUrl(path, name = '', src = DOCS_SOURCE) {
 export function docsRawPrefix(src = DOCS_SOURCE) {
   return `https://raw.githubusercontent.com/${encodeURIComponent(src.owner)}/${encodeURIComponent(src.repo)}/${encodeURIComponent(src.branch)}/${encodePath(src.base)}/`;
 }
+// 이 사이트에 올라간 문서의 주소 (사이트 기준 상대 주소: 개발 서버·운영 서버 각자 자기 사이트의 Docs/…)
+// HTML 문서의 ⛶ 전체 화면이 새 창으로 연다 (2026-12-04 사용자 지시, 작업 로그 42장). iframe에는 쓰지 않는다
+export function docSiteHref(path, name, src = DOCS_SOURCE) {
+  if (!isSafeSegment(name)) throw new Error('파일 이름이 올바르지 않아요.');
+  return encodePath(docsFullPath(cleanDocsPath(path), name, src));
+}
 // GitHub 화면 주소 (원본 보기·새 창). 같은 사이트의 Docs/ 주소로 열지 않는다 (HTML의 스크립트가 이 사이트 로그인 정보에 닿지 않게)
 export function docsWebUrl(path, name = '', src = DOCS_SOURCE) {
   return `https://github.com/${encodeURIComponent(src.owner)}/${encodeURIComponent(src.repo)}/${name ? 'blob' : 'tree'}/${encodeURIComponent(src.branch)}/${encodePath(docsFullPath(path, name, src))}`;

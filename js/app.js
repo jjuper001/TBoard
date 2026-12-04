@@ -1980,7 +1980,6 @@ async function renderAdmin(params, isCurrent) {
           <div class="admin-add"><span class="docs-base">Docs/</span><input class="input" id="${prefix}-docs-path" name="docsPath" value="${esc(docsPath ?? '')}" maxlength="200" placeholder="예: Apt">
             <button class="btn" type="button" id="${prefix}-docs-browse">폴더 고르기</button></div>
           <div class="docs-picker" id="${prefix}-docs-picker" hidden></div>
-          <p class="admin-help docs-public-note">⚠ 문서 게시판의 파일은 <strong>게시판을 🔒비공개로 해도 누구나 볼 수 있어요.</strong> 비밀 문서는 Docs에 두지 마세요.</p>
         </div>`;
     };
     // 종류 고르기 동작: 문서를 고르면 폴더 칸을 보이고, "폴더 고르기"는 Docs 아래 폴더를 보여 준다

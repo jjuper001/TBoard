@@ -8,6 +8,6 @@ export const SUPABASE_KEY = 'sb_publishable_GSOK-65ySg4CLnEKQeIstQ_Eh0pviMT';
 // 문서 게시판(게시판 종류 "문서", DB 변경 R0012 docs/board-types/design.md 3-3)이 파일을 읽는 공개 저장소 — 이 한곳에서만 정한다
 // 목록: https://api.github.com/repos/<owner>/<repo>/contents/<base>/<게시판의 docs_path>?ref=<branch> (미인증, IP마다 시간당 60번)
 // 내용: https://raw.githubusercontent.com/<owner>/<repo>/<branch>/<base>/<경로> (호출 한도와 무관)
-// ⚠ 공개 저장소라 게시판을 비공개로 해도 파일 내용은 누구나 볼 수 있다.
+// (개발 메모) 공개 저장소라 게시판을 비공개로 해도 파일 내용은 누구나 볼 수 있다. 사용자 화면 경고는 사용자 결정 2026-12-04로 삭제
 // 운영 서버(j-board/j-board.github.io)도 이 값을 그대로 쓰면 개발 서버 저장소의 Docs를 읽는다 (운영 저장소를 읽게 하려면 이 값만 바꾼다)
 export const DOCS_SOURCE = { owner: 'jjuper001', repo: 'TBoard', branch: 'main', base: 'Docs' };

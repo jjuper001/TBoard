@@ -2,12 +2,13 @@
 // 목록: #/board/<주소> — Docs/<docs_path>의 파일을 글 목록과 같은 카드로
 // 보기: #/board/<주소>?file=<파일 이름> — 마크다운(정화)·HTML(sandbox iframe)·텍스트(pre)·PDF(Blob iframe)·이미지(img)
 // 전체 화면: 보기 화면의 "전체 화면" 단추 → 앱 틀 없이 문서만 화면 가득 (2026-12-04 사용자 지시, 작업 로그 40장)
+//   단 HTML 문서는 원래 주소(이 사이트의 Docs/…, 상대 주소)를 새 창으로 연다 (2026-12-04 사용자 지시, 작업 로그 42장)
 // 화면에는 안내 멘트·주소 글자·바깥 링크를 두지 않는다 (2026-12-04 사용자 지시 "글은 쓸 수 없어요 멘트 빼줘", "문서로 들어가면 링크가 나오는데 이것도 빼줘")
 // 글쓰기·댓글·채팅은 없다. 내용은 DB가 아니라 파일 (규칙·주소는 js/docs-board.js, 저장소는 js/config.js의 DOCS_SOURCE)
 import createDOMPurify from '../vendor/purify-3.5.0.js';
 import {
   DOC_KINDS, DocsError, cleanDocsPath, createDocsSanitizer, docKind, docTitle, docsRawUrl, docsFullPath, formatSize,
-  htmlDocSrcdoc, isSafeSegment, listDocs, markdownToHtml, readDocText, docsRawPrefix, docExt,
+  docSiteHref, htmlDocSrcdoc, isSafeSegment, listDocs, markdownToHtml, readDocText, docsRawPrefix, docExt,
 } from './docs-board.js';
 
 let sanitizer = null;
@@ -85,9 +86,15 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
   const info = DOC_KINDS[kind];
   const raw = docsRawUrl(path, name);
   // 파일 경로(Docs/폴더/파일) 글자는 주소처럼 보여 빼고 종류만 남긴다. 미리 볼 수 없는 형식에는 전체 화면 단추가 없다
+  // HTML 문서의 전체 화면은 새 창으로 원래 주소를 연다 (2026-12-04 사용자 지시, 작업 로그 42장, 설계 3-7):
+  // 여기 iframe은 sandbox=""라 문서의 스크립트·단추가 동작하지 않는다(그대로 둔다). 새 창에서는 직접 열 때처럼 동작한다
+  const fsButton = kind === 'other' ? ''
+    : kind === 'html'
+      ? `<a class="btn btn-small doc-fs-open" id="doc-fs-open" href="${esc(docSiteHref(path, name))}" target="_blank" rel="noopener noreferrer" aria-label="문서 전체 화면으로 보기 (새 창)" title="새 창에서 열어요">⛶ 전체 화면</a>`
+      : `<button class="btn btn-small doc-fs-open" type="button" id="doc-fs-open" aria-label="문서 전체 화면으로 보기">⛶ 전체 화면</button>`;
   const top = `
     <div class="doc-toolbar">${back}
-      ${kind === 'other' ? '' : `<button class="btn btn-small doc-fs-open" type="button" id="doc-fs-open" aria-label="문서 전체 화면으로 보기">⛶ 전체 화면</button>`}
+      ${fsButton}
     </div>
     <article class="post doc-view" data-kind="${esc(kind)}">
       <header class="post-header">
@@ -100,7 +107,7 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
   view.innerHTML = top;
   bindBack();
   const article = view.querySelector('.doc-view');
-  view.querySelector('#doc-fs-open')?.addEventListener('click', (e) => openDocFullscreen(article, e.currentTarget));
+  if (kind !== 'html') view.querySelector('#doc-fs-open')?.addEventListener('click', (e) => openDocFullscreen(article, e.currentTarget));
   view.querySelector('#doc-fs-close').addEventListener('click', () => closeDocFullscreen());
   const body = view.querySelector('#doc-body');
   document.title = `${docTitle(name)} - ${board.name} - J-Board`;
@@ -136,7 +143,7 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
         const html = markdownToHtml(text, { rawBase: docsRawUrl(path), rawPrefix: docsRawPrefix(), linkFor: (file) => fileHref(board.slug, file) });
         body.innerHTML = `<div class="jb-rich doc-markdown">${docsSanitizer().sanitize(html)}</div>`;
       } else if (kind === 'html') {
-        // 스크립트·폼·팝업·같은 출처 모두 금지 (sandbox=""), 내용은 srcdoc으로 (같은 사이트 주소로 열지 않는다)
+        // 스크립트·폼·팝업·같은 출처 모두 금지 (sandbox=""), 내용은 srcdoc으로 (iframe에는 같은 사이트 주소를 넣지 않는다. 스크립트가 필요하면 ⛶ 전체 화면 = 새 창)
         const frame = document.createElement('iframe');
         frame.className = 'doc-html';
         frame.setAttribute('sandbox', '');
