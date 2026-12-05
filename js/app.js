@@ -400,7 +400,7 @@ async function renderList(slug, params, isCurrent) {
   const arcadeAll = isCollectionBoard(slug) && slug === ARCADE_BOARD;
   // 휴지통 게시판(관리자에게만 보인다)은 복원·완전 삭제를 하는 목록
   if (slug === TRASH_BOARD && hasTrashBoard()) return renderTrash(params, isCurrent);
-  // 게시판 종류 (R0012, 설계 docs/board-types/design.md): 폴더 = 하위 게시판 모음, 문서 = Docs 폴더의 파일, 종합 = 하위 전체의 글 (아래 목록과 같은 모양)
+  // 게시판 종류 (R0012, 설계 docs/12.board-types/design.md): 폴더 = 하위 게시판 모음, 문서 = Docs 폴더의 파일, 종합 = 하위 전체의 글 (아래 목록과 같은 모양)
   const typed = BOARDS.find((b) => b.slug === slug);
   const boardType = typed?.type ?? DEFAULT_BOARD_TYPE;
   if (typed && boardType === 'folder') return renderFolder(typed, isCurrent);
@@ -736,7 +736,7 @@ async function renderPost(id, isCurrent) {
       ${readOnly ? '<span></span>' : commentDeleteButton(c)}
     </li>`;
   const comments = post.comments.map((c) => commentItem(c)).join('');
-  // 채팅이 붙은 글의 예전 댓글: 채팅 위에 접어서 읽기만 (지우지 않는다. 설계 docs/post-type/design.md 4장)
+  // 채팅이 붙은 글의 예전 댓글: 채팅 위에 접어서 읽기만 (지우지 않는다. 설계 docs/09.post-type/design.md 4장)
   const oldComments = post.hasChat && post.comments.length ? `
     <details class="comments old-comments" id="old-comments">
       <summary>예전 댓글 <em>${post.comments.length}</em>개 <span class="old-comments-note">— 이 글은 이제 댓글 대신 채팅으로 이야기해요 (읽기만)</span></summary>
@@ -1157,7 +1157,7 @@ async function renderForm({ editId, board }, isCurrent) {
   const fallback = writable.find((b) => b.slug === 'free')?.slug ?? writable.find((b) => b.slug !== NOTICE_BOARD)?.slug ?? writable[0]?.slug;
   const selected = post?.board ?? (writable.some((b) => b.slug === board) ? board : fallback);
 
-  // 글 형식 (2026-12-03 사용자 지시: "글쓰기 · 자유게시판 오른쪽에 … 메뉴중 선택", 설계 docs/post-type/design.md)
+  // 글 형식 (2026-12-03 사용자 지시: "글쓰기 · 자유게시판 오른쪽에 … 메뉴중 선택", 설계 docs/09.post-type/design.md)
   // 새 글: DB에 글 형식 칸(R0009)이 있을 때만 고르게 한다. 없으면 고르기를 보이지 않고 게시판-댓글(지금까지의 글)로 쓴다
   // 수정: 형식은 만든 뒤 바꿀 수 없다 → 지금 형식만 보여 준다
   // 오락실 게시판은 고르기를 보이지 않는다 (R0010 전: 오락실 글은 보통 글 / R0010 뒤: 오락실 형식 하나뿐)
@@ -1960,7 +1960,7 @@ async function renderAdmin(params, isCurrent) {
     const fixedPrivate = (b) => b.slug === NOTICE_BOARD || b.slug === TRASH_BOARD; // 늘 관리자 전용: 공개·허용 회원·삭제 불가
     const noDelete = (b) => fixedPrivate(b) || isCollectionBoard(b.slug); // 채팅·오락실 모음도 지울 수 없다
     const countText = (b) => (b.kind === 'chat' ? `방 ${countOf(b)}` : `글 ${countOf(b)}`);
-    // 게시판 종류 고르기 (R0012 뒤, 설계 docs/board-types/design.md). prefix: 칸 id 앞부분, current: 지금 종류, docsPath: 지금 문서 폴더
+    // 게시판 종류 고르기 (R0012 뒤, 설계 docs/12.board-types/design.md). prefix: 칸 id 앞부분, current: 지금 종류, docsPath: 지금 문서 폴더
     // lockReason: 일반 말고는 고를 수 없는 까닭 (글이 있음 등). 공지사항·휴지통·채팅·오락실은 고르기 대신 안내
     const typesReady = api.boardTypesReady();
     const typePicker = (prefix, { current = DEFAULT_BOARD_TYPE, docsPath = '', lockReason = '', fixedSlug = false } = {}) => {

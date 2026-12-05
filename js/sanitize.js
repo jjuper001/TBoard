@@ -31,7 +31,7 @@ export function imageUrlPattern(supabaseUrl) {
   return new RegExp(`^${base}/storage/v1/object/public/${IMAGE_BUCKET}/(?:u/[0-9a-f-]{36}|g)/\\d{6}/[0-9a-f]{32}\\.jpg$`);
 }
 
-// ── 목록 썸네일 (작업 로그 10장, TDba 요청서 docs/list-thumb/tdba-request.md) ──
+// ── 목록 썸네일 (작업 로그 10장, TDba 요청서 docs/02.list-thumb/tdba-request.md) ──
 // 버킷 안 경로 모양 (위 imageUrlPattern의 경로 부분과 같다)
 export const IMAGE_PATH_RE = /^(?:u\/[0-9a-f-]{36}|g)\/\d{6}\/[0-9a-f]{32}\.jpg$/;
 

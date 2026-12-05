@@ -1,4 +1,4 @@
-// 문서 게시판 (게시판 종류 "문서", 설계 docs/board-types/design.md 3-3, DB 변경 R0012)
+// 문서 게시판 (게시판 종류 "문서", 설계 docs/12.board-types/design.md 3-3, DB 변경 R0012)
 // 게시판 내용은 DB가 아니라 공개 저장소의 파일이다 (DB에는 게시판의 폴더 경로 docs_path만).
 //   목록: GitHub 공개 API (미인증, IP마다 시간당 60번 → 이 기기에 5분 저장 + ETag로 다시 묻기, 304는 한도를 쓰지 않는다)
 //   내용: raw.githubusercontent.com (API 한도와 무관)
@@ -37,9 +37,9 @@ export function cleanDocsPath(value) {
   return path;
 }
 
-// ── 문서 삭제 요청 (DB 변경 R0013 docs/doc-delete/tdba-request.md, 2026-12-04 작업 로그 45장) ──
+// ── 문서 삭제 요청 (DB 변경 R0013 docs/13.doc-delete/tdba-request.md, 2026-12-04 작업 로그 45장) ──
 // 관리자가 🗑 삭제 요청을 누르면 DB 표 tboard_docs_delete_requests에 저장소 안 경로(예: Docs/Apt/파일.html)만 적는다.
-// 파일은 바로 지워지지 않고 TBoard 작업자가 "문서게시판 삭제 파일 정리해줘"를 받으면 지운다 (docs/doc-delete/cleanup-procedure.md)
+// 파일은 바로 지워지지 않고 TBoard 작업자가 "문서게시판 삭제 파일 정리해줘"를 받으면 지운다 (docs/13.doc-delete/cleanup-procedure.md)
 export const DOC_DELETE_PATH_MAX = 300;
 // DB 제약 tboard_docs_delete_requests_path_check와 같은 규칙: Docs/로 시작하고 그 뒤 조각마다 isSafeSegment (폴더 끝 '/'·'..'·'.github'·절대 경로 금지)
 export function cleanDocDeletePath(value, src = DOCS_SOURCE) {

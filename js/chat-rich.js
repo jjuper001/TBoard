@@ -1,4 +1,4 @@
-// 채팅 서식·첨부·이모지 규칙 (DB 변경 R0004, docs/chat-rich/tdba-request.md)
+// 채팅 서식·첨부·이모지 규칙 (DB 변경 R0004, docs/04.chat-rich/tdba-request.md)
 // - DOM을 쓰지 않는다 → 브라우저와 테스트(jsdom)가 같은 규칙을 쓴다
 // - 채팅 메시지의 서식(HTML)은 누구나 API로 아무 HTML이나 저장할 수 있으므로 "보여 줄 때" 반드시 정화한다 (createChatSanitizer)
 // - 글쓰기 본문(sanitize.js)보다 훨씬 좁다: 글자 서식·목록·인용·코드·링크만. 그림·표·iframe·style·class·data-* 는 모두 버린다

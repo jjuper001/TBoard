@@ -1,5 +1,5 @@
 // 게시판 상하위 관계(트리) 규칙 — 순수 함수만 (DOM을 쓰지 않는다. 테스트에서도 import)
-// DB 변경 R0008 (docs/board-tree/tdba-request.md): tboard_boards.parent_slug, 3단계까지, 순환 불가, 휴지통 아래에는 하위 게시판을 둘 수 없음
+// DB 변경 R0008 (docs/08.board-tree/tdba-request.md): tboard_boards.parent_slug, 3단계까지, 순환 불가, 휴지통 아래에는 하위 게시판을 둘 수 없음
 // 휴지통도 다른 게시판처럼 옮길 수 있다 (2026-12-03 사용자 지시 "휴지통도 위치 이동은 가능하게 바꿔줘 관리자 하위로 넣고 싶어.", 작업 로그 25장).
 // 휴지통이 누구에게 보이는지는 이 파일과 상관없다: 서버가 관리자에게만 휴지통 줄을 준다 (늘 비공개·허용 회원 없음, R0007)
 // 서버(트리거 tboard_boards_tree_guard·함수 admin_move_board)와 같은 규칙이어야 한다. 화면은 이 규칙으로 먼저 막고, 서버가 다시 막는다

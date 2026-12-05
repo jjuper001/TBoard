@@ -1,5 +1,5 @@
 // 사진 줄이기 (브라우저 전용: canvas 사용) + 메타 정보 다시 넣기
-// 흐름 (docs/editor-review/editor-plan.md 5장): 원본 읽기 → 메타 정보 떼어 두기 → canvas로 줄여 새 JPEG → 메타 정보 다시 넣기
+// 흐름 (docs/01.editor-review/editor-plan.md 5장): 원본 읽기 → 메타 정보 떼어 두기 → canvas로 줄여 새 JPEG → 메타 정보 다시 넣기
 // 메타 정보를 다루는 순수 함수는 jpeg-meta.js에 있다 (테스트는 tests/jpeg-meta.test.js)
 import { readImageMeta, applyImageMeta, pickCanvasSpace, detectImageType } from './jpeg-meta.js';
 

@@ -1,6 +1,6 @@
 // 사진 메타 정보 유지 (순수 함수 — DOM·네트워크를 쓰지 않는다. 테스트에서도 그대로 import)
 //
-// 하는 일 (사용자 결정 2026-12-01, docs/editor-review/editor-plan.md 5장)
+// 하는 일 (사용자 결정 2026-12-01, docs/01.editor-review/editor-plan.md 5장)
 //   원본 사진을 줄이면(canvas) 메타 정보가 모두 빠진다. 그래서
 //   1) 원본 JPEG에서 메타 정보 조각(APP0~APP15, COM)과 파일 끝(EOI 뒤)에 붙은 정보를 "바이트 그대로" 떼어 두고
 //   2) 줄인 JPEG의 화상 자료(DQT·SOF·DHT·SOS…EOI) 앞뒤에 다시 끼워 넣는다

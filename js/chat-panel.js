@@ -1,8 +1,8 @@
-// 채팅 화면 한 벌 (방 이름·상태, 메시지 목록, 입력창)을 어디에나 붙이는 모듈 (2026-12-03, 작업 로그 27장, 설계 docs/post-type/design.md)
+// 채팅 화면 한 벌 (방 이름·상태, 메시지 목록, 입력창)을 어디에나 붙이는 모듈 (2026-12-03, 작업 로그 27장, 설계 docs/09.post-type/design.md)
 // - 채팅방 화면(#/room/3)과 게시판-채팅 글 아래가 같은 코드를 쓴다. 오락실 글·게임 화면(TGame)도 이것을 붙인다
 // - 방 번호 = 채팅 고유번호 (글에 붙은 채팅이면 api.getPost()의 chatId, 서버 함수 post_chat_id)
 // - 오락실 글 아래 채팅과 게임 화면(TGame) 아래 채팅은 같은 번호다: 게임 화면은 방 이름 → api.arcadeRoomChat(방 이름) → chatId (R0011 뒤 서버 함수 arcade_room_chat)
-// - 모양은 css/chat.css 하나에 다 있다 (게임 화면은 그 파일만 불러오면 된다). 연동 규격: docs/post-type/design.md 5장
+// - 모양은 css/chat.css 하나에 다 있다 (게임 화면은 그 파일만 불러오면 된다). 연동 규격: docs/09.post-type/design.md 5장
 // - 서식 채팅(R0004 뒤): 서식 입력창(도구 막대·이모지·첨부), 메시지의 서식·사진·파일·이모지 반응, 방 상태 3단계
 //   예전 방식(R0004 전): 일반 글자 입력, 열림/마감
 // - 실시간: 방 정보(tboard_chat_rooms)가 바뀌었다는 알림을 받으면 서버 함수로 메시지를 다시 가져온다. 연결이 끊기면 5초마다 방 정보를 확인한다
@@ -24,6 +24,10 @@
 //                   // false = 머리 줄 없이 대화와 입력창만 (댓글 대신 붙는 채팅: 게시판-채팅·오락실 글·게임 화면. 상태를 바꿀 단추가 없어 늘 열린 채로 쓴다 — 작업 로그 33장)
 //     resizable,    // 대화 상자 아래 손잡이를 끌어(마우스·손가락, 키보드 ↑↓) 높이를 바꿀 수 있게 (기본 true, 두 번 누르면 처음 높이)
 //     heightKey,    // 바꾼 높이를 이 기기에 기억할 이름 (기본 compact면 'compact', 아니면 'room'. null = 기억 안 함) → localStorage ttt-chat-height:<이름>
+//                   // auto 켬/끔도 같은 이름으로 기억한다 → localStorage ttt-chat-auto:<이름> ('1'/'0', 없으면 켬)
+//     autoFit,      // 크기 조절 바 오른쪽 auto 단추 (2026-12-05 채팅오토스크롤, 작업 로그 48장, js/chat-fit.js). 기본 true = 단추를 두고 기억한 값이 없으면 켬
+//                   // 'off' = 단추는 두되 기억한 값이 없으면 끔, false = 단추 없음(높이 한도만). resizable: false면 단추도 없다
+//                   // 켬: 스크롤에 따라 채팅창 전체(입력칸 포함)가 화면에 들어오게 높이를 맞추고, 최소보다 작아지면 화면 아래 속보 띠로 새 글을 흘려 보인다
 //   });
 //   panel.destroy()  // 화면을 떠날 때 (실시간 연결·입력창·떠 있는 창 정리)
 //   들어갈 수 없는 방(없음·마감·종료·볼 수 없는 게시판)이면 mountChatPanel이 오류를 던진다 (아무것도 그리지 않는다)
@@ -32,6 +36,7 @@ import { ROOM_STATE_INFO, replySnippet, roomState } from './chat-rich.js';
 import {
   closePopover, createComposer, createPlainEngine, fillImages, messageElement, messageSignature, openFileViewer, openLightbox, openReactionPicker, openStatePicker,
 } from './chat-ui.js';
+import { enableChatFit } from './chat-fit.js';
 
 const esc = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -125,34 +130,52 @@ const storeSet = (k, v) => { try { if (v == null) globalThis.localStorage?.remov
 
 /**
  * 대화 상자(box) 아래 손잡이(handle)를 끌어 높이를 바꾼다. 마우스·손가락(pointer), 키보드 ↑↓(40px), 두 번 누르면 처음(CSS) 높이
- * key: 기억할 이름 (null이면 기억 안 함). 돌려준 함수를 부르면 정리
+ * key: 기억할 이름 (null이면 기억 안 함)
+ * limits: () => { boxMin, boxMax } | null — 높이 한도 (js/chat-fit.js가 잰 값. 없으면 예전 한도 CHAT_HEIGHT_MIN ~ 화면의 90%)
+ * onUser: 사람이 손으로 바꾸기 시작할 때 (끌기·키보드·두 번 누르기) — auto를 끄는 데 쓴다 (작업 로그 48장)
+ * 돌려준 함수를 부르면 정리. 그 함수에 붙은 set(h)(기억하지 않고 높이만)·restore()(마지막으로 직접 정한 높이로)·saved()
+ * 높이를 바꿀 때 대화를 맨 아래에서 보고 있었으면 바꾼 뒤에도 맨 아래를 보인다
  */
-export function enableChatResize(box, handle, { key = null, onChange = () => {} } = {}) {
-  if (!box || !handle) return () => {};
+export function enableChatResize(box, handle, { key = null, onChange = () => {}, limits = null, onUser = () => {} } = {}) {
+  if (!box || !handle) return Object.assign(() => {}, { set: () => {}, restore: () => {}, saved: () => null });
   const storeKey = key ? `${CHAT_HEIGHT_PREFIX}${key}` : null;
+  const range = () => {
+    const l = limits?.();
+    return l ? { min: l.boxMin, max: Math.max(l.boxMin, l.boxMax) } : { min: CHAT_HEIGHT_MIN, max: chatHeightMax() };
+  };
+  const stored = storeKey ? Number(storeGet(storeKey)) : 0;
+  let manual = stored > 0 ? stored : null; // 마지막으로 직접 정한 높이 (null = CSS 기본 높이)
   const apply = (h, { save = true } = {}) => {
+    const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    const { min, max } = range();
     if (h == null) {
       box.style.removeProperty('height');
       box.style.removeProperty('min-height');
-      if (save && storeKey) storeSet(storeKey, null);
+      if (save) { manual = null; if (storeKey) storeSet(storeKey, null); }
     } else {
-      const v = clampChatHeight(h);
+      const v = Math.min(max, Math.max(min, Math.round(Number(h) || 0)));
       box.style.height = `${v}px`;
-      box.style.minHeight = `${CHAT_HEIGHT_MIN}px`;
-      if (save && storeKey) storeSet(storeKey, String(v));
+      box.style.minHeight = `${min}px`;
+      if (save) { manual = v; if (storeKey) storeSet(storeKey, String(v)); }
     }
+    if (stick) box.scrollTop = box.scrollHeight;
+    handle.setAttribute('aria-valuemin', String(min));
+    handle.setAttribute('aria-valuemax', String(max));
     handle.setAttribute('aria-valuenow', String(Math.round(box.getBoundingClientRect().height)));
     onChange();
   };
-  const saved = storeKey ? Number(storeGet(storeKey)) : 0;
-  if (saved > 0) apply(saved, { save: false });
-  handle.setAttribute('aria-valuemin', String(CHAT_HEIGHT_MIN));
-  handle.setAttribute('aria-valuemax', String(chatHeightMax()));
+  if (manual) apply(manual, { save: false });
+  else {
+    const { min, max } = range();
+    handle.setAttribute('aria-valuemin', String(min));
+    handle.setAttribute('aria-valuemax', String(max));
+  }
 
   let drag = null;
   const onDown = (e) => {
     if (e.button !== undefined && e.button !== 0) return;
     e.preventDefault();
+    onUser();
     drag = { y: e.clientY, h: box.getBoundingClientRect().height, id: e.pointerId };
     try { handle.setPointerCapture?.(e.pointerId); } catch { /* 무시 */ }
     handle.classList.add('dragging');
@@ -170,19 +193,20 @@ export function enableChatResize(box, handle, { key = null, onChange = () => {} 
   };
   const onKey = (e) => {
     const dir = { ArrowUp: -1, ArrowDown: 1 }[e.key];
-    if (e.key === 'Home' || e.key === 'Escape') { e.preventDefault(); apply(null); return; }
+    if (e.key === 'Home' || e.key === 'Escape') { e.preventDefault(); onUser(); apply(null); return; }
     if (!dir) return;
     e.preventDefault();
+    onUser();
     apply(box.getBoundingClientRect().height + dir * CHAT_HEIGHT_STEP);
   };
-  const onDbl = () => apply(null);
+  const onDbl = () => { onUser(); apply(null); };
   handle.addEventListener('pointerdown', onDown);
   handle.addEventListener('pointermove', onMove);
   handle.addEventListener('pointerup', onUp);
   handle.addEventListener('pointercancel', onUp);
   handle.addEventListener('keydown', onKey);
   handle.addEventListener('dblclick', onDbl);
-  return () => {
+  const stop = () => {
     handle.removeEventListener('pointerdown', onDown);
     handle.removeEventListener('pointermove', onMove);
     handle.removeEventListener('pointerup', onUp);
@@ -190,12 +214,17 @@ export function enableChatResize(box, handle, { key = null, onChange = () => {} 
     handle.removeEventListener('keydown', onKey);
     handle.removeEventListener('dblclick', onDbl);
   };
+  return Object.assign(stop, {
+    set: (h) => apply(h, { save: false }),
+    restore: () => apply(manual, { save: false }),
+    saved: () => manual,
+  });
 }
 
 export async function mountChatPanel({
   mount, api, roomId, guest = () => ({ token: '', name: '' }), toast = () => {}, loginHref = '#/login', isCurrent = () => true,
   title = null, headingTag = 'h1', compact = false, onGone = null,
-  header = true, resizable = true, heightKey,
+  header = true, resizable = true, heightKey, autoFit = true,
 } = {}) {
   const id = roomId;
   const chatGuest = () => guest() ?? { token: '', name: '' };
@@ -221,6 +250,7 @@ export async function mountChatPanel({
   let gone = false; // 방이 마감·종료되어 더 볼 수 없게 됨 (참가자가 아닌 방문자)
   let composer = null; // 서식 입력창
   let stopWatch = null;
+  let fit = null; // 높이 한도·auto·속보 띠 (js/chat-fit.js)
   const add = (rows) => rows.forEach((m) => m?.id && messages.set(Number(m.id), m));
   add(first);
 
@@ -230,6 +260,7 @@ export async function mountChatPanel({
   root.classList.toggle('bare', !header);
   // 머리 줄이 없으면(댓글 대신 붙는 채팅) 대화 목록 이름에 제목을 담아 화면 읽기 프로그램이 알 수 있게 한다
   const listLabel = header ? '채팅 메시지' : `${title ?? room.name ?? '채팅'} 메시지`;
+  const fitOn = resizable && autoFit !== false;
   root.innerHTML = `
     ${header ? `<div class="board-head chat-room-head">
       <${tag} class="board-title" id="room-title"></${tag}>
@@ -244,7 +275,7 @@ export async function mountChatPanel({
       <p class="chat-empty" id="chat-empty">아직 메시지가 없어요. 첫 인사를 남겨 보세요!</p>
       <div class="chat-drop" id="chat-drop" hidden>여기에 놓으면 첨부돼요</div>
     </div>
-    ${resizable ? '<div class="chat-resize" id="chat-resize" role="separator" aria-orientation="horizontal" aria-label="채팅 높이 조절 (끌거나 위아래 화살표, 두 번 누르면 처음 높이)" title="끌어서 높이 조절 (두 번 누르면 처음 높이)" tabindex="0"><span aria-hidden="true"></span></div>' : ''}
+    ${resizable ? `<div class="chat-resize-row"><div class="chat-resize" id="chat-resize" role="separator" aria-orientation="horizontal" aria-label="채팅 높이 조절 (끌거나 위아래 화살표, 두 번 누르면 처음 높이)" title="끌어서 높이 조절 (두 번 누르면 처음 높이)" tabindex="0"><span aria-hidden="true"></span></div>${fitOn ? '<button type="button" class="chat-auto" id="chat-auto" aria-pressed="true" aria-label="채팅창 높이 자동 맞춤 (auto)"><span class="chat-auto-dot" aria-hidden="true"></span>auto</button>' : ''}</div>` : ''}
     <div id="chat-foot"></div>`;
 
   const box = root.querySelector('#chat-box');
@@ -406,6 +437,7 @@ export async function mountChatPanel({
     }
     for (const key of [...drawn.keys()]) if (!seen.has(key)) drawn.delete(key);
     list.replaceChildren(...nodes);
+    fit?.refresh(); // 한 줄 높이(최소 높이)가 바뀌었을 수 있다
     root.querySelector('#chat-empty').hidden = rows.length > 0;
     moreBtn.hidden = !hasMore;
     if (stick) box.scrollTop = box.scrollHeight;
@@ -422,6 +454,7 @@ export async function mountChatPanel({
     const stick = nearBottom() || rows.some((m) => m.mine);
     add(rows);
     drawMessages({ stick });
+    fit?.messages(rows); // 접혀 있으면 남이 새로 쓴 글을 속보 띠로
   }
 
   // 누가 메시지를 지웠거나 반응을 눌렀을 때: 보고 있던 범위를 다시 받아온다
@@ -467,6 +500,8 @@ export async function mountChatPanel({
   const GONE_TEXT = '방이 마감되어 더 볼 수 없어요. 이미 참가한 사람만 들어갈 수 있어요.';
   function showGone() {
     gone = true;
+    fit?.destroy();
+    fit = null;
     stopWatch?.();
     stopWatch = null;
     dropComposer();
@@ -657,10 +692,21 @@ export async function mountChatPanel({
   }
 
   // 대화 상자 높이 조절 (끌기·키보드). 바꾼 높이는 이 기기에 기억한다
+  // 높이 한도(입력칸까지 포함한 채팅창 전체가 화면 안)·auto·속보 띠는 js/chat-fit.js (작업 로그 48장). 끌거나 키보드로 바꾸면 auto가 꺼진다
+  const sizeKey = heightKey === undefined ? (compact ? 'compact' : 'room') : heightKey;
   const stopResize = resizable ? enableChatResize(box, root.querySelector('#chat-resize'), {
-    key: heightKey === undefined ? (compact ? 'compact' : 'room') : heightKey,
-    onChange: () => { if (nearBottom()) box.scrollTop = box.scrollHeight; },
+    key: sizeKey,
+    limits: () => fit?.limits() ?? null,
+    onUser: () => fit?.manual(),
+    onChange: () => fit?.changed(),
   }) : () => {};
+  if (resizable) {
+    fit = enableChatFit({
+      root, box, list, resize: stopResize, key: sizeKey,
+      button: fitOn ? root.querySelector('#chat-auto') : null,
+      autoDefault: autoFit !== 'off',
+    });
+  }
 
   // 보내기 — 예전 방식의 한 줄 입력창 (Enter 키로도 보내진다)
   async function onSend(e) {
@@ -687,8 +733,11 @@ export async function mountChatPanel({
     rich,
     room: () => room,
     entry: () => entry,
+    fit: () => fit,
     destroy() {
       alive = false;
+      fit?.destroy();
+      fit = null;
       stopResize();
       stopWatch?.();
       stopWatch = null;

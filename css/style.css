@@ -142,6 +142,8 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 /* 댓글 */
 .comments { margin-top: 18px; background: #fafafa; border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; }
 .comments-title { font-size: 15px; margin: 0 0 8px; }
+/* 댓글 자리에 붙는 채팅은 감싼 상자 여백을 줄여 대화가 더 많이 보이게 (2026-12-05 채팅오토스크롤, 작업 로그 48장) */
+.comments.post-chat { padding: 8px 10px; }
 .comments-title em { color: var(--danger); font-style: normal; }
 .comment-list { list-style: none; margin: 0; padding: 0; }
 .comment { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--line); }
@@ -272,7 +274,7 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 .dialog-choice select { margin-left: 24px; }
 
 /* ── 알림 ─────────────────────────────── */
-.toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); background: #333; color: #fff; padding: 10px 18px; border-radius: 20px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: calc(100vw - 32px); text-align: center; }
+.toast { position: fixed; z-index: 1000; left: 50%; bottom: 28px; transform: translate(-50%, 20px); background: #333; color: #fff; padding: 10px 18px; border-radius: 20px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: calc(100vw - 32px); text-align: center; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ── 회원가입 / 로그인 ────────────────── */
@@ -349,6 +351,7 @@ a.room-item:hover { background: #fafafa; }
   .meta-no { display: none; }
   .form-row { grid-template-columns: 1fr; }
   .comments { padding: 14px; }
+  .comments.post-chat { padding: 6px; }
 }
 .content[aria-busy="true"] { opacity: 0.6; transition: opacity .15s; }
 

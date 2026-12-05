@@ -36,7 +36,11 @@
 //              작업 로그 33장). 머리 줄이 없으면 상태를 바꿀 단추가 없어 늘 열린 채로 쓴다. 제목(title)은 안내 글·화면 읽기 이름에만 쓴다.
 //              채팅방처럼 머리 줄이 필요한 곳(채팅 글 화면)만 true
 //   resizable  대화 상자 아래 손잡이로 높이 조절 (기본 true, 마우스·손가락 끌기·키보드 ↑↓·두 번 누르면 처음 높이)
-//   heightKey  바꾼 높이를 이 기기에 기억할 이름 (기본 compact면 'compact', 아니면 'room'. 게임은 'game' 등 따로 줄 수 있음, null = 기억 안 함)
+//   heightKey  바꾼 높이·auto 켬/끔을 이 기기에 기억할 이름 (null = 기억 안 함). 기본: 게시판 화면이면 compact면 'compact', 아니면 'room'.
+//              게시판 밖(사이트 맨 위가 아닌 곳, 예: 게임 화면 game/…)이면 'game'·'game-room' — 게시판 글 아래 채팅과 따로 기억한다 (2026-12-05, 작업 로그 48장)
+//   autoFit    크기 조절 바 오른쪽 auto 단추 (기본 true: 단추를 두고 기억한 값이 없으면 켬, 'off': 단추는 두되 기본 끔, false: 단추 없음).
+//              켬이면 스크롤에 따라 채팅창 전체(입력칸 포함)가 화면에 들어오게 높이를 맞추고, 최소보다 작아지면 화면 아래 속보 띠로 새 글을 흘린다
+//              (2026-12-05 채팅오토스크롤, 작업 로그 48장, js/chat-fit.js, 설계 docs/chat-autoscroll/design.md)
 //   create     'arcade:' 키에서 글이 없으면 만들지 (기본 false)
 //   css        chat.css를 불러올지 (기본 true. 이미 있으면 다시 넣지 않는다)
 //   isCurrent  () => 아직 이 화면인지 (게시판 주소 이동용. 기본 늘 true)
@@ -172,6 +176,18 @@ export function storageGuest(storage = globalThis.localStorage) {
 export const siteUrl = (path) => new URL(`../${path}`, import.meta.url).href;
 export const defaultLoginHref = () => siteUrl('#/login');
 
+// 높이·auto를 기억할 기본 이름: 게시판 화면(사이트 맨 위 index)이면 예전 그대로, 게시판 밖(게임 화면 등)이면 'game' (작업 로그 48장)
+// 같은 출처라 저장소를 같이 써서, 예전에는 게임에서 바꾼 높이가 게시판 글 아래 채팅에도 따라갔다 (설계 docs/chat-autoscroll/design.md 4장)
+export function defaultHeightKey(compact, here = globalThis.location?.pathname) {
+  let inside = true;
+  try {
+    const site = new URL('../', import.meta.url).pathname;
+    if (typeof here === 'string') inside = here.replace(/[^/]*$/, '') === site;
+  } catch { inside = true; }
+  if (inside) return compact ? 'compact' : 'room';
+  return compact ? 'game' : 'game-room';
+}
+
 let defaultClient = null;
 function makeDefaultClient() {
   if (defaultClient) return defaultClient;
@@ -230,8 +246,9 @@ export function mountChat(box, opts = {}) {
     title = '채팅', headingTag = 'h2', compact = true, onGone = null,
     create = false, css = true, isCurrent = () => true, texts = {}, renderNote = null, onState = null,
     autoRetry = true, theme = 'board', colors = null,
-    header = false, resizable = true, heightKey,
+    header = false, resizable = true, heightKey, autoFit = true,
   } = opts;
+  const sizeKey = heightKey === undefined ? defaultHeightKey(compact) : heightKey;
   const key = chatKey ?? (givenChatId != null ? { chatId: givenChatId } : givenPostId != null ? { postId: givenPostId } : arcadeRoom != null ? { arcadeRoom } : null);
   const T = { ...DEFAULT_TEXTS, ...texts };
   const say = toast ?? defaultToast();
@@ -335,7 +352,7 @@ export function mountChat(box, opts = {}) {
       const p = await mountChatPanel({
         mount: () => (live() && box?.isConnected !== false ? box : null),
         api, roomId: chatId, guest, toast: say, loginHref, isCurrent: live,
-        title, headingTag, compact, header, resizable, ...(heightKey === undefined ? {} : { heightKey }),
+        title, headingTag, compact, header, resizable, heightKey: sizeKey, autoFit,
         onGone: (text) => {
           clearTimeout(timer);
           timer = 0;

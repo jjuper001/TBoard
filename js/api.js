@@ -12,7 +12,7 @@ import {
 
 // 게시판 목록. 처음에는 기본 4개로 시작하고, 앱이 열리면 DB(tboard_boards)에서 불러와 바꾼다.
 // (관리자가 게시판을 만들고 고치고 지울 수 있다. 배열은 그대로 두고 내용만 바꿔서 다른 모듈도 같은 목록을 본다)
-// kind: 'board' = 글 게시판, 'chat' = 채팅형 게시판(글 대신 채팅방 목록. DB 변경 R0003, docs/chat-board/tdba-request.md)
+// kind: 'board' = 글 게시판, 'chat' = 채팅형 게시판(글 대신 채팅방 목록. DB 변경 R0003, docs/03.chat-board/tdba-request.md)
 export const BOARDS = [
   { slug: 'notice', name: '공지사항', sort: 1, kind: 'board' },
   { slug: 'free', name: '자유게시판', sort: 2, kind: 'board' },
@@ -26,7 +26,7 @@ export const BOARD_KINDS = ['board', 'chat'];
 // 쓰기는 R0006 전에도 화면에서 관리자만 (writableBoards)
 export const NOTICE_BOARD = 'notice';
 
-// 오락실 게시판 (2026-12-03 사용자 지시, DB 변경 R0006 docs/arcade-notice/tdba-request.md)
+// 오락실 게시판 (2026-12-03 사용자 지시, DB 변경 R0006 docs/06.arcade-notice/tdba-request.md)
 // 글 제목이 TGame "같이 하기" 방 이름이다. 글 안의 "오락실로 이동" 단추가 game/play/#<방 이름>으로 간다.
 // TGame에서 방 이름을 적어 방을 만들면 서버 함수 arcade_room_post가 이 게시판에 방 이름 제목의 글을 쓴다 (TGame 몫)
 export const ARCADE_BOARD = 'arcade';
@@ -53,7 +53,7 @@ export function hasArcadeBoard() {
 // 채팅 게시판 (R0003이 만든 채팅형 게시판. 글 형식 2단계(R0010) 뒤에는 채팅·게시판-채팅 글을 모아 보는 곳)
 export const CHAT_BOARD = 'chat';
 
-// 모아 보기 방식인지 (글 형식 2단계, DB 변경 R0010 docs/post-type-2/tdba-request.md — 게시판 종류 칸이 없어지고 글 형식 칸이 있을 때).
+// 모아 보기 방식인지 (글 형식 2단계, DB 변경 R0010 docs/10.post-type-2/tdba-request.md — 게시판 종류 칸이 없어지고 글 형식 칸이 있을 때).
 // createApi의 loadBoards가 정한다 (BOARDS처럼 모든 모듈이 같은 값을 본다)
 // 이 방식에서는 채팅(chat)·오락실(arcade) 게시판이 그 형식의 글을 모든 게시판에서 모아 보여 주는 곳이다
 let collectionMode = false;
@@ -64,7 +64,7 @@ export function collectionsOn() {
 export function isCollectionBoard(slug) {
   return collectionMode && (slug === CHAT_BOARD || slug === ARCADE_BOARD) && BOARDS.some((b) => b.slug === slug);
 }
-// 휴지통 게시판 (2026-12-03 사용자 지시, DB 변경 R0007 docs/trash-board/tdba-request.md)
+// 휴지통 게시판 (2026-12-03 사용자 지시, DB 변경 R0007 docs/07.trash-board/tdba-request.md)
 // 글을 삭제하면 지워지지 않고 이 게시판으로 옮겨진다. 늘 비공개·허용 회원 없음이라 관리자에게만 보인다 (보기는 DB가 막는다).
 // 관리자만 복원·완전 삭제를 한다. 글을 직접 쓸 수 없고, 처음 자리는 메뉴 맨 아래이고 관리자가 다른 게시판처럼 옮길 수 있다(아래에 하위는 못 둠). 어디에 있어도 관리자만 본다
 export const TRASH_BOARD = 'trash';
@@ -74,7 +74,7 @@ export function hasTrashBoard() {
 }
 export const BOARD_SLUG_RE = /^[a-z0-9-]{2,20}$/;
 
-// 게시판 종류 (2026-12-04 사용자 지시, 설계 docs/board-types/design.md, DB 변경 R0012: tboard_boards.board_type·docs_path)
+// 게시판 종류 (2026-12-04 사용자 지시, 설계 docs/12.board-types/design.md, DB 변경 R0012: tboard_boards.board_type·docs_path)
 // 일반만 글을 쓴다. 폴더 = 하위 게시판 모음, 종합 = 하위 전체(3단계까지)의 글 모아 보기, 문서 = Docs 폴더의 파일 (내용은 DB에 없음)
 // R0012 전 DB(칸이 없음)에서는 모든 게시판이 일반이다
 export const BOARD_TYPES = [
@@ -107,7 +107,7 @@ export function aggregateBoards(slug) {
   return out;
 }
 
-// 글 형식 (2026-12-03 사용자 지시 "게시판의 형식이 아니라 글의 형식으로", 설계 docs/post-type/design.md, DB 변경 R0009 docs/post-type/tdba-request.md)
+// 글 형식 (2026-12-03 사용자 지시 "게시판의 형식이 아니라 글의 형식으로", 설계 docs/09.post-type/design.md, DB 변경 R0009 docs/09.post-type/tdba-request.md)
 // 글마다 형식이 하나 있고 만든 뒤에는 바꿀 수 없다. 게시판-댓글이 아닌 글에는 채팅방이 하나 붙는다 (그 방 번호가 그 글의 채팅 고유번호)
 // enabled: 1단계(R0009 뒤)부터 글쓰기 화면에서 고를 수 있는지. stage: 켜지는 단계 — 1(R0009 뒤), 2(R0010 뒤, 모아 보기 방식)
 // chat: 그 형식의 글에 채팅방이 붙는지 (채팅 고유번호가 있는지)
@@ -167,7 +167,7 @@ export function requireBoardSlug(value) {
 }
 
 // DB에서 받은 게시판 목록으로 BOARDS를 바꾼다 (빈 목록이면 그대로 둔다)
-// 상하위 관계(parent_slug, DB 변경 R0008 docs/board-tree/tdba-request.md)대로 메뉴에 보이는 순서(위에서 아래)로 펴서 둔다:
+// 상하위 관계(parent_slug, DB 변경 R0008 docs/08.board-tree/tdba-request.md)대로 메뉴에 보이는 순서(위에서 아래)로 펴서 둔다:
 // 게시판마다 parent(보이는 상위 주소 또는 null)·depth(1~3단계)·childCount(바로 아래 하위 수)가 붙는다.
 // 형제끼리는 sort, slug 순 (휴지통도 같다 — 관리자가 옮긴 자리에 그린다) (상위 칸이 없는 DB에서는 모두 1단계라 예전 순서와 같다)
 // 상위(조상) 가운데 하나라도 이 사람이 읽을 수 없으면(서버가 그 상위를 안 줌) 그 하위 게시판도 보이지 않는다 (2026-12-04 사용자 지시, 작업 로그 39장).
@@ -221,7 +221,7 @@ const ROOM_COLUMNS = 'id, name, is_open, participant_count, last_message_id, del
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LIST_COLUMNS = 'id, board, title, author, is_guest, user_id, views, created_at, content_format, comments:tboard_comments(count)';
-// 목록 썸네일: 본문 첫 사진의 버킷 안 경로 (DB 자동 생성 칸, TDba 요청서 docs/list-thumb/tdba-request.md)
+// 목록 썸네일: 본문 첫 사진의 버킷 안 경로 (DB 자동 생성 칸, TDba 요청서 docs/02.list-thumb/tdba-request.md)
 // 이 칸이 아직 없는 DB에서는 오류를 보고 빼고 다시 읽은 뒤, 사진이 든 html 글의 본문만 따로 받아 첫 사진을 찾는다
 const THUMB_COLUMN = 'thumb_path';
 // 글 하나를 읽을 때 가져오는 칸 (검색용 content_text는 본문과 내용이 겹쳐서 가져오지 않는다)
@@ -429,27 +429,27 @@ export function createApi(client, { now = () => new Date() } = {}) {
   let hasKindColumn;
   const roomColumns = () => (hasKindColumn ? `${ROOM_COLUMNS}, board_slug` : ROOM_COLUMNS);
   let hasThumbColumn = true; // 목록 썸네일 칸(thumb_path)이 DB에 있는지. 없다는 오류를 한 번 보면 이 화면에서는 다시 묻지 않는다
-  // DB에 채팅 서식·첨부·반응·방 3단계(R0004, docs/chat-rich/tdba-request.md)가 적용됐는지. undefined = 아직 모름
+  // DB에 채팅 서식·첨부·반응·방 3단계(R0004, docs/04.chat-rich/tdba-request.md)가 적용됐는지. undefined = 아직 모름
   // 새 함수(chat_room_list 등)를 먼저 불러 보고 "그런 함수가 없다"는 오류면 false로 두고 예전 함수(chat_list 등)로 동작한다
   // (R0004 적용 전 DB에서도 화면이 깨지지 않게 한다. 예전 함수는 R0004 뒤에도 그대로 있다)
   let hasRich;
   // 댓글 형식 칸(tboard_comments.content_format, DB 변경 R0005)이 있는지. 글을 읽을 때 알게 된다 (undefined = 아직 모름)
   let hasCommentFormat;
-  // 휴지통(DB 변경 R0007, docs/trash-board/tdba-request.md)이 적용됐는지. undefined = 아직 모름
+  // 휴지통(DB 변경 R0007, docs/07.trash-board/tdba-request.md)이 적용됐는지. undefined = 아직 모름
   // 게시판 목록을 읽을 때 글의 trashed_at 칸을 한 번 읽어 보고 안다. 적용 전 DB에서는 예전처럼 글을 바로 지운다
   let hasTrash;
   // 게시판 상위 칸(tboard_boards.parent_slug, DB 변경 R0008)이 있는지. 게시판 목록을 읽을 때 알게 된다 (undefined = 아직 모름)
   // 없으면 상하위 없이 예전처럼 한 줄 목록이고, 관리자 화면에서는 끌어서 순서만 바꾼다
   let hasTree;
-  // 게시판 종류 칸(tboard_boards.board_type·docs_path, DB 변경 R0012 docs/board-types/tdba-request.md)이 있는지 (undefined = 아직 모름)
+  // 게시판 종류 칸(tboard_boards.board_type·docs_path, DB 변경 R0012 docs/12.board-types/tdba-request.md)이 있는지 (undefined = 아직 모름)
   let hasBoardType;
-  // 글 형식 칸(tboard_posts.post_type, DB 변경 R0009 docs/post-type/tdba-request.md)이 있는지. 게시판 목록을 읽을 때 한 번 알아본다 (undefined = 아직 모름)
+  // 글 형식 칸(tboard_posts.post_type, DB 변경 R0009 docs/09.post-type/tdba-request.md)이 있는지. 게시판 목록을 읽을 때 한 번 알아본다 (undefined = 아직 모름)
   // 없으면 글쓰기에 형식 고르기를 보이지 않고 모든 글을 게시판-댓글로 다룬다 (R0009 적용 전 DB에서도 지금처럼 동작한다)
   let hasPostType;
-  // 오락실 글의 채팅(DB 변경 R0011, docs/post-type-3/tdba-request.md: arcade_room_chat·오락실 글 댓글 막기)이 적용됐는지. undefined = 아직 모름
+  // 오락실 글의 채팅(DB 변경 R0011, docs/11.post-type-3/tdba-request.md: arcade_room_chat·오락실 글 댓글 막기)이 적용됐는지. undefined = 아직 모름
   // 오락실 글을 열 때 한 번 알아본다 (arcadeChatReady). 없으면 오락실 글은 R0010 때처럼 댓글을 보여 준다
   let hasArcadeChat;
-  // 문서 삭제 요청 함수(DB 변경 R0013, docs/doc-delete/tdba-request.md)가 있는지. undefined = 아직 모름, false면 다시 묻지 않는다
+  // 문서 삭제 요청 함수(DB 변경 R0013, docs/13.doc-delete/tdba-request.md)가 있는지. undefined = 아직 모름, false면 다시 묻지 않는다
   // 없으면(적용 전) 문서 게시판의 🗑 삭제 요청 단추·삭제 예정 표시를 그리지 않는다 (안내 없이, 기존 화면 그대로)
   let hasDocDelete;
   const typeColumn = () => (hasPostType === true ? ', post_type' : '');
@@ -888,7 +888,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       return hasArcadeChat === true;
     },
 
-    // 같이 하기 방 이름 → { postId, chatId, room, created } (게임 화면 아래 채팅용, TGame 4단계 — 설계 docs/post-type/design.md 5장)
+    // 같이 하기 방 이름 → { postId, chatId, room, created } (게임 화면 아래 채팅용, TGame 4단계 — 설계 docs/09.post-type/design.md 5장)
     // R0011 뒤: 서버 함수 arcade_room_chat 한 번 (있는 방이면 로그인·비회원 이름 없이도 번호를 받는다)
     // R0010까지: arcade_room_post(글을 찾거나 만듦, 회원·이름 있는 비회원만) → post_chat_id. R0010 전 DB면 chatId는 null (오락실 글에 채팅방이 없다)
     // room: 방 이름 (TGame cleanRoomName·arcadeRoomName 규칙으로 다듬어 보낸다. 다듬을 수 없으면 오류)
