@@ -1,16 +1,19 @@
 // 같이 하는 잇다(스피드런) 화면 (같이 하기 방 play/ 안에 들어가는 부품)
-// mountZip(root, { channel, me, level, count, leader })
+// mountZip(root, { channel, me, level, count, leader, onFinish })
+//   onFinish(result): 경기가 끝나면 결과를 방 화면에 알림 (판정 담당 화면에서, 게임 결과 게시판 글 — play/js/results.js)
+//     끝 = 모두 완주. 모두 완주하기 전에 다시 하기·대기실로 가면(한 명이라도 완주했을 때) 그때까지의 순위
 //   level·count: 내가 시작한 사람이면 난이도와 판수(새 경기를 만듦), 아니면 null
 // - 3초 카운트다운 뒤 모두 같은 순서의 판을 각자 푼다. 한 판을 끝내면 바로 다음 판
 // - 위에 참가자 이름표(다른 같이 하기 게임과 같은 모양), 판 아래에 실시간 순위: 순위 · 이름 · "2 / 5 ②"(5판 중 2번째 판, 2번까지 이음) · 진행률 막대 · %
 //   둘 다 순위 순으로 바로바로 자리를 바꾸고, 추월하면 떠올랐다가 앞으로 나가는 애니메이션
-import { levelOf, Board, LEVELS } from './zip.js?v=b771436';
-import { ZipRace, MAX_PLAYERS, COUNTS } from './race.js?v=b771436';
-import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=b771436';
-import { esc } from '../../common/util.js?v=b771436';
-import { createSession } from '../../common/session.js?v=b771436';
-import { memberMark } from '../../common/identity.js?v=b771436';
-import { syncRanked, syncPlayerChips } from '../../common/rank-list.js?v=b771436';
+import { levelOf, Board, LEVELS } from './zip.js?v=e4219fe';
+import { ZipRace, MAX_PLAYERS, COUNTS } from './race.js?v=e4219fe';
+import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=e4219fe';
+import { esc } from '../../common/util.js?v=e4219fe';
+import { createSession } from '../../common/session.js?v=e4219fe';
+import { createFinisher, zipResult } from '../../play/js/results.js?v=e4219fe';
+import { memberMark } from '../../common/identity.js?v=e4219fe';
+import { syncRanked, syncPlayerChips } from '../../common/rank-list.js?v=e4219fe';
 
 const clock = (ms) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -18,7 +21,7 @@ const clock = (ms) => {
 };
 const clockFine = (ms) => `${clock(ms)}.${String(Math.floor((ms % 1000) / 100))}`;
 
-export function mountZip(root, { channel, me, level = null, count = null, leader = null }) {
+export function mountZip(root, { channel, me, level = null, count = null, leader = null, onFinish = null }) {
   let raceRound = 0;   // 지금 화면에 띄운 경기 번호
   let myK = -1;        // 내가 지금 푸는 판 (0부터). 완료를 보내면 바로 다음 판으로 (기다리지 않음)
   let board = null;
@@ -28,6 +31,7 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
   let sendTimer = null;
   let finishedAt = 0;  // 내가 완주한 시각 (내 화면 기준, 기록이 오기 전 잠깐 표시용)
   let pick = null;     // 다시 하기 전에 고른 난이도·판수 { level, count } (처음엔 지난 경기 그대로)
+  let lastResult = null; // 지금 경기의 마지막 순위 (한 명이라도 완주했을 때). 경기가 바뀌거나 화면을 닫을 때 아직 안 보냈으면 보냄
 
   root.innerHTML = `
     <div class="play zip race">
@@ -60,6 +64,16 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
     },
   });
 
+  // 결과 알리기 (판정 담당 화면에서만, 같은 순위는 한 번)
+  const finish = createFinisher(onFinish, () => session.amHost());
+  function checkFinish(g) {
+    if (g.round !== raceRound) return; // 아직 새 경기에 맞추기 전
+    const r = zipResult(g, channel);
+    if (!r) return;
+    lastResult = r;
+    if (g.allDone) finish(r);
+  }
+
   const game = () => session.game;
   const isPlayer = () => !!game()?.players[me.id];
   const started = () => game() && Date.now() >= game().startAt;
@@ -70,6 +84,9 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
     if (!g) return;
     const p = g.players[me.id];
     if (g.round !== raceRound) {
+      // 지난 경기가 모두 완주하기 전에 끝났으면(다시 하기) 그때까지의 순위를 보낸다 (이미 보낸 것과 같으면 안 보냄)
+      if (lastResult) finish(lastResult);
+      lastResult = null;
       raceRound = g.round;
       myK = -1;
       pick = null;
@@ -183,6 +200,7 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
       : `<b>${Math.min(myK + 1, g.count)}</b> / ${g.count}판 · ${l.name} ${l.label}`;
     renderCover();
     renderMine();
+    checkFinish(g);
     renderRanks();
   }
 
@@ -304,6 +322,8 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
   return {
     refresh: render,
     stop() {
+      // 대기실로 가서 닫힐 때: 끝나지 않은 경기라도 완주한 사람이 있으면 그때까지의 순위 (나중에 더 완주하면 서버가 새 순위로 바꿈)
+      if (lastResult) finish(lastResult);
       clearInterval(ticker);
       clearTimeout(sendTimer);
       session.close();

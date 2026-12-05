@@ -1,19 +1,21 @@
 // 협동 스도쿠 화면 (같이 하기 방 play/ 안에 들어가는 부품)
-// mountSudoku(root, { channel, me, level, leader })
+// mountSudoku(root, { channel, me, level, leader, onFinish })
+//   onFinish(result): 다 채웠을 때 결과를 방 화면에 알림 (판정 담당 화면에서 한 번, 게임 결과 게시판 글 — play/js/results.js)
 //   channel: 이번 게임의 동기화 채널, level: 내가 시작한 사람이면 난이도(새 판을 만듦), 아니면 null
 //   대기실로 돌아가기는 같이 하기 방 맨 위의 화살표 버튼 (play/js/app.js)
-import { PEERS, LEVELS } from './sudoku.js?v=b771436';
-import { CoopGame, POINTS, MAX_PLAYERS } from './coop.js?v=b771436';
-import { esc, isTypingTarget } from '../../common/util.js?v=b771436';
-import { createSession } from '../../common/session.js?v=b771436';
-import { memberMark } from '../../common/identity.js?v=b771436';
-import { syncPlayerChips } from '../../common/rank-list.js?v=b771436';
-import { makeTapper, toggleGuide } from './guide.js?v=b771436';
+import { PEERS, LEVELS } from './sudoku.js?v=e4219fe';
+import { CoopGame, POINTS, MAX_PLAYERS } from './coop.js?v=e4219fe';
+import { esc, isTypingTarget } from '../../common/util.js?v=e4219fe';
+import { createSession } from '../../common/session.js?v=e4219fe';
+import { createFinisher, sudokuResult } from '../../play/js/results.js?v=e4219fe';
+import { memberMark } from '../../common/identity.js?v=e4219fe';
+import { syncPlayerChips } from '../../common/rank-list.js?v=e4219fe';
+import { makeTapper, toggleGuide } from './guide.js?v=e4219fe';
 
 const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 const levelName = (key) => LEVELS.find((l) => l.key === key)?.name ?? key;
 
-export function mountSudoku(root, { channel, me, level = null, leader = null }) {
+export function mountSudoku(root, { channel, me, level = null, leader = null, onFinish = null }) {
   let selected = null;
   let noteMode = false;
   let guide = 0; // 가이드 숫자: 판에서 같은 숫자를 강조 (0이면 없음)
@@ -85,6 +87,9 @@ export function mountSudoku(root, { channel, me, level = null, leader = null }) 
       onChange: () => { if (dialog.open) updateNext(); render(); },
     },
   });
+
+  // 다 채우면 결과 알리기 (판정 담당 화면에서만, 같은 판은 한 번)
+  const finish = createFinisher(onFinish, () => session.amHost());
 
   // ── 그리기 ──
   function render() {
@@ -192,6 +197,7 @@ export function mountSudoku(root, { channel, me, level = null, leader = null }) 
   }
 
   function showResult() {
+    finish(sudokuResult(session.game, channel));
     if (dialog.open) return;
     $('#ranking').innerHTML = session.game.ranking().map((p, k) =>
       `<li style="--c:${p.color}"><span>${['🥇', '🥈', '🥉'][k] ?? `${k + 1}.`} ${esc(p.name)}${memberMark(p)}${p.id === me.id ? ' (나)' : ''}</span><b>${p.score}점</b></li>`).join('');

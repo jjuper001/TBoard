@@ -1,19 +1,21 @@
 // 같이 하는 퀸즈 화면 (같이 하기 방 play/ 안에 들어가는 부품)
-// mountQueens(root, { channel, me, level, leader })
+// mountQueens(root, { channel, me, level, leader, onFinish })
+//   onFinish(result): 다 풀었을 때 결과를 방 화면에 알림 (판정 담당 화면에서 한 번, 게임 결과 게시판 글 — play/js/results.js)
 //   channel: 이번 게임의 동기화 채널, level: 내가 시작한 사람이면 난이도(새 판을 만듦), 아니면 null
 // 조작: 한 번 누르면 ✕(내 화면에만), ✕를 다시 누르면 퀸 놓기(채점), 끌면 ✕를 여러 칸에
 // 누가 틀린 칸은 모두에게 그 사람 색 ✕로 보이고, 다시 누를 수 없다
-import { levelOf, EMPTY, CROSS, QUEEN } from './queens.js?v=b771436';
-import { CoopQueens, POINTS, MAX_PLAYERS } from './coop.js?v=b771436';
-import { boardHTML, paint, attachInput } from './board-view.js?v=b771436';
-import { esc } from '../../common/util.js?v=b771436';
-import { createSession } from '../../common/session.js?v=b771436';
-import { memberMark } from '../../common/identity.js?v=b771436';
-import { syncPlayerChips } from '../../common/rank-list.js?v=b771436';
+import { levelOf, EMPTY, CROSS, QUEEN } from './queens.js?v=e4219fe';
+import { CoopQueens, POINTS, MAX_PLAYERS } from './coop.js?v=e4219fe';
+import { boardHTML, paint, attachInput } from './board-view.js?v=e4219fe';
+import { esc } from '../../common/util.js?v=e4219fe';
+import { createSession } from '../../common/session.js?v=e4219fe';
+import { createFinisher, queensResult } from '../../play/js/results.js?v=e4219fe';
+import { memberMark } from '../../common/identity.js?v=e4219fe';
+import { syncPlayerChips } from '../../common/rank-list.js?v=e4219fe';
 
 const BLOCK_MS = 500; // 틀린 뒤 이만큼 퀸 놓기를 막음 (연타로 감점이 쌓이지 않게)
 
-export function mountQueens(root, { channel, me, level = null, leader = null }) {
+export function mountQueens(root, { channel, me, level = null, leader = null, onFinish = null }) {
   let crosses = [];            // 내 ✕ 표시 (칸마다 true/false)
   const pending = new Map();   // 칸 → 시각: 채점을 기다리는 퀸
   let blockedUntil = 0;
@@ -70,6 +72,9 @@ export function mountQueens(root, { channel, me, level = null, leader = null }) 
       onChange: () => { if (dialog.open) updateNext(); render(); },
     },
   });
+
+  // 다 풀면 결과 알리기 (판정 담당 화면에서만, 같은 판은 한 번)
+  const finish = createFinisher(onFinish, () => session.amHost());
 
   // 판이 바뀌면(첫 판·다음 판) 판을 새로 그린다
   function newBoard() {
@@ -176,6 +181,7 @@ export function mountQueens(root, { channel, me, level = null, leader = null }) 
   }
 
   function showResult() {
+    finish(queensResult(session.game, channel));
     if (dialog.open) return;
     boardEl?.classList.add('win');
     $('#ranking').innerHTML = session.game.ranking().map((p, k) =>
