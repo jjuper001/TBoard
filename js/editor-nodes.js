@@ -6,7 +6,7 @@ import {
   Node, Mark, Extension, mergeAttributes, nodePasteRule, Plugin, PluginKey, TextSelection,
 } from '../vendor/tiptap-3.35.1.js';
 import { COLORS, CALLOUT_KINDS, parseYoutube, youtubeEmbedUrl } from './sanitize.js';
-import { formatDateLabel, renderMath } from './rich-view.js';
+import { formatDateLabel, decorateDate, renderMath } from './rich-view.js';
 
 // ── 글자색 / 배경색 ─────────────────────────────────────
 const colorMark = (name, tag, attr) => Mark.create({
@@ -205,6 +205,7 @@ const dateNode = ({ onEdit }) => Node.create({
       dom.setAttribute('data-type', 'date');
       dom.title = '눌러서 날짜 바꾸기';
       dom.textContent = formatDateLabel(node.attrs.date);
+      decorateDate(dom, node.attrs.date);
       dom.addEventListener('click', () => { if (editor.isEditable) onEdit?.({ editor, node, pos: getPos() }); });
       return {
         dom,
@@ -212,6 +213,7 @@ const dateNode = ({ onEdit }) => Node.create({
           if (next.type.name !== 'dateMention') return false;
           node = next;
           dom.textContent = formatDateLabel(next.attrs.date);
+          decorateDate(dom, next.attrs.date);
           return true;
         },
       };

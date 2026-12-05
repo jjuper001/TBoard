@@ -46,11 +46,29 @@ export function formatDateLabel(iso) {
   return m ? `${Number(m[1])}년 ${Number(m[2])}월 ${Number(m[3])}일` : String(iso ?? '');
 }
 
+// 날짜 칸 꾸미기: 요일·지난 날짜 (저장된 글자는 그대로 두고 속성만 붙인다. CSS가 "(일)"·회색으로 보여 준다)
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+export function dateMeta(iso, now = new Date()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (d.getFullYear() !== Number(m[1]) || d.getMonth() !== Number(m[2]) - 1 || d.getDate() !== Number(m[3])) return null;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return { weekday: WEEKDAYS[d.getDay()], past: d < today };
+}
+export function decorateDate(el, iso, now) {
+  const meta = dateMeta(iso, now);
+  if (!meta) { el.removeAttribute('data-wd'); el.removeAttribute('data-past'); return; }
+  el.setAttribute('data-wd', meta.weekday);
+  if (meta.past) el.setAttribute('data-past', ''); else el.removeAttribute('data-past');
+}
+
 // 정화한 본문을 container에 그린다
 export function renderRich(container, html) {
   const fragment = sanitizer.sanitizeToFragment(html);
   container.replaceChildren(fragment);
   container.classList.add('jb-rich');
+  container.querySelectorAll('time[data-type="date"]').forEach((el) => decorateDate(el, el.getAttribute('datetime')));
 
   // 표는 좁은 화면에서 옆으로 밀어 볼 수 있게 감싼다
   container.querySelectorAll('table').forEach((table) => {

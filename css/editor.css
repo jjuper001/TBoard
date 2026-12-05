@@ -86,8 +86,26 @@
 .jb-rich [data-type="math"] { padding: 0 2px; }
 .jb-rich [data-type="math-block"] { display: block; text-align: center; margin: 10px 0; overflow-x: auto; }
 .jb-rich .jb-math-error { color: var(--danger); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; }
-.jb-rich time[data-type="date"] { color: #555; background: #f1f1ef; border-radius: 4px; padding: .05em .4em; white-space: nowrap; }
-.jb-rich time[data-type="date"]::before { content: "📅 "; }
+.jb-rich time[data-type="date"] { display: inline-flex; align-items: center; gap: .3em; white-space: nowrap; color: var(--text, #222); background: var(--surface, #fff); border: 1px solid #dcdfdb; border-radius: .45em; padding: 0 .5em; line-height: 1.6; box-shadow: 0 1px 1px rgba(0, 0, 0, .04); }
+/* 선 달력 아이콘 (게시판 초록, 지난 날짜는 회색) — 날짜 모양 시안 E, 2026-12-05 */
+.jb-rich time[data-type="date"]::before { content: ""; flex: none; width: 1em; height: 1em; background: var(--brand, #1f8a5b); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E") center / contain no-repeat; }
+.jb-rich time[data-type="date"][data-wd]::after { content: "(" attr(data-wd) ")"; color: var(--text-sub, #767676); font-size: .9em; }
+.jb-rich time[data-type="date"][data-past] { color: #888; }
+.jb-rich time[data-type="date"][data-past]::before { background: #aaa; }
+/* 게임 결과(오락실 글, TGame R0019): 한 판 줄 = summary 바로 아래 span 4개(순번·게임·1등·점수)를 칸 맞춤. 글 정리기가 class·style을 지워 CSS로만 맞춘다 (2026-12-06, 작업 로그 62장)
+   편집기는 details 대신 div로 그려서 아래 규칙은 글 보기에만 걸린다 */
+.jb-rich details > summary:has(> span:nth-of-type(4)) { display: flex; align-items: center; gap: .4em; list-style: none; color: transparent; }
+.jb-rich details > summary:has(> span:nth-of-type(4))::-webkit-details-marker { display: none; }
+.jb-rich details > summary:has(> span:nth-of-type(4))::before { content: "▶"; color: var(--text-sub, #767676); font-size: .7em; flex: none; width: 1.3em; }
+.jb-rich details[open] > summary:has(> span:nth-of-type(4))::before { content: "▼"; }
+.jb-rich details > summary:has(> span:nth-of-type(4)) > span { color: var(--text, #222); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jb-rich details > summary:has(> span:nth-of-type(4)) > span:nth-of-type(1) { flex: none; width: 1.6em; text-align: right; color: var(--text-sub, #767676); font-variant-numeric: tabular-nums; }
+.jb-rich details > summary:has(> span:nth-of-type(4)) > span:nth-of-type(2) { flex: none; width: 6.4em; }
+.jb-rich details > summary:has(> span:nth-of-type(4)) > span:nth-of-type(3) { flex: 1; min-width: 0; }
+.jb-rich details > summary:has(> span:nth-of-type(4)) > span:nth-of-type(4) { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+/* 날짜 옆 MVP: 날짜 칩 뒤 한 칸, 이름은 금색, [ n / N ]은 흐리게 */
+.jb-rich summary > time[data-type="date"] + span { white-space: nowrap; margin-left: .3em; color: var(--text-sub, #767676); font-weight: 400; }
+.jb-rich summary > time[data-type="date"] + span > strong { color: #b8860b; font-weight: 700; }
 .jb-rich [data-type="post-link"] { color: var(--brand-dark); background: var(--brand-soft); border-radius: 4px; padding: .05em .4em; text-decoration: none; font-weight: 600; }
 .jb-rich [data-type="post-link"]::before { content: "📄 "; }
 
