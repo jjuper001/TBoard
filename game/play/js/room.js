@@ -2,9 +2,9 @@
 // - 대기실(phase 'wait'): 참가자 누구나 게임(스도쿠·퀸즈·잇다·사다리)과 난이도(스도쿠·퀸즈·잇다 공통 키), 잇다는 판수도 고르고 시작 (방장 개념 없음)
 // - 진행(phase 'play'): 게임마다 따로 동기화 채널을 연다 → gameChannel(code, room)
 // - 누구나 맨 위 화살표(↩)를 누르면 다시 대기실 (참가자 유지)
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=ef9dd8d';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=ef9dd8d';
-import { COUNTS, DEFAULT_COUNT, isCount } from '../../zip/js/race.js?v=ef9dd8d';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=b771436';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=b771436';
+import { COUNTS, DEFAULT_COUNT, isCount } from '../../zip/js/race.js?v=b771436';
 
 export { COUNTS };
 

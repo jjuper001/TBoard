@@ -15,7 +15,7 @@
 // - 색은 게임 화면 변수를 따른다 (theme: 'game' → 게임이 밝을 때·어두울 때 같이 바뀜, 설계 docs/chat-module/design.md 5장)
 // - 이 파일의 createRoomChat은 모듈 불러오기·연결·화면 자리를 밖에서 받는다 (tests/room-chat.test.js에서 가짜로 시험)
 
-import { getClient } from '../../common/supabase.js?v=ef9dd8d';
+import { getClient } from '../../common/supabase.js?v=b771436';
 
 // 사이트 맨 위의 채팅 모듈 (이 파일 = game/play/js/room-chat.js → 세 단계 위가 사이트 맨 위)
 // new URL로 만드는 것은 배포 도구(publish.sh)가 주소에 게임 버전(?v=)을 붙이지 않게 하려는 것:
@@ -53,6 +53,8 @@ export const MISSING_TEXTS = {
   },
 };
 export const CONTEXTS = ['posting', 'failed', 'unnamed'];
+// 오락실 글이 없을 때 안내 없이 상자를 숨기는 사정 (임시 방: 이름을 적지 않고 만든 방, 링크로 들어와 사정을 모르는 방)
+export const HIDDEN_CONTEXTS = new Set([null, 'unnamed']);
 export const RETRY_TEXT = '다시 찾기';
 export const RETRYING_TEXT = '잠시마다 다시 찾는 중이에요.';
 
@@ -101,17 +103,26 @@ export function createRoomChat({ code, loadMount, getClient: client = async () =
   let context = null;   // 이 화면이 아는 사정 (MISSING_TEXTS)
   let shown = null;     // 지금 그려 둔 안내 { state, text } (사정이 바뀌면 다시 그림)
 
-  view.show(true); // 상자는 늘 보인다 (붙일 수 없으면 이유가 보이게)
+  // 상자는 채팅이 붙거나 보여 줄 안내가 있을 때만 보인다 (2026-12-05 사용자 요청 "임시 방에서 채팅이 안 된다는 메시지가 나오지 않게")
+  //   오락실 글이 없는 방(missing)에서 사정이 '모름'·'unnamed'(자동 이름·링크로 연 임시 방)이면 안내 없이 상자를 숨긴다
+  //   모듈은 계속 스스로 다시 찾으므로 나중에 글이 생겨 채팅이 붙으면 다시 보인다
+  view.show(false);
 
   function onState(next, info) {
     state = next;
     if (closed) return;
-    if (next === 'ready') shown = null;
+    if (next === 'ready') { shown = null; view.show(true); }
   }
 
   // 모듈이 채팅 대신 안내를 그릴 때 (renderNote). 오락실 글이 없을 때 글은 이 화면의 사정에 따라
   function drawNotice() {
     if (closed || !shown) return;
+    if (shown.state === 'missing' && HIDDEN_CONTEXTS.has(context)) {
+      view.clear();
+      view.show(false);
+      return;
+    }
+    if (shown.state !== 'loading') view.show(true); // 찾는 중에는 보이게 하지 않는다 (임시 방에서 잠깐 보였다 사라지지 않게)
     const n = noticeFor(shown.state, shown.text, context);
     view.notice({
       state: shown.state,
@@ -132,6 +143,7 @@ export function createRoomChat({ code, loadMount, getClient: client = async () =
     if (typeof mod?.mountChat !== 'function') {
       // 게시판 파일(js/chat-mount.js)이 없는 사이트·불러오기 실패 → 안내만, 게임은 그대로
       state = 'error';
+      view.show(true);
       view.note(NO_MODULE_TEXT);
       return state;
     }
