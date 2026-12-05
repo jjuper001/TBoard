@@ -15,7 +15,6 @@ export const DOCS_DATE_CONCURRENCY = 3; // 수정일을 한꺼번에 묻는 최�
 // 목록 저장 키. 2026-12-04 목록에 sha를 담기 시작해 키를 바꿨다 (예전 저장 목록에는 sha가 없어 수정일 저장과 맞출 수 없음)
 const LIST_KEY = 'jb-docs-list2:';
 const DATES_KEY = 'jb-docs-dates:';
-const SORT_KEY = 'jb-docs-sort';
 const FILE_KEY = 'jb-docs-file:';
 
 // 경로 한 조각: 비어 있지 않고 '.'으로 시작하지 않으며 '/'·'\'·제어 문자가 없다 (DB 제약 tboard_boards_docs_path_check와 같은 규칙)
@@ -124,7 +123,7 @@ export function formatSize(bytes) {
 
 // GitHub 목록 응답 → { files: [{ name, size, kind }], dirs: [이름] }. 이상한 이름은 뺀다
 // 정렬: README가 맨 위, 나머지는 이름 내림차순 (날짜로 시작하는 이름이면 새 파일이 위 — 목록 API에는 날짜가 없다)
-// 화면은 이 순서를 그대로 쓰지 않고 sortDocs()로 다시 정렬한다 (수정일 최신순·이름순, 작업 로그 44장)
+// 화면은 이 순서를 그대로 쓰지 않고 sortDocs()로 다시 정렬한다 (수정일 최신순 하나로 고정, 작업 로그 44·49장)
 // sha: 파일 내용의 해시 (내용이 바뀌면 바뀐다) — 수정일 저장을 다시 쓸지 정하는 데 쓴다
 export function parseListing(json) {
   if (!Array.isArray(json)) throw new DocsError('문서 폴더가 아니에요. 관리자 화면에서 문서 폴더를 다시 골라 주세요.', { kind: 'notdir' });
@@ -295,16 +294,12 @@ export function docDatesNote({ missing = [], error = null } = {}) {
   return `${head} 수정일이 없는 문서 ${missing.length}개는 목록 아래에 이름순으로 두었어요.`;
 }
 
-// 정렬 방식: 'date' = 수정일 최신순(기본), 'name' = 이름순
-export const DOC_SORTS = { date: '수정일 최신순', name: '이름순' };
+// 정렬은 수정일 최신순 하나로 고정한다 (정렬 단추 없음, 사용자 지시 2026-12-05, 작업 로그 49장)
 const isReadme = (n) => /^readme(\.|$)/i.test(n);
 const byName = (a, b) => (isReadme(b.name) - isReadme(a.name)) || a.name.localeCompare(b.name, 'ko', { numeric: true });
-// files를 바꾸지 않고 정렬한 새 배열
-// - 이름순: README가 맨 위, 나머지는 가나다·숫자 차례(오름차순)
-// - 수정일 최신순: 날짜가 있는 문서를 새것부터, 날짜가 같으면 이름순. 날짜가 없는 문서는 그 아래에 이름순
-export function sortDocs(files, mode = 'date', dates = {}) {
+// files를 바꾸지 않고 정렬한 새 배열: 날짜가 있는 문서를 새것부터(같으면 이름순: README가 맨 위, 나머지는 가나다·숫자 차례), 날짜가 없는 문서는 그 아래에 이름순
+export function sortDocs(files, dates = {}) {
   const list = [...(files ?? [])];
-  if (mode !== 'date') return list.sort(byName);
   const t = (f) => (validDate(dates?.[f.name]) ? Date.parse(dates[f.name]) : null);
   const dated = list.filter((f) => t(f) != null).sort((a, b) => (t(b) - t(a)) || byName(a, b));
   const rest = list.filter((f) => t(f) == null).sort(byName);
@@ -325,14 +320,6 @@ export function formatDocDateFull(iso) {
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
-// 고른 정렬은 같은 탭(세션) 동안 유지한다 (sessionStorage, 막혀 있으면 기본값)
-export function readDocsSort(storage = globalThis.sessionStorage) {
-  try { const v = storage?.getItem(SORT_KEY); return v === 'name' || v === 'date' ? v : 'date'; } catch { return 'date'; }
-}
-export function writeDocsSort(mode, storage = globalThis.sessionStorage) {
-  try { storage?.setItem(SORT_KEY, mode === 'name' ? 'name' : 'date'); } catch { /* 저장 못 하면 이번 화면에서만 */ }
-}
-
 // 글자 파일(마크다운·HTML·텍스트) 내용. 이 탭에 5분 저장 (작은 파일만)
 export async function readDocText(path, name, { fetch: fetchFn = globalThis.fetch, storage = globalThis.sessionStorage, now = Date.now, src = DOCS_SOURCE } = {}) {
   const clean = cleanDocsPath(path);

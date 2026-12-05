@@ -405,7 +405,7 @@ async function renderList(slug, params, isCurrent) {
   const boardType = typed?.type ?? DEFAULT_BOARD_TYPE;
   if (typed && boardType === 'folder') return renderFolder(typed, isCurrent);
   if (typed && boardType === 'docs') {
-    // api: 관리자에게만 🗑 삭제 요청 단추 (R0013, 작업 로그 45장. 관리자가 아니거나 적용 전이면 단추 없음)
+    // api: 이미 걸린 삭제 요청의 "삭제 예정"·↩ 취소를 관리자에게만 (R0013, 작업 로그 45·49장. 🗑 삭제 요청 단추는 없음)
     const shown = await renderDocsBoard({ view, board: typed, params, isCurrent, api });
     if (isCurrent() && !params.get('file')) document.title = `${typed.name} - J-Board`;
     return shown;

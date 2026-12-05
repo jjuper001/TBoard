@@ -91,22 +91,27 @@
 .chat-panel.compact .chat-box, .chat-panel.compact .chat-box.rich { height: min(480px, 66vh); min-height: 220px; background: var(--chat-box-bg, #fff); }
 /* 머리 줄 없는 채팅 (댓글 대신 붙는 채팅: 게시판-채팅·오락실 글·게임 화면, 2026-12-04 작업 로그 33장): 제목·상태·참가자 수 없이 대화 상자부터 */
 .chat-panel.bare .chat-box { margin-top: 0; }
-/* 높이 조절 손잡이 (대화 상자 바로 아래, 마우스·손가락으로 끌기, 키보드 ↑↓). 오른쪽에 auto 단추 (2026-12-05, 작업 로그 48장) */
-.chat-resize-row { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
-.chat-resize { flex: 1; display: flex; align-items: center; justify-content: center; height: 14px; margin: 0; cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 7px; outline: none; }
-/* auto 단추: 켜짐 = 채운 바탕·진한 점, 꺼짐 = 테두리만·옅은 점 (aria-pressed) */
-.chat-auto { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 22px; min-width: 52px; margin: 0; padding: 0 8px; border: 1px solid var(--chat-line-strong, var(--line-strong, #cfcfcf)); border-radius: 11px; background: var(--chat-surface, var(--surface, #ffffff)); color: var(--chat-text-sub, var(--text-sub, #767676)); font: inherit; font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: .02em; cursor: pointer; }
-.chat-auto-dot { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
-.chat-auto[aria-pressed="true"] { background: var(--chat-brand-soft, var(--brand-soft, #e8f5ee)); border-color: var(--chat-brand, var(--brand, #1f8a5b)); color: var(--chat-brand-dark, var(--brand-dark, #176b46)); }
-.chat-auto[aria-pressed="true"] .chat-auto-dot { background: var(--chat-brand, var(--brand, #1f8a5b)); border-color: var(--chat-brand, var(--brand, #1f8a5b)); }
-.chat-auto:hover { border-color: var(--chat-brand, var(--brand, #1f8a5b)); }
-.chat-auto:focus-visible { outline: 2px solid var(--chat-brand, var(--brand, #1f8a5b)); outline-offset: 1px; }
+/* 높이 조절 손잡이 (대화 상자 바로 아래, 마우스·손가락으로 끌기, 키보드 ↑↓).
+   바는 줄 가운데에 두고, auto 스위치는 줄 오른쪽 끝에 겹쳐 놓는다 (2026-12-05 사용자 지시 "크기조정 바는 화면 중앙"). 손잡이는 줄 전체 너비라서 바가 스위치 때문에 밀리지 않는다 */
+.chat-resize-row { position: relative; display: flex; align-items: center; min-height: 24px; margin: 2px 0; }
+.chat-resize { flex: 1; align-self: stretch; display: flex; align-items: center; justify-content: center; min-height: 14px; margin: 0; cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 7px; outline: none; }
+/* auto 스위치 (2026-12-05 사용자 지시, 모양은 켬 = 초록 바탕에 흰 손잡이가 오른쪽 / 끔 = 옅은 회색 바탕에 흰 손잡이가 왼쪽). aria-pressed가 켬/끔 */
+.chat-auto { --sw-h: 19px; --sw-w: 40px; position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--chat-text-sub, var(--text-sub, #767676)); font: inherit; font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: .02em; cursor: pointer; }
+.chat-auto::after { content: ""; position: absolute; inset: -6px -6px; } /* 눈에 보이지 않는 누르는 자리 */
+.chat-auto[aria-pressed="true"] { color: var(--chat-text-mid, var(--text, #555555)); }
+.chat-auto-track { position: relative; flex: none; box-sizing: border-box; width: var(--sw-w); height: var(--sw-h); border-radius: 999px; background: var(--chat-switch-off, #eeeeee); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .22), 0 0 0 1px var(--chat-switch-off-line, #d8d8d8); transition: background-color .18s ease; }
+.chat-auto-knob { position: absolute; top: 2px; left: 2px; width: calc(var(--sw-h) - 4px); height: calc(var(--sw-h) - 4px); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f3f3f3 100%); box-shadow: 0 1px 3px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(0, 0, 0, .05); transition: transform .18s ease; }
+.chat-auto[aria-pressed="true"] .chat-auto-track { background: var(--chat-switch-on, #89da0f); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .2), 0 0 0 1px rgba(0, 0, 0, .05); }
+.chat-auto[aria-pressed="true"] .chat-auto-knob { transform: translateX(calc(var(--sw-w) - var(--sw-h))); }
+.chat-auto:hover .chat-auto-knob { box-shadow: 0 1px 4px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(0, 0, 0, .05); }
+.chat-auto:focus-visible { outline: 2px solid var(--chat-brand, var(--brand, #1f8a5b)); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .chat-auto-track, .chat-auto-knob { transition: none; } }
 /* 속보 띠로 옮겨 간 뒤 대화 목록에 초점이 와도 테두리는 그리지 않는다 */
 .chat-list:focus { outline: none; }
 .chat-resize span { width: 44px; height: 4px; border-radius: 2px; background: var(--chat-line-strong, var(--line-strong, #cfcfcf)); transition: background .15s, width .15s; }
 .chat-resize:hover span, .chat-resize.dragging span { background: var(--chat-brand, var(--brand, #1f8a5b)); width: 64px; }
 .chat-resize:focus-visible { box-shadow: 0 0 0 2px var(--chat-brand, var(--brand, #1f8a5b)); }
-@media (pointer: coarse) { .chat-resize { height: 22px; } .chat-resize span { width: 56px; height: 5px; } .chat-auto { height: 32px; min-width: 60px; border-radius: 16px; font-size: 12px; } }
+@media (pointer: coarse) { .chat-resize-row { min-height: 36px; } .chat-resize span { width: 56px; height: 5px; } .chat-auto { --sw-h: 26px; --sw-w: 56px; min-height: 32px; font-size: 12px; } .chat-auto::after { inset: -8px -8px; } }
 @media (max-width: 760px) {
   .chat-box { height: calc(100vh - 340px); }
   .chat-body { max-width: 85%; }
@@ -354,6 +359,7 @@ audio.chat-viewer-media { background: none; }
   --chat-text: #e8e6e3; --chat-text-sub: #9aa0a6; --chat-text-mid: #c3c7cc; --chat-line: #343944; --chat-line-strong: #4a505c;
   --chat-brand: #2fa36f; --chat-brand-soft: #1d3a2d; --chat-brand-dark: #7fd1a8; --chat-brand-line: #2f6b4f; --chat-on-brand: #ffffff;
   --chat-mine-bg: #1f8a5b; --chat-mine-text: #ffffff; --chat-reply-bg: #22302a; --chat-link: #8ab6ff; --chat-danger: #ff6b5e; --chat-radius: 8px;
+  --chat-switch-off: #3a3f48; --chat-switch-off-line: #4a505c;
   color-scheme: dark;
 }
 [data-chat-theme="auto"] {
@@ -369,6 +375,7 @@ audio.chat-viewer-media { background: none; }
     --chat-text: #e8e6e3; --chat-text-sub: #9aa0a6; --chat-text-mid: #c3c7cc; --chat-line: #343944; --chat-line-strong: #4a505c;
     --chat-brand: #2fa36f; --chat-brand-soft: #1d3a2d; --chat-brand-dark: #7fd1a8; --chat-brand-line: #2f6b4f;
     --chat-mine-bg: #1f8a5b; --chat-reply-bg: #22302a; --chat-link: #8ab6ff; --chat-danger: #ff6b5e;
+    --chat-switch-off: #3a3f48; --chat-switch-off-line: #4a505c;
   }
 }
 /* game: TGame 화면의 변수(--bg·--panel·--ink·--muted·--line·--accent·--accent-soft·--soft·--wrong)를 그대로 따른다
@@ -378,6 +385,7 @@ audio.chat-viewer-media { background: none; }
   --chat-text: var(--ink, #1f2328); --chat-text-sub: var(--muted, #7a7468); --chat-text-mid: var(--ink, #1f2328); --chat-line: var(--line, #ddd7cb); --chat-line-strong: var(--muted, #b9b1a2);
   --chat-brand: var(--accent, #2f6fd0); --chat-brand-soft: var(--accent-soft, #dbe7fb); --chat-brand-dark: var(--accent, #2f6fd0); --chat-brand-line: var(--accent, #2f6fd0); --chat-on-brand: #ffffff;
   --chat-mine-bg: #2f6fd0; --chat-mine-text: #ffffff; --chat-reply-bg: var(--accent-soft, #dbe7fb); --chat-link: var(--accent, #2f6fd0); --chat-danger: var(--wrong, #d23f31); --chat-radius: 10px;
+  --chat-switch-off: var(--soft, #efeae0); --chat-switch-off-line: var(--line, #ddd7cb);
 }
 @media (prefers-color-scheme: dark) {
   /* 어두운 게임 화면의 밝은 파랑(#6ea4ff) 위 흰 글자는 잘 안 보인다 → 채운 단추·이름표만 진한 파랑 */

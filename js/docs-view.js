@@ -1,6 +1,6 @@
 // 문서 게시판 화면 (게시판 종류 "문서", 설계 docs/12.board-types/design.md 3-3)
 // 목록: #/board/<주소> — Docs/<docs_path>의 파일을 글 목록과 같은 카드로
-//   위에 정렬 단추 두 개(수정일 최신순(기본) / 이름순), 카드마다 수정일(마지막 커밋 날짜, 예 12/04) (2026-12-04 사용자 요청, 작업 로그 44장)
+//   수정일(마지막 커밋 날짜) 최신순 하나로 고정, 정렬 단추 없음. 카드마다 수정일(예 12/04) (2026-12-04 작업 로그 44장, 정렬 단추는 2026-12-05 사용자 지시로 없앰 — 작업 로그 49장)
 //   목록을 먼저 그리고(저장해 둔 수정일로), 모자란 수정일을 받아 온 뒤 다시 정렬한다. 못 받으면 그 문서는 아래에 이름순 + 짧은 안내
 // 보기: #/board/<주소>?file=<파일 이름> — 마크다운(정화)·텍스트(pre)·PDF(Blob iframe)·이미지(img)
 // HTML 문서는 화면 안에서 보지 않는다: 목록에서 누르면 처음부터 원래 주소(이 사이트의 Docs/…, 상대 주소)를 새 창으로 연다
@@ -8,15 +8,15 @@
 //   예전 링크 #/board/<주소>?file=<HTML 파일>로 들어오면 새 창 열기 링크만 보여 준다
 // 전체 화면: 보기 화면의 "전체 화면" 단추 → 앱 틀 없이 문서만 화면 가득 (2026-12-04 사용자 지시, 작업 로그 40장) — 마크다운·텍스트·이미지·PDF
 // 화면에는 안내 멘트·주소 글자·바깥 링크를 두지 않는다 (2026-12-04 사용자 지시 "글은 쓸 수 없어요 멘트 빼줘", "문서로 들어가면 링크가 나오는데 이것도 빼줘")
-// 삭제 요청 (DB 변경 R0013, 2026-12-04 사용자 결정, 작업 로그 45장): 관리자에게만 카드마다 🗑 삭제 요청 단추 → 확인 → DB에 요청만 적는다.
-//   대기 중인 파일은 "삭제 예정" + ↩ 취소. 파일은 바로 지워지지 않고 TBoard 작업자가 "문서게시판 삭제 파일 정리해줘"로 지운다.
-//   일반 회원·비회원에게는 단추도 표시도 없다. R0013 전 DB(함수 없음)에서는 안내 없이 단추를 그리지 않는다 (api.docDeleteRequests().ready)
+// 삭제 요청 (DB 변경 R0013, 작업 로그 45장): 카드의 🗑 삭제 요청 단추는 2026-12-05 사용자 지시로 지웠다 (작업 로그 49장).
+//   이미 DB에 걸려 있는 대기 요청은 관리자에게만 "삭제 예정" + ↩ 취소로 남아 있다. 일반 회원·비회원에게는 표시가 없다.
+//   R0013 전 DB(함수 없음)에서는 안내 없이 그리지 않는다 (api.docDeleteRequests().ready)
 // 글쓰기·댓글·채팅은 없다. 내용은 DB가 아니라 파일 (규칙·주소는 js/docs-board.js, 저장소는 js/config.js의 DOCS_SOURCE)
 import createDOMPurify from '../vendor/purify-3.5.0.js';
 import {
   DOC_KINDS, DocsError, cleanDocsPath, createDocsSanitizer, docKind, docTitle, docsRawUrl, docsFullPath, formatSize,
   docSiteHref, isSafeSegment, listDocs, markdownToHtml, readDocText, docsRawPrefix, docExt,
-  DOC_SORTS, cachedDocDates, docDeletePath, docDeleteIndex, docDatesNote, fetchDocDates, formatDocDate, formatDocDateFull, readDocsSort, sortDocs, writeDocsSort,
+  cachedDocDates, docDeletePath, docDeleteIndex, docDatesNote, fetchDocDates, formatDocDate, formatDocDateFull, sortDocs,
 } from './docs-board.js';
 
 let sanitizer = null;
@@ -44,32 +44,27 @@ function docLink(board, path, f) {
   return `<a class="post-title-link" href="${esc(fileHref(board.slug, f.name))}">${esc(docTitle(f.name))}</a>`;
 }
 
-// 삭제 요청 확인 문구 (사용자에게 보이는 글, 시험도 이 문구를 본다)
-export const DOC_DELETE_CONFIRM = '이 파일을 삭제 요청할까요? 바로 지워지지 않고 정리할 때 지워져요';
-
-// 관리자 카드 오른쪽: 삭제 예정 표시·취소, 또는 🗑 삭제 요청 (del: { ready, map }) — 관리자가 아니거나 R0013 전이면 빈 글자
+// 관리자 카드 오른쪽: 이미 걸린 삭제 요청의 "삭제 예정" 표시·↩ 취소 (del: { ready, map }). 🗑 삭제 요청 단추는 없다 — 관리자가 아니거나 R0013 전이거나 대기 요청이 없으면 빈 글자
 function docDeleteActions(del, docPath, name) {
   if (!del?.ready || !docPath) return '';
   const req = del.map.get(docPath);
-  if (req) {
-    const devDone = Boolean(req.devDeletedAt);
-    const title = devDone ? '개발 서버에서는 지웠고 운영 서버 정리를 기다려요' : `${req.requestedBy ?? '관리자'}님이 삭제 요청함 · 정리할 때 지워져요`;
-    return `<div class="doc-actions">
+  if (!req) return '';
+  const devDone = Boolean(req.devDeletedAt);
+  const title = devDone ? '개발 서버에서는 지웠고 운영 서버 정리를 기다려요' : `${req.requestedBy ?? '관리자'}님이 삭제 요청함 · 정리할 때 지워져요`;
+  return `<div class="doc-actions">
         <span class="doc-del-mark" title="${esc(title)}">삭제 예정</span>
         ${devDone ? '' : `<button class="btn doc-del-btn doc-del-cancel" type="button" data-del-cancel="${esc(name)}" aria-label="${esc(name)} 삭제 요청 취소">↩ 취소</button>`}
       </div>`;
-  }
-  return `<div class="doc-actions"><button class="btn doc-del-btn doc-del-request" type="button" data-del-request="${esc(name)}" aria-label="${esc(name)} 삭제 요청">🗑 삭제 요청</button></div>`;
 }
 
 // 문서 게시판 그리기 → 그 게시판 주소 (메뉴에서 강조)
-// api: 삭제 요청을 쓰는 화면의 api (없으면 삭제 요청 없이 그린다)
-export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn = globalThis.fetch, force = false, api = null, confirmFn = (msg) => globalThis.confirm(msg) }) {
+// api: 대기 중인 삭제 요청을 읽고 취소하는 화면의 api (없으면 삭제 표시 없이 그린다)
+export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn = globalThis.fetch, force = false, api = null }) {
   closeDocFullscreen({ fromRoute: true });
   if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
   const file = params.get('file');
   if (file) return renderDocFile({ view, board, name: file, isCurrent, fetchFn });
-  const again = (opts = {}) => renderDocsBoard({ view, board, params, isCurrent, fetchFn, api, confirmFn, ...opts });
+  const again = (opts = {}) => renderDocsBoard({ view, board, params, isCurrent, fetchFn, api, ...opts });
   let path;
   try { path = cleanDocsPath(board.docsPath ?? ''); } catch (err) { path = null; view.innerHTML = `<div class="empty"><p>${esc(err.message)}</p></div>`; return board.slug; }
   const head = (extra = '') => `
@@ -89,19 +84,17 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
   if (!isCurrent()) return board.slug;
   const seq = ++listSeq;
   const current = () => isCurrent() && seq === listSeq;
-  const state = { mode: readDocsSort(), dates: cachedDocDates(path, list.files).dates, loading: false, note: '', del: { ready: false, map: new Map() }, delNote: '', busy: false };
+  const state = { dates: cachedDocDates(path, list.files).dates, loading: false, note: '', del: { ready: false, map: new Map() }, delNote: '', busy: false };
   const delPath = (name) => { try { return docDeletePath(path, name); } catch { return null; } };
-  const sortButtons = Object.entries(DOC_SORTS).map(([mode, label]) =>
-    `<button class="btn docs-sort-btn" type="button" data-sort="${mode}" aria-pressed="${state.mode === mode}">${esc(label)}</button>`).join('');
   view.innerHTML = `${head(`<span class="board-total">${list.files.length}개의 문서</span>`)}
     ${list.note ? `<p class="docs-note" role="status">${esc(list.note)} <button class="btn btn-small" type="button" id="docs-retry">↻ 다시 시도</button></p>` : ''}
-    ${list.files.length ? `<div class="docs-sort" role="group" aria-label="문서 정렬">${sortButtons}<span class="docs-sort-status" id="docs-sort-status" aria-live="polite"></span></div>` : ''}
+    ${list.files.length ? `<div class="docs-sort"><span class="docs-sort-status" id="docs-dates-status" aria-live="polite"></span></div>` : ''}
     <div id="docs-dates-note"></div>
     <p class="docs-note docs-del-note" id="docs-del-note" role="alert" hidden></p>
     <ul class="post-list docs-list" aria-label="${esc(board.name)} 문서 목록"></ul>`;
   const ul = view.querySelector('.docs-list');
   const draw = () => {
-    const rows = sortDocs(list.files, state.mode, state.dates).map((f) => {
+    const rows = sortDocs(list.files, state.dates).map((f) => {
       const kind = DOC_KINDS[f.kind];
       const date = state.dates[f.name];
       const actions = docDeleteActions(state.del, delPath(f.name), f.name);
@@ -120,8 +113,7 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
     </li>`;
     }).join('');
     ul.innerHTML = rows || '<li class="post-empty empty">이 폴더에는 아직 파일이 없어요.</li>';
-    view.querySelectorAll('.docs-sort-btn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sort === state.mode)));
-    const status = view.querySelector('#docs-sort-status');
+    const status = view.querySelector('#docs-dates-status');
     if (status) status.textContent = state.loading ? '수정일 확인 중…' : '';
     const noteBox = view.querySelector('#docs-dates-note');
     noteBox.innerHTML = state.note
@@ -142,24 +134,20 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
     state.del = { ready: Boolean(res?.ready), map: docDeleteIndex(res?.items) };
     draw();
   };
-  // 🗑 삭제 요청 / ↩ 취소 (카드 단추, 목록에 한 번만 걸어 둔다)
+  // ↩ 삭제 요청 취소 (카드 단추, 목록에 한 번만 걸어 둔다). 🗑 삭제 요청 단추는 없다
   ul.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-del-request], [data-del-cancel]');
+    const btn = e.target.closest('[data-del-cancel]');
     if (!btn || state.busy || !api) return;
     e.preventDefault();
-    const cancel = btn.hasAttribute('data-del-cancel');
-    const name = cancel ? btn.dataset.delCancel : btn.dataset.delRequest;
-    const docPath = delPath(name);
+    const docPath = delPath(btn.dataset.delCancel);
     if (!docPath) return;
-    if (!cancel && !confirmFn(`「${name}」\n${DOC_DELETE_CONFIRM}`)) return;
     state.busy = true;
     state.delNote = '';
     draw();
     try {
-      if (cancel) await api.cancelDocDelete(docPath);
-      else await api.requestDocDelete(docPath);
+      await api.cancelDocDelete(docPath);
     } catch (err) {
-      state.delNote = `⚠ ${cancel ? '삭제 요청을 취소하지 못했어요' : '삭제 요청을 하지 못했어요'}: ${err?.message ?? err}`;
+      state.delNote = `⚠ 삭제 요청을 취소하지 못했어요: ${err?.message ?? err}`;
     }
     state.busy = false;
     if (!current()) return;
@@ -180,11 +168,6 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
     state.note = docDatesNote(result);
     draw();
   };
-  view.querySelectorAll('.docs-sort-btn').forEach((b) => b.addEventListener('click', () => {
-    state.mode = b.dataset.sort;
-    writeDocsSort(state.mode);
-    draw();
-  }));
   view.querySelector('#docs-retry')?.addEventListener('click', () => again({ force: true }));
   draw();
   loadDates();
