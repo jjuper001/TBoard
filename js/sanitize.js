@@ -87,7 +87,7 @@ const ALLOWED_TAGS = [
   'img', 'iframe', 'label', 'input',
 ];
 const ALLOWED_ATTR = [
-  'href', 'src', 'alt', 'width', 'height', 'colspan', 'rowspan', 'start', 'type', 'checked', 'datetime',
+  'href', 'src', 'alt', 'width', 'height', 'colspan', 'rowspan', 'start', 'type', 'checked', 'datetime', 'open',
   'data-type', 'data-checked', 'data-color', 'data-bg', 'data-callout', 'data-latex',
 ];
 
@@ -110,6 +110,11 @@ export function createSanitizer(DOMPurify, { supabaseUrl }) {
   purify.addHook('afterSanitizeAttributes', (node) => {
     if (!node.tagName) return;
     const tag = node.tagName.toLowerCase();
+    // open(펼침)은 토글(details)에만, 값 없는 불리언 속성으로 남긴다 (TGame 게임 결과 날짜 토글, 2026-12-05)
+    if (node.hasAttribute('open')) {
+      if (tag === 'details') node.setAttribute('open', '');
+      else node.removeAttribute('open');
+    }
 
     if (tag === 'a') {
       const href = node.getAttribute('href') ?? '';

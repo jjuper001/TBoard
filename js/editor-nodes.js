@@ -55,18 +55,28 @@ export const Callout = Node.create({
 
 // ── 토글 (접었다 펴는 블록) ─────────────────────────────
 // 저장 모양: <details><summary>제목</summary><div data-type="toggle-body">내용</div></details>
-// 편집 중에는 항상 펼쳐 보여 준다 (details 대신 div로 그린다). 글 보기에서는 접힌 채로 시작한다
+// 편집 중에는 항상 펼쳐 보여 준다 (details 대신 div로 그린다). 글 보기에서는 접힌 채로 시작한다 (open이 있으면 펼친 채)
 export const Toggle = Node.create({
   name: 'toggle',
   group: 'block',
   content: 'toggleSummary toggleBody',
   defining: true,
   isolating: true,
+  addAttributes() {
+    return {
+      // 저장할 때 펼침 상태를 지닌다 (<details open>, 게임 결과 날짜 토글처럼 펼쳐 둔 글을 고쳐도 남게)
+      open: {
+        default: false,
+        parseHTML: (el) => el.hasAttribute('open'),
+        renderHTML: (attrs) => (attrs.open ? { open: '' } : {}),
+      },
+    };
+  },
   parseHTML() {
     return [{ tag: 'details' }];
   },
-  renderHTML() {
-    return ['details', 0];
+  renderHTML({ HTMLAttributes }) {
+    return ['details', HTMLAttributes, 0];
   },
   addNodeView() {
     return () => {

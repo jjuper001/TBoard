@@ -304,7 +304,7 @@ function renderSidebar(stats, activeBoard) {
     <div><dt>전체글</dt><dd>${num(stats?.posts)}</dd></div>
     <div><dt>댓글</dt><dd>${num(stats?.comments)}</dd></div>`;
 
-  // 메뉴 쪽 "글쓰기" 단추는 없앴다 (2026-12-03 사용자 지시). 글쓰기는 게시판마다 목록 아래의 글쓰기 단추로 들어간다 (renderList의 .list-foot)
+  // 메뉴 쪽 "글쓰기" 단추는 없앴다 (2026-12-03 사용자 지시). 글쓰기는 게시판마다 검색 단추 옆의 글쓰기 단추로 들어간다 (renderList의 .list-write)
   // 예전 "💬 채팅" 메뉴는 DB에 게시판 종류(R0003)가 없을 때만 보인다 (그 뒤에는 채팅형 게시판이 게시판 목록에 있다)
   // 모아 보기 방식(R0010 뒤)에도 숨긴다 (채팅 게시판이 채팅 모음이다)
   const legacyChat = document.getElementById('chat-menu-item');
@@ -431,7 +431,7 @@ async function renderList(slug, params, isCurrent) {
   if (!isCurrent()) return board;
   const title = board === 'all' ? '전체글보기' : boardName(board);
   const showBoard = board === 'all' || arcadeAll || aggregate;
-  // 글쓰기 단추: 회원에게만 (비회원·방문자는 회원 로그인 안내, 작업 로그 33장), 공지사항은 관리자에게만
+  // 글쓰기 단추: 검색 단추 바로 오른쪽 (2026-12-05 사용자 지시, 작업 로그 54장). 회원에게만 (비회원·방문자는 회원 로그인 안내, 작업 로그 33장), 공지사항은 관리자에게만
   const listUser = await api.currentUser();
   if (!isCurrent()) return board;
   const canWriteHere = (board === 'all' || writableBoards({ isAdmin: currentIsAdmin }).some((b) => b.slug === board)) && !aggregate;
@@ -456,6 +456,7 @@ async function renderList(slug, params, isCurrent) {
       <form class="search" id="search-form" role="search">
         <input class="input" name="q" type="search" placeholder="제목·내용·작성자 검색" value="${esc(q)}" aria-label="검색어">
         <button class="btn" type="submit">검색</button>
+        ${canWriteHere && listUser ? `<a class="btn btn-primary list-write" href="#/write${board !== 'all' ? `?board=${board}` : ''}">글쓰기</a>` : ''}
       </form>
     </div>
     ${arcadeHead}
@@ -463,9 +464,6 @@ async function renderList(slug, params, isCurrent) {
     <ul class="post-list" aria-label="${esc(title)} 글 목록">
       ${rows || `<li class="post-empty empty">${q ? `‘${esc(q)}’에 대한 검색 결과가 없어요.` : aggregate ? (aggregateBoards(board).length ? '하위 게시판에 아직 글이 없어요.' : '아직 하위 게시판이 없어요. 관리자 화면에서 이 게시판 아래로 게시판을 옮겨 주세요.') : '아직 글이 없어요. 첫 글을 남겨 보세요!'}</li>`}
     </ul>
-    <div class="list-foot">
-      ${canWriteHere && listUser ? `<a class="btn btn-primary" href="#/write${board !== 'all' ? `?board=${board}` : ''}">글쓰기</a>` : ''}
-    </div>
     ${pagination(board, result.page, result.totalPages, q)}`;
 
   watchThumbs(view);
@@ -705,15 +703,30 @@ async function renderTrash(params, isCurrent) {
 // ── 글 보기 ─────────────────────────────────────────────
 // 오락실 게시판 글: 제목 = 같이 하기 방 이름 → "오락실로 이동" 단추 (game/play/#<방 이름>)
 // 오락실 형식 글(글 형식 2단계 뒤 어느 게시판에나)도 같다
+// 오락실 글을 서버가 만들 때 넣는 본문은 보이지 않는다 (2026-12-05 사용자 지시, 작업 로그 55장)
+// - DB 요청 R0017 뒤: 고정 낱말 "오락실"(본문 칸은 비울 수 없음) / R0017 전: "같이 하기 방이 열렸어요. 아래 …"
+// - TGame R0016 뒤에는 본문이 html("<p>안내 글</p>" + 🏆 게임 결과 목록)이 될 수 있다 → 맨 앞 안내 문단만 빼고 나머지는 그대로 그린다
+const ARCADE_AUTO_TEXT = /^(오락실|같이 하기 방이 열렸어요\. 아래 "오락실로 이동"을 누르면 이 방\(.*\)으로 들어가요\.)$/s;
+const ARCADE_AUTO_P = /^\s*<p>(오락실|같이 하기 방이 열렸어요\. 아래 [^<]*?으로 들어가요\.)<\/p>/;
+// 보여 줄 본문 (없으면 null)
+function arcadeShownContent(post) {
+  const content = String(post.content ?? '');
+  if (post.board !== ARCADE_BOARD && post.post_type !== 'arcade') return content;
+  if (post.content_format === 'html') {
+    const rest = content.replace(ARCADE_AUTO_P, '');
+    return rest.trim() ? rest : null;
+  }
+  return ARCADE_AUTO_TEXT.test(content.trim()) ? null : content;
+}
+
 function arcadeBox(post) {
   if (post.board !== ARCADE_BOARD && post.post_type !== 'arcade') return '';
   const href = arcadeRoomHref(post.title);
   if (!href) return '<div class="arcade-go"><p class="arcade-note">제목에 방 이름으로 쓸 글자(한글·영문·숫자)가 없어 오락실로 이동할 수 없어요.</p></div>';
   return `<div class="arcade-go">
         <a class="btn btn-primary btn-arcade" href="${esc(href)}">${ARCADE_SVG}오락실로 이동</a>
-        <span class="arcade-room">같이 하기 방 <strong>${esc(arcadeRoomName(post.title))}</strong></span>
-        ${post.hasChat && !post.inTrash ? '<p class="arcade-chat-note" id="arcade-chat-note">아래 채팅은 게임 화면(같이 하기 방) 아래 채팅과 같은 대화예요. 게임을 바꿔도 이 방의 대화는 이어져요.</p>' : ''}
       </div>`;
+  // "같이 하기 방 <방 이름>"·"아래 채팅은 게임 화면 아래 채팅과 같은 대화예요" 문구는 없앴다 (2026-12-05 사용자 지시, 작업 로그 55장)
 }
 
 async function renderPost(id, isCurrent) {
@@ -805,6 +818,7 @@ async function renderPost(id, isCurrent) {
         </div>`;
   }
 
+  const shownContent = arcadeShownContent(post); // 오락실 글의 자동 본문은 빼고 (작업 로그 55장)
   view.innerHTML = `
     <article>
       <a class="post-board" href="${boardHref(post.board)}">${post.inTrash ? TRASH_ICON : ''}${esc(boardName(post.board))} ›</a>
@@ -816,7 +830,7 @@ async function renderPost(id, isCurrent) {
         <span>조회 ${post.views}</span>
         ${post.hasChat ? `<span class="post-type-info">💬 ${esc(postTypeInfo(post.post_type).label)}</span>` : `<span>댓글 ${post.comments.length}</span>`}
       </div>
-      <div class="post-body" id="post-body">${post.content_format === 'html' ? '' : esc(post.content)}</div>
+      ${shownContent === null ? '' : `<div class="post-body" id="post-body">${post.content_format === 'html' ? '' : esc(shownContent)}</div>`}
       ${arcadeBox(post)}
       <div class="post-actions">
         <div>
@@ -875,7 +889,7 @@ async function renderPost(id, isCurrent) {
   }
 
   // 편집기로 쓴 글(html)은 정화한 뒤에 그린다. 옛 글(text)은 위에서 이스케이프해 넣은 그대로다
-  if (post.content_format === 'html') renderRich(view.querySelector('#post-body'), post.content);
+  if (post.content_format === 'html' && shownContent !== null) renderRich(view.querySelector('#post-body'), shownContent);
   // 편집기로 쓴 댓글(html, R0005 뒤)도 정화한 뒤에 그린다
   for (const c of post.comments) {
     if (c.content_format === 'html') renderRich(view.querySelector(`[data-comment-html="${c.id}"]`), c.content);
@@ -905,11 +919,10 @@ async function renderPost(id, isCurrent) {
     });
   }
 
-  // 글 삭제 안내: 휴지통(R0007)이 적용된 DB에서는 지워지지 않고 휴지통(관리자만 봄)으로 옮겨진다. 적용 전에는 예전처럼 바로 지워진다
-  const deleteConfirm = () => (api.trashReady()
-    ? '이 글을 삭제할까요?\n삭제한 글은 휴지통으로 옮겨져 관리자만 볼 수 있어요. (댓글도 함께 옮겨져요)'
-    : '이 글을 삭제할까요? 댓글도 함께 지워져요.');
-  const deletedToast = (res) => (res?.trashed ? '글을 삭제했어요. 휴지통으로 옮겼어요.' : '글을 삭제했어요.');
+  // 글 삭제 안내: "이 글을 삭제할까요?"만 (휴지통·관리자 안내는 없앰, 2026-12-05 사용자 지시, 작업 로그 56장)
+  // 휴지통(R0007)이 적용된 DB에서는 지워지지 않고 휴지통(관리자만 봄)으로 옮겨진다. 적용 전에는 예전처럼 바로 지워진다
+  const deleteConfirm = () => '이 글을 삭제할까요?';
+  const deletedToast = () => '글을 삭제했어요.';
 
   // 회원 글 삭제
   view.querySelector('#btn-delete-post')?.addEventListener('click', async (e) => {
@@ -1090,14 +1103,12 @@ async function renderChatPost(post, user, isCurrent) {
       },
     });
   }
-  const deleteConfirm = () => (api.trashReady()
-    ? '이 채팅 글을 삭제할까요?\n휴지통으로 옮겨져 관리자만 볼 수 있어요. (대화도 함께 옮겨져요)'
-    : '이 채팅 글을 삭제할까요?');
+  const deleteConfirm = () => '이 글을 삭제할까요?'; // 휴지통·관리자 안내 없음 (작업 로그 56장)
   view.querySelector('#btn-delete-post')?.addEventListener('click', async (e) => {
     if (!confirm(deleteConfirm())) return;
     try {
       const res = await withBusy(e.currentTarget, () => api.deletePost(post.id));
-      toast(res?.trashed ? '채팅 글을 삭제했어요. 휴지통으로 옮겼어요.' : '채팅 글을 삭제했어요.');
+      toast('글을 삭제했어요.');
       location.hash = boardHref(post.board);
     } catch (err) { toast(err.message); }
   });
@@ -1177,7 +1188,10 @@ async function renderForm({ editId, board }, isCurrent) {
   // 오락실 게시판은 고르기를 보이지 않는다 (R0010 전: 오락실 글은 보통 글 / R0010 뒤: 오락실 형식 하나뿐)
   // 모아 보기 방식(R0010 뒤): 네 가지 [게시판-댓글, 게시판-채팅, 채팅, 오락실]. 채팅 게시판에서는 채팅·게시판-채팅, 오락실 게시판에서는 오락실만
   const collections = api.collectionsReady();
-  const typeChoices = !editing && api.postTypesReady() && (collections || selected !== ARCADE_BOARD) ? writablePostTypes({ collections, board: selected }) : [];
+  const allTypeChoices = !editing && api.postTypesReady() && (collections || selected !== ARCADE_BOARD) ? writablePostTypes({ collections, board: selected }) : [];
+  // 관리자만 형식을 고른다 (2026-12-05 사용자 지시, 작업 로그 54장): 다른 사람은 게시판-댓글을 고를 수 있는 게시판이면 고르기 없이 게시판-댓글로 쓴다
+  // (채팅·오락실 게시판처럼 게시판-댓글이 없는 곳은 그대로)
+  const typeChoices = !user?.isAdmin && allTypeChoices.some((t) => t.value === DEFAULT_POST_TYPE) ? [] : allTypeChoices;
   const firstType = typeChoices.length ? defaultPostType({ collections, board: selected }) : DEFAULT_POST_TYPE;
   const typePicker = typeChoices.length > 1 ? `
       <fieldset class="post-type-choice" id="post-type">

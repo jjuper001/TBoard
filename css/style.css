@@ -88,6 +88,7 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 .search { display: flex; gap: 6px; }
 .search .input { width: 200px; height: 32px; }
 .search .btn { height: 32px; }
+.search .list-write { display: inline-flex; align-items: center; white-space: nowrap; } /* 검색 옆 글쓰기 단추 (작업 로그 54장) */
 
 /* 글 목록 카드 (2026-12-02, 작업 로그 10장): 제목 링크가 카드 전체를 덮어서 카드 어디를 눌러도 글로 간다 */
 .post-list { list-style: none; margin: 0; padding: 0; }
@@ -190,7 +191,6 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 .old-comments-note { font-weight: 400; font-size: 12px; color: var(--text-sub); }
 .old-comments .comment-list { margin-top: 8px; }
 .old-comments + .post-chat { margin-top: 12px; }
-.arcade-go .arcade-chat-note { flex-basis: 100%; margin: 4px 0 0; font-size: 12px; color: var(--text-sub); }
 .form-grid { display: grid; gap: 12px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .field label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
@@ -343,7 +343,7 @@ a.room-item:hover { background: #fafafa; }
   .menu-title { display: none; }
   .content { padding: 16px; }
   .search { width: 100%; }
-  .search .input { flex: 1; width: auto; }
+  .search .input { flex: 1; width: auto; min-width: 0; }
   .post-card { gap: 12px; padding: 12px 4px; }
   .post-card-title { font-size: 15px; }
   .post-thumb { width: 72px; height: 72px; border-radius: 10px; }
