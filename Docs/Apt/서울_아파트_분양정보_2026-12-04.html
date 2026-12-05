@@ -52,13 +52,16 @@ details.card>summary:focus-visible{outline:2px solid var(--acc);outline-offset:2
 .card.pri{border:3px solid #6d28d9;background:#f5f0ff}
 details.card.pri>summary{background:#ede4ff;border-radius:7px 7px 0 0}
 .st.pre{background:#6d28d9;color:#fff;font-size:1rem;padding:1px 10px}
-.card.imp{padding:0;border:4px solid #0f766e}
-.card.imp>.hd{background:#d7f3ef;padding:10px 14px;border-bottom:1px solid #b6e0da;border-radius:6px 6px 0 0;line-height:1.45;min-height:44px}
-.card.imp.pri>.hd{background:#ede4ff}
-.card.imp>.body{padding:6px 14px 12px}
-.st.im{background:#0f766e;color:#fff;font-size:1rem;padding:1px 10px}
-.chg{margin:.5rem 0 .8rem;padding:.6rem .7rem;border:2px solid #0f766e;border-radius:8px;background:#f2fbf9}
-.chg h4{margin:0 0 .3rem;font-size:1.05rem;color:#0b5a53}
+.card.imp{border:4px solid #6d28d9;background:#f5f0ff}
+details.card.imp>summary{background:#ede4ff;border-radius:6px 6px 0 0}
+.st.im{background:#4c1d95;color:#fff;font-size:1rem;padding:1px 10px}
+.card.grn{border:3px solid #15803d;background:#effaf1}
+details.card.grn>summary{background:#d9f2e3;border-radius:7px 7px 0 0}
+.st.soon{background:#15803d;color:#fff;font-size:1rem;padding:1px 10px}
+.chg{margin:.5rem 0 .8rem;padding:.6rem .7rem;border:2px solid #6d28d9;border-radius:8px;background:#fff}
+.chg h4{margin:0 0 .3rem;font-size:1.05rem;color:#4c1d95}
+h2 .cn{font-size:1rem;font-weight:600;color:var(--mut);white-space:normal}
+.up{color:#b3261e}.dn{color:#1f4fd8}.eq{color:var(--mut)}
 .chg ul{margin:.3rem 0;padding-left:1.2rem}
 .chg li{margin:.4rem 0}
 details.card>.body{padding:6px 14px 12px}
@@ -82,13 +85,13 @@ footer{color:var(--mut);font-size:.9rem;margin-top:2rem}
 <h1>서울 아파트 분양 정보 (2026-12-04 기준)</h1>
 <p class="sub">TApt 작성 · 청약홈 공고 원문은 열지 못했고 기사와 서울시 공지로 확인한 내용이다. 투자 권유가 아니다.</p>
 </header>
-<div class="box"><p><strong>이 날짜의 보고서는 이 파일 하나다.</strong> <strong>청약대기를 가장 중요한 상태로 다룬다</strong>. 청약대기 단계 단지는 줍줍(무순위·잔여세대)이어도 처음부터 펼쳐 두고, 보라색 테두리와 "청약대기 D-N" 배지로 눈에 띄게 표시했다. 청약대기가 아닌 단계(공고대기, 계약 남음, 다음 해 이후 후보)는 기존 기준 그대로다. 이번 작성일에는 청약대기 단지가 1곳(서초 롯데캐슬 아트팰리스)이고 줍줍은 없다. <strong>⭐ 중요 단지(디에이치 반포124)</strong>는 청록색 테두리로 항상 열어 두고 바뀐 점을 적었으며, 새로 추가된 단지는 노란 테두리와 오른쪽 "(신규)" 태그로 표시했다(이번에는 서대문 포레스트 힐 중앙하이츠 1곳).</p></div>
+<div class="box"><p><strong>이 날짜의 보고서는 이 파일 하나다.</strong> <strong>모든 아파트 정보(카드)는 처음에 닫혀 있다.</strong> 이름·단계·다음 날짜가 보이는 머리글을 누르면 펼쳐진다. 색으로 먼저 눈에 띄게 했다: <span class="st pre">청약대기 D-N</span>과 <span class="st im">⭐ 중요 단지</span>는 <strong>보라색</strong>, 청약이 얼마 안 남은(D-14 이내) 청약대기 아닌 단지는 <span class="st soon">초록색</span>, 새로 추가된 단지는 노란 테두리와 오른쪽 "(신규)" 태그다. 각 목록 제목 옆에는 정리된 건수와 지난번 보고서(2026-12-03) 대비 증감을 적었다. 이번 작성일에는 청약대기 단지가 1곳(서초 롯데캐슬 아트팰리스), 초록색이 1곳(장안 솔렌시아), 중요 단지가 1곳(디에이치 반포124), 신규가 1곳(서대문 포레스트 힐 중앙하이츠)이다.</p></div>
 <nav aria-label="목차"><ul>
 <li><a href="#up">청약 예정</a></li><li><a href="#free">무순위</a></li><li><a href="#ctr">계약 남음</a></li><li><a href="#next">다음 해 이후</a></li><li><a href="#ref">변경 요약</a></li><li><a href="#std">표기 기준</a></li><li><a href="#ban">분상제</a></li><li><a href="#mkt">시장 제도 동향</a></li><li><a href="#del">삭제된 단지</a></li><li><a href="#unk">확인하지 못한 것</a></li><li><a href="#src">출처 링크</a></li></ul></nav>
 
 <details class="sec" id="std"><summary><h2>표기 기준</h2></summary><div class="sbody"><div class="box"><ul>
-<li><strong>진행 단계</strong>(D-N은 작성일 2026-12-04 기준): 공고대기 → 청약대기 D-N(공고 뒤 첫 접수일까지) → 청약일[특공/일반/줍줍] → 계약대기(접수 끝, 계약 전) → 계약중 → 계약완료. 이름 옆 "다음:"은 다음 단계 날짜이고 모르면 "미정"이다.</li><li><strong>가장 중요한 상태 = 청약대기</strong>: 청약대기 단계 단지는 줍줍이어도 D-14 밖이어도 늘 펼쳐 두고, <span class="st pre">청약대기 D-N</span> 보라색 배지와 보라색 굵은 테두리·연보라 배경으로 표시한다. 색만으로 구분하지 않고 글자 배지도 함께 둔다.</li><li><strong>처음 펼침</strong>: 공고가 났거나 청약 접수가 D-14 이내이거나 접수 중인 단지. <strong>공고 전(공고대기)이어도 청약 접수가 D-14 이내이면 펼친다</strong>(장안 솔렌시아). 계약 남음·다음 해 이후 후보는 모두 접어 두었다. 공고가 난 단지에는 공식 공고 링크를 걸고, 확인하지 못했으면 "공고 링크 미확인"으로 적었다.</li>
-<li><strong>⭐ 중요 단지</strong>(사용자 지정, 지금은 디에이치 반포124 하나): 청록색 굵은 테두리와 "⭐ 중요 단지" 배지로 일반 카드와 구분하고, 단계와 상관없이 <strong>접히지 않고 항상 열려</strong> 있다. 카드 맨 위 "바뀐 점"에 이전 보고서(2026-12-03) 대비 바뀐 일정·세대수·분양가·단계를 이전 값 → 새 값, 출처 번호와 함께 적고, 바뀐 것이 없으면 "바뀐 점 없음"이라 적는다. 단지가 보고서에서 빠지거나 계약완료가 되면 표시도 끝난다.</li><li><strong>(신규)</strong>: 이전 보고서에 없다가 새로 추가된 단지는 <strong>노란 테두리</strong>(배경색 없음)와 머리글 제일 오른쪽 <strong>"(신규)"</strong> 글자 태그로 표시한다(이번에는 서대문 포레스트 힐 중앙하이츠 1곳).</li><li><strong>표시가 겹칠 때</strong>: 카드 테두리는 중요 단지(청록) > 청약대기(보라) > 신규(노랑) 중 가장 높은 하나만 쓰고, 배경은 청약대기일 때만 연보라다. 색이 가려진 표시도 글자 배지("⭐ 중요 단지", "청약대기 D-N", "(신규)")는 모두 단다.</li>
+<li><strong>진행 단계</strong>(D-N은 작성일 2026-12-04 기준): 공고대기 → 청약대기 D-N(공고 뒤 첫 접수일까지) → 청약일[특공/일반/줍줍] → 계약대기(접수 끝, 계약 전) → 계약중 → 계약완료. 이름 옆 "다음:"은 다음 단계 날짜이고 모르면 "미정"이다.</li><li><strong>처음 상태 = 모두 닫힘</strong>: 아파트 정보(카드)는 단계·중요도와 상관없이 처음에 모두 닫혀 있고, 머리글(이름·단계·다음 날짜)만 보인다. 누르면 펼쳐지고 다시 누르면 접힌다.</li><li><strong>보라색 = 중요</strong>: 청약대기 단계 단지(줍줍이어도)는 <span class="st pre">청약대기 D-N</span> 배지와 보라색 굵은 테두리·연보라 배경으로, 사용자 지정 중요 단지는 <span class="st im">⭐ 중요 단지</span> 배지와 같은 보라색으로 표시한다. 색만으로 구분하지 않고 글자 배지도 함께 둔다.</li><li><strong>초록색 = 청약이 얼마 안 남음</strong>: 청약대기가 아니어도(공고 전이어도) 첫 청약 접수일이 D-14 이내이거나 접수 중인 단지는 <span class="st soon">청약 D-N 임박</span> 배지와 초록색 테두리·연초록 배경으로 표시한다(이번에는 장안 솔렌시아). 공고가 난 단지에는 공식 공고 링크를 걸고, 확인하지 못했으면 "공고 링크 미확인"으로 적었다.</li><li><strong>목록 제목의 건수</strong>: "청약 예정 9건 · 지난번 8건 대비 +1"처럼 그 목록에 정리된 건수와 직전 보고서 같은 목록 건수와의 차이(+는 늘어남, -는 줄어듦, ±0은 같음)를 적는다.</li>
+<li><strong>⭐ 중요 단지</strong>(사용자 지정, 지금은 디에이치 반포124 하나): 보라색 굵은 테두리와 "⭐ 중요 단지" 배지로 구분한다(닫힌 채 시작). 펼치면 맨 위 "바뀐 점"에 이전 보고서(2026-12-03) 대비 바뀐 일정·세대수·분양가·단계를 이전 값 → 새 값, 출처 번호와 함께 적고, 바뀐 것이 없으면 "바뀐 점 없음"이라 적는다. 단지가 보고서에서 빠지거나 계약완료가 되면 표시도 끝난다.</li><li><strong>(신규)</strong>: 이전 보고서에 없다가 새로 추가된 단지는 <strong>노란 테두리</strong>(배경색 없음)와 머리글 제일 오른쪽 <strong>"(신규)"</strong> 글자 태그로 표시한다(이번에는 서대문 포레스트 힐 중앙하이츠 1곳).</li><li><strong>표시가 겹칠 때</strong>: 카드 테두리는 보라(중요 단지·청약대기) > 초록(청약 임박) > 노랑(신규) 중 가장 높은 하나만 쓰고, 배경은 보라·초록일 때만 연하게 칠한다. 색이 가려진 표시도 글자 배지("⭐ 중요 단지", "청약대기 D-N", "청약 D-N 임박", "(신규)")는 모두 단다.</li>
 <li><strong>(예상)</strong> = 기사 전망·추정, <strong>(계산)</strong> = 확정값으로 계산한 값, 표시 없음 = 기사나 서울시 공지로 확인한 값.</li>
 <li>84㎡는 공급 34평, 59㎡는 25평으로 가정한다. 이번에 아트팰리스 총액은 공급 15~19평으로 가정했다.</li>
 <li>특공 세대수가 공개되지 않으면 85㎡ 이하 일반분양의 45%를 특공으로 본다(예상).</li>
@@ -101,9 +104,9 @@ footer{color:var(--mut);font-size:.9rem;margin-top:2rem}
 <li>분상제 기준점: 아크로 드 서초 약 7,814만원, 래미안 트리니원 8,484만원(3.3㎡당). 비분상제는 시세의 110~130%로 추정한다.</li>
 <li><em>아트팰리스 평균 5,029만원은 서초 분상제 단지 중 소형(35~46㎡)이라 위 대형 단지 기준점보다 훨씬 낮다.</em> 소형 평균가와 84㎡ 대형 기준점은 바로 비교하기 어렵다.</li>
 </ul></div></div></details>
-<h2 id="up">청약 예정</h2>
+<h2 id="up">청약 예정 <span class="cn">9건 · 지난번 8건 대비 <span class="up">+1</span></span></h2>
 <p>12월 서울 청약 일정 순서: 아트팰리스 12/14~17 → 장안 솔렌시아 12/14(예정, 미확인) → 반포124·장위포레 12/28(예정) → 서대문 포레스트 힐 2027-01-04(예정).</p>
-<section class="card imp"><div class="hd"><span class="st im">⭐ 중요 단지</span> <span class="nm">디에이치 반포124</span> <span class="st wait">공고대기</span> <span class="nx">다음: 12/17 공고 (예정, 12/4 재심의 결과 미확인)</span></div><div class="body">
+<details class="card imp"><summary><span class="st im">⭐ 중요 단지</span> <span class="nm">디에이치 반포124</span> <span class="st wait">공고대기</span> <span class="nx">다음: 12/17 공고 (예정, 12/4 재심의 결과 미확인)</span></summary><div class="body">
 <div class="chg"><h4>바뀐 점 (2026-12-03 보고서 대비, 12/4 작성)</h4><ul>
 <li><strong>공고일</strong>: 12/3 보고서 "원래 11/27에서 보류, 12/4 재심의 통과 시 12월 중순(예상), 아니면 2027년 1월 이후(예상)" → <em>12/17(목) 예정</em>. 근거: 서울시 복지 누리집 기관추천 일정 1차 변경 공지(11/23) <a class="ref" href="#s2">[2]</a>. 12/3 보고서가 "새 날짜 미정"이라 적은 것은 이미 나와 있던 이 공지를 놓친 것이라 바로잡았다.</li>
 <li><strong>청약·당첨</strong>: 12/3 보고서 "원래 특공 12/7·당첨 12/16 → 12월 말~2027년 1월(예상)" → <em>특공 인터넷청약 12/28(월) 예정, 당첨 2027-01-07(목) 예정</em> <a class="ref" href="#s2">[2]</a>. 일반공급 1순위 날짜는 공지에 없다.</li>
@@ -125,7 +128,7 @@ footer{color:var(--mut);font-size:.9rem;margin-top:2rem}
 <div class="r"><dt>시세 대비</dt><dd>약 52~55%(계산, 예상 분양가 기준)</dd></div>
 </dl>
 <p class="note"><em>12/3 보고서는 "새 일정 미정"이라고 적었으나, 서울시가 11/23에 이미 일정 변경을 공지했다. 이번에 바로잡았다.</em> 전매제한·실거주 의무는 공고 전이라 확인하지 못했다.</p>
-</div></section><details class="card pri" open><summary><span class="nm">서초 롯데캐슬 아트팰리스</span> <span class="st pre">청약대기 D-10</span> <span class="nx">다음: 12/14 특공 (1순위 12/15~16)</span></summary><div class="body"><p class="ann">공고 링크 미확인 (청약홈이 이 작업 환경에서 열리지 않고, 검색으로도 공식 공고 주소를 찾지 못했다)</p>
+</div></details><details class="card pri"><summary><span class="nm">서초 롯데캐슬 아트팰리스</span> <span class="st pre">청약대기 D-10</span> <span class="nx">다음: 12/14 특공 (1순위 12/15~16)</span></summary><div class="body"><p class="ann">공고 링크 미확인 (청약홈이 이 작업 환경에서 열리지 않고, 검색으로도 공식 공고 주소를 찾지 못했다)</p>
 <p class="tag ">신규 (준공 후 분양·청년안심주택 포함) · 분상제 적용 · 서초 서초동</p>
 <dl>
 <div class="r"><dt>유형</dt><dd><em>신규 (준공 후 분양, 청년안심주택 사업)</em><a class="ref" href="#s11">[11]</a><a class="ref" href="#s14">[14]</a></dd></div>
@@ -141,7 +144,7 @@ footer{color:var(--mut);font-size:.9rem;margin-top:2rem}
 <div class="r"><dt>시세 대비</dt><dd><em>약 52%(계산, 5,029÷9,616)</em></dd></div>
 </dl>
 <p class="note"><em>이전 보고서의 "분양가 14~16억(예상)"은 크게 빗나갔다. 평균 분양가가 나왔으므로 예상치를 줄였다.</em> 전매제한·실거주 의무는 없다는 보도(리얼캐스트 12/2)가 있으나 홍보성이고 공고문으로 확인하지 못했다<a class="ref" href="#s15">[15]</a>. 공사는 이미 끝났고 입주는 2027-02<a class="ref" href="#s28">[28]</a>.</p>
-</div></details><details class="card" open><summary><span class="nm">장안 솔렌시아</span> <span class="st wait">공고대기</span> <span class="nx">다음: 12/14 청약 D-10 (예정, 공고 미확인)</span></summary><div class="body">
+</div></details><details class="card grn"><summary><span class="nm">장안 솔렌시아</span> <span class="st wait">공고대기</span> <span class="st soon">청약 D-10 임박</span> <span class="nx">다음: 12/14 청약 D-10 (예정, 공고 미확인)</span></summary><div class="body">
 <p class="tag ">신규 (사업 유형 미확인) · 분상제 미적용 · 동대문 장안동</p>
 <dl>
 <div class="r"><dt>유형</dt><dd>신규 (사업 유형 미확인)</dd></div>
@@ -251,7 +254,7 @@ footer{color:var(--mut);font-size:.9rem;margin-top:2rem}
 </dl>
 </div></details>
 
-<h2 id="free">무순위·잔여세대</h2>
+<h2 id="free">무순위·잔여세대 <span class="cn">3건 · 지난번 3건 대비 <span class="eq">±0</span></span></h2>
 <details class="card"><summary><span class="nm">청량리 롯데캐슬 하이루체 (계약취소주택 1가구)</span> <span class="st ctr">계약대기</span> <span class="nx">다음: 12/7 당첨 발표 (계약 12/10)</span></summary><div class="body"><p class="ann">공고 링크 미확인 (청약홈이 이 작업 환경에서 열리지 않고, 검색으로도 공식 공고 주소를 찾지 못했다)</p>
 <p class="tag ">무순위 · 분상제 미적용 · 동대문 청량리동</p>
 <dl>
@@ -299,7 +302,7 @@ footer{color:var(--mut);font-size:.9rem;margin-top:2rem}
 </dl>
 </div></details>
 
-<h2 id="ctr">계약 남음 (참고)</h2>
+<h2 id="ctr">계약 남음 (참고) <span class="cn">5건 · 지난번 5건 대비 <span class="eq">±0</span></span></h2>
 <p>청약 접수는 끝났고 계약이 남은 단지다. 이번 조사에서 일정은 바뀌지 않았다.</p>
 <details class="card small"><summary><span class="nm">잠실 래미안아이파크 (무순위 3가구)</span> <span class="st ctr">계약중</span> <span class="nx">다음: 12/4 계약 (오늘, 하루)</span></summary><div class="body"><p class="ann">공고 링크 미확인 (청약홈이 이 작업 환경에서 열리지 않고, 검색으로도 공식 공고 주소를 찾지 못했다)</p><dl>
 <div class="r"><dt>지역</dt><dd>송파 신천동</dd></div>
@@ -332,7 +335,7 @@ footer{color:var(--mut);font-size:.9rem;margin-top:2rem}
 <div class="r"><dt>분양가</dt><dd>84㎡ 24.20~25.75억</dd></div>
 </dl></div></details>
 
-<h2 id="next">다음 해 이후 후보</h2>
+<h2 id="next">다음 해 이후 후보 <span class="cn">9건 · 지난번 9건 대비 <span class="eq">±0</span></span></h2>
 <p>착공·관리처분 단계 기사로 추정한 것이며 이번 조사에서 새로 확인된 변경은 없다. 건설사·조사기관의 2027년 연간 분양 계획은 아직 찾지 못했다(보통 12월 말~1월 초 발표).</p>
 <details class="card small"><summary><span class="nm">신반포 12·16·27차</span> <span class="st wait">공고대기</span> <span class="nx">다음: 2027년 하반기 이후 (예상)</span></summary><div class="body"><dl><div class="r"><dt>유형 · 지역</dt><dd>서초 잠원 · 재건축</dd></div><div class="r"><dt>분상제</dt><dd>적용</dd></div><div class="r"><dt>분양 시기</dt><dd>16차 2027년 6월 착공 목표, 분양 2027년 하반기 이후(예상)</dd></div><div class="r"><dt>총세대 / 일반분양 / 특공</dt><dd>16차 468 / 10 / 없음(예상)</dd></div><div class="r"><dt>평당 분양가</dt><dd>9,000만~1억(예상)</dd></div></dl></div></details><details class="card small"><summary><span class="nm">반포미도2차</span> <span class="st wait">공고대기</span> <span class="nx">다음: 2028년 이후 (예상)</span></summary><div class="body"><dl><div class="r"><dt>유형 · 지역</dt><dd>서초 반포 · 재건축</dd></div><div class="r"><dt>분상제</dt><dd>적용</dd></div><div class="r"><dt>분양 시기</dt><dd>2028년 이후(예상)</dd></div><div class="r"><dt>총세대 / 일반분양 / 특공</dt><dd>559 / 11 / 없음(예상)</dd></div><div class="r"><dt>평당 분양가</dt><dd>1.1억~1.3억(예상)</dd></div></dl></div></details><details class="card small"><summary><span class="nm">방배13구역 (방배 포레스트자이)</span> <span class="st wait">공고대기</span> <span class="nx">다음: 2027년 이후 (예상)</span></summary><div class="body"><dl><div class="r"><dt>유형 · 지역</dt><dd>서초 방배 · 재건축</dd></div><div class="r"><dt>분상제</dt><dd>적용</dd></div><div class="r"><dt>분양 시기</dt><dd>2026년 착공 목록, 분양 2027년 이후(예상)</dd></div><div class="r"><dt>총세대 / 일반분양 / 특공</dt><dd>2,228 또는 2,296 / 843 또는 547 / 250~380(예상)</dd></div><div class="r"><dt>평당 분양가</dt><dd>7,500~8,500만(예상)</dd></div></dl></div></details><details class="card small"><summary><span class="nm">한남3구역 (디에이치 한남)</span> <span class="st wait">공고대기</span> <span class="nx">다음: 2027년 이후 (예상)</span></summary><div class="body"><dl><div class="r"><dt>유형 · 지역</dt><dd>용산 한남 · 재개발</dd></div><div class="r"><dt>분상제</dt><dd>적용</dd></div><div class="r"><dt>분양 시기</dt><dd>연내 본공사 착공 전망, 일반분양 2027년 이후(예상)</dd></div><div class="r"><dt>총세대 / 일반분양 / 특공</dt><dd>5,970(임대 1,020) / 미정 / 미정</dd></div><div class="r"><dt>평당 분양가</dt><dd>8,000~9,500만(예상)</dd></div></dl></div></details><details class="card small"><summary><span class="nm">한남4·5구역</span> <span class="st wait">공고대기</span> <span class="nx">다음: 2028년 이후 (예상)</span></summary><div class="body"><dl><div class="r"><dt>유형 · 지역</dt><dd>용산 한남 · 재개발</dd></div><div class="r"><dt>분상제</dt><dd>적용</dd></div><div class="r"><dt>분양 시기</dt><dd>2028년 이후(예상)</dd></div><div class="r"><dt>총세대 / 일반분양 / 특공</dt><dd>4구역 2,331·5구역 2,592 / 미정 / 미정</dd></div><div class="r"><dt>평당 분양가</dt><dd>7,500~9,000만(예상)</dd></div></dl></div></details><details class="card small"><summary><span class="nm">노량진 4·5·7구역</span> <span class="st wait">공고대기</span> <span class="nx">다음: 2027년 (예상)</span></summary><div class="body"><dl><div class="r"><dt>유형 · 지역</dt><dd>동작 노량진 · 재개발</dd></div><div class="r"><dt>분상제</dt><dd>미적용</dd></div><div class="r"><dt>분양 시기</dt><dd>2026년 착공 목록, 분양 2027년(예상)</dd></div><div class="r"><dt>총세대 / 일반분양 / 특공</dt><dd>4구역 835 · 5구역 727(일반 284) · 7구역 576 / 미정</dd></div><div class="r"><dt>평당 분양가</dt><dd>7,000~8,000만(예상)</dd></div></dl></div></details><details class="card small"><summary><span class="nm">신림1구역</span> <span class="st wait">공고대기</span> <span class="nx">다음: 2028년 이후 (예상)</span></summary><div class="body"><dl><div class="r"><dt>유형 · 지역</dt><dd>관악 신림 · 재개발</dd></div><div class="r"><dt>분상제</dt><dd>미적용</dd></div><div class="r"><dt>분양 시기</dt><dd>관리처분 총회 2026년 말, 이주 2027년 → 분양 2028년 이후(예상)</dd></div><div class="r"><dt>총세대 / 일반분양 / 특공</dt><dd>4,185(임대 631) / 미정 / 미정</dd></div><div class="r"><dt>평당 분양가</dt><dd>약 4,400만(계산, 84㎡ 15억 전망)</dd></div></dl></div></details><details class="card small"><summary><span class="nm">잠실주공5단지</span> <span class="st wait">공고대기</span> <span class="nx">다음: 2028년 이후 (예상)</span></summary><div class="body"><dl><div class="r"><dt>유형 · 지역</dt><dd>송파 잠실 · 재건축</dd></div><div class="r"><dt>분상제</dt><dd>적용</dd></div><div class="r"><dt>분양 시기</dt><dd>2028년 이후(예상)</dd></div><div class="r"><dt>총세대 / 일반분양 / 특공</dt><dd>6,387(계획) / 2,000 안팎(예상) / 600~900(예상)</dd></div><div class="r"><dt>평당 분양가</dt><dd>7,000~8,000만(예상)</dd></div></dl></div></details><details class="card small"><summary><span class="nm">여의도 시범·대교아파트</span> <span class="st wait">공고대기</span> <span class="nx">다음: 2028년 이후 (예상)</span></summary><div class="body"><dl><div class="r"><dt>유형 · 지역</dt><dd>영등포 여의도 · 재건축</dd></div><div class="r"><dt>분상제</dt><dd>미적용</dd></div><div class="r"><dt>분양 시기</dt><dd>2028년 이후(예상)</dd></div><div class="r"><dt>총세대 / 일반분양 / 특공</dt><dd>대교 912 / 미정 / 미정</dd></div><div class="r"><dt>평당 분양가</dt><dd>8,000~9,500만(예상)</dd></div></dl></div></details>
 
