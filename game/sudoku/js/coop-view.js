@@ -1,16 +1,16 @@
 // 협동 스도쿠 화면 (같이 하기 방 play/ 안에 들어가는 부품)
 // mountSudoku(root, { channel, me, level, leader, onFinish })
-//   onFinish(result): 다 채웠을 때 결과를 방 화면에 알림 (판정 담당 화면에서 한 번, 게임 결과 게시판 글 — play/js/results.js)
+//   onFinish(result): 다 채웠을 때 결과를 방 화면에 알림 (판정 담당 화면에서 한 번, 그 방의 오락실 글 아래 결과 목록 — play/js/results.js)
 //   channel: 이번 게임의 동기화 채널, level: 내가 시작한 사람이면 난이도(새 판을 만듦), 아니면 null
 //   대기실로 돌아가기는 같이 하기 방 맨 위의 화살표 버튼 (play/js/app.js)
-import { PEERS, LEVELS } from './sudoku.js?v=e4219fe';
-import { CoopGame, POINTS, MAX_PLAYERS } from './coop.js?v=e4219fe';
-import { esc, isTypingTarget } from '../../common/util.js?v=e4219fe';
-import { createSession } from '../../common/session.js?v=e4219fe';
-import { createFinisher, sudokuResult } from '../../play/js/results.js?v=e4219fe';
-import { memberMark } from '../../common/identity.js?v=e4219fe';
-import { syncPlayerChips } from '../../common/rank-list.js?v=e4219fe';
-import { makeTapper, toggleGuide } from './guide.js?v=e4219fe';
+import { PEERS, LEVELS } from './sudoku.js?v=8c55a75';
+import { CoopGame, POINTS, MAX_PLAYERS } from './coop.js?v=8c55a75';
+import { esc, isTypingTarget } from '../../common/util.js?v=8c55a75';
+import { createSession } from '../../common/session.js?v=8c55a75';
+import { createFinisher, sudokuResult } from '../../play/js/results.js?v=8c55a75';
+import { memberMark } from '../../common/identity.js?v=8c55a75';
+import { syncPlayerChips } from '../../common/rank-list.js?v=8c55a75';
+import { makeTapper, toggleGuide } from './guide.js?v=8c55a75';
 
 const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 const levelName = (key) => LEVELS.find((l) => l.key === key)?.name ?? key;

@@ -1,14 +1,14 @@
-// 같이 하기 게임 결과 → J-Board "게임 결과" 게시판의 날짜별 글 (DOM·네트워크 없음, 테스트에서도 import)
+// 같이 하기 게임 결과 → J-Board 오락실 게시판의 그 방 글 본문 아래 "🏆 게임 결과" 목록 (R0016으로 바뀜, 예전 R0015는 날짜별 게임 결과 게시판 글) (DOM·네트워크 없음, 테스트에서도 import)
 // 사용자 요청 2026-12-05: "임시방 아니면 게임끝날때 마다 결과를 게시판 글로 작성해줘. 날짜 기준으로 끊어서 정리하고 날짜별로 순번이 들어가고
 //   순번 게임명 1위 닉네임 점수 이렇게 나오고 펼치기 하면 모든 등수가 나올수 있게" / "최신 판이 제일 위로 올라오게 역순으로"
 // - 게임이 끝나면 그 게임의 판정 담당(화면에 안 보이는 정리 역할) 화면 하나만 결과를 서버 함수 tgame_result_post로 보낸다 (reportResult)
-// - 날짜별 글 만들기·순번 매기기·최신 판을 맨 위로·펼치기(<details>)는 서버 함수가 한다 (DB 요청 R0015, docs/15.game-results/)
+// - 그 방의 오락실 글을 찾아 본문 아래 목록 그리기·순번 매기기·최신 판을 맨 위로·펼치기(<details>)는 서버 함수가 한다 (DB 요청 R0015·R0016, docs/15.game-results/·docs/16.arcade-results/)
 // - 임시 방(오락실 게시판에 방 글이 없는 방 = 게임 화면 아래 채팅이 숨는 방)인지는 서버가 판단해 적지 않는다 (null을 돌려줌)
 // - 같은 판을 여러 번 보내도(판정 담당이 바뀜·다시 그림) 서버가 열쇠(key)로 한 줄로 합친다. 나중에 온 등수로 바꾼다
 // - 오류(함수 없음 PGRST202 = R0015 적용 전, 연결 실패 등)는 조용히 넘어간다 → R0015 전에도 같이 하기는 그대로
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=e4219fe';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=e4219fe';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=e4219fe';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=8c55a75';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=8c55a75';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=8c55a75';
 
 export const RESULT_RPC = 'tgame_result_post';
 export const MAX_RANKS = 20;   // 서버 검사와 같다

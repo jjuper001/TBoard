@@ -1,19 +1,19 @@
 // 같이 하는 잇다(스피드런) 화면 (같이 하기 방 play/ 안에 들어가는 부품)
 // mountZip(root, { channel, me, level, count, leader, onFinish })
-//   onFinish(result): 경기가 끝나면 결과를 방 화면에 알림 (판정 담당 화면에서, 게임 결과 게시판 글 — play/js/results.js)
+//   onFinish(result): 경기가 끝나면 결과를 방 화면에 알림 (판정 담당 화면에서, 그 방의 오락실 글 아래 결과 목록 — play/js/results.js)
 //     끝 = 모두 완주. 모두 완주하기 전에 다시 하기·대기실로 가면(한 명이라도 완주했을 때) 그때까지의 순위
 //   level·count: 내가 시작한 사람이면 난이도와 판수(새 경기를 만듦), 아니면 null
 // - 3초 카운트다운 뒤 모두 같은 순서의 판을 각자 푼다. 한 판을 끝내면 바로 다음 판
 // - 위에 참가자 이름표(다른 같이 하기 게임과 같은 모양), 판 아래에 실시간 순위: 순위 · 이름 · "2 / 5 ②"(5판 중 2번째 판, 2번까지 이음) · 진행률 막대 · %
 //   둘 다 순위 순으로 바로바로 자리를 바꾸고, 추월하면 떠올랐다가 앞으로 나가는 애니메이션
-import { levelOf, Board, LEVELS } from './zip.js?v=e4219fe';
-import { ZipRace, MAX_PLAYERS, COUNTS } from './race.js?v=e4219fe';
-import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=e4219fe';
-import { esc } from '../../common/util.js?v=e4219fe';
-import { createSession } from '../../common/session.js?v=e4219fe';
-import { createFinisher, zipResult } from '../../play/js/results.js?v=e4219fe';
-import { memberMark } from '../../common/identity.js?v=e4219fe';
-import { syncRanked, syncPlayerChips } from '../../common/rank-list.js?v=e4219fe';
+import { levelOf, Board, LEVELS } from './zip.js?v=8c55a75';
+import { ZipRace, MAX_PLAYERS, COUNTS } from './race.js?v=8c55a75';
+import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=8c55a75';
+import { esc } from '../../common/util.js?v=8c55a75';
+import { createSession } from '../../common/session.js?v=8c55a75';
+import { createFinisher, zipResult } from '../../play/js/results.js?v=8c55a75';
+import { memberMark } from '../../common/identity.js?v=8c55a75';
+import { syncRanked, syncPlayerChips } from '../../common/rank-list.js?v=8c55a75';
 
 const clock = (ms) => {
   const s = Math.max(0, Math.floor(ms / 1000));

@@ -3,21 +3,21 @@
 //   '#이름'   방: # 뒤 글자가 방 이름. 같은 이름으로 들어온 사람끼리 모이고, 아무도 없으면 그 이름으로 방이 새로 생김
 //            입장 → 대기실(게임·난이도 고르기, 초대 링크) → 게임
 // 방 상태는 채널 tgame-room:<코드>, 게임은 판마다 채널 tgame-<게임>:<코드>:<판 번호> (room.js의 gameChannel)
-import { RoomMeta, GAMES, COUNTS, gameChannel } from './room.js?v=e4219fe';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=e4219fe';
-import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=e4219fe';
-import { createSession } from '../../common/session.js?v=e4219fe';
-import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js?v=e4219fe';
-import { getClient } from '../../common/supabase.js?v=e4219fe';
-import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=e4219fe';
-import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=e4219fe';
-import { reportResult } from './results.js?v=e4219fe';
-import { mountSudoku } from '../../sudoku/js/coop-view.js?v=e4219fe';
-import { mountLadder } from '../../ladder/js/room-view.js?v=e4219fe';
-import { mountQueens } from '../../queens/js/coop-view.js?v=e4219fe';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=e4219fe';
-import { mountZip } from '../../zip/js/race-view.js?v=e4219fe';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=e4219fe';
+import { RoomMeta, GAMES, COUNTS, gameChannel } from './room.js?v=8c55a75';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=8c55a75';
+import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=8c55a75';
+import { createSession } from '../../common/session.js?v=8c55a75';
+import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js?v=8c55a75';
+import { getClient } from '../../common/supabase.js?v=8c55a75';
+import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=8c55a75';
+import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=8c55a75';
+import { reportResult } from './results.js?v=8c55a75';
+import { mountSudoku } from '../../sudoku/js/coop-view.js?v=8c55a75';
+import { mountLadder } from '../../ladder/js/room-view.js?v=8c55a75';
+import { mountQueens } from '../../queens/js/coop-view.js?v=8c55a75';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=8c55a75';
+import { mountZip } from '../../zip/js/race-view.js?v=8c55a75';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=8c55a75';
 
 const app = document.getElementById('app');
 const CHOICE_KEY = 'tgame-room-choice';   // 마지막으로 고른 게임·난이도 (localStorage)
@@ -131,7 +131,7 @@ function postToArcade(code, me, done, fail = () => {}) {
     .catch(() => fail());
 }
 
-// 게임 결과를 J-Board "게임 결과" 게시판의 오늘 글에 올리기 (기다리지 않음, 실패하면 조용히 넘어감 — results.js)
+// 게임 결과를 J-Board 오락실 게시판의 그 방 글 본문 아래에 올리기 (기다리지 않음, 실패하면 조용히 넘어감 — results.js)
 // 게임 화면이 판정 담당 화면에서만 부른다. 임시 방(오락실 글이 없는 방)인지는 서버 함수가 판단해 적지 않는다
 function postResult(code, result) {
   // ?local 시험 모드에서는 보내지 않는다 (방 채팅 화면 시험 ?local&chat 만 가짜 서버로 보낸다)
@@ -222,7 +222,7 @@ function openRoom(code, me, named = false) {
         me,
         // 게임 안 판정 담당(화면엔 안 보임): 시작을 누른 사람(게임 자료를 만든 사람). 그 사람이 나가면 방의 판정 담당
         leader: () => (meta.game && meta.alive(meta.game.starter) ? meta.game.starter : meta.hostId()),
-        // 게임이 끝나면 결과를 게임 결과 게시판의 오늘 글에 (판정 담당 화면에서 한 번, 임시 방은 서버가 적지 않음)
+        // 게임이 끝나면 결과를 그 방의 오락실 글 본문 아래에 (판정 담당 화면에서 한 번, 임시 방은 서버가 적지 않음)
         onFinish: (result) => { if (!closed) postResult(code, result); },
       };
       const mine = startedByMe === m.round; // 내가 시작한 판이면 내가 게임 상태를 처음 만든다

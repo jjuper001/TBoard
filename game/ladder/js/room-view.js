@@ -1,14 +1,14 @@
 // 같이 하는 사다리 화면 (같이 하기 방 play/ 안에 들어가는 부품)
 // mountLadder(root, { channel, me, creating, leader, onFinish })
-//   onFinish(result): 모든 줄이 공개되면 결과를 방 화면에 알림 (판정 담당 화면에서 한 번, 게임 결과 게시판 글 — play/js/results.js)
+//   onFinish(result): 모든 줄이 공개되면 결과를 방 화면에 알림 (판정 담당 화면에서 한 번, 그 방의 오락실 글 아래 결과 목록 — play/js/results.js)
 //   channel: 이번 게임의 동기화 채널, creating: 내가 시작한 사람이면 true (새 판을 만듦)
 //   대기실로 돌아가기는 같이 하기 방 맨 위의 뒤로 가기(‹) 버튼 (play/js/app.js)
-import { LadderRoom, MIN_LANES, MAX_LANES } from './ladder.js?v=e4219fe';
-import { drawBoard, pickResult } from './board.js?v=e4219fe';
-import { MAX_PLAYERS, esc } from '../../common/util.js?v=e4219fe';
-import { createSession } from '../../common/session.js?v=e4219fe';
-import { createFinisher, ladderResult } from '../../play/js/results.js?v=e4219fe';
-import { memberMark } from '../../common/identity.js?v=e4219fe';
+import { LadderRoom, MIN_LANES, MAX_LANES } from './ladder.js?v=8c55a75';
+import { drawBoard, pickResult } from './board.js?v=8c55a75';
+import { MAX_PLAYERS, esc } from '../../common/util.js?v=8c55a75';
+import { createSession } from '../../common/session.js?v=8c55a75';
+import { createFinisher, ladderResult } from '../../play/js/results.js?v=8c55a75';
+import { memberMark } from '../../common/identity.js?v=8c55a75';
 
 export function mountLadder(root, { channel, me, creating = false, leader = null, onFinish = null }) {
   root.innerHTML = `
