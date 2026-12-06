@@ -154,6 +154,7 @@
 .race .race-top { align-items: center; }
 .race #stage-no { font-size: 1.15rem; padding: 6px 12px; border-radius: 12px; background: var(--panel); box-shadow: var(--k-shadow); }
 .race #stage-no b { font-size: 1.35rem; color: var(--accent); font-weight: 800; }
+.race #stage-no.fin { padding: 0; background: none; box-shadow: none; } /* 완주 글자는 상자 없이 (사용자 요청 2026-12-06) */
 /* 카운트다운: 예전처럼 큰 숫자만 (사용자 요청 2026-12-06) */
 .race .race-cover { border-radius: 18px; }
 /* 순위: 사람마다 카드, 이름은 그 사람 색 상자, 굵은 둥근 막대, 완주 카드는 금빛 테두리 */
@@ -174,23 +175,14 @@
   box-shadow: 0 0 0 1px #c99a00, 0 3px 0 #8a6a00;
 }
 .race .ranks li.fin .pc { color: var(--k-gold-ink); }
-/* 내 완주: 금빛 카드 + 색종이 + 금색 등수 딱지 + 큰 기록 */
+/* 내 완주: 금빛 카드 + 등수 글자 + 큰 기록 (색종이·등수 딱지 테두리 뺌, 사용자 요청 2026-12-06) */
 .race .race-done {
   position: relative; overflow: hidden; gap: 10px; padding: 18px 14px; border-radius: 22px;
   background: linear-gradient(160deg, color-mix(in srgb, #ffcf4a 30%, var(--panel)), color-mix(in srgb, #ffb72b 10%, var(--panel)));
   box-shadow: 0 0 0 2px #e0a92a, 0 4px 0 #8a6a00;
 }
-.race .race-done::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none; background:
-    radial-gradient(circle at 12% 18%, #ff7a8a 0 4px, transparent 5px), radial-gradient(circle at 84% 14%, #6fd3ff 0 4px, transparent 5px),
-    radial-gradient(circle at 92% 46%, #ffd84a 0 3px, transparent 4px), radial-gradient(circle at 6% 52%, #8fe28a 0 3px, transparent 4px),
-    radial-gradient(circle at 70% 8%, #c79bff 0 3px, transparent 4px), radial-gradient(circle at 28% 6%, #ffd84a 0 3px, transparent 4px);
-}
 .race .race-done > * { position: relative; }
-.race .race-done > span {
-  justify-self: center; font-size: 1.3rem; font-weight: 700; padding: 4px 16px; border-radius: 99px;
-  background: var(--k-gold-btn); color: #5a3b00; box-shadow: 0 3px 0 #b98200;
-}
+.race .race-done > span { justify-self: center; font-size: 1.3rem; font-weight: 700; color: var(--k-gold-ink); }
 .race .race-done > b { font-weight: 700; font-size: 2.6rem; color: var(--k-gold-ink); line-height: 1.1; }
 .race .race-done .level-pick button {
   border: 0; border-radius: 14px; background: var(--panel); box-shadow: var(--k-shadow);
