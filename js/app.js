@@ -723,7 +723,9 @@ function arcadeBox(post) {
   if (post.board !== ARCADE_BOARD && post.post_type !== 'arcade') return '';
   const href = arcadeRoomHref(post.title);
   if (!href) return '<div class="arcade-go"><p class="arcade-note">제목에 방 이름으로 쓸 글자(한글·영문·숫자)가 없어 오락실로 이동할 수 없어요.</p></div>';
+  // 방 이름은 왼쪽, 단추는 오른쪽 (글 본문·게임 결과 위, 2026-12-06 사용자 지시, 작업 로그 63장)
   return `<div class="arcade-go">
+        <span class="arcade-room-name">${esc(arcadeRoomName(post.title))}</span>
         <a class="btn btn-primary btn-arcade" href="${esc(href)}">${ARCADE_SVG}오락실로 이동</a>
       </div>`;
   // "같이 하기 방 <방 이름>"·"아래 채팅은 게임 화면 아래 채팅과 같은 대화예요" 문구는 없앴다 (2026-12-05 사용자 지시, 작업 로그 55장)
@@ -830,8 +832,8 @@ async function renderPost(id, isCurrent) {
         <span>조회 ${post.views}</span>
         ${post.hasChat ? `<span class="post-type-info">💬 ${esc(postTypeInfo(post.post_type).label)}</span>` : `<span>댓글 ${post.comments.length}</span>`}
       </div>
-      ${shownContent === null ? '' : `<div class="post-body" id="post-body">${post.content_format === 'html' ? '' : esc(shownContent)}</div>`}
       ${arcadeBox(post)}
+      ${shownContent === null ? '' : `<div class="post-body" id="post-body">${post.content_format === 'html' ? '' : esc(shownContent)}</div>`}
       <div class="post-actions">
         <div>
           <a class="btn" href="${boardHref(post.board)}">목록</a>
