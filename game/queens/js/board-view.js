@@ -1,5 +1,5 @@
 // 퀸즈 판 그리기와 누르기·끌기 입력 (혼자·같이 하기 공용)
-import { edges, EMPTY, CROSS, QUEEN } from './queens.js?v=1e37cac';
+import { edges, EMPTY, CROSS, QUEEN } from './queens.js?v=a90224b';
 
 const CROWN = '<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5 7.5 12 12 5l4.5 7L21 8.5 19 18H5z"/><rect x="5" y="19.2" width="14" height="2" rx="1"/></svg>';
 const CROSS_MARK = '<span class="x" aria-hidden="true">✕</span>';

@@ -5,8 +5,8 @@
 //   판정 담당은 완료한 길이 맞는지 확인하고 이벤트로 알린다 → 모두의 화면에 순위·진행률이 실시간으로
 // - 마지막 판까지 끝내면 기록(시작부터 걸린 시간)이 정해진다. 순위: 완주한 사람(빠른 순) → 진행률 높은 순
 // - 판정 담당(코드 이름 host)은 화면에 안 보인다 (common/session.js)
-import { stagePuzzle, isComplete, isLevel, STAGES } from './zip.js?v=1e37cac';
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=1e37cac';
+import { stagePuzzle, isComplete, isLevel, STAGES } from './zip.js?v=a90224b';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=a90224b';
 
 export { MAX_PLAYERS, COLORS };
 export const COUNTS = [1, 3, 5, 10];   // 고를 수 있는 판수
@@ -19,7 +19,7 @@ const isStages = (list) => Array.isArray(list) && list.length >= 1 && list.lengt
 const isPct = (p) => Number.isInteger(p) && p >= 0 && p <= 99;
 const isNum = (n) => Number.isInteger(n) && n >= 0 && n <= 99; // 지금 판에서 이은 마지막 숫자 (0 = 아직 없음)
 
-/** 1~100에서 서로 다른 단계 count개를 무작위로 */
+/** 1~STAGES(1000)에서 서로 다른 단계 count개를 무작위로 */
 export function randomStages(count, random = Math.random) {
   const pool = Array.from({ length: STAGES }, (_, k) => k + 1);
   for (let i = pool.length - 1; i > 0; i--) {

@@ -2,9 +2,9 @@
 //   ''            난이도 선택
 //   '#normal'     보통 단계 목록
 //   '#normal-12'  보통 12단계 게임
-import { LEVELS, STAGES, Board, stagePuzzle, toText, levelOf } from './zip.js?v=1e37cac';
-import * as records from './storage.js?v=1e37cac';
-import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=1e37cac';
+import { LEVELS, STAGES, Board, stagePuzzle, toText, levelOf } from './zip.js?v=a90224b';
+import * as records from './storage.js?v=a90224b';
+import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=a90224b';
 
 const app = document.getElementById('app');
 let active = null; // 진행 중인 게임 { save, stop }
@@ -65,20 +65,43 @@ function showLevels() {
     </main>`;
 }
 
-function showList(key) {
+// 단계 목록: 맨 위 "N단계 이어서 하기" + 100단계씩 구간 (사용자 요청 2026-12-06, 단계가 1000개라 한 화면에 다 놓으면 너무 김)
+const SECTION = 100;
+const lastSection = {}; // 난이도마다 마지막으로 본 구간 (0부터). 게임에서 목록으로 돌아오면 그 단계의 구간
+const sectionOf = (stage) => Math.floor((stage - 1) / SECTION);
+
+function showList(key, section) {
   const states = records.stageStates(key, STAGES);
+  // 이어서 하기 = 아직 안 푼 첫 단계 (다 풀었으면 단추 없음)
+  const nextIdx = states.findIndex((st) => st !== 'done');
+  const next = nextIdx + 1;
+  const sections = Math.ceil(STAGES / SECTION);
+  const sec = Math.min(sections - 1, Math.max(0, section ?? lastSection[key] ?? (nextIdx >= 0 ? sectionOf(next) : 0)));
+  lastSection[key] = sec;
+  const from = sec * SECTION;
+  const doneIn = (k) => states.slice(k * SECTION, (k + 1) * SECTION).filter((st) => st === 'done').length;
   app.innerHTML = `
     <header class="bar">
       <a class="back" href="#" aria-label="난이도 선택">‹</a>
       <h1>${levelOf(key).name} · ${levelOf(key).label}</h1>
-      <span class="side">${states.filter((s) => s === 'done').length} / ${STAGES}</span>
+      <span class="side">${states.filter((st) => st === 'done').length} / ${STAGES}</span>
     </header>
     <main class="stages">
-      ${states.map((s, k) => `<a class="stage ${s ?? ''}" href="#${key}-${k + 1}">${k + 1}</a>`).join('')}
+      ${nextIdx >= 0 ? `<a class="continue" href="#${key}-${next}">▶ <b>${next}단계</b> 이어서 하기</a>` : ''}
+      <div class="sections" role="tablist" aria-label="단계 구간">
+        ${Array.from({ length: sections }, (_, k) => `<button role="tab" data-sec="${k}" aria-selected="${k === sec}"
+          class="${doneIn(k) === Math.min(SECTION, STAGES - k * SECTION) ? 'full' : ''}">${k * SECTION + 1}~${Math.min(STAGES, (k + 1) * SECTION)}<small>${doneIn(k)}</small></button>`).join('')}
+      </div>
+      ${states.slice(from, from + SECTION).map((st, k) => `<a class="stage ${st ?? ''}" href="#${key}-${from + k + 1}">${from + k + 1}</a>`).join('')}
     </main>`;
+  app.querySelector('.sections').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sec]');
+    if (b) showList(key, Number(b.dataset.sec));
+  });
 }
 
 function showGame(key, stage) {
+  lastSection[key] = sectionOf(stage); // 목록으로 돌아가면 이 단계의 구간
   const puzzle = stagePuzzle(key, stage);
   const n = puzzle.size;
   const id = records.id(key, stage);

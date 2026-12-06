@@ -2,7 +2,7 @@
 // 규칙: 1번 칸에서 시작해 한 줄로 모든 칸을 한 번씩 지나며, 숫자 칸은 1, 2, 3… 순서대로 지나고 마지막 숫자에서 끝난다.
 //       가로·세로로만 움직이고, 벽이 있는 칸 사이는 지나갈 수 없다
 // 판: numbers = 길이 N×N 배열 (0 또는 숫자 1~K), walls = [[a, b], …] (서로 붙은 두 칸 a < b 사이의 벽)
-import { rng } from '../../common/util.js?v=1e37cac';
+import { rng } from '../../common/util.js?v=a90224b';
 
 export const LEVELS = [
   { key: 'easy', name: '쉬움', size: 5, label: '5×5', numbers: 8, walls: 2 },
@@ -10,7 +10,7 @@ export const LEVELS = [
   { key: 'hard', name: '어려움', size: 7, label: '7×7', numbers: 9, walls: 4 },
   { key: 'expert', name: '최상급', size: 8, label: '8×8', numbers: 10, walls: 5 },
 ];
-export const STAGES = 100; // 난이도마다 단계 수
+export const STAGES = 1000; // 난이도마다 단계 수 (100 → 1000, 사용자 요청 2026-12-06. 1~100단계 판은 그대로)
 export const HINTS = 2;    // 한 판에 쓸 수 있는 힌트 수
 const NODE_LIMIT = 60000;  // 답이 하나인지 확인할 때 탐색 한도 (넘으면 확인 못 한 것으로 보고 숫자를 더함)
 
@@ -207,7 +207,7 @@ export function generate(seed, level) {
   }
 }
 
-/** 난이도 key와 단계 번호(1~100)로 판을 만든다 (같은 판은 다시 만들지 않게 기억) */
+/** 난이도 key와 단계 번호(1~STAGES)로 판을 만든다 (같은 판은 다시 만들지 않게 기억) */
 const cache = new Map();
 export function stagePuzzle(levelKey, stage) {
   const level = levelOf(levelKey);

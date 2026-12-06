@@ -122,6 +122,22 @@
 }
 .zipx .stage.done { background: var(--accent); color: #fff; font-weight: 700; box-shadow: 0 3px 0 var(--k-press); }
 .zipx .stage.done::after { content: "✓"; position: absolute; top: 5px; right: 7px; font-size: .62rem; font-family: system-ui, sans-serif; }
+/* 맨 위 "N단계 이어서 하기" + 100단계씩 구간 단추 (사용자 요청 2026-12-06) */
+.zipx .stages .continue {
+  grid-column: 1 / -1; display: block; padding: 15px; border-radius: 18px; text-align: center; text-decoration: none;
+  background: var(--accent); color: #fff; font-size: 1.2rem; font-weight: 700; box-shadow: 0 4px 0 var(--k-press);
+}
+.zipx .stages .continue:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--k-press); }
+.zipx .sections { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 4px 0 6px; }
+.zipx .sections button {
+  display: grid; justify-items: center; gap: 1px; padding: 7px 2px; border: 0; border-radius: 12px; cursor: pointer;
+  background: var(--panel); color: var(--ink); box-shadow: var(--k-shadow); font: inherit; font-size: .8rem; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.zipx .sections button small { color: var(--muted); font-size: .7rem; font-weight: 400; }
+.zipx .sections button.full small { color: var(--accent); font-weight: 700; } /* 그 구간을 다 풂 */
+.zipx .sections button[aria-selected="true"] { background: var(--ink); color: var(--bg); }
+.zipx .sections button[aria-selected="true"] small { color: inherit; opacity: .8; }
 /* 게임 */
 .zipx .q-count {
   justify-self: center; width: max-content; margin: 0 auto; padding: 4px 16px; border-radius: 99px;
