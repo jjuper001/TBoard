@@ -3,7 +3,7 @@
 //       퀸끼리는 서로 닿으면 안 된다 (대각선으로 붙는 것도 안 됨)
 // 판(regions)은 길이 N×N 배열, 값은 구역 번호 0~N-1 (왼쪽 위부터 행 순서)
 // 칸 표시(marks): 0 빈칸, 1 ✕(여기엔 없음), 2 퀸
-import { rng } from '../../common/util.js?v=f3477f1';
+import { rng } from '../../common/util.js?v=bddfedc';
 
 export const LEVELS = [
   { key: 'easy', name: '쉬움', size: 6, label: '6×6' },

@@ -2,7 +2,7 @@
 // - 사다리: 세로줄(lanes)과 그 사이 가로줄(rungs). 같은 높이에서 가로줄이 붙어 있지 않게 만든다
 // - 위에서 출발해 가로줄을 만나면 옆 줄로 건너가며 내려간다 → 출발점마다 도착점이 하나씩 (서로 겹치지 않음)
 // - 같이 하기: LadderRoom (방장이 handle()로 판정, 모두가 apply()로 적용. 연결은 common/session.js)
-import { MAX_PLAYERS, COLORS, cleanName, cleanText, isId, isValidPlayer, rng } from '../../common/util.js?v=f3477f1';
+import { MAX_PLAYERS, COLORS, cleanName, cleanText, isId, isValidPlayer, rng } from '../../common/util.js?v=bddfedc';
 
 export const MIN_LANES = 2;
 export const MAX_LANES = MAX_PLAYERS; // 20

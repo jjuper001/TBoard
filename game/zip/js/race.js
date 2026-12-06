@@ -5,8 +5,8 @@
 //   판정 담당은 완료한 길이 맞는지 확인하고 이벤트로 알린다 → 모두의 화면에 순위·진행률이 실시간으로
 // - 마지막 판까지 끝내면 기록(시작부터 걸린 시간)이 정해진다. 순위: 완주한 사람(빠른 순) → 진행률 높은 순
 // - 판정 담당(코드 이름 host)은 화면에 안 보인다 (common/session.js)
-import { stagePuzzle, isComplete, isLevel, STAGES } from './zip.js?v=f3477f1';
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=f3477f1';
+import { stagePuzzle, isComplete, isLevel, STAGES } from './zip.js?v=bddfedc';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=bddfedc';
 
 export { MAX_PLAYERS, COLORS };
 export const COUNTS = [1, 3, 5, 10];   // 고를 수 있는 판수

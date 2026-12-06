@@ -5,8 +5,7 @@
   --z-grid: #d9d3c7;
   --z-wall: #1f2328;
   --z-num: #1f2328;
-  /* 새 모양 (사용자 시안 확인 2026-12-06 "좋아 이렇게 가자", docs/design/zip/): 색은 게임 변수 그대로, 제목·숫자 Jua, 둥근 카드·눌리는 그림자 */
-  --k-title: "Jua", system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  /* 새 모양 (사용자 시안 확인 2026-12-06 "좋아 이렇게 가자", docs/design/zip/): 색은 게임 변수 그대로, 둥근 카드·눌리는 그림자. 글꼴은 기본 글꼴 + 굵게 (사용자 요청 2026-12-06, Jua 뺌) */
   --k-chip: color-mix(in srgb, var(--ink) 7%, var(--panel));
   --k-shadow: 0 0 0 1px var(--line), 0 3px 0 color-mix(in srgb, var(--line) 70%, #000 30%);
   --k-press: color-mix(in srgb, var(--accent) 62%, #000);
@@ -99,15 +98,14 @@
   width: 38px; height: 38px; padding: 0; border-radius: 12px; display: grid; place-items: center;
   background: var(--panel); box-shadow: var(--k-shadow); color: var(--ink); font-size: 1.4rem;
 }
-.zipx .bar h1 { font-family: var(--k-title); font-weight: 400; font-size: 1.45rem; letter-spacing: -.3px; }
+.zipx .bar h1 { font-weight: 700; font-size: 1.45rem; letter-spacing: -.3px; }
 .zipx .bar .side:not(:empty) {
   justify-self: end; padding: 5px 10px; border-radius: 99px; background: var(--k-chip); color: var(--ink); font-weight: 700; font-size: .85rem; white-space: nowrap;
 }
 /* 난이도 */
 .zipx .q-rule { padding: 12px 14px; border-radius: 18px; background: var(--k-chip); font-size: .85rem; }
 .zipx .level { border: 0; border-radius: 22px; background: var(--panel); box-shadow: var(--k-shadow); padding: 16px 18px; }
-.zipx .level-name { font-family: var(--k-title); font-weight: 400; font-size: 1.4rem; }
-.zipx .level-name small { font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+.zipx .level-name { font-weight: 700; font-size: 1.4rem; }
 .zipx .level-count { font-weight: 700; color: var(--ink); }
 .zipx .meter { height: 10px; border-radius: 99px; background: var(--k-chip); }
 .zipx .meter span { border-radius: 99px; }
@@ -120,14 +118,14 @@
 .zipx .stages { gap: 10px; }
 .zipx .stage {
   border: 0; border-radius: 16px; background: var(--panel); box-shadow: var(--k-shadow);
-  font-family: var(--k-title); font-size: 1.2rem; font-weight: 400;
+  font-size: 1.2rem; font-weight: 700;
 }
-.zipx .stage.done { background: var(--accent); color: #fff; font-weight: 400; box-shadow: 0 3px 0 var(--k-press); }
+.zipx .stage.done { background: var(--accent); color: #fff; font-weight: 700; box-shadow: 0 3px 0 var(--k-press); }
 .zipx .stage.done::after { content: "✓"; position: absolute; top: 5px; right: 7px; font-size: .62rem; font-family: system-ui, sans-serif; }
 /* 게임 */
 .zipx .q-count {
   justify-self: center; width: max-content; margin: 0 auto; padding: 4px 16px; border-radius: 99px;
-  background: var(--k-chip); font-family: var(--k-title); font-weight: 400; font-size: 1.2rem;
+  background: var(--k-chip); font-weight: 700; font-size: 1.2rem;
 }
 .zipx .tools { gap: 10px; }
 .zipx .tools button { border-radius: 16px; background: var(--panel); box-shadow: var(--k-shadow); padding: 10px 4px; color: var(--ink); }
@@ -135,10 +133,10 @@
 @media (hover: hover) { .zipx .tools button:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 10%, var(--panel)); } }
 /* 완료 창: 금색 "기록" 알약, 눌리는 단추 */
 .zipx dialog.done { border-radius: 26px; padding: 28px 22px; box-shadow: 0 0 0 1px var(--line), 0 20px 50px rgb(0 0 0 / .5); }
-.zipx .done h2 { font-family: var(--k-title); font-weight: 400; font-size: 2.1rem; }
+.zipx .done h2 { font-weight: 700; font-size: 2.1rem; }
 .zipx .done-time {
   display: inline-block; padding: 6px 16px; border-radius: 99px; background: var(--k-gold-pill); color: var(--ink);
-  font-family: var(--k-title); font-size: 1.3rem;
+  font-size: 1.3rem; font-weight: 700;
 }
 .zipx .done-actions a { padding: 13px 22px; border-radius: 16px; font-weight: 800; box-shadow: 0 4px 0 var(--k-press); }
 .zipx .done-actions a.secondary { box-shadow: var(--k-shadow); }
@@ -146,30 +144,22 @@
 /* 판 (혼자·같이 하기 공통): 둥근 모서리 + 아래 그림자 */
 .zboard { border-radius: 18px; box-shadow: 0 5px 0 color-mix(in srgb, var(--line) 70%, #000 30%); }
 .zboard:focus-visible { box-shadow: 0 0 0 3px var(--accent), 0 5px 0 color-mix(in srgb, var(--line) 70%, #000 30%); }
-.znum text { font-family: var(--k-title); font-weight: 400; }
+.znum text { font-weight: 700; }
 
 /* ── 새 모양: 같이 하기 (스피드런, .race 안에서만) ── */
 .race { gap: 14px; }
 .race .coop-status { font-size: .8rem; }
 /* 위 이름표 줄은 공용 .players.chips (sudoku/style.css) */
-/* 판 번호 카드 + 금색 시계 */
+/* 판 번호 카드 (시계는 상자 없이 시간만, 사용자 요청 2026-12-06) */
 .race .race-top { align-items: center; }
-.race #stage-no { font-family: var(--k-title); font-size: 1.15rem; padding: 6px 12px; border-radius: 12px; background: var(--panel); box-shadow: var(--k-shadow); }
-.race #stage-no b { font-size: 1.35rem; color: var(--accent); font-weight: 400; }
-.race .race-clock {
-  font-family: var(--k-title); font-weight: 400; font-size: 1.35rem; padding: 5px 14px; border-radius: 99px;
-  background: var(--k-gold-btn); color: #5a3b00; box-shadow: 0 3px 0 #b98200;
-}
-/* 카운트다운: 큰 숫자 강조색 네모 */
-.race .race-cover { border-radius: 18px; font-family: var(--k-title); font-weight: 400; font-size: 1.2rem; }
-.race .race-cover .big {
-  width: 120px; height: 120px; margin: 0 auto 14px; border-radius: 18px; display: grid; place-items: center;
-  background: var(--accent); color: #fff; font-size: 4.4rem; box-shadow: 0 6px 0 var(--k-press);
-}
+.race #stage-no { font-size: 1.15rem; padding: 6px 12px; border-radius: 12px; background: var(--panel); box-shadow: var(--k-shadow); }
+.race #stage-no b { font-size: 1.35rem; color: var(--accent); font-weight: 800; }
+/* 카운트다운: 예전처럼 큰 숫자만 (사용자 요청 2026-12-06) */
+.race .race-cover { border-radius: 18px; }
 /* 순위: 사람마다 카드, 이름은 그 사람 색 상자, 굵은 둥근 막대, 완주 카드는 금빛 테두리 */
 .race .ranks { row-gap: 8px; column-gap: 10px; }
 .race .ranks li { background: var(--panel); border-radius: 16px; padding: 9px 12px; box-shadow: var(--k-shadow); }
-.race .ranks .rk { font-family: var(--k-title); font-weight: 400; font-size: 1.15rem; text-align: center; }
+.race .ranks .rk { font-weight: 700; font-size: 1.15rem; text-align: center; }
 .race .ranks .nm {
   justify-self: start; max-width: 100%; padding: 4px 10px; border-radius: 10px; background: var(--c); color: #fff; font-weight: 700;
   box-shadow: inset 0 -3px 0 rgb(0 0 0 / .18);
@@ -178,7 +168,7 @@
 .race .ranks li.me .nm { text-decoration: none; box-shadow: inset 0 0 0 3px #fff, inset 0 -3px 0 rgb(0 0 0 / .18); } /* "(나)" 대신 흰 테두리 */
 .race .ranks .rbar { height: 16px; border-radius: 99px; background: var(--k-chip); box-shadow: inset 0 2px 0 rgb(0 0 0 / .18); }
 .race .ranks .rbar span { border-radius: 99px; box-shadow: inset 0 -3px 0 rgb(0 0 0 / .18); }
-.race .ranks .pc { font-family: var(--k-title); font-weight: 400; font-size: 1.05rem; }
+.race .ranks .pc { font-weight: 700; font-size: 1.05rem; }
 .race .ranks li.fin {
   background: linear-gradient(180deg, color-mix(in srgb, #f4c542 22%, var(--panel)), var(--panel));
   box-shadow: 0 0 0 1px #c99a00, 0 3px 0 #8a6a00;
@@ -198,15 +188,15 @@
 }
 .race .race-done > * { position: relative; }
 .race .race-done > span {
-  justify-self: center; font-family: var(--k-title); font-size: 1.3rem; padding: 4px 16px; border-radius: 99px;
+  justify-self: center; font-size: 1.3rem; font-weight: 700; padding: 4px 16px; border-radius: 99px;
   background: var(--k-gold-btn); color: #5a3b00; box-shadow: 0 3px 0 #b98200;
 }
-.race .race-done > b { font-family: var(--k-title); font-weight: 400; font-size: 2.6rem; color: var(--k-gold-ink); line-height: 1.1; }
+.race .race-done > b { font-weight: 700; font-size: 2.6rem; color: var(--k-gold-ink); line-height: 1.1; }
 .race .race-done .level-pick button {
   border: 0; border-radius: 14px; background: var(--panel); box-shadow: var(--k-shadow);
-  font-family: var(--k-title); font-weight: 400; font-size: 1.05rem;
+  font-weight: 700; font-size: 1.05rem;
 }
 .race .race-done .level-pick button[aria-pressed="true"] { background: var(--tone); color: #fff; box-shadow: 0 3px 0 var(--k-press); }
 .race .race-done .level-pick button[aria-pressed="true"] small { color: #fff; }
-.race .race-done #again { border-radius: 16px; font-family: var(--k-title); font-weight: 400; font-size: 1.25rem; padding: 13px; box-shadow: 0 4px 0 var(--k-press); }
+.race .race-done #again { border-radius: 16px; font-weight: 700; font-size: 1.25rem; padding: 13px; box-shadow: 0 4px 0 var(--k-press); }
 .race .race-done .wait-note { color: var(--muted); }
