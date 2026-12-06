@@ -52,11 +52,14 @@ export function syncRanked(container, items, { create, update, lift = 'y', key =
 }
 
 /**
- * 위쪽 참가자 목록(동그란 이름표 줄, 스도쿠·퀸즈·잇다 공통)
+ * 위쪽 참가자 목록(이름표 줄, 스도쿠·퀸즈·잇다 공통)
  * ranking: 순위 순 [{ id, name, color, member }], value(p): 오른쪽에 보일 값(점수·% 등)
  * 순위가 바뀌면 이름표가 자리를 바꾸며 추월 애니메이션
+ * 모양(사용자 시안 확인 2026-12-06 "상단 참가자 다른게임도 같은 형식으로"): 그 사람 색 상자에 이름 전체 + 값 알약.
+ * 내 이름표는 "(나)" 글자 대신 흰 테두리(.me) — 화면 읽기 프로그램에는 숨긴 글자로 "(나)"를 알림
  */
 export function syncPlayerChips(ul, ranking, { me, online, value, nameHTML }) {
+  ul.classList.add('chips'); // 모양은 sudoku/style.css의 .players.chips (스도쿠·퀸즈·잇다 화면 모두 이 파일을 불러옴)
   syncRanked(ul, ranking, {
     lift: 'y',
     create: () => {
@@ -68,7 +71,7 @@ export function syncPlayerChips(ul, ranking, { me, online, value, nameHTML }) {
       li.className = online(p.id) ? '' : 'away';
       li.classList.toggle('me', p.id === me.id);
       li.style.setProperty('--c', p.color);
-      const name = nameHTML(p) + (p.id === me.id ? ' (나)' : '');
+      const name = nameHTML(p) + (p.id === me.id ? '<span class="sr-only"> (나)</span>' : '');
       const nameEl = li.querySelector('.pname');
       if (nameEl.innerHTML !== name) nameEl.innerHTML = name;
       li.querySelector('.pscore').textContent = value(p);

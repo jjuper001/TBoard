@@ -169,3 +169,178 @@ button.lresult { font: inherit; color: inherit; cursor: pointer; }
 .lslot.free.open { cursor: pointer; }
 /* 다시 하기: 다른 버튼과 떨어뜨려 아래에 (결과 목록이 나오면 그 밑) */
 .actions.after { margin-top: 28px; }
+
+/* ───────── 사다리 디자인 (사용자 시안 확인 2026-12-06, 같은 날 "검정 스타일이 좋고 상자에 이전처럼 풀 네임") ─────────
+   사다리 화면(.lad: 혼자 하기 #app, 같이 하기 방 안 사다리) 안에서만 적용한다.
+   같이 하기 방(play/)도 이 파일을 불러 쓰므로 .lad 밖(대기실 등)은 바꾸지 않는다.
+   색은 다른 게임(스도쿠·퀸즈·잇다)과 같은 변수(--bg·--panel·--ink·--muted·--line·--accent)를 따른다
+   → 밝은·어두운 화면 모두 다른 게임과 같은 색. 그 위에 시안의 모양(둥근 카드, 눌리는 단추, Jua 제목, 금빛 당첨 + 색종이)
+   출발점·결과는 그 사람 색 상자에 이름 전체, 꽝이 아닌 결과는 모두 당첨 모양 (사용자 지시 2026-12-06) */
+:root {
+  --l-paper: var(--bg); --l-card: var(--panel); --l-ink: var(--ink); --l-sub: var(--muted); --l-line: var(--line);
+  --l-chip: color-mix(in srgb, var(--ink) 7%, var(--panel)); --l-chip-ink: var(--muted);
+  --l-rail: color-mix(in srgb, var(--ink) 22%, var(--panel));
+  --l-coral: var(--accent); --l-coral-d: var(--accent); --l-coral-dd: var(--accent);
+  --l-gold: #e0a000; --l-gold-ink: #3d2700;
+  --l-gold-bg: linear-gradient(160deg, color-mix(in srgb, #ffcf4a 38%, var(--panel)), color-mix(in srgb, #ffb72b 16%, var(--panel)));
+  --l-ticket: linear-gradient(135deg, #ffd66b, #f5ac1f);
+  --l-press: color-mix(in srgb, var(--accent) 62%, #000);
+  --l-shadow: 0 0 0 1px var(--line), 0 3px 0 color-mix(in srgb, var(--line) 70%, #000 30%);
+  --l-title: "Jua", system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+body.ladder-page { background: var(--l-paper); color: var(--l-ink); }
+
+/* 위쪽 줄: 뒤로 · 제목(작은 설명) · 단계 */
+.lhead { display: flex; align-items: center; gap: 10px; padding: 18px 0 10px; }
+.lback {
+  flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--l-card); color: var(--l-ink); font-size: 1.4rem; text-decoration: none; box-shadow: var(--l-shadow);
+}
+.lttl { margin: 0; font-family: var(--l-title); font-weight: 400; font-size: 1.5rem; line-height: 1.15; letter-spacing: -.3px; }
+.lttl small { display: block; margin-top: 2px; font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; font-size: .75rem; color: var(--l-sub); letter-spacing: 0; }
+.lstep { margin-left: auto; padding: 5px 10px; border-radius: 99px; font-size: .7rem; font-weight: 700; color: var(--l-coral); background: color-mix(in srgb, var(--l-coral) 14%, var(--l-card)); }
+
+/* 이름표 네모: 첫 글자(빈 자리는 번호) */
+.lad .lsq {
+  flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px;
+  background: var(--c, #c9c0af); color: #fff; font-weight: 800; font-size: 1rem; line-height: 1;
+  box-shadow: none;
+}
+
+/* 처음 화면 */
+.lad .hero line { stroke: var(--l-rail); }
+.lad .hero-path { stroke: var(--l-coral); }
+.lad .mode-card { border: 0; border-radius: 22px; background: var(--l-card); box-shadow: var(--l-shadow); }
+.lad .mode-card small { color: var(--l-sub); }
+
+/* 큰 단추: 산호색 주 단추 / 흰 보조 단추 */
+.lad .lbtn {
+  width: 100%; border: 0; border-radius: 16px; padding: 15px 12px; cursor: pointer;
+  font: inherit; font-size: 1.05rem; font-weight: 800; color: #fff;
+  background: var(--l-coral); box-shadow: 0 4px 0 var(--l-press); transition: transform .08s, box-shadow .08s;
+}
+.lad .lbtn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--l-press); }
+.lad .lbtn.ghost { color: var(--l-ink); background: var(--l-card); box-shadow: var(--l-shadow); }
+.lad .lbtn.ghost:active { box-shadow: 0 0 0 1px var(--line); }
+.lad .lbtn:disabled { opacity: .55; cursor: default; transform: none; }
+/* 위 옛 규칙 "#go"(같이 하기 스도쿠·퀸즈의 "시작!" 글자도 씀)보다 앞서게: 혼자 하기 "사다리 만들기" */
+.lad #go.lbtn { padding: 16px 12px; border: 0; font-size: 1.05rem; font-weight: 800; color: #fff; border-radius: 16px; background: var(--l-coral); box-shadow: 0 4px 0 var(--l-press); }
+.lad .llinks { display: flex; justify-content: center; gap: 18px; }
+.lad .llinks button { border: 0; background: none; padding: 6px 4px; color: var(--l-sub); font-size: .85rem; cursor: pointer; }
+.lad .llinks button[hidden] { display: none; }
+
+/* 인원 카드 (혼자 하기 준비, 같이 하기 준비) */
+.lad .lcount {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 14px 16px; border-radius: 22px; background: var(--l-card); box-shadow: var(--l-shadow);
+}
+.lad .lcount .lbl { color: var(--l-ink); font-weight: 700; font-size: .95rem; }
+.lad .lcount .lbl small { display: block; color: var(--l-sub); font-weight: 400; font-size: .75rem; }
+.lad .lcount .pm { display: flex; align-items: center; gap: 10px; }
+.lad .lcount .pm b { min-width: 1.6em; text-align: center; font-weight: 700; font-size: 1.6rem; }
+.lad .lcount .pm b span { font-size: 1rem; color: var(--l-sub); }
+.lad .rb { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--l-chip); color: var(--l-ink); font-size: 1.3rem; cursor: pointer; }
+.lad .rb.on { background: var(--l-ink); color: var(--l-card); }
+.lad .rb:disabled { opacity: .3; cursor: default; }
+.lad .lcount .fit { width: auto; height: 32px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--l-chip); color: var(--l-ink); font-size: .8rem; cursor: pointer; }
+
+/* 혼자 하기 준비: 참가자와 결과 */
+.lad .setup { gap: 10px; }
+.lsec { display: flex; justify-content: space-between; align-items: end; margin: 10px 4px 0; }
+.lsec h2 { margin: 0; font-size: 1rem; }
+.lsec span { font-size: .75rem; color: var(--l-sub); }
+.lad .solo-list { gap: 8px; }
+.lad .solo-list li {
+  grid-template-columns: 38px minmax(0, 1fr) auto; gap: 10px; padding: 8px 8px 8px 10px;
+  border-radius: 18px; background: var(--l-card); box-shadow: var(--l-shadow);
+}
+.lad .solo-list input { border: 0; border-radius: 10px; background: transparent; padding: 9px 6px; font-size: 1rem; color: var(--l-ink); }
+.lad .solo-list input:focus { outline: none; background: var(--l-chip); }
+.lad .solo-list .rbtn {
+  min-width: 84px; max-width: 9em; padding: 9px 12px; border: 0; border-radius: 12px; text-align: center;
+  background: var(--l-chip); color: var(--l-chip-ink);
+}
+.lad .solo-list .rbtn.win, .lad .lresult.win .rlabel {
+  background: var(--l-ticket); color: var(--l-gold-ink); font-weight: 700; box-shadow: 0 2px 0 var(--l-gold);
+}
+.ladd {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: 18px; cursor: pointer;
+  background: color-mix(in srgb, var(--l-card) 55%, transparent); color: var(--l-sub); font: inherit; text-align: left;
+}
+.ladd .lsq { background: var(--l-chip); color: var(--l-sub); box-shadow: none; font-size: 1.3rem; }
+.lhint { margin: 2px 4px 0; font-size: .78rem; color: var(--l-sub); }
+.lhint i { font-style: normal; padding: 2px 7px; border-radius: 8px; background: var(--l-card); box-shadow: var(--l-shadow); }
+.lcta { position: sticky; bottom: 0; z-index: 3; padding: 14px 0 calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--l-paper) 35%); }
+
+/* 사다리판 카드 */
+.lad .lcard { padding: 14px 8px 12px; border-radius: 24px; background: var(--l-card); box-shadow: var(--l-shadow); }
+.lad .lscroll { margin: 0; padding: 0; }
+.lad .lslot { display: block; min-height: 0; padding: 2px 3px; border: 0; border-radius: 0; background: none; }
+.lad .lslot .lbox {
+  display: block; padding: 10px 2px; border-radius: 12px; background: var(--c); color: #fff; box-shadow: inset 0 -3px 0 rgb(0 0 0 / .18);
+  font-size: .82rem; font-weight: 700; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.lad .lslot.shown, .lad .lslot.mine { background: none; box-shadow: none; }
+.lad .lslot.shown .lbox { box-shadow: inset 0 -3px 0 rgb(0 0 0 / .18), 0 0 0 2px var(--l-card), 0 0 0 4px var(--c); }
+/* 내 상자는 게임 시작 전부터 흰 테두리 ("(나)" 글자 대신, 사용자 지시 2026-12-06): 위 자리·아래 도착 이름·결과·참가자 줄 */
+.lad .lslot.mine .lbox, .lad .lresult .who.me, .lad .lrest .lbox.me { box-shadow: inset 0 0 0 3px #fff, inset 0 -3px 0 rgb(0 0 0 / .18); }
+.lad .players li.me { box-shadow: inset 0 0 0 2px var(--ink); } /* 밝은 화면에서도 보이게 글자색 테두리(어두운 화면은 흰색) */
+.lad .lslot.free .lbox { background: var(--l-chip); color: var(--l-sub); font-weight: 400; box-shadow: inset 0 0 0 1.5px var(--l-rail); }
+.lad .lsvg line { stroke: var(--l-rail); stroke-width: 3; }
+.lad .lsvg polyline { stroke-width: 5; }
+.lad .lsvg polyline.glow { stroke-width: 13; stroke-opacity: .18; }
+/* 아래 결과: 결과 상자 + 그 아래 도착한 사람 이름 상자(그 사람 색, 사용자 제안 2026-12-06 "하단 상자에 들어 가지말고 하단 상자 아래에") */
+.lad .lresult { display: grid; gap: 5px; align-content: start; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--l-chip-ink); font-size: .8rem; }
+.lad .lresult .rlabel { padding: 10px 2px; border-radius: 12px; background: var(--l-chip); letter-spacing: -.3px; }
+.lad .lresult .who { min-height: 30px; padding: 6px 3px; border-radius: 10px; font-size: .76rem; font-weight: 700; color: #fff; background: var(--c); box-shadow: inset 0 -2px 0 rgb(0 0 0 / .18); }
+.lad .lresult .who:empty { background: none; box-shadow: inset 0 0 0 1.5px var(--l-line); }
+/* 결과 칸은 한 줄씩(결과 · 도착한 사람): 긴 글자는 …로 줄이고, 칸은 줄마다 최소 68px(5명까지 한 화면) → 넘치면 옆으로 밀어 보기
+   (사용자 지시 2026-12-06 "하단 상자가 스크롤 생기더라도 너무 길쭉 하게 만들지 않았으면") */
+.lad .lboard { min-width: calc(var(--n) * 68px); }
+/* 넓어진 판이 화면 전체를 밀지 않게: 판 카드 안에서만 옆으로 밀기 */
+.lad .lcard, .lad .lscroll { min-width: 0; max-width: 100%; }
+.lad .lscroll { overflow-x: auto; }
+.lad .lresult .rlabel, .lad .lresult .who { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lad .lresult.win .rlabel { font-weight: 700; }
+.lad .lresult.editable .rlabel { outline: 2px dashed var(--l-rail); outline-offset: -2px; }
+.lad .lmarker { border-radius: 9px; border: 3px solid #fff; padding: 4px 9px; box-shadow: 0 4px 12px rgb(0 0 0 / .25); }
+.lad .lcover p { border: 0; background: var(--l-card); color: var(--l-sub); box-shadow: 0 6px 20px rgb(0 0 0 / .1); }
+.ltip { margin: 4px 6px 0; font-size: .85rem; color: var(--l-sub); }
+.ltip b { color: var(--l-ink); }
+.lacts { display: grid; gap: 8px; margin-top: 6px; }
+.lad .reveal-btns { gap: 10px; }
+.lad .actions .lbtn, .lad .actions .llinks { flex: 1 1 100%; }
+.lad .actions.after .lbtn { flex: 1 1 100%; }
+
+/* 같이 하기: 참가자 줄의 색 점도 네모로 */
+.lad .players .dot { border-radius: 3px; }
+
+/* 결과: 당첨은 금색 큰 카드(색종이), 나머지는 아래 목록 */
+.lad .summary { gap: 12px; }
+.lwin {
+  position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; padding: 18px;
+  border-radius: 24px; background: var(--l-gold-bg); box-shadow: inset 0 0 0 1.5px var(--l-gold), 0 4px 0 color-mix(in srgb, var(--l-gold) 55%, #000);
+}
+/* 결과의 이름: 위 출발점과 같은 색 상자에 이름 전체 */
+.lad .summary .lbox {
+  position: relative; z-index: 1; min-width: 0; max-width: 62%; padding: 9px 14px; border-radius: 12px; background: var(--c); color: #fff; box-shadow: inset 0 -3px 0 rgb(0 0 0 / .18);
+  font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.lad .summary .lbox small { font-weight: 400; opacity: .85; }
+/* 당첨 카드: 이름 상자와 결과 딱지를 같은 크기로 ("당첨이 이름칸 보다 크거나 같았으면") */
+.lad .lwin .lbox, .lad .lwin .ltag { max-width: 48%; padding: 11px 16px; border-radius: 14px; font-family: var(--l-title); font-weight: 400; font-size: 1.4rem; line-height: 1.2; }
+.lad .lwin .lbox { border: 3px solid #ffcf4a; } /* 당첨자 이름은 노란 테두리, 나면 흰 테두리 */
+.lad .lwin .lbox.me { border-color: #fff; }
+.lad .lwin .ltag { box-sizing: border-box; flex: 0 0 54%; max-width: 54%; padding-left: 8px; padding-right: 8px; font-size: 1.25rem; text-align: center; border: 3px solid transparent; } /* 당첨1·당첨2·커피 사기 딱지를 모두 같은 크기로 */
+.ltag {
+  position: relative; z-index: 1; margin-left: auto; flex: none; max-width: 45%; padding: 7px 12px; border-radius: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--l-title); font-size: 1.1rem; color: var(--l-gold-ink); background: var(--l-ticket); box-shadow: 0 3px 0 var(--l-gold);
+}
+.lconf { position: absolute; width: 7px; height: 13px; border-radius: 2px; opacity: .8; }
+/* 꽝 목록: 당첨보다 작은 상자, 사람마다 따로 ("각각 분리") */
+.lrest { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lad .summary .lrest li {
+  display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 0; border-radius: 16px; background: var(--l-card); box-shadow: var(--l-shadow); justify-content: flex-start;
+}
+.lrest i { margin-left: auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-weight: 700; font-size: .8rem; padding: 5px 10px; border-radius: 10px; background: var(--l-chip); color: var(--l-chip-ink); }
+@media (prefers-reduced-motion: reduce) { .lad .lbtn { transition: none; } }

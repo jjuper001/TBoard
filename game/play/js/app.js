@@ -3,21 +3,21 @@
 //   '#이름'   방: # 뒤 글자가 방 이름. 같은 이름으로 들어온 사람끼리 모이고, 아무도 없으면 그 이름으로 방이 새로 생김
 //            입장 → 대기실(게임·난이도 고르기, 초대 링크) → 게임
 // 방 상태는 채널 tgame-room:<코드>, 게임은 판마다 채널 tgame-<게임>:<코드>:<판 번호> (room.js의 gameChannel)
-import { RoomMeta, GAMES, COUNTS, gameChannel } from './room.js?v=8c55a75';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=8c55a75';
-import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=8c55a75';
-import { createSession } from '../../common/session.js?v=8c55a75';
-import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js?v=8c55a75';
-import { getClient } from '../../common/supabase.js?v=8c55a75';
-import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=8c55a75';
-import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=8c55a75';
-import { reportResult } from './results.js?v=8c55a75';
-import { mountSudoku } from '../../sudoku/js/coop-view.js?v=8c55a75';
-import { mountLadder } from '../../ladder/js/room-view.js?v=8c55a75';
-import { mountQueens } from '../../queens/js/coop-view.js?v=8c55a75';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=8c55a75';
-import { mountZip } from '../../zip/js/race-view.js?v=8c55a75';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=8c55a75';
+import { RoomMeta, GAMES, COUNTS, gameChannel } from './room.js?v=f3477f1';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=f3477f1';
+import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=f3477f1';
+import { createSession } from '../../common/session.js?v=f3477f1';
+import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js?v=f3477f1';
+import { getClient } from '../../common/supabase.js?v=f3477f1';
+import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=f3477f1';
+import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=f3477f1';
+import { reportResult } from './results.js?v=f3477f1';
+import { mountSudoku } from '../../sudoku/js/coop-view.js?v=f3477f1';
+import { mountLadder } from '../../ladder/js/room-view.js?v=f3477f1';
+import { mountQueens } from '../../queens/js/coop-view.js?v=f3477f1';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=f3477f1';
+import { mountZip } from '../../zip/js/race-view.js?v=f3477f1';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=f3477f1';
 
 const app = document.getElementById('app');
 const CHOICE_KEY = 'tgame-room-choice';   // 마지막으로 고른 게임·난이도 (localStorage)

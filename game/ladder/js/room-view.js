@@ -3,22 +3,22 @@
 //   onFinish(result): 모든 줄이 공개되면 결과를 방 화면에 알림 (판정 담당 화면에서 한 번, 그 방의 오락실 글 아래 결과 목록 — play/js/results.js)
 //   channel: 이번 게임의 동기화 채널, creating: 내가 시작한 사람이면 true (새 판을 만듦)
 //   대기실로 돌아가기는 같이 하기 방 맨 위의 뒤로 가기(‹) 버튼 (play/js/app.js)
-import { LadderRoom, MIN_LANES, MAX_LANES } from './ladder.js?v=8c55a75';
-import { drawBoard, pickResult } from './board.js?v=8c55a75';
-import { MAX_PLAYERS, esc } from '../../common/util.js?v=8c55a75';
-import { createSession } from '../../common/session.js?v=8c55a75';
-import { createFinisher, ladderResult } from '../../play/js/results.js?v=8c55a75';
-import { memberMark } from '../../common/identity.js?v=8c55a75';
+import { LadderRoom, MIN_LANES, MAX_LANES } from './ladder.js?v=f3477f1';
+import { drawBoard, pickResult, slotHTML, resultHTML, summaryHTML, isWin } from './board.js?v=f3477f1';
+import { MAX_PLAYERS, esc } from '../../common/util.js?v=f3477f1';
+import { createSession } from '../../common/session.js?v=f3477f1';
+import { createFinisher, ladderResult } from '../../play/js/results.js?v=f3477f1';
+import { memberMark } from '../../common/identity.js?v=f3477f1';
 
 export function mountLadder(root, { channel, me, creating = false, leader = null, onFinish = null }) {
   root.innerHTML = `
-    <div class="play">
+    <div class="play lad">
       <p class="status" id="status" role="status"></p>
       <ul class="players" id="players" aria-label="참가자"></ul>
       <p class="hint" id="hint"></p>
-      <div id="board"></div>
+      <div class="lcard" id="board"></div>
       <div class="actions" id="actions"></div>
-      <ol class="summary" id="summary" hidden></ol>
+      <section class="summary" id="summary" hidden></section>
       <div class="actions after" id="after"></div>
     </div>`;
   const $ = (sel) => root.querySelector(sel);
@@ -96,8 +96,9 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
     $('#players').innerHTML = g.order.map((id) => {
       const p = g.players[id];
       const lane = g.laneOf(id);
-      return `<li class="${session.online(id) ? '' : 'away'}" style="--c:${p.color}">
-        <span class="dot"></span><span>${esc(p.name)}${memberMark(p)}${id === me.id ? ' (나)' : ''}</span>
+      // 나는 "(나)" 글자 대신 흰 테두리 (사용자 지시 2026-12-06)
+      return `<li class="${session.online(id) ? '' : 'away'}${id === me.id ? ' me' : ''}" style="--c:${p.color}">
+        <span class="dot"></span><span>${esc(p.name)}${memberMark(p)}</span>
         ${lane >= 0 ? `<small>${lane + 1}번</small>` : ''}</li>`;
     }).join('');
   }
@@ -122,9 +123,9 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
         ladder: null,
         cover: '시작을 누르면 사다리가 나타나요',
         top: g.picks.map((id, i) => id
-          ? { html: esc(nameOf(id)), color: color(id), cls: id === me.id ? 'mine' : 'taken' }
-          : { html: `<span class="empty">${i + 1}번</span>`, cls: 'free', title: `${i + 1}번 자리 고르기` }),
-        bottom: g.results.map((r) => ({ html: `<span class="rlabel">${esc(r)}</span>`, cls: can ? 'editable' : '' })),
+          ? { html: slotHTML(nameOf(id), i + 1), color: color(id), cls: id === me.id ? 'mine' : 'taken' }
+          : { html: slotHTML('', i + 1), cls: 'free', title: `${i + 1}번 자리 고르기` }),
+        bottom: g.results.map((r) => ({ html: `<span class="rlabel">${esc(r)}</span>`, cls: (can ? 'editable' : '') + (isWin(r) ? ' win' : '') })),
         // 결과 칸을 누르면 당첨 / 꽝 / 직접 입력 (참가자 누구나)
         onBottom: can ? async (lane) => {
           const picked = await pickResult(`${lane + 1}번 결과`, g.results[lane]);
@@ -146,9 +147,9 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
         lanes: g.lanes,
         ladder: g.ladder,
         top: g.picks.map((id, i) => id
-          ? { html: esc(nameOf(id)), color: color(id), cls: id === me.id ? 'mine' : 'taken' }
-          : { html: `<span class="empty">${i + 1}번</span>`, cls: 'free open' }),
-        bottom: g.results.map((r) => ({ html: `<span class="rlabel">${esc(r)}</span><span class="who"></span>` })),
+          ? { html: slotHTML(nameOf(id), i + 1), color: color(id), cls: id === me.id ? 'mine' : 'taken' }
+          : { html: slotHTML('', i + 1), cls: 'free open' }),
+        bottom: g.results.map((r) => ({ html: resultHTML(r), cls: isWin(r) ? 'win' : '' })),
         // 위의 줄을 누르면 그 줄만 내려감 (사람이 없는 줄도, 참가자 누구나)
         onTop: (lane) => {
           if (!g.players[me.id] || g.revealed[lane]) return;
@@ -221,7 +222,7 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
   function addWho(lane) {
     const g = session.game;
     const who = root.querySelector(`.lresult[data-lane="${g.endOf(lane)}"] .who`);
-    if (who) who.innerHTML = `<span style="color:${laneColor(lane)}">${esc(laneName(lane))}</span>`;
+    if (who) { who.style.setProperty('--c', laneColor(lane)); who.textContent = laneName(lane); who.classList.toggle('me', g.picks[lane] === me.id); } // 결과 칸 아래 그 사람 색 이름 상자
   }
 
   // 모두 공개되고 그려지면 결과 목록
@@ -234,7 +235,9 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
       [...root.querySelectorAll('.who')].filter((w) => w.textContent).length === g.lanes;
     el.hidden = !done;
     if (!done) return;
-    el.innerHTML = g.picks.map((id, lane) => `<li style="--c:${laneColor(lane)}"><span>${esc(laneName(lane))}${id === me.id ? ' (나)' : ''}</span><b>${esc(g.results[g.endOf(lane)])}</b></li>`).join('');
+    el.innerHTML = summaryHTML(g.picks.map((id, lane) => ({
+      name: laneName(lane), color: laneColor(lane), result: g.results[g.endOf(lane)], me: id === me.id,
+    })));
   }
 
   function renderActions() {
@@ -246,26 +249,26 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
     if (g.phase === 'setup') {
       if (can) {
         html = `
-          <div class="stepper"><span>참가자 수</span>
-            <button data-a="minus" aria-label="참가자 수 빼기" ${g.lanes <= MIN_LANES ? 'disabled' : ''}>−</button><b>${g.lanes}</b>
-            <button data-a="plus" aria-label="참가자 수 더하기" ${g.lanes >= MAX_LANES ? 'disabled' : ''}>+</button>
-            <button data-a="fit" class="fit" title="참가자 수에 맞추기" aria-label="참가자 수(${g.order.length}명)에 맞추기" ${g.order.length < MIN_LANES ? 'disabled' : ''}>👥 ${g.order.length}</button></div>
-          <button data-a="start" class="primary big" ${g.picks.some(Boolean) || g.order.some((id) => session.online(id)) ? '' : 'disabled'}>시작</button>`;
+          <div class="lcount stepper"><span class="lbl">참가자 수<small>${MIN_LANES}~${MAX_LANES}줄</small></span><span class="pm">
+            <button data-a="minus" class="rb" aria-label="참가자 수 빼기" ${g.lanes <= MIN_LANES ? 'disabled' : ''}>−</button><b>${g.lanes}</b>
+            <button data-a="plus" class="rb on" aria-label="참가자 수 더하기" ${g.lanes >= MAX_LANES ? 'disabled' : ''}>+</button>
+            <button data-a="fit" class="fit" title="참가자 수에 맞추기" aria-label="참가자 수(${g.order.length}명)에 맞추기" ${g.order.length < MIN_LANES ? 'disabled' : ''}>👥 ${g.order.length}</button></span></div>
+          <button data-a="start" class="lbtn" ${g.picks.some(Boolean) || g.order.some((id) => session.online(id)) ? '' : 'disabled'}>시작</button>`;
       }
     } else {
       // 결과 보기: 남은 사람 중 무작위 한 명 / 동시 보기: 남은 사람 모두 (참가자 누구나)
       if (can && !g.allRevealed) {
         // 결과 보기 진행 중에도 동시 보기는 누를 수 있다 (남은 사람이 한꺼번에)
         html += `<div class="reveal-btns">
-          <button data-a="one" class="primary big" ${g.auto ? 'disabled' : ''}>${g.auto ? '결과 보는 중…' : '결과 보기'}</button>
-          <button data-a="all" class="primary big">동시 보기</button></div>`;
+          <button data-a="one" class="lbtn" ${g.auto ? 'disabled' : ''}>${g.auto ? '공개하는 중…' : '한 명씩 공개'}</button>
+          <button data-a="all" class="lbtn ghost">한 번에 공개</button></div>`;
       }
       // 아직 아무도 결과를 확인하지 않았으면 사다리를 새로 그릴 수 있다
-      if (can && g.canRedraw) html += '<button data-a="redraw">다시 그리기</button>';
+      if (can && g.canRedraw) html += '<div class="llinks"><button data-a="redraw">↻ 다시 그리기</button></div>';
     }
     el.innerHTML = html;
     // 다시 하기는 몇 줄 아래, 결과 목록이 나오면 그 밑에
-    $('#after').innerHTML = g.phase === 'play' && can ? '<button data-a="again">다시 하기</button>' : '';
+    $('#after').innerHTML = g.phase === 'play' && can ? `<button data-a="again" class="lbtn${g.allRevealed ? '' : ' ghost'}">한 판 더</button>` : '';
   }
 
   const onAction = (e) => {

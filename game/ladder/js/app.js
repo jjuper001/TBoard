@@ -4,9 +4,9 @@
 //   같이 하기는 통합 방(../play/)에서 (예전 주소 '#coop', '#room-…'은 그쪽으로 보냄)
 import {
   makeLadder, shuffleResults, MIN_LANES, MAX_LANES, RESULT_MAX, DEFAULT_LANES, defaultResults, numberWins, fitResults,
-} from './ladder.js?v=8c55a75';
-import { drawBoard, pickResult } from './board.js?v=8c55a75';
-import { COLORS, MAX_PLAYERS, NAME_MAX, esc, cleanText } from '../../common/util.js?v=8c55a75';
+} from './ladder.js?v=f3477f1';
+import { drawBoard, pickResult, slotHTML, resultHTML, summaryHTML, isWin, initial } from './board.js?v=f3477f1';
+import { COLORS, MAX_PLAYERS, NAME_MAX, esc, cleanText } from '../../common/util.js?v=f3477f1';
 
 const app = document.getElementById('app');
 const SOLO_KEY = 'tgame-ladder-solo';
@@ -23,14 +23,16 @@ function route() {
   scrollTo(0, 0);
 }
 
-function header(title, back, side = '<span></span>') {
-  return `<header class="bar"><a class="back" href="${back}" aria-label="뒤로">‹</a><h1>${title}</h1>${side}</header>`;
+// 위쪽 줄: 뒤로 · 제목(작은 설명) · 단계 표시
+function header(title, back, sub = '', step = '') {
+  return `<header class="lhead"><a class="lback" href="${back}" aria-label="뒤로">‹</a>
+    <h1 class="lttl">${title}${sub ? `<small>${sub}</small>` : ''}</h1>${step ? `<span class="lstep">${step}</span>` : ''}</header>`;
 }
 
 // ── 처음 화면 ──
 function showHome() {
   app.innerHTML = `
-    ${header('사다리 타기', '../')}
+    ${header('사다리 타기', '../', '누가 당첨될까?')}
     <main class="home">
       <div class="hero" aria-hidden="true">
         <svg viewBox="0 0 300 120"><g>
@@ -62,26 +64,39 @@ function showSolo() {
 }
 
 function drawSoloSetup(s) {
-  const rows = Array.from({ length: s.lanes }, (_, i) => `
+  const rows = Array.from({ length: s.lanes }, (_, i) => {
+    const r = s.results[i] ?? '꽝';
+    return `
     <li style="--c:${COLORS[i % COLORS.length]}">
-      <span class="num">${i + 1}</span>
+      <span class="lsq" data-sq="${i}">${esc(s.names[i]?.trim() ? initial(s.names[i]) : String(i + 1))}</span>
       <input data-name="${i}" maxlength="${NAME_MAX}" placeholder="참가자 ${i + 1}" value="${esc(s.names[i] ?? '')}" aria-label="${i + 1}번 이름">
-      <button class="rbtn" data-result="${i}" aria-label="${i + 1}번 결과 바꾸기">${esc(s.results[i] ?? '꽝')}</button>
-    </li>`).join('');
+      <button class="rbtn${isWin(r) ? ' win' : ''}" data-result="${i}" aria-label="${i + 1}번 결과 바꾸기">${isWin(r) ? '🎁 ' : ''}${esc(r)}</button>
+    </li>`;
+  }).join('');
   app.innerHTML = `
-    ${header('혼자 하기', '#')}
+    ${header('혼자 하기', '#', '누가 당첨될까?', '1 / 2')}
     <main class="setup">
-      <div class="stepper" aria-label="인원">
-        <span>인원</span>
-        <button data-step="-1" aria-label="한 명 빼기">−</button>
-        <b>${s.lanes}명</b>
-        <button data-step="1" aria-label="한 명 더하기">+</button>
+      <div class="lcount stepper" aria-label="인원">
+        <span class="lbl">몇 명이 할까요?<small>${MIN_LANES}명부터 ${MAX_LANES}명까지</small></span>
+        <span class="pm">
+          <button class="rb" data-step="-1" aria-label="한 명 빼기" ${s.lanes <= MIN_LANES ? 'disabled' : ''}>−</button>
+          <b>${s.lanes}<span>명</span></b>
+          <button class="rb on" data-step="1" aria-label="한 명 더하기" ${s.lanes >= MAX_LANES ? 'disabled' : ''}>+</button>
+        </span>
       </div>
-      <p class="hint">이름을 적고, 결과 칸을 눌러 당첨 · 꽝 · 직접 입력 중에 골라요. 결과는 사다리로 섞여요.</p>
-      <div class="cols-head"><span></span><span>이름</span><span>결과</span></div>
+      <div class="lsec"><h2>참가자와 결과</h2><span>결과는 사다리로 섞여요</span></div>
       <ol class="solo-list">${rows}</ol>
-      <button class="primary big" id="go">사다리 만들기</button>
+      ${s.lanes < MAX_LANES ? `<button class="ladd stepper-add" data-step="1"><span class="lsq">+</span>참가자 ${s.lanes + 1} 추가</button>` : ''}
+      <p class="lhint">결과 칸을 누르면 <i>당첨</i> · <i>꽝</i> · 직접 입력 중에 골라요</p>
+      <div class="lcta"><button class="lbtn" id="go">사다리 만들기 →</button></div>
     </main>`;
+  // 이름을 적으면 네모 안 글자도 바로 바뀜
+  app.querySelector('.solo-list').addEventListener('input', (e) => {
+    const i = e.target.dataset?.name;
+    if (i === undefined) return;
+    const sq = app.querySelector(`[data-sq="${i}"]`);
+    if (sq) sq.textContent = e.target.value.trim() ? initial(e.target.value) : String(Number(i) + 1);
+  });
   const read = () => {
     s.names = [...app.querySelectorAll('[data-name]')].map((el) => el.value);
   };
@@ -97,7 +112,7 @@ function drawSoloSetup(s) {
     saveSolo(s);
     drawSoloSetup(s);
   });
-  app.querySelector('.stepper').addEventListener('click', (e) => {
+  app.querySelector('.setup').addEventListener('click', (e) => {
     const b = e.target.closest('[data-step]');
     if (!b) return;
     read();
@@ -122,42 +137,60 @@ function drawSoloPlay(s, seed) {
   const ladder = makeLadder(s.lanes, seed);
   const ends = Array(s.lanes).fill(null); // 출발점 → 도착점 (공개된 것만)
   app.innerHTML = `
-    ${header('사다리 타기', '#solo')}
+    ${header('사다리 타기', '#solo', '이름을 누르면 내려가요', '2 / 2')}
     <main class="play">
-      <p class="hint">위의 이름을 누르면 그 사람이 내려가요.</p>
-      <div id="board"></div>
-      <div class="actions">
+      <div class="lcard" id="board"></div>
+      <p class="ltip" id="tip">👆 위의 이름을 누르면 그 사람이 내려가요</p>
+      <section class="summary" id="summary" hidden></section>
+      <div class="lacts" id="acts">
         <div class="reveal-btns">
-          <button id="one" class="primary big">결과 보기</button>
-          <button id="all" class="primary big">동시 보기</button>
+          <button id="one" class="lbtn">한 명씩 공개</button>
+          <button id="all" class="lbtn ghost">한 번에 공개</button>
         </div>
-        <button id="shuffle">다시 그리기</button>
-        <button id="edit">고치기</button>
+        <div class="llinks"><button id="shuffle">↻ 다시 그리기</button><button id="edit">✎ 고치기</button></div>
       </div>
-      <ol class="summary" id="summary" hidden></ol>
     </main>`;
   const board = drawBoard(app.querySelector('#board'), {
     lanes: s.lanes,
     ladder,
-    top: names.map((n, i) => ({ html: esc(n), color: COLORS[i % COLORS.length] })),
-    bottom: results.map((r) => ({ html: `<span class="rlabel">${esc(r)}</span><span class="who"></span>` })),
+    top: names.map((n, i) => ({ html: slotHTML(n, i + 1), color: COLORS[i % COLORS.length] })),
+    bottom: results.map((r) => ({ html: resultHTML(r), cls: isWin(r) ? 'win' : '' })),
     onTop: (lane) => reveal(lane),
   });
+  const going = new Set(); // 지금 내려가는 사람
+  function tip() {
+    const el = app.querySelector('#tip');
+    if (!el) return;
+    const now = [...going].map((l) => names[l]);
+    el.innerHTML = now.length
+      ? `⏬ <b>${esc(now.slice(0, 3).join(', '))}${now.length > 3 ? ` 외 ${now.length - 3}명` : ''}</b> 내려가는 중…`
+      : ends.every((x) => x !== null) ? '🎉 모두 내려왔어요' : '👆 위의 이름을 누르면 그 사람이 내려가요';
+  }
   async function reveal(lane) {
+    if (!board.drawn.has(lane)) { going.add(lane); tip(); }
     const end = await board.drawPath(lane, COLORS[lane % COLORS.length], true, names[lane]);
+    going.delete(lane);
+    tip();
     if (ends[lane] !== null) return;
     ends[lane] = end;
     addWho(end, names[lane], COLORS[lane % COLORS.length]);
+    tip();
     if (ends.every((x) => x !== null)) showSummary();
   }
   function addWho(end, name, color) {
     const who = app.querySelector(`.lresult[data-lane="${end}"] .who`);
-    if (who) who.innerHTML = `<span style="color:${color}">${esc(name)}</span>`;
+    if (who) { who.style.setProperty('--c', color); who.textContent = name; } // 결과 칸 아래 그 사람 색 이름 상자
   }
+  // 모두 내려오면 결과(당첨 카드 + 나머지 목록), 단추는 "한 판 더 · 고치기"
   function showSummary() {
     const el = app.querySelector('#summary');
-    el.innerHTML = names.map((n, i) => `<li style="--c:${COLORS[i % COLORS.length]}"><span>${esc(n)}</span><b>${esc(results[ends[i]])}</b></li>`).join('');
+    el.innerHTML = summaryHTML(names.map((n, i) => ({ name: n, color: COLORS[i % COLORS.length], result: results[ends[i]] })));
     el.hidden = false;
+    app.querySelector('#acts').innerHTML = `<div class="reveal-btns">
+      <button id="again" class="lbtn">한 판 더</button><button id="edit2" class="lbtn ghost">고치기</button></div>`;
+    app.querySelector('#again').addEventListener('click', () => drawSoloPlay(s, Math.floor(Math.random() * 2 ** 32)));
+    app.querySelector('#edit2').addEventListener('click', () => drawSoloSetup(s));
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   // 결과 보기: 남은 사람을 무작위 순서로 한 명씩 (다 내려가면 0.5초 뒤 다음 사람, 모두 내려갈 때까지)
   // 동시 보기: 남은 사람 모두 한꺼번에

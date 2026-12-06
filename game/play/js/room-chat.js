@@ -15,7 +15,7 @@
 // - 색은 게임 화면 변수를 따른다 (theme: 'game' → 게임이 밝을 때·어두울 때 같이 바뀜, 설계 docs/chat-module/design.md 5장)
 // - 이 파일의 createRoomChat은 모듈 불러오기·연결·화면 자리를 밖에서 받는다 (tests/room-chat.test.js에서 가짜로 시험)
 
-import { getClient } from '../../common/supabase.js?v=8c55a75';
+import { getClient } from '../../common/supabase.js?v=f3477f1';
 
 // 사이트 맨 위의 채팅 모듈 (이 파일 = game/play/js/room-chat.js → 세 단계 위가 사이트 맨 위)
 // new URL로 만드는 것은 배포 도구(publish.sh)가 주소에 게임 버전(?v=)을 붙이지 않게 하려는 것:
