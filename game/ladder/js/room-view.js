@@ -3,12 +3,12 @@
 //   onFinish(result): 모든 줄이 공개되면 결과를 방 화면에 알림 (판정 담당 화면에서 한 번, 그 방의 오락실 글 아래 결과 목록 — play/js/results.js)
 //   channel: 이번 게임의 동기화 채널, creating: 내가 시작한 사람이면 true (새 판을 만듦)
 //   대기실로 돌아가기는 같이 하기 방 맨 위의 뒤로 가기(‹) 버튼 (play/js/app.js)
-import { LadderRoom, MIN_LANES, MAX_LANES } from './ladder.js?v=bddfedc';
-import { drawBoard, pickResult, slotHTML, resultHTML, summaryHTML, isWin } from './board.js?v=bddfedc';
-import { MAX_PLAYERS, esc } from '../../common/util.js?v=bddfedc';
-import { createSession } from '../../common/session.js?v=bddfedc';
-import { createFinisher, ladderResult } from '../../play/js/results.js?v=bddfedc';
-import { memberMark } from '../../common/identity.js?v=bddfedc';
+import { LadderRoom, MIN_LANES, MAX_LANES } from './ladder.js?v=b1f039d';
+import { drawBoard, pickResult, slotHTML, resultHTML, summaryHTML, isWin } from './board.js?v=b1f039d';
+import { MAX_PLAYERS, esc } from '../../common/util.js?v=b1f039d';
+import { createSession } from '../../common/session.js?v=b1f039d';
+import { createFinisher, ladderResult } from '../../play/js/results.js?v=b1f039d';
+import { memberMark } from '../../common/identity.js?v=b1f039d';
 
 export function mountLadder(root, { channel, me, creating = false, leader = null, onFinish = null }) {
   root.innerHTML = `
@@ -49,6 +49,7 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
           renderStatus();
         } else {
           renderAll();
+          drive(); // 판을 새로 그렸으면(번호가 바뀜) 진행 중이던 한 명씩 공개를 새 판에서 이어 감
         }
         finish(ladderResult(session.game, channel));
       },
@@ -171,26 +172,35 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
 
   // 결과 보기 자동 진행: 판정 담당 화면만 돌린다. 한 명이 다 내려가면 0.5초 뒤 남은 사람 중 다음 한 명
   //   (그사이 이름을 누르거나 동시 보기를 누르면 남은 사람이 줄어들 뿐 자연스럽게 이어짐)
-  let driving = false;
+  //   애니메이션 끝을 기다리되 최대 3.3초까지만: 판정 담당 화면이 뒤로 가 있으면(다른 앱·다른 탭) 애니메이션이 멈춰
+  //   끝이 오지 않아 한 명씩 공개가 멈추던 버그 (2026-12-06)
+  //   진행 번호(driveId): 판이 바뀌거나 판정 담당이 바뀌어 새로 부르면 예전 진행은 스스로 멈추고 새 진행이 이어 감
+  //   (예전엔 멈춘 진행이 "진행 중" 표시를 쥐고 있어 다시 시작되지 않았음)
+  const AUTO_WAIT = 3300; // 한 줄 애니메이션(최대 3초) + 여유
+  let driveId = 0;
+  let driving = null; // 지금 돌고 있는 진행의 { id, ep }
   let lastAuto = -1; // 자동 진행으로 마지막에 내려보낸 줄
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   async function drive() {
-    if (driving) return;
-    driving = true;
     const ep = epoch;
+    if (driving && driving.ep === ep) return; // 같은 판을 이미 돌리는 중
+    const id = ++driveId;
+    driving = { id, ep };
+    const alive = () => driveId === id && ep === epoch;
     try {
-      while (true) {
+      while (alive()) {
         const g = session.game;
-        if (!g || !g.auto || g.phase !== 'play' || ep !== epoch || !session.amHost()) break;
+        if (!g || !g.auto || g.phase !== 'play' || !session.amHost()) break;
         const before = g.seq;
         session.request({ type: 'revealNext' });
         const now = session.game;
         if (!now || now.seq === before) break; // 더 내려갈 사람이 없음
-        await (animating.get(lastAuto) ?? Promise.resolve());
-        if (ep !== epoch) break;
-        await new Promise((r) => setTimeout(r, 500));
+        await Promise.race([animating.get(lastAuto) ?? Promise.resolve(), wait(AUTO_WAIT)]);
+        if (!alive()) break;
+        await wait(500);
       }
     } finally {
-      driving = false;
+      if (driving?.id === id) driving = null;
     }
   }
   const doneLanes = new Set(); // 애니메이션이 끝난 줄

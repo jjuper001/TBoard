@@ -3,8 +3,8 @@
 // - 공개할 때: 이름표(이름 전체)가 줄을 따라 천천히 내려가고 지나간 길이 그려진다 (2~3초)
 //   게임의 핵심이라 휴대폰의 "동작 줄이기"·"애니메이션 제거" 설정이 켜져 있어도 내려가는 모습은 보여 준다
 // - 결과 고르기 창: 당첨 / 꽝 / 직접 입력
-import { trace, WIN, LOSE, RESULT_MAX } from './ladder.js?v=bddfedc';
-import { esc } from '../../common/util.js?v=bddfedc';
+import { trace, WIN, LOSE, RESULT_MAX } from './ladder.js?v=b1f039d';
+import { esc } from '../../common/util.js?v=b1f039d';
 
 /** 당첨 결과인지 (당첨, 당첨1, 당첨2 …) */
 /** 당첨 모양으로 보일 결과: 꽝과 빈 칸을 뺀 모두 (당첨·당첨1·직접 입력한 글자, 사용자 지시 2026-12-06) */

@@ -6,14 +6,14 @@
 // - 3초 카운트다운 뒤 모두 같은 순서의 판을 각자 푼다. 한 판을 끝내면 바로 다음 판
 // - 위에 참가자 이름표(다른 같이 하기 게임과 같은 모양), 판 아래에 실시간 순위: 순위 · 이름 · "2 / 5 ②"(5판 중 2번째 판, 2번까지 이음) · 진행률 막대 · %
 //   둘 다 순위 순으로 바로바로 자리를 바꾸고, 추월하면 떠올랐다가 앞으로 나가는 애니메이션
-import { levelOf, Board, LEVELS } from './zip.js?v=bddfedc';
-import { ZipRace, MAX_PLAYERS, COUNTS } from './race.js?v=bddfedc';
-import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=bddfedc';
-import { esc } from '../../common/util.js?v=bddfedc';
-import { createSession } from '../../common/session.js?v=bddfedc';
-import { createFinisher, zipResult } from '../../play/js/results.js?v=bddfedc';
-import { memberMark } from '../../common/identity.js?v=bddfedc';
-import { syncRanked, syncPlayerChips } from '../../common/rank-list.js?v=bddfedc';
+import { levelOf, Board, LEVELS } from './zip.js?v=b1f039d';
+import { ZipRace, MAX_PLAYERS, COUNTS } from './race.js?v=b1f039d';
+import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=b1f039d';
+import { esc } from '../../common/util.js?v=b1f039d';
+import { createSession } from '../../common/session.js?v=b1f039d';
+import { createFinisher, zipResult } from '../../play/js/results.js?v=b1f039d';
+import { memberMark } from '../../common/identity.js?v=b1f039d';
+import { syncRanked, syncPlayerChips } from '../../common/rank-list.js?v=b1f039d';
 
 const clock = (ms) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -31,6 +31,7 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
   let sendTimer = null;
   let finishedAt = 0;  // 내가 완주한 시각 (내 화면 기준, 기록이 오기 전 잠깐 표시용)
   let pick = null;     // 다시 하기 전에 고른 난이도·판수 { level, count } (처음엔 지난 경기 그대로)
+  let advancing = -1;  // 다 푼 판 번호: 0.35초 뒤 다음 판으로 넘어가는 동안 (그사이 완료 이벤트가 와도 바로 넘기지 않게)
   let lastResult = null; // 지금 경기의 마지막 순위 (한 명이라도 완주했을 때). 경기가 바뀌거나 화면을 닫을 때 아직 안 보냈으면 보냄
 
   root.innerHTML = `
@@ -91,9 +92,12 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
       myK = -1;
       pick = null;
       finishedAt = 0;
+      advancing = -1;
     }
     // 내가 아는 판보다 서버가 앞서 있으면(다시 들어온 경우 등) 거기서부터
     const k = p ? (p.time != null ? g.count : p.k) : 0;
+    // 방금 다 푼 판이면 0.35초 기다렸다 넘어감 (내가 판정 담당이면 완료 이벤트가 바로 와서 기다림이 없어지던 문제, 2026-12-06)
+    if (advancing >= 0 && advancing === myK && k === myK + 1) return;
     if (k > myK) loadStage(k);
   }
 
@@ -150,9 +154,13 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
       const path = board.path.slice();
       boardEl.classList.add('win');
       clearTimeout(sendTimer);
+      advancing = k; // 완료 요청보다 먼저 (내가 판정 담당이면 요청 안에서 바로 완료 이벤트가 옴)
       session.request({ type: 'solve', k, path });
       if (k + 1 >= game().count) finishedAt = Date.now();
-      setTimeout(() => { if (myK === k) { loadStage(k + 1); render(); } }, 350);
+      setTimeout(() => {
+        if (advancing === k) advancing = -1;
+        if (myK === k) { loadStage(k + 1); render(); }
+      }, 350);
       render();
       return;
     }
