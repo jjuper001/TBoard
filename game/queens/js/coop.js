@@ -4,8 +4,8 @@
 // - ✕ 표시는 각자 화면에만 (보내지 않음). 단, 누가 틀린 칸은 모두에게 그 사람 색 ✕로 남고(missed) 다시 놓을 수 없다
 // - 판정 담당(화면에 안 보이는 정리 역할)이 handle()로 판정해 이벤트를 만들고, 모두가 apply()로 같은 이벤트를 순서대로 적용한다
 //   (연결·동기화는 common/session.js). 이벤트마다 seq(일련번호), 빠지면 전체 상태(snapshot)를 다시 받는다
-import { stagePuzzle, blockedBy, STAGES, isLevel } from './queens.js?v=a90224b';
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=a90224b';
+import { stagePuzzle, blockedBy, STAGES, isLevel } from './queens.js?v=64aa037';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=64aa037';
 
 export { MAX_PLAYERS, COLORS };
 export const POINTS = { hit: 10, miss: -5 };

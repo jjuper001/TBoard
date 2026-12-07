@@ -3,12 +3,12 @@
 //   onFinish(result): 모든 줄이 공개되면 결과를 방 화면에 알림 (판정 담당 화면에서 한 번, 그 방의 오락실 글 아래 결과 목록 — play/js/results.js)
 //   channel: 이번 게임의 동기화 채널, creating: 내가 시작한 사람이면 true (새 판을 만듦)
 //   대기실로 돌아가기는 같이 하기 방 맨 위의 뒤로 가기(‹) 버튼 (play/js/app.js)
-import { LadderRoom, MIN_LANES, MAX_LANES } from './ladder.js?v=a90224b';
-import { drawBoard, pickResult, slotHTML, resultHTML, summaryHTML, isWin } from './board.js?v=a90224b';
-import { MAX_PLAYERS, esc } from '../../common/util.js?v=a90224b';
-import { createSession } from '../../common/session.js?v=a90224b';
-import { createFinisher, ladderResult } from '../../play/js/results.js?v=a90224b';
-import { memberMark } from '../../common/identity.js?v=a90224b';
+import { LadderRoom, MIN_LANES, MAX_LANES } from './ladder.js?v=64aa037';
+import { drawBoard, pickResult, slotHTML, resultHTML, summaryHTML, isWin } from './board.js?v=64aa037';
+import { MAX_PLAYERS, esc } from '../../common/util.js?v=64aa037';
+import { createSession } from '../../common/session.js?v=64aa037';
+import { createFinisher, ladderResult } from '../../play/js/results.js?v=64aa037';
+import { memberMark } from '../../common/identity.js?v=64aa037';
 
 export function mountLadder(root, { channel, me, creating = false, leader = null, onFinish = null }) {
   root.innerHTML = `
@@ -302,6 +302,7 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
 
   renderAll();
   return {
+    sync: () => session.refresh(), // 동기화 단추: 판정 담당의 게임 상태로 덮어쓰기
     refresh: () => renderActions(),
     stop() { session.close(); },
   };

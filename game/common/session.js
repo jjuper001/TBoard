@@ -7,6 +7,8 @@
 // - 참가자는 요청(req)을 방장에게 보내고, 방장이 game.handle()로 판정해 이벤트(ev)를 만들어 모두에게 보낸다
 // - 이벤트마다 일련번호(seq)가 있어서, 빠진 것이 있으면 전체 상태(state)를 다시 받는다
 //
+// - 동기화 단추(refresh): 일련번호가 같아도 판정 담당의 상태로 덮어씀 (need·state에 force). 3초 안에 답이 없으면 연결을 다시 맺고 한 번 더
+//
 // 메시지: need(상태 요청) · state(전체 상태) · req(요청) · ev(이벤트) · nack(거절된 요청) · beat(방장 신호)
 //
 // Game이 가져야 할 것
@@ -14,7 +16,7 @@
 //   snapshot(), isNewer(s), players: { id: { name, member, ... } }
 //   handle(from, req, { fromHost }) → ev | null   방장만 부른다. ev를 바로 적용까지 한다
 //   apply(ev) → 'ok' | 'old' | 'gap'
-import { openRoom } from './room.js?v=a90224b';
+import { openRoom } from './room.js?v=64aa037';
 
 // leader(): (선택) 판정 담당으로 삼고 싶은 사람 id
 // autoCreate(): (선택) 아무도 없는 방이면 새 상태를 만든다 (방 이름으로 들어왔는데 처음인 경우)
@@ -33,6 +35,8 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
   let tries = 0;
   let timer = null;
   let autoMade = false; // 빈 방이라 내가 자동으로 만들었는지
+  let forced = null;    // 동기화 단추로 판정 담당의 상태를 기다리는 중 { resolve, timer }
+  let opening = 0;      // 연결 번호 (다시 연결하면 예전 연결은 버림)
 
   const BEAT_MS = 3000;   // 방장 신호 간격
   const SILENT_MS = 8000; // 이만큼 소식이 없으면 방장이 나간 것으로 본다
@@ -102,10 +106,12 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
     if (silent.delete(msg.from)) onChange();
     switch (msg.type) {
       case 'need':
-        if (amHost() && game) send({ type: 'state', snap: game.snapshot() });
+        if (amHost() && game) send(msg.force ? { type: 'state', snap: game.snapshot(), force: true, to: msg.from } : { type: 'state', snap: game.snapshot() });
         break;
       case 'state':
         if (!Game.isValidSnapshot(msg.snap)) break;
+        // 동기화 단추: 판정 담당이 보낸 상태면 일련번호가 같거나 낮아도 덮어쓴다 (to가 없으면 판정 담당이 모두에게 보낸 것)
+        if (msg.force && (!msg.to || msg.to === me.id) && msg.from === hostId()) { loadState(msg.snap); settle(true); break; }
         // 두 사람이 동시에 빈 방을 만들었으면, 내가 만든 것을 버리고 판정 담당의 것을 따른다
         if (autoMade && !amHost() && msg.from === hostId()) { autoMade = false; loadState(msg.snap); break; }
         if (!game || game.isNewer(msg.snap)) loadState(msg.snap);
@@ -171,7 +177,53 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
   function onStatus(s) {
     status = s;
     if (s === 'online' && !game) start();
+    if (s === 'online' && forced && game && !amHost()) send({ type: 'need', force: true }); // 다시 연결된 뒤 한 번 더
     onChange();
+  }
+
+  function settle(ok) {
+    if (!forced) return;
+    clearTimeout(forced.timer);
+    const { resolve } = forced;
+    forced = null;
+    resolve(ok);
+  }
+
+  /** 동기화 단추: 판정 담당의 상태로 덮어쓰기. 내가 판정 담당이면 내 상태를 모두에게 다시 보냄 → Promise<true|false> */
+  function refresh() {
+    if (closed) return Promise.resolve(false);
+    settle(false);
+    if (amHost()) {
+      if (game) send({ type: 'state', snap: game.snapshot(), force: true });
+      onChange();
+      return Promise.resolve(!!game);
+    }
+    return new Promise((resolve) => {
+      forced = { resolve, timer: null };
+      send({ type: 'need', force: true });
+      // 3초 안에 답이 없으면 연결을 다시 맺고(연결되면 onStatus에서 한 번 더 요청), 4초 더 기다림
+      forced.timer = setTimeout(() => {
+        if (!forced) return;
+        reconnect();
+        forced.timer = setTimeout(() => settle(false), 4000);
+      }, 3000);
+    });
+  }
+
+  function connect() {
+    const n = ++opening;
+    Promise.resolve()
+      .then(() => open(channel, self, { onMessage: (m) => { if (n === opening) onMessage(m); }, onPeers: (l) => { if (n === opening) onPeers(l); }, onStatus: (st) => { if (n === opening) onStatus(st); } }))
+      .then((c) => { if (closed || n !== opening) c.close(); else conn = c; })
+      .catch(() => { if (n === opening) { status = 'offline'; onChange(); } });
+  }
+
+  function reconnect() {
+    if (closed) return;
+    const old = conn;
+    conn = null;
+    old?.close();
+    connect();
   }
 
   // 연결된 뒤: 방을 만든 사람이면 새 판, 아니면 방장에게 상태 요청 (2초마다, 5번까지)
@@ -202,10 +254,7 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
   }
 
   // 연결은 한 박자 늦게 시작한다 (createSession이 끝나 화면 쪽에서 session을 쓸 수 있게 된 뒤)
-  Promise.resolve()
-    .then(() => open(channel, self, { onMessage, onPeers, onStatus }))
-    .then((c) => { if (closed) c.close(); else conn = c; })
-    .catch(() => { status = 'offline'; onChange(); });
+  connect();
 
   return {
     get game() { return game; },
@@ -221,8 +270,10 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
     request,
     replace,
     resync,
+    refresh,
     close() {
       closed = true;
+      settle(false);
       clearTimeout(timer);
       clearInterval(watch);
       conn?.close();

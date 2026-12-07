@@ -67,3 +67,39 @@
 /* 채팅 모듈(js/chat-mount.js)을 못 불러왔을 때의 안내 (그때는 chat.css가 없으므로 여기서) */
 .room-chat-title { margin: 0 0 6px; font-size: 1rem; }
 .room-chat-note { margin: 0; font-size: .88rem; color: var(--muted); }
+
+/* 머리글 오른쪽: 🔄 동기화 + 🔗 링크 (사용자 요청 2026-12-07) */
+.bar:has(.room-tools) { grid-template-columns: 44px 1fr auto; }
+.room-tools { display: flex; gap: 6px; justify-self: end; }
+.room-tools .share { justify-self: auto; }
+.room-tools .share:disabled { opacity: .6; }
+
+/* 위쪽 알림 */
+.room-toast {
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 80; max-width: calc(100% - 32px);
+  background: var(--panel); color: var(--ink); border-radius: 14px; padding: 10px 16px; font-weight: 700; font-size: .9rem; text-align: center;
+  box-shadow: 0 6px 20px rgb(0 0 0 / .35), 0 0 0 2px var(--c, var(--accent)); animation: rise .25s ease-out;
+}
+.room-toast.bad { --c: #e05a5a; }
+.room-toast[hidden] { display: none; }
+
+/* 대기실 이동 확인 창 (사용자 요청 2026-12-07) */
+.vote-layer { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .55); }
+.vote-layer[hidden] { display: none; }
+.vote-card {
+  width: min(100%, 360px); display: grid; gap: 12px; text-align: center; padding: 20px 18px 16px; border-radius: 20px;
+  background: var(--panel); color: var(--ink); box-shadow: 0 12px 40px rgb(0 0 0 / .45); animation: rise .25s ease-out;
+}
+.vote-card h2 { margin: 0; font-size: 1.1rem; line-height: 1.4; }
+.vote-card p { margin: 0; color: var(--muted); font-size: .85rem; line-height: 1.5; }
+.vote-count { font-weight: 800; }
+.vote-bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.vote-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); transition: width .3s; }
+.vote-who { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.vote-who li { padding: 5px 10px; border-radius: 10px; font-weight: 700; font-size: .85rem; color: #fff; background: var(--c); }
+.vote-who li.wait { background: none; color: var(--muted); box-shadow: inset 0 0 0 2px var(--c); }
+.vote-btns { display: flex; gap: 8px; }
+.vote-btns button { flex: 1; padding: 13px 0; border: 0; border-radius: 12px; font: inherit; font-weight: 700; cursor: pointer; }
+.vote-ok { background: var(--accent); color: #fff; }
+.vote-no { background: color-mix(in srgb, var(--ink) 10%, var(--panel)); color: var(--ink); }
+.vote-time { color: var(--muted); font-size: .75rem; }

@@ -1,10 +1,11 @@
 // 같이 하기 방(대기실)의 규칙 (네트워크·DOM 없음, 테스트에서도 import)
 // - 대기실(phase 'wait'): 참가자 누구나 게임(스도쿠·퀸즈·잇다·사다리)과 난이도(스도쿠·퀸즈·잇다 공통 키), 잇다는 판수도 고르고 시작 (방장 개념 없음)
 // - 진행(phase 'play'): 게임마다 따로 동기화 채널을 연다 → gameChannel(code, room)
-// - 누구나 맨 위 화살표(↩)를 누르면 다시 대기실 (참가자 유지)
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=a90224b';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=a90224b';
-import { COUNTS, DEFAULT_COUNT, isCount } from '../../zip/js/race.js?v=a90224b';
+// - 누구나 뒤로(‹)를 누르면 대기실 이동 확인(vote): 지금 방에 있는 참가자 모두가 확인하면 대기실, 한 명이라도 취소하면 끝,
+//   30초 안에 모두 확인하지 않으면 끝(판정 담당 화면이 expire). 혼자면 바로 대기실 (참가자 유지, 사용자 요청 2026-12-07)
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=64aa037';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=64aa037';
+import { COUNTS, DEFAULT_COUNT, isCount } from '../../zip/js/race.js?v=64aa037';
 
 export { COUNTS };
 
@@ -20,19 +21,32 @@ const isLevel = (l) => LEVELS.some((x) => x.key === l);
 /** 진행 중인 게임의 채널 이름 (판마다 새 채널) */
 export const gameChannel = (code, room) => `tgame-${room.kind}:${code}:${room.round}`;
 
+/** 대기실 이동 확인을 기다리는 시간 */
+export const VOTE_MS = 30000;
+const WHY = ['no', 'cancel', 'expire'];
+const isIds = (a) => Array.isArray(a) && a.length <= MAX_PLAYERS && a.every(isId) && new Set(a).size === a.length;
+function isValidVote(v) {
+  if (v === null || v === undefined) return true;
+  return typeof v === 'object' && isId(v.by) && Number.isFinite(v.at) && isIds(v.need) && isIds(v.yes)
+    && v.yes.every((id) => v.need.includes(id));
+}
+
 function isValidEvent(e) {
   if (!e || typeof e !== 'object' || !Number.isInteger(e.seq) || !isId(e.player)) return false;
   switch (e.type) {
     case 'join': return cleanName(e.name) === e.name && typeof e.member === 'boolean';
     case 'choose': return isKind(e.kind) && isLevel(e.level) && (e.count === undefined || isCount(e.count));
     case 'start': return Number.isInteger(e.round) && e.round >= 1;
-    case 'back': return true;
+    case 'back': return e.vote === undefined || typeof e.vote === 'boolean';
+    case 'vote': return Number.isFinite(e.at) && isIds(e.need) && e.need.includes(e.player);
+    case 'yes': return true;
+    case 'unvote': return WHY.includes(e.why);
     default: return false;
   }
 }
 
 export class RoomMeta {
-  constructor({ seq = 0, phase = 'wait', kind = 'sudoku', level = 'easy', count = DEFAULT_COUNT, round = 0, starter = null, players = {}, order = [] } = {}) {
+  constructor({ seq = 0, phase = 'wait', kind = 'sudoku', level = 'easy', count = DEFAULT_COUNT, round = 0, starter = null, players = {}, order = [], vote = null } = {}) {
     this.seq = seq;
     this.phase = phase;   // 'wait' 대기실 | 'play' 게임 중
     this.kind = kind;     // 'sudoku' | 'ladder' | 'queens'
@@ -42,6 +56,8 @@ export class RoomMeta {
     this.starter = starter; // 이번 게임을 시작한 사람 (게임 상태를 처음 만드는 사람)
     this.players = structuredClone(players); // id → { name, color, member }
     this.order = order.slice();
+    // 대기실 이동 확인 중이면 { by: 요청한 사람, at: 요청 시각(판정 담당 시계), need: 확인할 사람들, yes: 확인한 사람들 }
+    this.vote = vote ? { by: vote.by, at: vote.at, need: vote.need.slice(), yes: vote.yes.slice() } : null;
   }
 
   static create(kind = 'sudoku', level = 'easy', count = DEFAULT_COUNT) {
@@ -54,6 +70,7 @@ export class RoomMeta {
     if (!isKind(s.kind) || !isLevel(s.level) || !Number.isInteger(s.round) || s.round < 0) return false;
     if (s.count !== undefined && !isCount(s.count)) return false;
     if (s.starter !== null && !isId(s.starter)) return false;
+    if (!isValidVote(s.vote)) return false;
     if (!Array.isArray(s.order) || s.order.length > MAX_PLAYERS || !s.order.every(isId)) return false;
     return !!s.players && typeof s.players === 'object' && s.order.every((id) => isValidPlayer(s.players[id]));
   }
@@ -62,6 +79,7 @@ export class RoomMeta {
     return {
       seq: this.seq, phase: this.phase, kind: this.kind, level: this.level, count: this.count, round: this.round,
       starter: this.starter, players: structuredClone(this.players), order: this.order.slice(),
+      vote: this.vote ? { by: this.vote.by, at: this.vote.at, need: this.vote.need.slice(), yes: this.vote.yes.slice() } : null,
     };
   }
 
@@ -92,9 +110,38 @@ export class RoomMeta {
       case 'start':
         if (!known || this.phase !== 'wait') return null;
         return this.#emit({ type: 'start', player: id, round: this.round + 1 });
-      case 'back':
-        if (!known || this.phase !== 'play') return null;
-        return this.#emit({ type: 'back', player: id });
+      case 'back': {
+        // 대기실로 가자는 요청: present = 요청한 사람 화면 기준 지금 방에 있는 사람. 나 말고 아무도 없으면 바로 대기실
+        if (!known || this.phase !== 'play' || this.vote) return null;
+        const present = Array.isArray(req.present) ? req.present.filter((p) => isId(p) && this.players[p]) : [];
+        const need = [id, ...new Set(present.filter((p) => p !== id))].slice(0, MAX_PLAYERS);
+        if (need.length === 1) return this.#emit({ type: 'back', player: id });
+        return this.#emit({ type: 'vote', player: id, at: Date.now(), need });
+      }
+      case 'yes': {
+        // 확인 (확인할 사람 명단에 없던 참가자도 확인할 수 있음 → 명단에 들어감). 모두 확인하면 그 자리에서 대기실로
+        const v = this.vote;
+        if (!known || !v || v.yes.includes(id)) return null;
+        const need = v.need.includes(id) ? v.need : [...v.need, id];
+        if (need.every((p) => p === id || v.yes.includes(p))) return this.#emit({ type: 'back', player: id, vote: true });
+        return this.#emit({ type: 'yes', player: id });
+      }
+      case 'no':
+        // 취소 (요청한 사람이면 요청 취소). 한 명이라도 취소하면 요청 끝
+        if (!known || !this.vote) return null;
+        return this.#emit({ type: 'unvote', player: id, why: id === this.vote.by ? 'cancel' : 'no' });
+      case 'expire':
+        // 시간이 다 됨 (판정 담당 화면이 보냄)
+        if (!known || !this.vote) return null;
+        return this.#emit({ type: 'unvote', player: id, why: 'expire' });
+      case 'finish': {
+        // 확인하지 않은 사람이 방을 나가서, 남은 사람이 모두 확인한 경우 (판정 담당 화면이 present와 함께 보냄)
+        const v = this.vote;
+        if (!known || !v || !Array.isArray(req.present)) return null;
+        const left = v.need.filter((p) => !v.yes.includes(p));
+        if (left.some((p) => req.present.includes(p))) return null;
+        return this.#emit({ type: 'back', player: id, vote: true });
+      }
       default:
         return null;
     }
@@ -112,6 +159,8 @@ export class RoomMeta {
     if (e.seq !== this.seq + 1) return 'gap';
     switch (e.type) {
       case 'join':
+        // 확인을 기다리는 중에 새로 들어온 사람도 확인할 사람 명단에
+        if (this.vote && !this.vote.need.includes(e.player) && this.vote.need.length < MAX_PLAYERS) this.vote.need.push(e.player);
         if (this.players[e.player]) Object.assign(this.players[e.player], { name: e.name, member: e.member });
         else {
           this.players[e.player] = { name: e.name, color: COLORS[this.order.length % COLORS.length], member: e.member };
@@ -127,9 +176,22 @@ export class RoomMeta {
         this.phase = 'play';
         this.round = e.round;
         this.starter = e.player;
+        this.vote = null;
         break;
       case 'back':
         this.phase = 'wait';
+        this.vote = null;
+        break;
+      case 'vote':
+        this.vote = { by: e.player, at: e.at, need: e.need.slice(), yes: [e.player] };
+        break;
+      case 'yes':
+        if (!this.vote) return 'gap';
+        if (!this.vote.need.includes(e.player)) this.vote.need.push(e.player);
+        if (!this.vote.yes.includes(e.player)) this.vote.yes.push(e.player);
+        break;
+      case 'unvote':
+        this.vote = null;
         break;
     }
     this.seq = e.seq;
