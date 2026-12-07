@@ -422,6 +422,14 @@ export function trashInfo(row, post) {
 }
 
 // ── API ────────────────────────────────────────────────
+// 관리자 단추로 부르는 Supabase Edge Function 이름 (Claude Code 루틴 TTT001MD 실행, 작업 로그 64장)
+export const ROUTINE_MD_FUNCTION = 'ttt001md-api';
+// 루틴 실행 응답의 세션 주소: https://claude.ai/ 아래 주소만 링크로 쓴다 (그 밖은 버림)
+export function claudeSessionUrl(raw) {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  return /^https:\/\/claude\.ai\/[A-Za-z0-9/_\-.?=&%#]*$/.test(s) && s.length <= 500 ? s : null;
+}
+
 export function createApi(client, { now = () => new Date() } = {}) {
   let cachedUser; // undefined = 아직 모름, null = 로그아웃
   // DB에 게시판 종류 칸(tboard_boards.kind, R0003)이 있는지. true면 채팅형 게시판 방식, 그 밖(false·모름)이면 예전 "채팅" 메뉴 방식
@@ -1254,6 +1262,32 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const user = await api.currentUser();
       if (user?.id === userId) throw new Error('자기 계정은 탈퇴시킬 수 없어요.');
       await adminRpc('admin_delete_member', { p_user_id: userId });
+    },
+
+    // Claude Code 루틴 TTT001MD 실행 (관리자 화면 단추, 2026-12-07 작업 로그 64장)
+    // Supabase Edge Function ttt001md-api를 부른다. 관리자 확인·1분 1회 제한·기록은 함수(R0021 DB 함수)가 한다
+    // → { sessionUrl } (claude.ai 주소일 때만, 아니면 null). 실패하면 서버가 준 한국어 오류, 429면 err.waitSeconds
+    async adminFireRoutineMd() {
+      const user = await api.currentUser();
+      if (!user?.isAdmin) throw new Error('관리자만 할 수 있어요.');
+      if (typeof client.functions?.invoke !== 'function') throw new Error('함수를 부를 수 없어요.');
+      let res;
+      try {
+        res = await client.functions.invoke(ROUTINE_MD_FUNCTION, { body: {} });
+      } catch {
+        throw new Error('루틴 함수에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+      }
+      const { data, error } = res ?? {};
+      if (!error) return { sessionUrl: claudeSessionUrl(data?.session_url) };
+      const status = Number(error.context?.status) || null;
+      let body = null;
+      try { body = typeof error.context?.json === 'function' ? await error.context.json() : null; } catch { body = null; }
+      const fallback = status === 401 ? '로그인이 필요해요.' : status === 403 ? '관리자만 할 수 있어요.' : status === 429 ? '잠시 뒤에 다시 눌러 주세요.'
+        : status ? '루틴을 실행하지 못했어요. 잠시 뒤 다시 시도해 주세요.' : '루틴 함수에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+      const err = new Error(typeof body?.error === 'string' && body.error.trim() ? body.error.trim().slice(0, 200) : fallback);
+      err.status = status;
+      err.waitSeconds = status === 429 ? Math.max(1, Math.min(3600, Number(body?.wait_seconds) || 60)) : null;
+      throw err;
     },
 
     // 비회원 탈퇴: 등록된 이름만 해제한다 (글·채팅은 그대로)

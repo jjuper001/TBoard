@@ -2258,10 +2258,43 @@ async function renderAdmin(params, isCurrent) {
     }
   }
 
-  view.innerHTML = `<h1 class="write-title">⚙️ 관리자</h1>${tabs}${body}`;
+  // 제목 오른쪽: TTT001MDAPI 실행 단추 (Edge Function ttt001md-api, 작업 로그 64장)
+  view.innerHTML = `<div class="write-head admin-head"><h1 class="write-title">⚙️ 관리자</h1>
+      <div class="routine-md"><button type="button" class="btn btn-small" id="routine-md-btn">🤖 TTT001MDAPI 실행</button>
+      <span class="routine-md-result" id="routine-md-result" role="status" aria-live="polite"></span></div></div>${tabs}${body}`;
   bind();
+  bindRoutineMd(isCurrent);
   document.title = '관리자 - J-Board';
   return 'admin';
+}
+
+// 관리자 화면 "🤖 TTT001MDAPI 실행": 확인 → 함수 호출 → 결과(세션 링크·기다릴 시간·오류)를 단추 옆에
+function bindRoutineMd(isCurrent) {
+  const btn = view.querySelector('#routine-md-btn');
+  const out = view.querySelector('#routine-md-result');
+  if (!btn || !out) return;
+  btn.addEventListener('click', async () => {
+    if (!confirm('TTT001MDAPI를 실행할까요?')) return;
+    btn.disabled = true;
+    out.className = 'routine-md-result';
+    out.textContent = '실행 요청 중…';
+    let waitSeconds = 0;
+    try {
+      const { sessionUrl } = await api.adminFireRoutineMd();
+      if (!isCurrent()) return;
+      out.classList.add('ok');
+      out.innerHTML = `실행했어요.${sessionUrl ? ` <a href="${esc(sessionUrl)}" target="_blank" rel="noopener noreferrer">세션 열기</a>` : ''}`;
+      toast('TTT001MDAPI를 실행했어요.');
+      waitSeconds = 60; // 서버가 1분에 한 번만 받는다
+    } catch (err) {
+      if (!isCurrent()) return;
+      out.classList.add('error');
+      out.textContent = err.message;
+      waitSeconds = err.waitSeconds ?? 0;
+    }
+    if (!waitSeconds) { btn.disabled = false; return; }
+    setTimeout(() => { if (btn.isConnected) btn.disabled = false; }, waitSeconds * 1000);
+  });
 }
 
 // 옛 채팅 주소를 새 주소로 (바꿀 것이 없으면 null)
