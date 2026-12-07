@@ -2258,9 +2258,9 @@ async function renderAdmin(params, isCurrent) {
     }
   }
 
-  // 제목 오른쪽: TTT001MDAPI 실행 단추 (Edge Function ttt001md-api, 작업 로그 64장)
+  // 제목 오른쪽: Chat Api 단추 = Edge Function ttt001md-api의 CHAT 루틴 (작업 로그 64·65장)
   view.innerHTML = `<div class="write-head admin-head"><h1 class="write-title">⚙️ 관리자</h1>
-      <div class="routine-md"><button type="button" class="btn btn-small" id="routine-md-btn">🤖 TTT001MDAPI 실행</button>
+      <div class="routine-md"><button type="button" class="btn btn-small" id="routine-md-btn">🤖 Chat Api</button>
       <span class="routine-md-result" id="routine-md-result" role="status" aria-live="polite"></span></div></div>${tabs}${body}`;
   bind();
   bindRoutineMd(isCurrent);
@@ -2268,23 +2268,23 @@ async function renderAdmin(params, isCurrent) {
   return 'admin';
 }
 
-// 관리자 화면 "🤖 TTT001MDAPI 실행": 확인 → 함수 호출 → 결과(세션 링크·기다릴 시간·오류)를 단추 옆에
+// 관리자 화면 "🤖 Chat Api"(CHAT 루틴): 확인 → 함수 호출 → 결과(세션 링크·기다릴 시간·오류)를 단추 옆에
 function bindRoutineMd(isCurrent) {
   const btn = view.querySelector('#routine-md-btn');
   const out = view.querySelector('#routine-md-result');
   if (!btn || !out) return;
   btn.addEventListener('click', async () => {
-    if (!confirm('TTT001MDAPI를 실행할까요?')) return;
+    if (!confirm('Chat Api를 실행할까요?')) return;
     btn.disabled = true;
     out.className = 'routine-md-result';
     out.textContent = '실행 요청 중…';
     let waitSeconds = 0;
     try {
-      const { sessionUrl } = await api.adminFireRoutineMd();
+      const { sessionUrl } = await api.adminFireRoutine('CHAT');
       if (!isCurrent()) return;
       out.classList.add('ok');
       out.innerHTML = `실행했어요.${sessionUrl ? ` <a href="${esc(sessionUrl)}" target="_blank" rel="noopener noreferrer">세션 열기</a>` : ''}`;
-      toast('TTT001MDAPI를 실행했어요.');
+      toast('Chat Api를 실행했어요.');
       waitSeconds = 60; // 서버가 1분에 한 번만 받는다
     } catch (err) {
       if (!isCurrent()) return;

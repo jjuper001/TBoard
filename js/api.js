@@ -422,8 +422,10 @@ export function trashInfo(row, post) {
 }
 
 // ── API ────────────────────────────────────────────────
-// 관리자 단추로 부르는 Supabase Edge Function 이름 (Claude Code 루틴 TTT001MD 실행, 작업 로그 64장)
+// 관리자 단추로 부르는 Supabase Edge Function 이름 (Claude Code 루틴 실행, 작업 로그 64·65장)
 export const ROUTINE_MD_FUNCTION = 'ttt001md-api';
+// 함수가 받는 루틴 이름 (그 밖의 값은 함수가 400)
+export const ROUTINES = ['MD', 'CHAT'];
 // 루틴 실행 응답의 세션 주소: https://claude.ai/ 아래 주소만 링크로 쓴다 (그 밖은 버림)
 export function claudeSessionUrl(raw) {
   const s = typeof raw === 'string' ? raw.trim() : '';
@@ -1264,16 +1266,19 @@ export function createApi(client, { now = () => new Date() } = {}) {
       await adminRpc('admin_delete_member', { p_user_id: userId });
     },
 
-    // Claude Code 루틴 TTT001MD 실행 (관리자 화면 단추, 2026-12-07 작업 로그 64장)
+    // Claude Code 루틴 실행 (관리자 화면 Chat Api 단추는 CHAT, 2026-12-07 작업 로그 64·65장)
     // Supabase Edge Function ttt001md-api를 부른다. 관리자 확인·1분 1회 제한·기록은 함수(R0021 DB 함수)가 한다
     // → { sessionUrl } (claude.ai 주소일 때만, 아니면 null). 실패하면 서버가 준 한국어 오류, 429면 err.waitSeconds
-    async adminFireRoutineMd() {
+    // routine: 'MD'(루틴 TTT001MD) 또는 'CHAT'(루틴 TTT001CHAT) — 함수 버전 9부터 본문 { routine }으로 고른다 (TDba 안내 2026-12-07)
+    async adminFireRoutine(routine) {
+      const name = String(routine ?? '').toUpperCase();
+      if (!ROUTINES.includes(name)) throw new Error('알 수 없는 루틴이에요.');
       const user = await api.currentUser();
       if (!user?.isAdmin) throw new Error('관리자만 할 수 있어요.');
       if (typeof client.functions?.invoke !== 'function') throw new Error('함수를 부를 수 없어요.');
       let res;
       try {
-        res = await client.functions.invoke(ROUTINE_MD_FUNCTION, { body: {} });
+        res = await client.functions.invoke(ROUTINE_MD_FUNCTION, { body: { routine: name } });
       } catch {
         throw new Error('루틴 함수에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
       }
