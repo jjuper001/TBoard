@@ -416,3 +416,7 @@ audio.chat-viewer-media { background: none; }
 .chat-ticker .guest-mark svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .chat-ticker.paused { box-shadow: 0 2px 14px rgba(0, 0, 0, .26); }
 @media (pointer: coarse) { .chat-ticker { height: 40px; } .chat-ticker-item.step { line-height: 38px; } }
+
+/* Claude Chat 방 이름 줄 오른쪽 끝 자리 ("🤖 Chat Api" 단추, 관리자만 — 작업 로그 66장) */
+.chat-room-extra { display: flex; align-items: center; }
+.chat-room-extra .routine-md-result:empty { display: none; }

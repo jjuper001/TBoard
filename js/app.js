@@ -1500,6 +1500,12 @@ async function renderChatRoom(id, isCurrent) {
       loginHref,
       isCurrent,
       onGone: (text) => { chatCleanup = null; view.innerHTML = goneHtml(text); },
+      // Claude Chat 방(DOCS_CHAT_ID)이면 관리자에게만 방 이름 줄 오른쪽 끝에 "🤖 Chat Api" 단추 (2026-12-07 사용자 요청, 작업 로그 66장)
+      headExtra: Number(id) === DOCS_CHAT_ID ? ({ slot, user }) => {
+        if (!user?.isAdmin) return;
+        slot.innerHTML = routineMdHtml();
+        bindRoutineMd(slot, isCurrent);
+      } : null,
       mount: ({ room }) => {
         if (room.post_id) {
           location.replace(`#/post/${Number(room.post_id)}`);
@@ -2260,18 +2266,21 @@ async function renderAdmin(params, isCurrent) {
 
   // 제목 오른쪽: Chat Api 단추 = Edge Function ttt001md-api의 CHAT 루틴 (작업 로그 64·65장)
   view.innerHTML = `<div class="write-head admin-head"><h1 class="write-title">⚙️ 관리자</h1>
-      <div class="routine-md"><button type="button" class="btn btn-small" id="routine-md-btn">🤖 Chat Api</button>
-      <span class="routine-md-result" id="routine-md-result" role="status" aria-live="polite"></span></div></div>${tabs}${body}`;
+      ${routineMdHtml()}</div>${tabs}${body}`;
   bind();
-  bindRoutineMd(isCurrent);
+  bindRoutineMd(view, isCurrent);
   document.title = '관리자 - J-Board';
   return 'admin';
 }
 
-// 관리자 화면 "🤖 Chat Api"(CHAT 루틴): 확인 → 함수 호출 → 결과(세션 링크·기다릴 시간·오류)를 단추 옆에
-function bindRoutineMd(isCurrent) {
-  const btn = view.querySelector('#routine-md-btn');
-  const out = view.querySelector('#routine-md-result');
+// "🤖 Chat Api" 단추 모양 (관리자 화면 제목 오른쪽, Claude Chat 채팅방 이름 오른쪽 끝)
+const routineMdHtml = () => `<div class="routine-md"><button type="button" class="btn btn-small" id="routine-md-btn">🤖 Chat Api</button>
+      <span class="routine-md-result" id="routine-md-result" role="status" aria-live="polite"></span></div>`;
+
+// "🤖 Chat Api"(CHAT 루틴): 확인 → 함수 호출 → 결과(세션 링크·기다릴 시간·오류)를 단추 옆에
+function bindRoutineMd(root, isCurrent) {
+  const btn = root.querySelector('#routine-md-btn');
+  const out = root.querySelector('#routine-md-result');
   if (!btn || !out) return;
   btn.addEventListener('click', async () => {
     if (!confirm('Chat Api를 실행할까요?')) return;

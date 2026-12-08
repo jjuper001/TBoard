@@ -25,6 +25,8 @@
 //     resizable,    // 대화 상자 아래 손잡이를 끌어(마우스·손가락, 키보드 ↑↓) 높이를 바꿀 수 있게 (기본 true, 두 번 누르면 처음 높이)
 //     heightKey,    // 바꾼 높이를 이 기기에 기억할 이름 (기본 compact면 'compact', 아니면 'room'. null = 기억 안 함) → localStorage ttt-chat-height:<이름>
 //                   // auto 켬/끔도 같은 이름으로 기억한다 → localStorage ttt-chat-auto:<이름> ('1'/'0', 없으면 켬)
+//     headExtra,    // ({ slot, room, user }) => 머리 줄 오른쪽 끝 자리(slot)에 바깥에서 무엇을 붙일 때 (header가 true일 때만. 없으면 아무것도 안 함)
+//                   // 예: Claude Chat 방(DOCS_CHAT_ID)에서 관리자에게 "🤖 Chat Api" 단추 (2026-12-07, 작업 로그 66장)
 //     autoFit,      // 크기 조절 바 오른쪽 auto 단추 (2026-12-05 채팅오토스크롤, 작업 로그 48장, js/chat-fit.js). 기본 true = 단추를 두고 기억한 값이 없으면 켬
 //                   // 'off' = 단추는 두되 기억한 값이 없으면 끔, false = 단추 없음(높이 한도만). resizable: false면 단추도 없다
 //                   // 켬: 스크롤에 따라 채팅창 전체(입력칸 포함)가 화면에 들어오게 높이를 맞추고, 최소보다 작아지면 화면 아래 속보 띠로 새 글을 흘려 보인다
@@ -224,7 +226,7 @@ export function enableChatResize(box, handle, { key = null, onChange = () => {},
 export async function mountChatPanel({
   mount, api, roomId, guest = () => ({ token: '', name: '' }), toast = () => {}, loginHref = '#/login', isCurrent = () => true,
   title = null, headingTag = 'h1', compact = false, onGone = null,
-  header = true, resizable = true, heightKey, autoFit = true,
+  header = true, resizable = true, heightKey, autoFit = true, headExtra = null,
 } = {}) {
   const id = roomId;
   const chatGuest = () => guest() ?? { token: '', name: '' };
@@ -267,6 +269,7 @@ export async function mountChatPanel({
       <div class="chat-room-tools">
         ${liveStatusHtml}
         <span id="room-toggle-wrap"></span>
+        ${headExtra ? '<span class="chat-room-extra" id="chat-room-extra"></span>' : ''}
       </div>
     </div>` : ''}
     <div class="chat-box${rich ? ' rich' : ''}" id="chat-box">
@@ -277,6 +280,9 @@ export async function mountChatPanel({
     </div>
     ${resizable ? `<div class="chat-resize-row"><div class="chat-resize" id="chat-resize" role="separator" aria-orientation="horizontal" aria-label="채팅 높이 조절 (끌거나 위아래 화살표, 두 번 누르면 처음 높이)" title="끌어서 높이 조절 (두 번 누르면 처음 높이)" tabindex="0"><span aria-hidden="true"></span></div>${fitOn ? '<button type="button" class="chat-auto" id="chat-auto" aria-pressed="true" aria-label="채팅창 높이 자동 맞춤 (auto)"><span class="chat-auto-label">auto</span><span class="chat-auto-track" aria-hidden="true"><span class="chat-auto-knob"></span></span></button>' : ''}</div>` : ''}
     <div id="chat-foot"></div>`;
+
+  const extraSlot = root.querySelector('#chat-room-extra');
+  if (extraSlot) headExtra({ slot: extraSlot, room, user });
 
   const box = root.querySelector('#chat-box');
   const list = root.querySelector('#chat-list');
