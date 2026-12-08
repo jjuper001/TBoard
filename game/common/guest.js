@@ -7,7 +7,7 @@
 //     ttt-guest-name : 지금 비회원으로 들어와 있는지 (들어와 있으면 고정 이름과 같음). "나가기"하면 이것만 지움
 // - 서버 함수: guest_name_available, guest_claim_name, guest_my_name (TDba 테이블 정보 common.md 참고)
 // DOM이 없어서 저장소와 서버 함수를 넣어 주면 테스트에서도 쓸 수 있다
-import { NAME_MAX } from './util.js?v=64aa037';
+import { NAME_MAX } from './util.js?v=77512b7';
 
 export const TOKEN_KEY = 'ttt-guest-token';
 export const NICK_KEY = 'ttt-guest-nick';

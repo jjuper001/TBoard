@@ -1,8 +1,8 @@
 // J-Board(TBoard) 회원 로그인
 // - 회원 정보: Supabase Auth + profiles 테이블의 이름 (TBoard와 같은 방식)
 // - J-Board의 비회원 입장(익명 로그인)은 회원으로 보지 않는다
-import { getClient } from './supabase.js?v=64aa037';
-import { cleanName } from './util.js?v=64aa037';
+import { getClient } from './supabase.js?v=77512b7';
+import { cleanName } from './util.js?v=77512b7';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -54,4 +54,22 @@ export async function logout() {
     const client = await getClient();
     await client.auth.signOut();
   } catch {}
+}
+
+/**
+ * 지금 로그인한 회원이 관리자인지 (J-Board와 같은 방식: 서버 함수 is_admin()을 부른다. DB 변경 없이 읽기만)
+ * 회원이 아니거나(비회원·J-Board 익명 로그인) 연결·함수 오류면 false.
+ * ?local 테스트 모드는 서버가 없으므로 주소에 ?admin 이 있을 때만 true (시험용. 서버가 없어 실제 권한과 상관없음)
+ */
+export async function isAdmin() {
+  if (new URLSearchParams(location.search).has('local')) return new URLSearchParams(location.search).has('admin');
+  try {
+    const client = await getClient();
+    const { data } = await client.auth.getSession();
+    const user = data.session?.user;
+    if (!user || user.is_anonymous) return false;
+    return (await client.rpc('is_admin'))?.data === true;
+  } catch {
+    return false;
+  }
 }

@@ -1,0 +1,144 @@
+/* 스도쿠 아이템전 (같이 하기 방 안 협동 스도쿠, js/item-view.js). 일반 판에는 걸리지 않게 .itemwar·.item-bar·.fx 안에서만 */
+.board-wrap { position: relative; }
+.fx { position: absolute; inset: 0; pointer-events: none; z-index: 2; border-radius: 6px; overflow: hidden; }
+.fx > * { pointer-events: auto; }
+.fx :where(button) { font-family: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; touch-action: manipulation; }
+
+/* 내 아이템 칸 */
+.item-bar { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); }
+.item-bar[hidden] { display: none; }
+.item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .9rem; }
+.item-fx { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; text-align: right; }
+.item-slots { display: flex; flex-wrap: wrap; gap: 6px; min-height: 40px; align-items: center; }
+.item-slot {
+  display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 12px; cursor: pointer;
+  background: var(--accent-soft); border: 1px solid var(--accent); color: var(--ink); font-size: .85rem;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 55%, transparent); touch-action: manipulation;
+}
+.item-slot:active { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+.item-slot:disabled { opacity: .45; cursor: default; }
+.item-slot b { color: var(--accent); }
+.item-emoji { font-size: 1.2rem; line-height: 1; }
+.item-empty { color: var(--muted); font-size: .8rem; }
+.item-note { margin: 0; min-height: 1.2em; font-size: .8rem; color: var(--muted); text-align: center; }
+
+/* 날아가는 🎁 (얻을 때 칸 → 이름표, 쓸 때 이름표 → 판) */
+.gift-fly {
+  position: fixed; z-index: 50; font-size: 1.6rem; pointer-events: none; transform: translate(-50%, -50%);
+  animation: gift-fly .75s cubic-bezier(.4, 0, .2, 1) forwards;
+}
+@keyframes gift-fly {
+  0% { transform: translate(-50%, -50%) scale(.6); opacity: 0; }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.7); opacity: .2; }
+}
+
+/* 맞은 사람 화면: 날아온 🎁가 정체를 드러냄 */
+.fx-reveal { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); font-size: 4rem; pointer-events: none; }
+.fx-reveal:empty::before { content: "🎁"; animation: wobble .35s ease-in-out infinite; display: block; }
+.fx-reveal.show { animation: reveal .9s ease-out forwards; }
+.fx-reveal.blocked { animation: bounce-off .9s ease-out forwards; }
+@keyframes wobble { 50% { transform: rotate(12deg) scale(1.1); } }
+@keyframes reveal { 0% { transform: translate(-50%, -50%) scale(.4); } 30% { transform: translate(-50%, -50%) scale(1.3); } 100% { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+@keyframes bounce-off { 0% { transform: translate(-50%, -50%) scale(1); } 100% { transform: translate(-50%, -260%) scale(.5); opacity: 0; } }
+.fx-plus { position: absolute; transform: translate(-50%, -50%); font-weight: 800; color: #2b8a3e; font-size: 1.1rem; pointer-events: none; animation: pop .9s ease-out forwards; text-shadow: 0 1px 0 #fff; }
+
+/* 🪣 물뿌리기: 젖은 칸은 흐리게 (닦으면 다시 보임) */
+.itemwar .cell { position: relative; }
+.itemwar .cell.wet { filter: blur(2.5px); }
+.itemwar .cell.wet::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 30% 30%, rgb(255 255 255 / .55), transparent 40%), rgb(80 150 230 / .45);
+}
+/* 판이 물에 젖으면 손가락으로 문질러도 화면이 밀리지 않게 */
+.itemwar:has(.cell.wet) .board { touch-action: none; }
+
+/* 🧊 얼음: 3×3 상자 9개, 반투명(밑의 숫자가 흐리게 비침), 1번 금·2번 쩍·3번째 깨짐 */
+.fx-ice {
+  position: absolute; width: calc(100% / 3); height: calc(100% / 3); opacity: .55;
+  background:
+    linear-gradient(135deg, rgb(255 255 255 / .85) 0 12%, transparent 12% 40%, rgb(255 255 255 / .5) 40% 44%, transparent 44%),
+    linear-gradient(180deg, #e8f7ff, #9fd3f2);
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / .9), inset 0 0 14px rgb(40 120 190 / .45);
+  border-radius: 4px;
+}
+.fx-ice[data-taps="1"] {
+  background:
+    linear-gradient(60deg, transparent 47%, rgb(20 80 140 / .8) 48% 50%, transparent 51%),
+    linear-gradient(135deg, rgb(255 255 255 / .85) 0 12%, transparent 12%),
+    linear-gradient(180deg, #e8f7ff, #9fd3f2);
+}
+.fx-ice[data-taps="2"] {
+  background:
+    linear-gradient(60deg, transparent 47%, rgb(20 80 140 / .9) 48% 51%, transparent 52%),
+    linear-gradient(-50deg, transparent 46%, rgb(20 80 140 / .9) 47% 50%, transparent 51%),
+    linear-gradient(10deg, transparent 47%, rgb(20 80 140 / .8) 48% 50%, transparent 51%),
+    linear-gradient(180deg, #e8f7ff, #9fd3f2);
+}
+.fx-ice:active { transform: scale(.97); }
+.fx-ice.broken { animation: shatter .45s ease-out forwards; pointer-events: none; }
+@keyframes shatter { to { transform: scale(1.25) rotate(4deg); opacity: 0; filter: blur(2px); } }
+
+/* 💣 폭탄: 위에서 날아와 상자에 떨어짐. 누르면 쳐냄 */
+.fx-bomb {
+  position: absolute; left: var(--x0); top: -12%; width: 16%; height: 16%; margin: -8% 0 0 -8%; font-size: 2.2rem;
+  animation-name: bomb-fly; animation-timing-function: cubic-bezier(.3, 0, .7, 1); animation-fill-mode: both;
+}
+@keyframes bomb-fly {
+  from { left: var(--x0); top: -12%; transform: rotate(0); }
+  to { left: var(--x1); top: var(--y1); transform: rotate(540deg) scale(1.1); }
+}
+.fx-bomb.hit { animation: bomb-hit .4s ease-out forwards; pointer-events: none; }
+@keyframes bomb-hit { to { transform: translate(120%, -160%) rotate(720deg) scale(.5); opacity: 0; } }
+.fx-bomb.land { animation: none; pointer-events: none; }
+.fx-bomb.land::after { content: "💥"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.6rem; }
+.fx-soot {
+  position: absolute; width: calc(100% / 3); height: calc(100% / 3); pointer-events: auto;
+  background: radial-gradient(circle, rgb(30 25 20 / .95) 30%, rgb(30 25 20 / .8) 60%, rgb(30 25 20 / .35));
+  animation: soot-in .3s ease-out;
+}
+@keyframes soot-in { from { opacity: 0; transform: scale(.6); } }
+.itemwar .cell.sooty { color: transparent !important; }
+
+/* 🐹 두더지: 빈칸에서 까꿍, 놓치면 구멍 */
+.fx-mole {
+  position: absolute; width: calc(100% / 9); height: calc(100% / 9); font-size: clamp(1.2rem, 6vw, 1.8rem);
+  display: grid; place-items: center; animation: mole-up .25s ease-out;
+  background: radial-gradient(ellipse at 50% 88%, #5a3b22 0 30%, transparent 32%);
+}
+@keyframes mole-up { from { transform: translateY(60%) scale(.6); opacity: 0; } }
+.fx-mole.bonk { animation: bonk .3s ease-in forwards; pointer-events: none; }
+@keyframes bonk { 40% { transform: scale(1.3) rotate(-15deg); } to { transform: translateY(60%) scale(.3); opacity: 0; } }
+.itemwar .cell.hole { color: transparent !important; }
+.itemwar .cell.hole::after {
+  content: ""; position: absolute; inset: 14%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, #1d130b 40%, #5a3b22 75%);
+}
+.itemwar .cell.hole .notes { visibility: hidden; }
+
+/* 🎈 풍선 8개: 판의 4분의 1을 가릴 만큼 크게, 밑에서 올라와 둥실 */
+.fx-balloon {
+  position: absolute; bottom: 0; width: 25%; height: 50%; font-size: min(26vw, 8.5rem); line-height: 1;
+  display: grid; place-items: center; filter: hue-rotate(var(--hue)) drop-shadow(0 4px 6px rgb(0 0 0 / .25));
+  animation: balloon-rise 1s ease-out both, balloon-float 2.2s ease-in-out infinite alternate;
+}
+.fx-balloon:nth-of-type(odd) { bottom: 22%; }
+@keyframes balloon-rise { from { transform: translateY(120%); } to { transform: translateY(0); } }
+@keyframes balloon-float { from { translate: 0 0; } to { translate: 4% -8%; } }
+.fx-balloon.popped { animation: balloon-pop .25s ease-out forwards; pointer-events: none; }
+@keyframes balloon-pop { to { transform: scale(1.5); opacity: 0; } }
+.fx-balloon.away { animation: balloon-away .6s ease-in forwards; pointer-events: none; }
+@keyframes balloon-away { to { transform: translateY(-160%); opacity: 0; } }
+
+/* 🛡️ 방패: 내 판·이름표가 빛남 */
+.board-wrap.shielded .board { box-shadow: 0 0 0 3px #f0c040, 0 0 18px #f0c040; }
+.players li.has-shield { box-shadow: 0 0 0 2px #f0c040, 0 0 10px #f0c040; }
+
+/* 대기실: 일반 / 아이템전 고르기 (주소에 ?item 이 있을 때만 보임, play/js/app.js) */
+.mode-pick { grid-template-columns: repeat(2, 1fr); }
+.mode-pick button { --tone: var(--accent); }
+.mode-note { margin: 4px 0 0; font-size: .85rem; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .gift-fly, .fx-reveal.show, .fx-balloon { animation-duration: .01ms; }
+}

@@ -5,10 +5,10 @@
 //   비회원 이름은 기기마다 하나, 서버에 등록해 다른 사람과 겹치지 않게 하고 기기에 고정 ("수정"을 눌러야 바뀜) → guest.js
 // 결과: { id, name, member }  (회원 id = 회원 고유번호, 비회원 id = 탭마다 다른 임의 값 → 같은 기기의 탭 두 개도 각각 참가자)
 // ?local 테스트 모드: 서버 없이 이름만 적고 입장 (이름 등록·겹침 확인 없음)
-import { currentMember, login, logout } from './auth.js?v=64aa037';
-import { createGuestStore, clientRpc } from './guest.js?v=64aa037';
-import { getClient, isLocalMode } from './supabase.js?v=64aa037';
-import { cleanName, esc, NAME_MAX } from './util.js?v=64aa037';
+import { currentMember, login, logout } from './auth.js?v=77512b7';
+import { createGuestStore, clientRpc } from './guest.js?v=77512b7';
+import { getClient, isLocalMode } from './supabase.js?v=77512b7';
+import { cleanName, esc, NAME_MAX } from './util.js?v=77512b7';
 
 const ID_KEY = 'tgame-guest-id';     // 비회원 참가자 id (sessionStorage, 탭마다)
 const MODE_KEY = 'tgame-login-mode'; // 지난번에 고른 입장 방식 'member' | 'guest' (localStorage)

@@ -3,24 +3,29 @@
 //   '#이름'   방: # 뒤 글자가 방 이름. 같은 이름으로 들어온 사람끼리 모이고, 아무도 없으면 그 이름으로 방이 새로 생김
 //            입장 → 대기실(게임·난이도 고르기, 초대 링크) → 게임
 // 방 상태는 채널 tgame-room:<코드>, 게임은 판마다 채널 tgame-<게임>:<코드>:<판 번호> (room.js의 gameChannel)
-import { RoomMeta, GAMES, COUNTS, gameChannel, VOTE_MS } from './room.js?v=64aa037';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=64aa037';
-import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=64aa037';
-import { createSession } from '../../common/session.js?v=64aa037';
-import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js?v=64aa037';
-import { getClient } from '../../common/supabase.js?v=64aa037';
-import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=64aa037';
-import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=64aa037';
-import { reportResult } from './results.js?v=64aa037';
-import { mountSudoku } from '../../sudoku/js/coop-view.js?v=64aa037';
-import { mountLadder } from '../../ladder/js/room-view.js?v=64aa037';
-import { mountQueens } from '../../queens/js/coop-view.js?v=64aa037';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=64aa037';
-import { mountZip } from '../../zip/js/race-view.js?v=64aa037';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=64aa037';
+import { RoomMeta, GAMES, COUNTS, gameChannel, VOTE_MS } from './room.js?v=77512b7';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=77512b7';
+import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=77512b7';
+import { createSession } from '../../common/session.js?v=77512b7';
+import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js?v=77512b7';
+import { isAdmin } from '../../common/auth.js?v=77512b7';
+import { getClient } from '../../common/supabase.js?v=77512b7';
+import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=77512b7';
+import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=77512b7';
+import { reportResult } from './results.js?v=77512b7';
+import { mountSudoku } from '../../sudoku/js/coop-view.js?v=77512b7';
+import { mountLadder } from '../../ladder/js/room-view.js?v=77512b7';
+import { mountQueens } from '../../queens/js/coop-view.js?v=77512b7';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=77512b7';
+import { mountZip } from '../../zip/js/race-view.js?v=77512b7';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=77512b7';
 
 const app = document.getElementById('app');
 const CHOICE_KEY = 'tgame-room-choice';   // 마지막으로 고른 게임·난이도 (localStorage)
+// 스도쿠 아이템전 고르기(일반 / 아이템전)를 대기실에 보일지. 아직 메뉴에 넣지 않음 (사용자 요청 2026-12-08 "메뉴에는 아직 넣지마")
+//   → 관리자 계정(서버 is_admin())에게만 보인다 (사용자 요청 2026-12-08 "관리자에게만 보이게 올려줘").
+//   주소에 ?item 을 붙여도 관리자가 아니면 안 보인다. 모두에게 보이게 할 때(메뉴에 넣을 때)는 ITEM_MENU를 true로
+const ITEM_MENU = false;
 let active = null;
 
 const rerender = () => dispatchEvent(new HashChangeEvent('hashchange'));
@@ -186,6 +191,14 @@ function openRoom(code, me, named = false) {
   let startedByMe = 0;    // 내가 시작 버튼을 눌러 시작한 판 번호 (그 판의 상태를 내가 만든다)
   let postId = null;      // 내가 만든 오락실 게시판 방 글 번호 (대기실에 링크)
   let closed = false;
+  // 관리자 여부 (아이템전 고르기를 보일지). 확인되면 대기실을 다시 그린다
+  let admin = false;
+  const itemMenuShown = () => ITEM_MENU || admin;
+  isAdmin().then((yes) => {
+    if (!yes || closed || admin) return;
+    admin = true;
+    if (meta.game && meta.game.phase !== 'play') renderWait();
+  });
   // 방 채팅 (글 형식 4단계): 게임이 아니라 방에 붙는다 → 대기실·게임 화면 아래에 계속 있고, 게임을 바꿔도 떼지 않는다
   // J-Board 채팅 모듈에 채팅 키 arcade:<방 이름>으로 붙인다 (찾기만 하고 만들지 않음). 오락실 글이 없으면 상자에 "채팅 준비 중" 안내 (room-chat.js)
   const chat = mountRoomChat(main.querySelector('#room-chat'), code);
@@ -334,7 +347,7 @@ function openRoom(code, me, named = false) {
         onFinish: (result) => { if (!closed) postResult(code, result); },
       };
       const mine = startedByMe === m.round; // 내가 시작한 판이면 내가 게임 상태를 처음 만든다
-      if (m.kind === 'sudoku') game = mountSudoku(gameEl, { ...opts, level: mine ? m.level : null });
+      if (m.kind === 'sudoku') game = mountSudoku(gameEl, { ...opts, level: mine ? m.level : null, items: m.mode === 'item' });
       else if (m.kind === 'queens') game = mountQueens(gameEl, { ...opts, level: mine ? m.level : null });
       else if (m.kind === 'zip') game = mountZip(gameEl, { ...opts, level: mine ? m.level : null, count: m.count });
       else game = mountLadder(gameEl, { ...opts, creating: mine });
@@ -386,6 +399,13 @@ function openRoom(code, me, named = false) {
         <div class="level-pick" role="group" aria-label="난이도">
           ${({ queens: QUEENS_LEVELS, zip: ZIP_LEVELS }[m.kind] ?? LEVELS).map((l) => `<button data-level="${l.key}" class="level-${l.key}" aria-pressed="${l.key === m.level}" ${can ? '' : 'disabled'}>${l.name}${l.size ? `<small>${l.label}</small>` : ''}</button>`).join('')}
         </div>` : ''}
+      ${m.kind === 'sudoku' && itemMenuShown() ? `
+        <h3>방식</h3>
+        <div class="level-pick mode-pick" role="group" aria-label="방식">
+          <button data-mode="normal" aria-pressed="${m.mode !== 'item'}" ${can ? '' : 'disabled'}>일반</button>
+          <button data-mode="item" aria-pressed="${m.mode === 'item'}" ${can ? '' : 'disabled'}>🎁 아이템전</button>
+        </div>` : ''}
+      ${m.kind === 'sudoku' && m.mode === 'item' ? '<p class="mode-note">🎁 아이템전: 선물 칸을 맞혀 아이템을 모으고 던져요</p>' : ''}
       ${m.kind === 'zip' ? `
         <h3>판수 <small class="wait-note">모두 같은 판을 같은 순서로</small></h3>
         <div class="level-pick count-pick" role="group" aria-label="판수">
@@ -406,10 +426,11 @@ function openRoom(code, me, named = false) {
     const kind = e.target.closest('[data-kind]')?.dataset.kind;
     const level = e.target.closest('[data-level]')?.dataset.level;
     const count = Number(e.target.closest('[data-count]')?.dataset.count) || null;
-    if (kind || level || count) {
+    const mode = e.target.closest('[data-mode]')?.dataset.mode ?? null;
+    if (kind || level || count || mode) {
       const next = { kind: kind ?? m.kind, level: level ?? m.level, count: count ?? m.count };
-      saveChoice(next);
-      meta.request({ type: 'choose', ...next });
+      saveChoice(next); // 방식(아이템전)은 기억하지 않음 (메뉴에 아직 없어서 새 방에 저절로 켜지지 않게)
+      meta.request({ type: 'choose', ...next, mode: mode ?? m.mode });
     } else if (e.target.closest('[data-a="start"]')) {
       meta.request({ type: 'start' });
     }

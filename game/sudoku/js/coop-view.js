@@ -1,21 +1,23 @@
 // 협동 스도쿠 화면 (같이 하기 방 play/ 안에 들어가는 부품)
-// mountSudoku(root, { channel, me, level, leader, onFinish })
+// mountSudoku(root, { channel, me, level, leader, onFinish, items })
+//   items: 내가 시작한 사람이고 아이템전이면 true (판에 아이템전 표시가 담겨 다른 사람에게도 전해짐, item-view.js)
 //   onFinish(result): 다 채웠을 때 결과를 방 화면에 알림 (판정 담당 화면에서 한 번, 그 방의 오락실 글 아래 결과 목록 — play/js/results.js)
 //   channel: 이번 게임의 동기화 채널, level: 내가 시작한 사람이면 난이도(새 판을 만듦), 아니면 null
 //   대기실로 돌아가기는 같이 하기 방 맨 위의 화살표 버튼 (play/js/app.js)
-import { PEERS, LEVELS } from './sudoku.js?v=64aa037';
-import { CoopGame, POINTS, MAX_PLAYERS } from './coop.js?v=64aa037';
-import { esc, isTypingTarget } from '../../common/util.js?v=64aa037';
-import { createSession } from '../../common/session.js?v=64aa037';
-import { createFinisher, sudokuResult } from '../../play/js/results.js?v=64aa037';
-import { memberMark } from '../../common/identity.js?v=64aa037';
-import { syncPlayerChips } from '../../common/rank-list.js?v=64aa037';
-import { makeTapper, toggleGuide } from './guide.js?v=64aa037';
+import { PEERS, LEVELS } from './sudoku.js?v=77512b7';
+import { CoopGame, POINTS, MAX_PLAYERS } from './coop.js?v=77512b7';
+import { esc, isTypingTarget } from '../../common/util.js?v=77512b7';
+import { createSession } from '../../common/session.js?v=77512b7';
+import { createFinisher, sudokuResult } from '../../play/js/results.js?v=77512b7';
+import { memberMark } from '../../common/identity.js?v=77512b7';
+import { syncPlayerChips } from '../../common/rank-list.js?v=77512b7';
+import { makeTapper, toggleGuide } from './guide.js?v=77512b7';
+import { createItemView } from './item-view.js?v=77512b7';
 
 const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 const levelName = (key) => LEVELS.find((l) => l.key === key)?.name ?? key;
 
-export function mountSudoku(root, { channel, me, level = null, leader = null, onFinish = null }) {
+export function mountSudoku(root, { channel, me, level = null, leader = null, onFinish = null, items = false }) {
   let selected = null;
   let noteMode = false;
   let guide = 0; // 가이드 숫자: 판에서 같은 숫자를 강조 (0이면 없음)
@@ -28,8 +30,10 @@ export function mountSudoku(root, { channel, me, level = null, leader = null, on
       <ul class="players" id="players" aria-label="참가자 점수"></ul>
       <div class="playarea" id="playarea">
         <p class="go" id="go" aria-hidden="true">시작!</p>
-        <div class="board" role="grid" aria-label="스도쿠 판">
-          ${Array.from({ length: 81 }, (_, i) => `<button class="cell" data-i="${i}"></button>`).join('')}
+        <div class="board-wrap">
+          <div class="board" role="grid" aria-label="스도쿠 판">
+            ${Array.from({ length: 81 }, (_, i) => `<button class="cell" data-i="${i}"></button>`).join('')}
+          </div>
         </div>
         <div class="tools tools-2">
           <button data-tool="erase"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>메모 지우기</button>
@@ -57,13 +61,19 @@ export function mountSudoku(root, { channel, me, level = null, leader = null, on
   const notesBtn = $('[data-tool="notes"]');
   const dialog = $('#result');
 
+  // 아이템전 부품 (아이템전이 아니면 아무것도 보이지 않음)
+  const itemView = createItemView({
+    root: $('#playarea'), wrap: $('.board-wrap'), cells, me, players: playersEl,
+    game: () => session.game, request: (req) => session.request(req),
+  });
+
   const session = createSession({
     channel,
     me,
     Game: CoopGame,
     leader,
     // 시작한 사람이 바로 진행 중인 판을 만든다 (단계는 무작위)
-    create: () => (level ? CoopGame.create(level, CoopGame.randomStage(), null, 'play') : null),
+    create: () => (level ? CoopGame.create(level, CoopGame.randomStage(), null, 'play', { items }) : null),
     hooks: {
       onEvent: afterEvent,
       onState: (prev) => {
@@ -74,6 +84,7 @@ export function mountSudoku(root, { channel, me, level = null, leader = null, on
           selected = null;
           guide = 0;
           if (dialog.open) dialog.close();
+          itemView.reset();
           if (prev) showGo();
         } else {
           for (const i of pending.keys()) if (game.values[i]) pending.delete(i);
@@ -134,6 +145,7 @@ export function mountSudoku(root, { channel, me, level = null, leader = null, on
     });
     notesBtn.classList.toggle('active', noteMode);
     notesBtn.querySelector('.toggle').textContent = noteMode ? 'ON' : 'OFF';
+    itemView.render();
   }
 
   function statusText() {
@@ -144,7 +156,7 @@ export function mountSudoku(root, { channel, me, level = null, leader = null, on
     if (!game.players[me.id] && game.full) return `방이 가득 찼어요 (${MAX_PLAYERS}명). 구경만 할 수 있어요.`;
     const others = game.order.filter((id) => id !== me.id && session.online(id)).length;
     const watchers = session.peers.filter((p) => !game.players[p.id]).length;
-    return `스도쿠 ${levelName(game.level)} · ${game.round}번째 판` +
+    return `스도쿠 ${levelName(game.level)}${game.items ? ' · 🎁 아이템전' : ''} · ${game.round}번째 판` +
       (others ? ` · ${others}명과 함께` : '') + (watchers ? ` · 구경 ${watchers}명` : '');
   }
 
@@ -212,6 +224,7 @@ export function mountSudoku(root, { channel, me, level = null, leader = null, on
   }
 
   function afterEvent(ev) {
+    if (ev.type === 'bonus') popScore(ev.player, POINTS.bonus);
     if (ev.type === 'hit') {
       pending.delete(ev.i);
       notes[ev.i] = 0;
@@ -239,6 +252,7 @@ export function mountSudoku(root, { channel, me, level = null, leader = null, on
     } else {
       render();
     }
+    itemView.onEvent(ev);
     if (session.game.done) showResult();
   }
 
@@ -263,6 +277,7 @@ export function mountSudoku(root, { channel, me, level = null, leader = null, on
       return;
     }
     if (pending.has(selected)) return;
+    if (!itemView.canSelect(selected)) return; // 아이템전: 젖은·얼어붙은·가려진 칸에는 못 넣음
     if (game.wrongBy(selected, d)) return; // 이 칸에서 누가 이미 틀린 숫자는 다시 넣을 수 없음 (메모도 안 됨)
     if (!noteMode && Date.now() < (blocked[d] ?? 0)) return; // 방금 틀린 숫자는 0.5초 동안 막음 (연타 감점 방지)
     if (noteMode) {
@@ -279,6 +294,7 @@ export function mountSudoku(root, { channel, me, level = null, leader = null, on
 
   // 칸 한 번 누르기: 고르기 (이미 고른 칸이면 해제). 숫자가 있는 칸이면 그 숫자가 가이드
   function tapCell(i) {
+    if (!itemView.canSelect(i)) return;
     const v = session.game?.values[i];
     if (selected === i) selected = null;
     else {
@@ -290,6 +306,7 @@ export function mountSudoku(root, { channel, me, level = null, leader = null, on
 
   // 칸 두 번 누르기: 빈칸이고 가이드 숫자가 있으면 그 숫자를 넣는다
   function doubleCell(i) {
+    if (!itemView.canSelect(i)) return;
     selected = i;
     if (session.game && !session.game.values[i] && guide) input(guide);
     else render();
@@ -306,7 +323,9 @@ export function mountSudoku(root, { channel, me, level = null, leader = null, on
 
   $('.board').addEventListener('click', (e) => {
     const cell = e.target.closest('.cell');
-    if (cell) tapper(Number(cell.dataset.i));
+    if (!cell) return;
+    if (itemView.intercept(Number(cell.dataset.i))) return; // 아이템전: 물 닦기 등 미니게임이 가져간 누르기
+    tapper(Number(cell.dataset.i));
   });
   $('.pad').addEventListener('click', (e) => {
     const b = e.target.closest('[data-d]');
@@ -342,6 +361,7 @@ export function mountSudoku(root, { channel, me, level = null, leader = null, on
     sync: () => session.refresh(), // 동기화 단추: 판정 담당의 게임 상태로 덮어쓰기
     stop() {
       clearInterval(sweeper);
+      itemView.stop();
       document.removeEventListener('keydown', onKey);
       if (dialog.open) dialog.close();
       session.close();
