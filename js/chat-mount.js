@@ -38,6 +38,7 @@
 //   resizable  대화 상자 아래 손잡이로 높이 조절 (기본 true, 마우스·손가락 끌기·키보드 ↑↓·두 번 누르면 처음 높이)
 //   heightKey  바꾼 높이·auto 켬/끔을 이 기기에 기억할 이름 (null = 기억 안 함). 기본: 게시판 화면이면 compact면 'compact', 아니면 'room'.
 //              게시판 밖(사이트 맨 위가 아닌 곳, 예: 게임 화면 game/…)이면 'game'·'game-room' — 게시판 글 아래 채팅과 따로 기억한다 (2026-12-05, 작업 로그 48장)
+//   headExtra  ({ slot, room, user }) => 머리 줄 오른쪽 끝 자리를 채움 (header: true일 때만, mountChatPanel에 그대로 넘김. 작업 로그 67장)
 //   autoFit    크기 조절 바 오른쪽 auto 단추 (기본 true: 단추를 두고 기억한 값이 없으면 켬, 'off': 단추는 두되 기본 끔, false: 단추 없음).
 //              켬이면 스크롤에 따라 채팅창 전체(입력칸 포함)가 화면에 들어오게 높이를 맞추고, 최소보다 작아지면 화면 아래 속보 띠로 새 글을 흘린다
 //              (2026-12-05 채팅오토스크롤, 작업 로그 48장, js/chat-fit.js, 설계 docs/chat-autoscroll/design.md)
@@ -246,7 +247,7 @@ export function mountChat(box, opts = {}) {
     title = '채팅', headingTag = 'h2', compact = true, onGone = null,
     create = false, css = true, isCurrent = () => true, texts = {}, renderNote = null, onState = null,
     autoRetry = true, theme = 'board', colors = null,
-    header = false, resizable = true, heightKey, autoFit = true,
+    header = false, resizable = true, heightKey, autoFit = true, headExtra = null,
   } = opts;
   const sizeKey = heightKey === undefined ? defaultHeightKey(compact) : heightKey;
   const key = chatKey ?? (givenChatId != null ? { chatId: givenChatId } : givenPostId != null ? { postId: givenPostId } : arcadeRoom != null ? { arcadeRoom } : null);
@@ -352,7 +353,7 @@ export function mountChat(box, opts = {}) {
       const p = await mountChatPanel({
         mount: () => (live() && box?.isConnected !== false ? box : null),
         api, roomId: chatId, guest, toast: say, loginHref, isCurrent: live,
-        title, headingTag, compact, header, resizable, heightKey: sizeKey, autoFit,
+        title, headingTag, compact, header, resizable, heightKey: sizeKey, autoFit, headExtra,
         onGone: (text) => {
           clearTimeout(timer);
           timer = 0;

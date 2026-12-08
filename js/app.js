@@ -1093,6 +1093,7 @@ async function renderChatPost(post, user, isCurrent) {
       title: post.title,
       headingTag: 'h1',
       compact: false,
+      headExtra: claudeChatExtra(post.chatId, isCurrent), // Claude Chat 글이면 관리자에게 Chat Api 단추 (작업 로그 67장)
       header: true, // 채팅 글 = 채팅방: 방 이름·상태·참가자 수·방 상태 단추를 그대로 둔다 ("채팅방 말고", 작업 로그 33장)
       texts: {
         missing: '채팅 준비 중이에요. 이 글의 채팅방을 찾지 못했어요. 잠시 뒤 새로고침해 주세요.',
@@ -1501,11 +1502,7 @@ async function renderChatRoom(id, isCurrent) {
       isCurrent,
       onGone: (text) => { chatCleanup = null; view.innerHTML = goneHtml(text); },
       // Claude Chat 방(DOCS_CHAT_ID)이면 관리자에게만 방 이름 줄 오른쪽 끝에 "🤖 Chat Api" 단추 (2026-12-07 사용자 요청, 작업 로그 66장)
-      headExtra: Number(id) === DOCS_CHAT_ID ? ({ slot, user }) => {
-        if (!user?.isAdmin) return;
-        slot.innerHTML = routineMdHtml();
-        bindRoutineMd(slot, isCurrent);
-      } : null,
+      headExtra: claudeChatExtra(id, isCurrent),
       mount: ({ room }) => {
         if (room.post_id) {
           location.replace(`#/post/${Number(room.post_id)}`);
@@ -2276,6 +2273,17 @@ async function renderAdmin(params, isCurrent) {
 // "🤖 Chat Api" 단추 모양 (관리자 화면 제목 오른쪽, Claude Chat 채팅방 이름 오른쪽 끝)
 const routineMdHtml = () => `<div class="routine-md"><button type="button" class="btn btn-small" id="routine-md-btn">🤖 Chat Api</button>
       <span class="routine-md-result" id="routine-md-result" role="status" aria-live="polite"></span></div>`;
+
+// Claude Chat 방(DOCS_CHAT_ID)의 머리 줄 오른쪽 끝에 관리자에게만 "🤖 Chat Api" 단추 (작업 로그 66·67장)
+// 방 33은 채팅 글에 붙은 방이라 #/room/33은 글 화면(renderChatPost)으로 넘어간다 → 두 화면 모두 이것을 넘긴다
+function claudeChatExtra(roomId, isCurrent) {
+  if (Number(roomId) !== DOCS_CHAT_ID) return null;
+  return ({ slot, user }) => {
+    if (!user?.isAdmin) return;
+    slot.innerHTML = routineMdHtml();
+    bindRoutineMd(slot, isCurrent);
+  };
+}
 
 // "🤖 Chat Api"(CHAT 루틴): 확인 → 함수 호출 → 결과(세션 링크·기다릴 시간·오류)를 단추 옆에
 function bindRoutineMd(root, isCurrent) {
