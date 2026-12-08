@@ -7,6 +7,11 @@
 // - 참가자는 요청(req)을 방장에게 보내고, 방장이 game.handle()로 판정해 이벤트(ev)를 만들어 모두에게 보낸다
 // - 이벤트마다 일련번호(seq)가 있어서, 빠진 것이 있으면 전체 상태(state)를 다시 받는다
 //
+// - 방장 신호(beat)에 지금 상태의 표(mark: 판 번호·일련번호·내용 요약값)를 담는다. 받은 쪽은 내 상태와 비교해
+//   · 내가 뒤처졌으면(이벤트를 놓침) 바로 상태를 다시 받고
+//   · 방장이 뒤처졌으면(잠깐 끊겼다 돌아온 방장 등) 내 상태를 보내 방장이 따라오게 하고
+//   · 번호는 같은데 내용이 다르면(방장이 둘이었던 경우 등) 두 번 연속일 때 방장 상태로 덮어쓴다
+//   · 나도 방장이라고 생각하는데 다른 사람의 방장 신호가 오면(방장이 둘) 앞선 쪽의 상태를 받는다
 // - 동기화 단추(refresh): 일련번호가 같아도 판정 담당의 상태로 덮어씀 (need·state에 force). 3초 안에 답이 없으면 연결을 다시 맺고 한 번 더
 //
 // 메시지: need(상태 요청) · state(전체 상태) · req(요청) · ev(이벤트) · nack(거절된 요청) · beat(방장 신호)
@@ -16,12 +21,13 @@
 //   snapshot(), isNewer(s), players: { id: { name, member, ... } }
 //   handle(from, req, { fromHost }) → ev | null   방장만 부른다. ev를 바로 적용까지 한다
 //   apply(ev) → 'ok' | 'old' | 'gap'
-import { openRoom } from './room.js?v=77512b7';
+import { openRoom } from './room.js?v=1b15db8';
 
 // leader(): (선택) 판정 담당으로 삼고 싶은 사람 id
 // autoCreate(): (선택) 아무도 없는 방이면 새 상태를 만든다 (방 이름으로 들어왔는데 처음인 경우)
 //   여기서 "방장"은 요청 순서만 정하는 판정 담당이고 화면에 보이는 권한은 없다. 방장 기능은 제재가 필요해지면 그때 만든다
-export function createSession({ channel, me, Game, create = null, open = openRoom, hooks = {}, leader = null, autoCreate = null }) {
+// timing: (시험용) { beat, silent, tick, leave } 밀리초
+export function createSession({ channel, me, Game, create = null, open = openRoom, hooks = {}, leader = null, autoCreate = null, timing = {} }) {
   const { onEvent = () => {}, onState = () => {}, onNack = () => {}, onChange = () => {} } = hooks;
   // 새 판을 만드는 사람은 들어온 시각을 앞당겨 항상 첫 방장이 되게 한다
   // (여럿이 같은 순간에 들어오면 판이 없는 사람이 방장이 되어 서로 기다리며 멈출 수 있음)
@@ -38,8 +44,14 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
   let forced = null;    // 동기화 단추로 판정 담당의 상태를 기다리는 중 { resolve, timer }
   let opening = 0;      // 연결 번호 (다시 연결하면 예전 연결은 버림)
 
-  const BEAT_MS = 3000;   // 방장 신호 간격
-  const SILENT_MS = 8000; // 이만큼 소식이 없으면 방장이 나간 것으로 본다
+  const BEAT_MS = timing.beat ?? 3000;     // 방장 신호 간격
+  const SILENT_MS = timing.silent ?? 8000; // 이만큼 소식이 없으면 방장이 나간 것으로 본다
+  const TICK_MS = timing.tick ?? 1000;     // 확인 간격
+  const LEAVE_MS = timing.leave ?? 60000;  // 접속자 목록에서 이만큼 빠져 있으면 나간 것으로 본다 (명단에서 숨김, 다시 오면 다시 보임)
+  const lastSeen = new Map(); // id → 마지막으로 방에 있던 시각 (내 화면 기준)
+  let goneKey = '';           // 나간 사람 목록이 바뀌었는지 보려고
+  let mismatch = 0;     // 방장 신호와 번호는 같은데 내용이 다른 횟수 (연속)
+  let fixedFor = null;  // 이 내용 요약값 때문에 이미 덮어썼음 (같은 이유로 계속 덮어쓰지 않게)
   const heard = new Map(); // id → 마지막으로 메시지를 받은 시각
   const silent = new Set(); // 소식이 끊긴 사람 (다시 메시지를 보내면 빠짐)
   let hostSince = Date.now(); // 지금 방장이 방장이 된 시각 (내 화면 기준)
@@ -106,6 +118,8 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
     if (silent.delete(msg.from)) onChange();
     switch (msg.type) {
       case 'need':
+        // to가 있으면 그 사람에게 직접 묻는 것 (방장이 둘일 때 앞선 쪽에 물음)
+        if (msg.to) { if (msg.to === me.id && game) send({ type: 'state', snap: game.snapshot() }); break; }
         if (amHost() && game) send(msg.force ? { type: 'state', snap: game.snapshot(), force: true, to: msg.from } : { type: 'state', snap: game.snapshot() });
         break;
       case 'state':
@@ -123,6 +137,9 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
           else send({ type: 'nack', to: msg.from, req: msg.req });
         }
         break;
+      case 'beat':
+        onBeat(msg);
+        break;
       case 'nack':
         if (msg.to === me.id) onNack(msg.req);
         break;
@@ -136,9 +153,33 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
     }
   }
 
+  // 방장 신호의 상태 표와 내 상태 비교 (맨 위 설명)
+  function onBeat(msg) {
+    const m = msg.mark;
+    if (!game || !m || typeof m !== 'object' || !Number.isInteger(m.seq)) return;
+    const mine = markOf(game);
+    const d = compareMark(m, mine);
+    if (amHost()) {
+      if (d > 0) send({ type: 'need', to: msg.from });
+      return;
+    }
+    if (msg.from !== hostId()) return;
+    if (d > 0) { mismatch = 0; send({ type: 'need' }); return; }
+    if (d < 0) { mismatch = 0; send({ type: 'state', snap: game.snapshot() }); return; }
+    if (m.h === mine.h) { mismatch = 0; return; }
+    if (++mismatch >= 2 && m.h !== fixedFor) {
+      fixedFor = m.h;
+      mismatch = 0;
+      send({ type: 'need', force: true });
+    }
+  }
+
   function onPeers(list) {
     const wasHost = amHost();
+    const now = Date.now();
+    for (const p of peers) lastSeen.set(p.id, now); // 방금 빠진 사람은 지금까지 있던 것으로
     peers = list.some((p) => p.id === me.id) ? list : [...list, self];
+    for (const p of peers) lastSeen.set(p.id, now);
     for (const id of silent) if (!peers.some((p) => p.id === id)) silent.delete(id);
     if (!wasHost && amHost()) becameHost();
     onChange();
@@ -157,14 +198,18 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
   const watch = setInterval(() => {
     if (closed || status !== 'online') return;
     const now = Date.now();
+    for (const p of peers) lastSeen.set(p.id, now);
+    // 1분이 지나 나간 것으로 바뀐 사람이 있으면 화면을 다시 그림
+    const key = [...lastSeen].filter(([id, t]) => now - t >= LEAVE_MS && !peers.some((p) => p.id === id)).map(([id]) => id).join(',');
+    if (key !== goneKey) { goneKey = key; onChange(); }
     if (game && !game.players[me.id] && !game.full && now - lastJoin >= 3000) {
       lastJoin = now;
       ensureJoined();
     }
     const h = hostId();
-    if (h !== lastHost) { lastHost = h; hostSince = now; }
+    if (h !== lastHost) { const first = lastHost === null; lastHost = h; hostSince = now; if (!first) onChange(); } // 방장 표시를 옮기려고 다시 그림
     if (h === me.id) {
-      if (peers.length > 1 && now - lastBeat >= BEAT_MS) { lastBeat = now; send({ type: 'beat' }); }
+      if (peers.length > 1 && now - lastBeat >= BEAT_MS) { lastBeat = now; send(game ? { type: 'beat', mark: markOf(game) } : { type: 'beat' }); }
       return;
     }
     if (now - Math.max(heard.get(h) ?? 0, hostSince) > SILENT_MS) {
@@ -172,7 +217,7 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
       if (amHost()) becameHost();
       onChange();
     }
-  }, 1000);
+  }, TICK_MS);
 
   function onStatus(s) {
     status = s;
@@ -265,6 +310,8 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
     amHost,
     hostId,
     online: (id) => peers.some((p) => p.id === id),
+    /** 명단에 보일 사람인지: 방에 있거나, 빠진 지 1분(LEAVE_MS)이 안 됨(흐리게). 내가 들어오기 전에 나간 사람은 안 보임 */
+    shown: (id) => id === me.id || peers.some((p) => p.id === id) || Date.now() - (lastSeen.get(id) ?? -Infinity) < LEAVE_MS,
     /** 방에 있고 소식도 끊기지 않은 사람인지 */
     alive: (id) => id === me.id || (peers.some((p) => p.id === id) && !silent.has(id)),
     request,
@@ -279,4 +326,28 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
       conn?.close();
     },
   };
+}
+
+// 상태 표: 판 번호(round, 없으면 0)·일련번호·내용 요약값 (게임마다 isNewer와 같은 순서로 비교)
+export function markOf(game) {
+  const snap = game.snapshot();
+  return { round: Number.isInteger(snap.round) ? snap.round : 0, seq: snap.seq, h: digest(snap) };
+}
+
+/** a가 b보다 앞서면 양수, 뒤면 음수, 같으면 0 */
+export function compareMark(a, b) {
+  return ((Number.isInteger(a.round) ? a.round : 0) - b.round) || (a.seq - b.seq);
+}
+
+// 키 순서와 상관없는 JSON → 짧은 요약값 (FNV-1a 32비트)
+function canon(v) {
+  if (Array.isArray(v)) return `[${v.map(canon).join(',')}]`;
+  if (v && typeof v === 'object') return `{${Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}`;
+  return JSON.stringify(v) ?? 'null';
+}
+export function digest(v) {
+  const s = canon(v);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36);
 }

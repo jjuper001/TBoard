@@ -3,7 +3,7 @@
 // - 아이템 6개: 물뿌리기·얼음·폭탄·두더지·풍선(나를 뺀 모두에게) + 방패(나에게)
 // - 판정(선물 칸·지급·사용·+1점)은 coop.js의 CoopGame이 하고, 여기 Effects는 "맞은 사람 화면"에서만 도는 미니게임 상태다
 //   (시각 now와 난수 random을 밖에서 받아서 테스트에서 시간을 마음대로 돌릴 수 있다)
-import { PEERS } from './sudoku.js?v=77512b7';
+import { PEERS } from './sudoku.js?v=1b15db8';
 
 export const ITEMS = {
   water: { name: '물뿌리기', emoji: '🪣', desc: '판이 물에 젖어 흐려져요. 문질러 닦아요', ms: 10000 },

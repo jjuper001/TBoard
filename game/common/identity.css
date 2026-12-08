@@ -57,3 +57,4 @@
 .id-check.ok { color: var(--accent); }
 .id-check.bad { color: var(--wrong); }
 .id-pane[hidden] { display: none; }
+.host-mark { font-size: .8em; margin-left: 2px; }

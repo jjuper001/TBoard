@@ -7,8 +7,8 @@
 //   render() · onEvent(ev) · reset() · stop()
 // - 아이템 종류는 본인만 안다: 남이 얻고 쓰는 것은 🎁로만 보이고, 맞은 사람 화면에 닿는 순간 정체가 드러남
 // - 미니게임은 내 화면에서만 진행(Effects). 판정 담당에게 보내는 것은 쓰기(use)와 +1점(bonus)뿐
-import { ITEMS, bagList, boxCells, Effects, isAttack, ICE_TAPS, BOMB_FLY_MS } from './items.js?v=77512b7';
-import { esc } from '../../common/util.js?v=77512b7';
+import { ITEMS, bagList, boxCells, Effects, isAttack, ICE_TAPS, BOMB_FLY_MS } from './items.js?v=1b15db8';
+import { esc } from '../../common/util.js?v=1b15db8';
 
 const TICK_MS = 100;
 const REVEAL_MS = 700; // 날아온 🎁가 정체를 드러내는 시간 (그 뒤 효과 시작)

@@ -8,9 +8,9 @@
 // - 아이템전(items: true, 기획 docs/design/sudoku-item/plan.md): 들어올 때 무작위 아이템 1개, 숨은 선물 칸(빈칸의 25%)을
 //   맞히면 1개 더. 쓰면(use) 나를 뺀 모두에게 미니게임(방패만 나에게). 미니게임에서 쳐내기·때리기·터뜨리기는 +1점(bonus)
 //   선물 칸·아이템 종류는 판정 담당이 정해 이벤트에 담는다. 미니게임 진행은 맞은 사람 화면에서만 (items.js의 Effects)
-import { stagePuzzle, toText, fromText, STAGES, LEVELS } from './sudoku.js?v=77512b7';
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=77512b7';
-import { isItem, isAttack, randomItem, pickGifts, BONUS } from './items.js?v=77512b7';
+import { stagePuzzle, toText, fromText, STAGES, LEVELS } from './sudoku.js?v=1b15db8';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=1b15db8';
+import { isItem, isAttack, randomItem, pickGifts, BONUS } from './items.js?v=1b15db8';
 
 export { MAX_PLAYERS, COLORS };
 export const POINTS = { hit: 10, miss: -5, bonus: 1 };

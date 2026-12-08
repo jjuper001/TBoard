@@ -7,7 +7,7 @@
 //   handlers.onMessage(msg)   다른 사람이 보낸 메시지 (msg.from = 보낸 사람 id). 내가 보낸 것은 오지 않는다
 //   handlers.onPeers(list)    지금 방에 있는 사람들 (나 포함, 들어온 순서)
 //   handlers.onStatus(s)      'connecting' | 'online' | 'offline'
-import { getClient, isLocalMode } from './supabase.js?v=77512b7';
+import { getClient, isLocalMode } from './supabase.js?v=1b15db8';
 
 // 들어온 순서로 정렬 (같은 시각이면 id 순)
 const byJoin = (a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1);
@@ -24,8 +24,11 @@ async function openSupabase(channelName, me, { onMessage, onPeers, onStatus }) {
   });
   channel.on('broadcast', { event: 'm' }, ({ payload }) => onMessage(payload));
   channel.on('presence', { event: 'sync' }, () => {
-    const list = Object.values(channel.presenceState()).map((metas) => metas[0])
-      .filter((p) => p && typeof p.id === 'string' && Number.isFinite(p.joinedAt));
+    // 같은 사람(같은 id)이 탭·기기 여러 개로 들어와 있으면 그중 가장 먼저 들어온 기록을 쓴다
+    // (metas[0]은 화면마다 받은 순서가 달라 사람 순서·판정 담당이 화면마다 달라질 수 있었음)
+    const list = Object.values(channel.presenceState())
+      .map((metas) => metas.filter((p) => p && typeof p.id === 'string' && Number.isFinite(p.joinedAt)).sort(byJoin)[0])
+      .filter(Boolean);
     onPeers(list.sort(byJoin));
   });
   channel.subscribe(async (status) => {

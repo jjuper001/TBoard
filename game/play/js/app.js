@@ -3,22 +3,22 @@
 //   '#이름'   방: # 뒤 글자가 방 이름. 같은 이름으로 들어온 사람끼리 모이고, 아무도 없으면 그 이름으로 방이 새로 생김
 //            입장 → 대기실(게임·난이도 고르기, 초대 링크) → 게임
 // 방 상태는 채널 tgame-room:<코드>, 게임은 판마다 채널 tgame-<게임>:<코드>:<판 번호> (room.js의 gameChannel)
-import { RoomMeta, GAMES, COUNTS, gameChannel, VOTE_MS } from './room.js?v=77512b7';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=77512b7';
-import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=77512b7';
-import { createSession } from '../../common/session.js?v=77512b7';
-import { resolveIdentity, identityBar, memberMark } from '../../common/identity.js?v=77512b7';
-import { isAdmin } from '../../common/auth.js?v=77512b7';
-import { getClient } from '../../common/supabase.js?v=77512b7';
-import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=77512b7';
-import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=77512b7';
-import { reportResult } from './results.js?v=77512b7';
-import { mountSudoku } from '../../sudoku/js/coop-view.js?v=77512b7';
-import { mountLadder } from '../../ladder/js/room-view.js?v=77512b7';
-import { mountQueens } from '../../queens/js/coop-view.js?v=77512b7';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=77512b7';
-import { mountZip } from '../../zip/js/race-view.js?v=77512b7';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=77512b7';
+import { RoomMeta, GAMES, COUNTS, gameChannel, VOTE_MS } from './room.js?v=1b15db8';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=1b15db8';
+import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=1b15db8';
+import { createSession } from '../../common/session.js?v=1b15db8';
+import { resolveIdentity, identityBar, memberMark, hostMark } from '../../common/identity.js?v=1b15db8';
+import { isAdmin } from '../../common/auth.js?v=1b15db8';
+import { getClient } from '../../common/supabase.js?v=1b15db8';
+import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=1b15db8';
+import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=1b15db8';
+import { reportResult } from './results.js?v=1b15db8';
+import { mountSudoku } from '../../sudoku/js/coop-view.js?v=1b15db8';
+import { mountLadder } from '../../ladder/js/room-view.js?v=1b15db8';
+import { mountQueens } from '../../queens/js/coop-view.js?v=1b15db8';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=1b15db8';
+import { mountZip } from '../../zip/js/race-view.js?v=1b15db8';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=1b15db8';
 
 const app = document.getElementById('app');
 const CHOICE_KEY = 'tgame-room-choice';   // 마지막으로 고른 게임·난이도 (localStorage)
@@ -381,9 +381,9 @@ function openRoom(code, me, named = false) {
       <p class="room-name">방 이름 <b>${esc(code)}</b></p>
       ${postId ? `<p class="room-post"><a href="${postHref(postId)}" target="_blank" rel="noopener">📝 오락실 게시판에 올린 방 글 보기</a></p>` : ''}
       <ul class="wait-list" aria-label="참가자">
-        ${m.order.map((id) => {
+        ${m.order.filter((id) => meta.shown(id)).map((id) => {
           const p = m.players[id];
-          return `<li class="${meta.online(id) ? '' : 'away'}" style="--c:${p.color}"><span class="dot"></span>${esc(p.name)}${memberMark(p)}${id === me.id ? ' (나)' : ''}</li>`;
+          return `<li class="${meta.online(id) ? '' : 'away'}" style="--c:${p.color}"><span class="dot"></span>${esc(p.name)}${memberMark(p)}${hostMark(id === meta.hostId())}${id === me.id ? ' (나)' : ''}</li>`;
         }).join('')}
       </ul>
       <button class="invite" data-a="invite">🔗 초대 링크 복사</button>

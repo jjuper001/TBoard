@@ -6,14 +6,14 @@
 // - 3초 카운트다운 뒤 모두 같은 순서의 판을 각자 푼다. 한 판을 끝내면 바로 다음 판
 // - 위에 참가자 이름표(다른 같이 하기 게임과 같은 모양), 판 아래에 실시간 순위: 순위 · 이름 · "2 / 5 ②"(5판 중 2번째 판, 2번까지 이음) · 진행률 막대 · %
 //   둘 다 순위 순으로 바로바로 자리를 바꾸고, 추월하면 떠올랐다가 앞으로 나가는 애니메이션
-import { levelOf, Board, LEVELS } from './zip.js?v=77512b7';
-import { ZipRace, MAX_PLAYERS, COUNTS } from './race.js?v=77512b7';
-import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=77512b7';
-import { esc } from '../../common/util.js?v=77512b7';
-import { createSession } from '../../common/session.js?v=77512b7';
-import { createFinisher, zipResult } from '../../play/js/results.js?v=77512b7';
-import { memberMark } from '../../common/identity.js?v=77512b7';
-import { syncRanked, syncPlayerChips } from '../../common/rank-list.js?v=77512b7';
+import { levelOf, Board, LEVELS } from './zip.js?v=1b15db8';
+import { ZipRace, MAX_PLAYERS, COUNTS } from './race.js?v=1b15db8';
+import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=1b15db8';
+import { esc } from '../../common/util.js?v=1b15db8';
+import { createSession } from '../../common/session.js?v=1b15db8';
+import { createFinisher, zipResult } from '../../play/js/results.js?v=1b15db8';
+import { memberMark } from '../../common/identity.js?v=1b15db8';
+import { syncRanked, syncPlayerChips } from '../../common/rank-list.js?v=1b15db8';
 
 const clock = (ms) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -276,7 +276,8 @@ export function mountZip(root, { channel, me, level = null, count = null, leader
   // 순위 목록: 사람마다 줄 하나를 계속 쓰고 값만 바꾼다 (막대가 부드럽게 늘고 줄고, 순위가 바뀌면 추월 애니메이션)
   function renderRanks() {
     const g = game();
-    const ranking = g.ranking();
+    // 나간 지 1분 넘은 사람은 숨김. 다만 완주한 사람은 기록이라 남김 (내 등수와 어긋나지 않게)
+    const ranking = g.ranking().filter((p) => p.time != null || session.shown(p.id));
     const show = (p) => (p.time != null ? clock(p.time) : `${p.progress}%`);
     syncPlayerChips($('#players'), ranking, {
       me, online: session.online, value: show, nameHTML: (p) => esc(p.name) + memberMark(p),

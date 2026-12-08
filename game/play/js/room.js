@@ -3,9 +3,9 @@
 // - 진행(phase 'play'): 게임마다 따로 동기화 채널을 연다 → gameChannel(code, room)
 // - 누구나 뒤로(‹)를 누르면 대기실 이동 확인(vote): 지금 방에 있는 참가자 모두가 확인하면 대기실, 한 명이라도 취소하면 끝,
 //   30초 안에 모두 확인하지 않으면 끝(판정 담당 화면이 expire). 혼자면 바로 대기실 (참가자 유지, 사용자 요청 2026-12-07)
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=77512b7';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=77512b7';
-import { COUNTS, DEFAULT_COUNT, isCount } from '../../zip/js/race.js?v=77512b7';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=1b15db8';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=1b15db8';
+import { COUNTS, DEFAULT_COUNT, isCount } from '../../zip/js/race.js?v=1b15db8';
 
 export { COUNTS };
 

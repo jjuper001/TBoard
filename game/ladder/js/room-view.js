@@ -3,12 +3,12 @@
 //   onFinish(result): 모든 줄이 공개되면 결과를 방 화면에 알림 (판정 담당 화면에서 한 번, 그 방의 오락실 글 아래 결과 목록 — play/js/results.js)
 //   channel: 이번 게임의 동기화 채널, creating: 내가 시작한 사람이면 true (새 판을 만듦)
 //   대기실로 돌아가기는 같이 하기 방 맨 위의 뒤로 가기(‹) 버튼 (play/js/app.js)
-import { LadderRoom, MIN_LANES, MAX_LANES } from './ladder.js?v=77512b7';
-import { drawBoard, pickResult, slotHTML, resultHTML, summaryHTML, isWin } from './board.js?v=77512b7';
-import { MAX_PLAYERS, esc } from '../../common/util.js?v=77512b7';
-import { createSession } from '../../common/session.js?v=77512b7';
-import { createFinisher, ladderResult } from '../../play/js/results.js?v=77512b7';
-import { memberMark } from '../../common/identity.js?v=77512b7';
+import { LadderRoom, MIN_LANES, MAX_LANES } from './ladder.js?v=1b15db8';
+import { drawBoard, pickResult, slotHTML, resultHTML, summaryHTML, isWin } from './board.js?v=1b15db8';
+import { MAX_PLAYERS, esc } from '../../common/util.js?v=1b15db8';
+import { createSession } from '../../common/session.js?v=1b15db8';
+import { createFinisher, ladderResult } from '../../play/js/results.js?v=1b15db8';
+import { memberMark } from '../../common/identity.js?v=1b15db8';
 
 export function mountLadder(root, { channel, me, creating = false, leader = null, onFinish = null }) {
   root.innerHTML = `
@@ -94,7 +94,7 @@ export function mountLadder(root, { channel, me, creating = false, leader = null
   function renderPlayers() {
     const g = session.game;
     if (!g) { $('#players').innerHTML = ''; return; }
-    $('#players').innerHTML = g.order.map((id) => {
+    $('#players').innerHTML = g.order.filter((id) => session.shown(id)).map((id) => {
       const p = g.players[id];
       const lane = g.laneOf(id);
       // 나는 "(나)" 글자 대신 흰 테두리 (사용자 지시 2026-12-06)

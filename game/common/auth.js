@@ -1,8 +1,8 @@
 // J-Board(TBoard) 회원 로그인
 // - 회원 정보: Supabase Auth + profiles 테이블의 이름 (TBoard와 같은 방식)
 // - J-Board의 비회원 입장(익명 로그인)은 회원으로 보지 않는다
-import { getClient } from './supabase.js?v=77512b7';
-import { cleanName } from './util.js?v=77512b7';
+import { getClient } from './supabase.js?v=1b15db8';
+import { cleanName } from './util.js?v=1b15db8';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
