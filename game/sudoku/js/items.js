@@ -3,10 +3,10 @@
 // - 아이템 6개: 물뿌리기·얼음·폭탄·두더지·풍선(나를 뺀 모두에게) + 방패(나에게)
 // - 판정(선물 칸·지급·사용·+1점)은 coop.js의 CoopGame이 하고, 여기 Effects는 "맞은 사람 화면"에서만 도는 미니게임 상태다
 //   (시각 now와 난수 random을 밖에서 받아서 테스트에서 시간을 마음대로 돌릴 수 있다)
-import { PEERS } from './sudoku.js?v=1b15db8';
+import { PEERS } from './sudoku.js?v=acfb975';
 
 export const ITEMS = {
-  water: { name: '물뿌리기', emoji: '🪣', desc: '판이 물에 젖어 흐려져요. 문질러 닦아요', ms: 10000 },
+  water: { name: '물뿌리기', emoji: '💦', desc: '판이 물에 젖어 흐려져요. 문질러 닦아요', ms: 10000 },
   ice: { name: '얼음', emoji: '🧊', desc: '상자 9개가 얼어요. 세 번 두드려 깨요', ms: 15000 },
   bomb: { name: '폭탄', emoji: '💣', desc: '폭탄 3개가 날아와요. 눌러서 쳐내요', ms: 0 },
   mole: { name: '두더지', emoji: '🐹', desc: '두더지가 4번 나와요. 때려요', ms: 0 },
@@ -31,7 +31,14 @@ export const SOOT_MS = 5000;        // 못 막은 폭탄의 그을음
 export const MOLE_UP_MS = 1300;     // 두더지가 나와 있는 시간
 export const MOLE_GAP_MS = 500;     // 두더지 사이 간격
 export const HOLE_MS = 8000;        // 놓친 두더지 구멍
+export const MOLE_RUN_MS = 1600;    // 얼음 상자 차례의 두더지가 화면을 가로질러 뛰어가는 시간
 export const BALLOONS = 8;
+export const BALLOON_STEP_MS = 140; // 풍선이 차례로 올라오는 간격
+
+/** 이름표 아래에 보이는 "지금 당하고 있는 효과" 종류 (방패는 효과를 푸는 것이라 넣지 않음) */
+export const FX_KINDS = ['water', 'ice', 'bomb', 'mole', 'balloon'];
+/** 받은 효과 목록 검사: 위 종류만, 겹치지 않게 */
+export const isFxList = (l) => Array.isArray(l) && l.length <= FX_KINDS.length && l.every((k) => FX_KINDS.includes(k)) && new Set(l).size === l.length;
 
 export function randomItem(random = Math.random) {
   return ITEM_KINDS[Math.floor(random() * ITEM_KINDS.length) % ITEM_KINDS.length];
@@ -69,6 +76,9 @@ export const boxCells = (b) => {
  * - tick(now) 시간이 지나 바뀐 것 처리 → 일어난 일 목록 [{ type: 'land'|'miss'|'end', ... }]
  * - 누르기: wipe(i) 물 닦기, tapIce(b) 얼음 두드리기, hitBomb(k), hitMole(), popBalloon(k) → +1점이면 true
  * - canSelect(i) / hides(i): 그 칸을 고를 수 있는지, 숫자를 가리는지
+ * - kinds(): 지금 당하고 있는 효과를 걸린 순서대로 (이름표 아래 표시, coop.js의 fx 요청)
+ * 효과끼리: 그을음이 있을 때 물을 맞으면 그을음은 바로 사라짐 / 얼음 상자에 떨어진 폭탄은 그 상자 얼음만 깸(그을음 없음)
+ *           얼음 상자 차례의 두더지는 화면 밖에서 뛰어 들어와 그 칸을 지나 나감(구멍 없음, 지나갈 때 때리면 +1)
  */
 export class Effects {
   constructor(random = Math.random) {
@@ -84,8 +94,9 @@ export class Effects {
     this.soot = new Map(); // 상자 → 사라지는 시각
     this.mole = null;     // { left(남은 횟수), cell, upAt, downAt, nextAt, empty() }
     this.holes = new Map(); // 칸 → 메워지는 시각
-    this.balloons = null; // { until, list: [{ k, x, popped }] }
+    this.balloons = null; // { until, list: [{ k, x, y, delay, float, sway, popped }] }
     this.seq = 0;
+    this.order = [];      // 걸린 순서 (이름표 아래 효과 목록)
   }
 
   shielded(now) { return now < this.shieldUntil; }
@@ -93,6 +104,22 @@ export class Effects {
   /** 걸려 있는 효과가 있는지 */
   active() {
     return !!(this.water || this.ice || this.bombs.some((b) => !b.done) || this.soot.size || this.mole || this.holes.size || this.balloons);
+  }
+
+  /** 종류별로 아직 걸려 있는지 (폭탄은 그을음까지, 두더지는 구멍까지) */
+  has(kind) {
+    if (kind === 'water') return !!this.water;
+    if (kind === 'ice') return !!this.ice;
+    if (kind === 'bomb') return this.bombs.some((b) => !b.done) || this.soot.size > 0;
+    if (kind === 'mole') return !!this.mole || this.holes.size > 0;
+    if (kind === 'balloon') return !!this.balloons;
+    return false;
+  }
+
+  /** 지금 당하고 있는 효과를 걸린 순서대로 (끝나거나 풀린 것은 빠짐) */
+  kinds() {
+    this.order = this.order.filter((k) => this.has(k));
+    return this.order.slice();
   }
 
   /**
@@ -108,8 +135,11 @@ export class Effects {
     if (!isAttack(kind)) return 'blocked';
     if (this.shielded(now)) return 'blocked';
     const r = this.random;
+    this.kinds(); // 이미 끝난 것은 순서에서 빼고
+    if (!this.order.includes(kind)) this.order.push(kind); // 같은 효과가 또 오면 자리는 그대로
     if (kind === 'water') {
       this.water = { until: now + ITEMS.water.ms, wet: new Set(Array.from({ length: 81 }, (_, i) => i)) };
+      this.soot.clear(); // 물을 맞으면 그을음은 바로 씻겨 나감
     } else if (kind === 'ice') {
       // 같은 효과가 또 오면 시간만 처음부터 (이미 깬 상자는 다시 얼림)
       this.ice = { until: now + ITEMS.ice.ms, taps: Array(9).fill(0) };
@@ -120,11 +150,23 @@ export class Effects {
         this.bombs.push({ k: ++this.seq, at, land: at + BOMB_FLY_MS, box: Math.floor(r() * 9), x: r(), done: false });
       }
     } else if (kind === 'mole') {
-      this.mole = { left: BONUS.mole, cell: null, upAt: 0, downAt: 0, nextAt: now + 300, empty };
+      this.mole = { left: BONUS.mole, cell: null, run: false, dir: 1, upAt: 0, downAt: 0, nextAt: now + 300, empty };
     } else if (kind === 'balloon') {
+      // 풍선 하나가 판의 약 4분의 1 (가로·세로 절반 정도). 4개씩 두 줄로 조금씩 겹쳐 자리 잡음
+      // 아래에서 차례로 올라오고(delay), 풍선마다 둥실(float)·실 흔들림(sway) 박자가 다름
+      const order = Array.from({ length: BALLOONS }, (_, k) => k);
+      for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
       this.balloons = {
         until: now + ITEMS.balloon.ms,
-        list: Array.from({ length: BALLOONS }, (_, k) => ({ k: ++this.seq, x: (k + r() * 0.8) / BALLOONS, delay: Math.floor(r() * 600), popped: false })),
+        list: Array.from({ length: BALLOONS }, (_, k) => ({
+          k: ++this.seq,
+          x: Math.min(54, Math.max(0, (k % 4) * 18 + (r() - 0.5) * 6)),       // 왼쪽 % (풍선 폭 46%)
+          y: Math.min(48, Math.max(-2, (k < 4 ? 40 : 2) + (r() - 0.5) * 8)),  // 위쪽 % (아랫줄 먼저 차고 윗줄이 겹쳐 올라옴)
+          delay: order[k] * BALLOON_STEP_MS + Math.floor(r() * 80),
+          float: 1700 + Math.floor(r() * 1300),
+          sway: 1100 + Math.floor(r() * 900),
+          popped: false,
+        })),
       };
     }
     return 'ok';
@@ -139,8 +181,15 @@ export class Effects {
     for (const b of this.bombs) {
       if (!b.done && now >= b.land) {
         b.done = true;
-        this.soot.set(b.box, now + SOOT_MS);
-        out.push({ type: 'land', kind: 'bomb', box: b.box, k: b.k });
+        if (this.ice && this.ice.taps[b.box] < ICE_TAPS) {
+          // 얼음 상자에 떨어지면 그 상자 얼음이 깨지고 그을음은 안 생김
+          this.ice.taps[b.box] = ICE_TAPS;
+          if (this.ice.taps.every((t) => t >= ICE_TAPS)) this.ice = null;
+          out.push({ type: 'land', kind: 'bomb', box: b.box, k: b.k, ice: true });
+        } else {
+          this.soot.set(b.box, now + SOOT_MS);
+          out.push({ type: 'land', kind: 'bomb', box: b.box, k: b.k });
+        }
       }
     }
     this.bombs = this.bombs.filter((b) => !b.done);
@@ -149,10 +198,14 @@ export class Effects {
     const m = this.mole;
     if (m) {
       if (m.cell !== null && now >= m.downAt) {
-        // 놓침: 그 칸에 구멍
-        this.holes.set(m.cell, now + HOLE_MS);
-        out.push({ type: 'miss', kind: 'mole', i: m.cell });
+        // 놓침: 그 칸에 구멍 (얼음 상자를 지나간 두더지는 구멍 없이 그냥 나감)
+        if (m.run) out.push({ type: 'miss', kind: 'mole', i: m.cell, run: true });
+        else {
+          this.holes.set(m.cell, now + HOLE_MS);
+          out.push({ type: 'miss', kind: 'mole', i: m.cell });
+        }
         m.cell = null;
+        m.run = false;
         m.left -= 1;
         m.nextAt = now + MOLE_GAP_MS;
       }
@@ -162,8 +215,11 @@ export class Effects {
         if (spots.length) {
           m.cell = spots[Math.floor(this.random() * spots.length)];
           m.upAt = now;
-          m.downAt = now + MOLE_UP_MS;
-          out.push({ type: 'up', kind: 'mole', i: m.cell });
+          // 얼어 있는 상자 차례: 땅을 못 파고 화면 밖에서 뛰어 들어와 그 칸을 지나 반대쪽으로 나감
+          m.run = !!this.ice && this.ice.taps[boxOf(m.cell)] < ICE_TAPS;
+          m.dir = this.random() < 0.5 ? 1 : -1; // 1: 왼쪽에서 오른쪽으로
+          m.downAt = now + (m.run ? MOLE_RUN_MS : MOLE_UP_MS);
+          out.push({ type: 'up', kind: 'mole', i: m.cell, ...(m.run ? { run: true } : {}) });
         } else { this.mole = null; out.push({ type: 'end', kind: 'mole' }); } // 빈칸이 없으면 끝
       }
     }
@@ -202,6 +258,7 @@ export class Effects {
     const m = this.mole;
     if (!m || m.cell === null || now >= m.downAt) return false;
     m.cell = null;
+    m.run = false;
     m.left -= 1;
     m.nextAt = now + MOLE_GAP_MS;
     if (m.left <= 0) this.mole = null;

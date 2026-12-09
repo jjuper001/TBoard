@@ -5,13 +5,18 @@
 // 돌려주는 것
 //   active(): 아이템전인지 · canSelect(i): 그 칸을 고를 수 있는지 · intercept(i): 칸 누르기를 미니게임이 가져갔으면 true
 //   render() · onEvent(ev) · reset() · stop()
-// - 아이템 종류는 본인만 안다: 남이 얻고 쓰는 것은 🎁로만 보이고, 맞은 사람 화면에 닿는 순간 정체가 드러남
-// - 미니게임은 내 화면에서만 진행(Effects). 판정 담당에게 보내는 것은 쓰기(use)와 +1점(bonus)뿐
-import { ITEMS, bagList, boxCells, Effects, isAttack, ICE_TAPS, BOMB_FLY_MS } from './items.js?v=1b15db8';
-import { esc } from '../../common/util.js?v=1b15db8';
+// - 받을 때: 받은 사람 화면은 그 아이템 아이콘이 정답 칸 → 내 아이템 칸, 다른 사람 화면은 🎁가 정답 칸 → 받은 사람 이름표
+//   쓸 때: 모든 화면에서 그 아이템 아이콘이 쓴 사람 이름표 → 맞는 사람들 이름표 (방패는 쓴 사람 이름표에서)
+// - 미니게임은 내 화면에서만 진행(Effects). 판정 담당에게 보내는 것은 쓰기(use)·+1점(bonus)·효과 목록이 바뀔 때(fx)뿐
+// - 이름표 아래에 그 사람이 지금 당하고 있는 효과를 걸린 순서대로 작게 (모두에게 보임, 상태 fx)
+// - 겹치는 순서(아래 → 위): 판 숫자 → 그을음 → 두더지 구멍 → 얼음 → 두더지 → 풍선 → 날아오는 폭탄 → 물막 → 날아다니는 아이콘·알림
+//   물막은 맨 위지만 눌리지 않는다(pointer-events 없음): 아래 폭탄·풍선·두더지·얼음은 그대로 눌리고 누른 자리의 물도 같이 닦임
+import { ITEMS, bagList, Effects, isAttack, ICE_TAPS, BOMB_FLY_MS, MOLE_RUN_MS } from './items.js?v=acfb975';
+import { esc } from '../../common/util.js?v=acfb975';
 
 const TICK_MS = 100;
-const REVEAL_MS = 700; // 날아온 🎁가 정체를 드러내는 시간 (그 뒤 효과 시작)
+const REVEAL_MS = 750; // 날아온 아이콘이 내 이름표에 닿는 시간 (그 뒤 효과 시작)
+const FX_RESEND_MS = 2500; // 효과 목록을 보냈는데 상태에 안 들어왔으면 다시 보내기까지
 
 export function createItemView({ root, wrap, cells, me, game, request, players }) {
   const fx = new Effects();
@@ -38,6 +43,7 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
   let noteTimer = null;
   let wiping = false;
   let wiped = { i: -1, at: 0 }; // 방금 눌러 닦은 칸 (그 누르기의 click으로 칸이 골라지지 않게)
+  let fxSent = null; // 마지막으로 보낸 효과 목록 { key, at }
 
   const active = () => !!game()?.items;
   const nameOf = (id) => game()?.players[id]?.name ?? '누군가';
@@ -49,7 +55,7 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
     noteTimer = setTimeout(() => { noteEl.textContent = ''; }, 3500);
   }
 
-  // ── 날아가는 🎁 (얻을 때: 칸 → 이름표, 쓸 때: 이름표 → 판) ──
+  // ── 날아가는 아이콘 (얻을 때: 칸 → 내 아이템 칸 / 이름표, 쓸 때: 쓴 사람 이름표 → 맞는 사람들 이름표) ──
   function chipOf(id) { return [...players.children].find((el) => el.dataset.id === id); }
   function fly(from, to, text = '🎁', cls = '') {
     if (!from || !to) return;
@@ -69,10 +75,18 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
   function onEvent(ev) {
     if (!active()) return;
     const now = Date.now();
+    const later = []; // 내 아이템 칸을 다시 그린 뒤에 날릴 것
     if (ev.type === 'hit' && ev.item) {
-      fly(cells[ev.i], chipOf(ev.player));
-      if (ev.player === me.id) note(`선물 칸! ${ITEMS[ev.item].emoji} ${ITEMS[ev.item].name}을(를) 얻었어요`);
-      else note(`${nameOf(ev.player)} 님이 🎁를 얻었어요`);
+      const it = ITEMS[ev.item];
+      if (ev.player === me.id) {
+        // 받은 사람 화면: 그 아이템 아이콘이 정답 칸 → 내 아이템 칸
+        later.push(() => fly(cells[ev.i], slotsEl.querySelector(`[data-item="${ev.item}"]`) ?? slotsEl, it.emoji, 'item'));
+        note(`선물 칸! ${it.emoji} ${it.name}을(를) 얻었어요`);
+      } else {
+        // 다른 사람 화면: 🎁가 정답 칸 → 받은 사람 이름표 (종류는 안 보임)
+        fly(cells[ev.i], chipOf(ev.player));
+        note(`${nameOf(ev.player)} 님이 🎁를 얻었어요`);
+      }
     } else if (ev.type === 'join' && ev.item && ev.player === me.id) {
       note(`처음 아이템 ${ITEMS[ev.item].emoji} ${ITEMS[ev.item].name}을(를) 받았어요`);
     } else if (ev.type === 'next') {
@@ -80,37 +94,44 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
       const mine = ev.give?.[me.id];
       if (mine) note(`새 판! 처음 아이템 ${ITEMS[mine].emoji} ${ITEMS[mine].name}`);
     } else if (ev.type === 'use') {
+      const it = ITEMS[ev.item];
+      // 모든 화면: 그 아이템 아이콘이 쓴 사람 이름표 → 맞는 사람들 이름표 (방패는 쓴 사람 자신)
+      const targets = ev.item === 'shield' ? [ev.player] : (game()?.order ?? []).filter((id) => id !== ev.player);
+      const from = chipOf(ev.player);
+      for (const id of targets) fly(from, chipOf(id), it.emoji, 'item');
       if (ev.player === me.id) {
         usingUntil = 0;
         if (ev.item === 'shield') {
           fx.hit('shield', now);
           note('🛡️ 방패를 켰어요. 10초 동안 공격을 막아요');
+          reportFx();
         } else {
-          fly(chipOf(me.id), wrap, '🎁');
-          note(`🎁를 던졌어요 (${ITEMS[ev.item].emoji} ${ITEMS[ev.item].name})`);
+          note(`${it.emoji} ${it.name}을(를) 던졌어요`);
         }
       } else if (ev.item === 'shield') {
         shields.set(ev.player, now + ITEMS.shield.ms);
-        note(`${nameOf(ev.player)} 님이 🎁를 썼어요`);
+        note(`${nameOf(ev.player)} 님이 🛡️ 방패를 켰어요`);
       } else if (isAttack(ev.item)) {
-        // 나를 노린 공격: 🎁가 날아와 판에 닿는 순간 정체가 드러나고 효과 시작
-        note(`${nameOf(ev.player)} 님이 🎁를 던졌어요`);
-        fly(chipOf(ev.player), wrap, '🎁');
-        const shown = document.createElement('div');
-        shown.className = 'fx-reveal';
-        layer.appendChild(shown);
+        // 나를 노린 공격: 아이콘이 내 이름표에 닿으면 판 가운데에 크게 보이고 효과 시작
+        note(`${nameOf(ev.player)} 님이 ${it.emoji} ${it.name}을(를) 던졌어요`);
         setTimeout(() => {
+          if (!active()) return;
           const res = fx.hit(ev.item, Date.now(), { empty: emptyCells });
-          shown.textContent = res === 'blocked' ? '🛡️' : ITEMS[ev.item].emoji;
-          shown.classList.add(res === 'blocked' ? 'blocked' : 'show');
-          if (res === 'blocked') note(`🛡️ 방패로 ${ITEMS[ev.item].name}을(를) 막았어요`);
-          else note(`${ITEMS[ev.item].emoji} ${ITEMS[ev.item].name}! ${ITEMS[ev.item].desc}`);
+          const shown = document.createElement('div');
+          shown.className = `fx-reveal ${res === 'blocked' ? 'blocked' : 'show'}`;
+          shown.textContent = res === 'blocked' ? '🛡️' : it.emoji;
+          layer.appendChild(shown);
+          if (res === 'blocked') note(`🛡️ 방패로 ${it.name}을(를) 막았어요`);
+          else note(`${it.emoji} ${it.name}! ${it.desc}`);
           setTimeout(() => shown.remove(), 900);
           paint();
+          reportFx();
+          renderFxTags();
         }, REVEAL_MS);
       }
     }
     render();
+    for (const f of later) f();
   }
 
   // 두더지가 나올 수 있는 칸: 아직 빈칸
@@ -144,9 +165,16 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
   }
 
   // 물 닦기: 누르든 끌든 (판 위에서 손가락을 움직이면 지나간 칸이 닦임)
+  // 물막 위에 폭탄·풍선 등이 떠 있어도 닦이도록, 손가락 자리를 판 좌표로 바꿔 칸을 찾는다
+  const boardEl = wrap.querySelector('.board') ?? wrap;
+  function cellAt(x, y) {
+    const r = boardEl.getBoundingClientRect();
+    if (!r.width || x < r.left || y < r.top || x >= r.right || y >= r.bottom) return -1;
+    return Math.floor(((y - r.top) / r.height) * 9) * 9 + Math.floor(((x - r.left) / r.width) * 9);
+  }
   function wipeAt(e) {
-    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.cell');
-    if (el && fx.wipe(Number(el.dataset.i))) { wiped = { i: Number(el.dataset.i), at: Date.now() }; paint(); }
+    const i = cellAt(e.clientX, e.clientY);
+    if (i >= 0 && fx.wipe(i)) { wiped = { i, at: Date.now() }; paint(); }
   }
   const onDown = (e) => { if (fx.water) { wiping = true; wipeAt(e); } };
   const onMove = (e) => { if (wiping && fx.water) wipeAt(e); };
@@ -162,6 +190,7 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
     if (!t) return;
     e.preventDefault();
     e.stopPropagation();
+    if (fx.water) { wiping = true; wipeAt(e); } // 물막 아래 것을 눌러도 그 자리 물은 같이 닦임
     const now = Date.now();
     const kind = t.dataset.fx;
     const k = Number(t.dataset.k);
@@ -199,6 +228,7 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
   }
   const cellBox = (i) => ({ x: (i % 9) * (100 / 9), y: Math.floor(i / 9) * (100 / 9) });
   const boxPos = (b) => ({ x: (b % 3) * (100 / 3), y: Math.floor(b / 3) * (100 / 3) });
+  const BALLOON_HUES = [355, 28, 48, 130, 190, 215, 275, 320];
 
   function paint() {
     const now = Date.now();
@@ -258,20 +288,39 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
         return d;
       });
     }
-    // 🐹 두더지
+    // 두더지 구멍 (그을음 위, 얼음 아래)
+    for (const [i] of fx.holes) {
+      const key = `hole${i}`;
+      keep.add(key);
+      want(key, () => {
+        const d = document.createElement('div');
+        d.className = 'fx-hole';
+        const p = cellBox(i);
+        d.style.left = `${p.x}%`;
+        d.style.top = `${p.y}%`;
+        return d;
+      });
+    }
+    // 🐹 두더지: 빈칸에서 까꿍. 얼음 상자 차례면 화면 밖에서 뛰어 들어와 그 칸을 지나 반대쪽으로 나감
     if (fx.mole && fx.mole.cell !== null) {
-      const key = `mole${fx.mole.upAt}`;
+      const m = fx.mole;
+      const key = `mole${m.upAt}`;
       keep.add(key);
       want(key, () => {
         const d = document.createElement('button');
-        d.className = 'fx-mole';
+        d.className = m.run ? 'fx-mole run' : 'fx-mole';
         d.dataset.fx = 'mole';
         d.dataset.k = '0';
         d.textContent = '🐹';
         d.setAttribute('aria-label', '두더지 때리기');
-        const p = cellBox(fx.mole.cell);
-        d.style.left = `${p.x}%`;
+        const p = cellBox(m.cell);
         d.style.top = `${p.y}%`;
+        if (m.run) {
+          d.style.setProperty('--from', m.dir > 0 ? '-12%' : '112%');
+          d.style.setProperty('--to', m.dir > 0 ? '112%' : '-12%');
+          d.style.setProperty('--flip', m.dir > 0 ? '-1' : '1'); // 🐹가 가는 쪽을 보게
+          d.style.animationDuration = `${MOLE_RUN_MS}ms`;
+        } else d.style.left = `${p.x}%`;
         return d;
       });
     }
@@ -282,27 +331,44 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
         const key = `balloon${b.k}`;
         keep.add(key);
         want(key, () => {
+          // CSS로 그린 풍선 (몸통 + 매듭 + 실). 아래에서 차례로 올라와 자리 잡고, 풍선마다 다른 박자로 둥실·실 흔들림
           const d = document.createElement('button');
           d.className = 'fx-balloon';
           d.dataset.fx = 'balloon';
           d.dataset.k = String(b.k);
-          d.textContent = '🎈';
+          d.innerHTML = '<span class="bl-body"></span><span class="bl-str"></span>';
           d.setAttribute('aria-label', '풍선 터뜨리기');
-          d.style.left = `${b.x * 75}%`;
-          d.style.setProperty('--hue', `${(b.k * 47) % 360}deg`);
-          d.style.animationDelay = `${b.delay}ms, ${b.delay + 900}ms`;
+          d.style.left = `${b.x}%`;
+          d.style.top = `${b.y}%`;
+          d.style.setProperty('--h', String(BALLOON_HUES[b.k % BALLOON_HUES.length]));
+          d.style.setProperty('--delay', `${b.delay}ms`);
+          d.style.setProperty('--float', `${b.float}ms`);
+          d.style.setProperty('--sway', `${b.sway}ms`);
           return d;
         });
       }
+    }
+    // 💦 물막: 맨 위 (휴대폰 화면에 물을 뿌린 것). 누르기는 통과, 닦은 칸만 맑아짐
+    if (fx.water) {
+      keep.add('water');
+      const film = want('water', () => {
+        const d = document.createElement('div');
+        d.className = 'fx-water';
+        d.setAttribute('aria-hidden', 'true');
+        d.innerHTML = Array.from({ length: 81 }, (_, i) => `<i style="--d:${(i * 37) % 11}"></i>`).join('');
+        return d;
+      });
+      [...film.children].forEach((drop, i) => drop.classList.toggle('dry', !fx.water.wet.has(i)));
     }
     for (const [key, el] of nodes) {
       if (keep.has(key)) continue;
       nodes.delete(key);
       if (key.startsWith('bomb')) boom(el, false);
-      else if (key.startsWith('balloon')) { el.classList.add('away'); detach(el, 600); }
+      else if (key.startsWith('balloon')) { el.classList.add('away'); detach(el, 700); }
+      else if (key === 'water') { el.classList.add('gone'); setTimeout(() => el.remove(), 400); }
       else el.remove();
     }
-    // 칸 표시: 젖은 칸, 숫자가 가려진 칸(구멍·그을음)
+    // 칸 표시: 젖은 칸(고르기 막기용 표시), 숫자가 가려진 칸(구멍·그을음)
     cells.forEach((cell, i) => {
       cell.classList.toggle('wet', !!fx.water?.wet.has(i));
       cell.classList.toggle('hole', fx.holes.has(i));
@@ -317,7 +383,7 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
     const s = [];
     const left = (until) => Math.max(0, Math.ceil((until - now) / 1000));
     if (fx.shielded(now)) s.push(`🛡️ ${left(fx.shieldUntil)}초`);
-    if (fx.water) s.push(`🪣 ${left(fx.water.until)}초`);
+    if (fx.water) s.push(`💦 ${left(fx.water.until)}초`);
     if (fx.ice) s.push(`🧊 ${left(fx.ice.until)}초`);
     if (fx.bombs.length) s.push(`💣 ${fx.bombs.length}`);
     if (fx.mole) s.push(`🐹 ${fx.mole.left}`);
@@ -342,7 +408,43 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
     // 남이 켠 방패: 그 사람 이름표가 빛남
     const now = Date.now();
     for (const li of players.children) li.classList.toggle('has-shield', (shields.get(li.dataset.id) ?? 0) > now || (li.dataset.id === me.id && fx.shielded(now)));
+    renderFxTags();
     paint();
+  }
+
+  // ── 이름표 아래 효과 목록 (걸린 순서, 모두에게 보임). 내 것은 내 화면 상태를 바로 씀 ──
+  function renderFxTags() {
+    const g = game();
+    if (!g) return;
+    for (const li of players.children) {
+      const id = li.dataset.id;
+      const list = !active() ? [] : id === me.id ? fx.kinds() : g.fxOf(id);
+      let tag = li.querySelector(':scope > .pfx');
+      if (!tag) {
+        if (!list.length) continue;
+        tag = document.createElement('span');
+        tag.className = 'pfx';
+        li.appendChild(tag);
+      }
+      const text = list.map((k) => ITEMS[k].emoji).join('');
+      if (tag.textContent !== text) {
+        tag.textContent = text;
+        tag.setAttribute('aria-label', list.length ? `당하는 효과: ${list.map((k) => ITEMS[k].name).join(', ')}` : '');
+      }
+    }
+  }
+
+  // 내 효과 목록이 바뀌었을 때만 판정 담당에게 알림 (상태에 들어오면 멈춤, 안 들어오면 잠시 뒤 다시)
+  function reportFx() {
+    const g = game();
+    if (!active() || !g?.players[me.id] || !g.playing) return;
+    const list = fx.kinds();
+    const key = list.join();
+    if (key === g.fxOf(me.id).join()) { fxSent = null; return; }
+    const now = Date.now();
+    if (fxSent && fxSent.key === key && now - fxSent.at < FX_RESEND_MS) return;
+    fxSent = { key, at: now };
+    request({ type: 'fx', list });
   }
 
   slotsEl.addEventListener('click', (e) => {
@@ -357,11 +459,18 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
     if (!active()) return;
     const now = Date.now();
     for (const o of fx.tick(now)) {
-      if (o.type === 'land') note('💥 폭탄을 놓쳤어요. 그을음은 5초 뒤에 사라져요');
-      if (o.type === 'miss') note('🐹 두더지를 놓쳤어요. 구멍은 8초 뒤에 메워져요');
+      if (o.type === 'land' && o.ice) {
+        // 얼음 상자에 떨어진 폭탄: 그 상자 얼음이 깨짐 (그을음 없음)
+        const ice = nodes.get(`ice${o.box}`);
+        if (ice) shatter(ice);
+        note('💥 폭탄이 얼음을 깼어요');
+      } else if (o.type === 'land') note('💥 폭탄을 놓쳤어요. 그을음은 5초 뒤에 사라져요');
+      if (o.type === 'miss') note(o.run ? '🐹 두더지가 얼음 위를 지나갔어요' : '🐹 두더지를 놓쳤어요. 구멍은 8초 뒤에 메워져요');
     }
     for (const [id, until] of shields) if (until <= now) shields.delete(id);
+    reportFx();
     if (usingUntil && now >= usingUntil) { usingUntil = 0; render(); return; }
+    renderFxTags();
     paint();
   }, TICK_MS);
 
@@ -370,6 +479,7 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
     fx.shieldUntil = 0;
     shields.clear();
     usingUntil = 0;
+    fxSent = null;
     for (const el of nodes.values()) el.remove();
     nodes.clear();
     layer.querySelectorAll('.fx-reveal, .fx-plus').forEach((el) => el.remove());
@@ -379,9 +489,10 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
   // 화면 시험용: 서버 없는 시험 모드(?local)에서만 내 화면에 효과를 바로 건다 (점수·판정과 무관, 실제 사이트에서는 없음)
   if (new URLSearchParams(location.search).has('local')) {
     window.__tgameItemFx = (kind) => {
-      if (kind === 'clear') { reset(); return 'clear'; } // 걸린 효과·방패 모두 지우기
+      if (kind === 'clear') { reset(); reportFx(); return 'clear'; } // 걸린 효과·방패 모두 지우기
       const r = fx.hit(kind, Date.now(), { empty: emptyCells });
       render();
+      reportFx();
       return r;
     };
   }
