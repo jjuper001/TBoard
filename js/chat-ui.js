@@ -109,7 +109,7 @@ export function openStatePicker(anchor, { current, states = ROOM_STATES, onPick 
 // ── 메시지 ──────────────────────────────────────────────
 // 메시지가 바뀌었는지 가리는 표 (같으면 그려 둔 요소를 다시 쓴다 → 사진이 깜빡이지 않는다)
 export function messageSignature(m, flags) {
-  return JSON.stringify([m.author, m.is_guest, m.content, m.format, m.html, m.created_at, m.mine, m.files, m.reactions, m.replyTo, flags]);
+  return JSON.stringify([m.author, m.is_guest, m.is_bot, m.content, m.format, m.html, m.created_at, m.mine, m.files, m.reactions, m.replyTo, flags]);
 }
 
 // 답글 머리: 원글 일부 (누르면 원글로). info: { state: 'ok' | 'loading' | 'gone', author, snippet }
@@ -228,10 +228,10 @@ export function messageElement(m, ctx) {
     ctx.canReact ? el('button', { type: 'button', class: 'chat-react-open', 'data-react-open': m.id, title: '반응 남기기', 'aria-label': '반응 남기기', text: '🙂' }) : null,
     ctx.canDelete ? deleteButton(m.id, '메시지 삭제') : null);
 
-  return el('li', { class: `chat-msg${m.mine ? ' mine' : ''}${linkBox ? ' has-links' : ''}`, 'data-id': m.id },
+  return el('li', { class: `chat-msg${m.mine ? ' mine' : ''}${m.is_bot ? ' bot' : ''}${linkBox ? ' has-links' : ''}`, 'data-id': m.id },
     m.mine ? null : el('div', { class: 'avatar', 'aria-hidden': 'true', text: String(m.author ?? '').slice(0, 1) }),
     el('div', { class: 'chat-body' },
-      m.mine ? null : el('div', { class: 'chat-author' }, ctx.authorNode(m.author, m.is_guest)),
+      m.mine ? null : el('div', { class: 'chat-author' }, ctx.authorNode(m.author, m.is_guest), m.is_bot ? el('span', { class: 'chat-bot-badge', text: '봇' }) : null),
       el('div', { class: 'chat-line' },
         el('div', { class: 'chat-stack' }, replyRef, bubble, linkBox, fileBox),
         el('span', { class: 'chat-time', text: ctx.timeText(m.created_at) })),

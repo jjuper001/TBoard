@@ -426,6 +426,9 @@ export function trashInfo(row, post) {
 export const ROUTINE_MD_FUNCTION = 'ttt001md-api';
 // 함수가 받는 루틴 이름 (그 밖의 값은 함수가 400)
 export const ROUTINES = ['MD', 'CHAT'];
+// NIM 봇 방(채팅방 bot_kind = 'nim')에서 답을 받는 Edge Function (R0022, TDba D0015, 2026-12-09 작업 로그 69장)
+export const NIM_FUNCTION = 'nim-chat';
+export const isNimRoom = (room) => room?.bot_kind === 'nim';
 // 루틴 실행 응답의 세션 주소: https://claude.ai/ 아래 주소만 링크로 쓴다 (그 밖은 버림)
 export function claudeSessionUrl(raw) {
   const s = typeof raw === 'string' ? raw.trim() : '';
@@ -492,6 +495,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
   };
   const normMessageRest = (m, { replyTo, format, html }) => ({
     ...m,
+    is_bot: Boolean(m.is_bot), // NIM 봇 글 (R0022 뒤에만 옴)
     mine: Boolean(m.mine), // 서버가 '내 메시지 아님'을 null로 줄 때가 있어(비회원 메시지를 회원이 볼 때) true/false로 맞춘다
     format,
     html,
@@ -1292,6 +1296,32 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const err = new Error(typeof body?.error === 'string' && body.error.trim() ? body.error.trim().slice(0, 200) : fallback);
       err.status = status;
       err.waitSeconds = status === 429 ? Math.max(1, Math.min(3600, Number(body?.wait_seconds) || 60)) : null;
+      throw err;
+    },
+
+    // NIM 봇 방에서 답 받기 (관리자만). 함수가 방의 최근 대화를 DB에서 읽어 NIM에 묻고 답을 봇 글로 남긴다
+    // → true(답 저장됨) / 실패하면 한국어 오류, 429면 err.status = 429
+    async askNim(roomId) {
+      const room = Number(roomId);
+      if (!Number.isSafeInteger(room) || room < 1) throw new Error('방 번호가 올바르지 않아요.');
+      const user = await api.currentUser();
+      if (!user?.isAdmin) throw new Error('관리자만 할 수 있어요.');
+      if (typeof client.functions?.invoke !== 'function') throw new Error('함수를 부를 수 없어요.');
+      let res;
+      try {
+        res = await client.functions.invoke(NIM_FUNCTION, { body: { room_id: room } });
+      } catch {
+        throw new Error('NIM 함수에 연결하지 못했어요. 잠시 뒤 다시 보내 주세요.');
+      }
+      const { error } = res ?? {};
+      if (!error) return true;
+      const status = Number(error.context?.status) || null;
+      let body = null;
+      try { body = typeof error.context?.json === 'function' ? await error.context.json() : null; } catch { body = null; }
+      const fallback = status === 429 ? 'NVIDIA 사용 한도에 걸렸어요. 잠시 뒤 다시 보내 주세요.'
+        : status === 403 ? '관리자만 할 수 있어요.' : 'NIM이 답하지 못했어요. 잠시 뒤 다시 보내 주세요.';
+      const err = new Error(typeof body?.error === 'string' && body.error.trim() ? body.error.trim().slice(0, 200) : fallback);
+      err.status = status;
       throw err;
     },
 
