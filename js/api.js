@@ -1141,6 +1141,12 @@ export function createApi(client, { now = () => new Date() } = {}) {
       return unwrap(await client.rpc('guest_my_name', { p_guest_token: String(guestToken) })) ?? null;
     },
 
+    // 나가기: 이 브라우저의 이름을 바로 놓아준다 → 다른 브라우저에서 같은 이름으로 바로 들어올 수 있다 (R0024 guest_leave. 함수가 없으면 조용히 넘어감)
+    async leaveGuest(guestToken) {
+      if (!guestToken) return;
+      try { await client.rpc('guest_leave', { p_guest_token: String(guestToken) }); } catch { /* 무시 */ }
+    },
+
     // ── 비회원 글 (등록된 이름 + 비밀번호, 서버 함수로만 처리) ──
     // 작성자 이름은 서버가 이 기기에 등록된 이름으로 정한다 (name은 화면 검사용)
     // postType: 글 형식 (없으면 게시판-댓글 → 예전 함수 그대로. 다른 형식은 R0009의 새 함수 guest_create_typed_post)

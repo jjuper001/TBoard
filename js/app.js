@@ -199,6 +199,7 @@ function renderAuthNav(user) {
     render();
   });
   nav.querySelector('#btn-guest-exit')?.addEventListener('click', () => {
+    api.leaveGuest(guestToken()); // 이름을 바로 놓아줌: 다른 브라우저에서 같은 이름으로 바로 들어올 수 있다 (R0024)
     setGuestName(''); // 고정 이름(ttt-guest-nick)은 남겨 둔다
     toast('비회원 이용을 마쳤어요. 이름은 이 기기에 그대로 남아 있어요.');
     render();
@@ -1876,6 +1877,12 @@ async function confirmGuestNick() {
     if (guestName()) setGuestName(saved);
     return saved;
   } catch (err) {
+    // 다른 브라우저에서 이 이름으로 접속 중 (R0024): 고정 이름은 남기고 들어와 있음만 푼다 (나중에 다시 열면 또 맞춰 봄)
+    if (/접속 중/.test(err.message)) {
+      setGuestName('');
+      toast(err.message);
+      return '';
+    }
     if (!/이미 사용 중/.test(err.message)) throw err;
     setGuestNick('');
     setGuestName('');
@@ -1895,6 +1902,21 @@ async function syncGuestNick() {
     return; // 연결 문제 등은 조용히 넘어간다 (쓸 때 서버가 다시 확인함)
   }
   if (`${guestNick()}|${guestName()}` !== before) render();
+}
+
+// 비회원으로 들어와 있는 동안 2분마다 접속 표시 (guest_my_name이 last_seen_at을 새로 함). 5분 넘게 표시가 없으면
+// 다른 브라우저가 같은 이름으로 들어올 수 있다 (R0024, 2026-12-12 사용자 요청, 작업 로그 75장). 이름이 다른 브라우저로 옮겨 갔으면 맞춘다
+const GUEST_BEAT_MS = 2 * 60 * 1000;
+async function guestBeat() {
+  if (!api || !guestName() || document.visibilityState === 'hidden') return;
+  if (await api.currentUser()) return;
+  let name;
+  try { name = await api.myGuestName(guestToken()); } catch { return; }
+  if (!name) syncGuestNick();
+}
+function startGuestBeat() {
+  setInterval(guestBeat, GUEST_BEAT_MS);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') guestBeat(); });
 }
 
 // ── 시작 ────────────────────────────────────────────────
@@ -2490,6 +2512,7 @@ function start() {
   api.loadBoards().catch(() => {}).finally(() => {
     render();
     syncGuestNick();
+    startGuestBeat();
   });
 }
 
