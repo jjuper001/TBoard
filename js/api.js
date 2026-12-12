@@ -429,6 +429,8 @@ export const ROUTINES = ['MD', 'CHAT'];
 // NIM 봇 방(채팅방 bot_kind = 'nim')에서 답을 받는 Edge Function (R0022, TDba D0015, 2026-12-09 작업 로그 69장)
 export const NIM_FUNCTION = 'nim-chat';
 export const isNimRoom = (room) => room?.bot_kind === 'nim';
+// 고른 NIM 모델 이름 모양 (함수 nim-chat의 MODEL_RE와 같음. 실제로 쓸 수 있는지는 함수가 NVIDIA 목록으로 확인)
+export const cleanNimModel = (v) => (typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._/-]{2,127}$/.test(v.trim()) ? v.trim() : '');
 // 루틴 실행 응답의 세션 주소: https://claude.ai/ 아래 주소만 링크로 쓴다 (그 밖은 버림)
 export function claudeSessionUrl(raw) {
   const s = typeof raw === 'string' ? raw.trim() : '';
@@ -1301,15 +1303,16 @@ export function createApi(client, { now = () => new Date() } = {}) {
 
     // NIM 봇 방에서 답 받기 (관리자만). 함수가 방의 최근 대화를 DB에서 읽어 NIM에 묻고 답을 봇 글로 남긴다
     // → true(답 저장됨) / 실패하면 한국어 오류, 429면 err.status = 429
-    async askNim(roomId) {
+    async askNim(roomId, model = '') {
       const room = Number(roomId);
+      const picked = cleanNimModel(model);
       if (!Number.isSafeInteger(room) || room < 1) throw new Error('방 번호가 올바르지 않아요.');
       const user = await api.currentUser();
       if (!user?.isAdmin) throw new Error('관리자만 할 수 있어요.');
       if (typeof client.functions?.invoke !== 'function') throw new Error('함수를 부를 수 없어요.');
       let res;
       try {
-        res = await client.functions.invoke(NIM_FUNCTION, { body: { room_id: room } });
+        res = await client.functions.invoke(NIM_FUNCTION, { body: picked ? { room_id: room, model: picked } : { room_id: room } });
       } catch {
         throw new Error('NIM 함수에 연결하지 못했어요. 잠시 뒤 다시 보내 주세요.');
       }
@@ -1323,6 +1326,25 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const err = new Error(typeof body?.error === 'string' && body.error.trim() ? body.error.trim().slice(0, 200) : fallback);
       err.status = status;
       throw err;
+    },
+
+    // NIM 봇 방에서 고를 수 있는 모델 목록 (관리자만) → { models: [...], default: '기본 모델' }
+    // 함수가 NVIDIA 목록을 받아 대화용이 아닌 모델을 뺀다. 실패하면 오류 (기본 모델만 쓰면 된다)
+    async nimModels(roomId) {
+      const user = await api.currentUser();
+      if (!user?.isAdmin) throw new Error('관리자만 할 수 있어요.');
+      if (typeof client.functions?.invoke !== 'function') throw new Error('함수를 부를 수 없어요.');
+      let res;
+      try {
+        res = await client.functions.invoke(NIM_FUNCTION, { body: { action: 'models', room_id: Number(roomId) } });
+      } catch {
+        throw new Error('모델 목록을 받지 못했어요.');
+      }
+      const { data, error } = res ?? {};
+      if (error) throw new Error('모델 목록을 받지 못했어요.');
+      const models = [...new Set((Array.isArray(data?.models) ? data.models : []).map(cleanNimModel).filter(Boolean))];
+      const def = cleanNimModel(data?.default) || models[0] || '';
+      return { models: def && !models.includes(def) ? [def, ...models] : models, default: def };
     },
 
     // 비회원 탈퇴: 등록된 이름만 해제한다 (글·채팅은 그대로)

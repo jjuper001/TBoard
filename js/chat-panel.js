@@ -33,7 +33,7 @@
 //   });
 //   panel.destroy()  // 화면을 떠날 때 (실시간 연결·입력창·떠 있는 창 정리)
 //   들어갈 수 없는 방(없음·마감·종료·볼 수 없는 게시판)이면 mountChatPanel이 오류를 던진다 (아무것도 그리지 않는다)
-import { CHAT_PAGE_SIZE, LIMITS, isNimRoom } from './api.js';
+import { CHAT_PAGE_SIZE, LIMITS, isNimRoom, cleanNimModel } from './api.js';
 import { ROOM_STATE_INFO, replySnippet, roomState } from './chat-rich.js';
 import {
   closePopover, createComposer, createPlainEngine, fillImages, messageElement, messageSignature, openFileViewer, openLightbox, openReactionPicker, openStatePicker,
@@ -272,7 +272,7 @@ export async function mountChatPanel({
         ${headExtra ? '<span class="chat-room-extra" id="chat-room-extra"></span>' : ''}
       </div>
     </div>` : ''}
-    ${isNimRoom(room) ? '<p class="chat-nim-note">🤖 NVIDIA NIM 모델이 답하는 방이에요. 대화 내용이 NVIDIA로 전송돼요. 관리자만 대화할 수 있어요.</p>' : ''}
+    ${isNimRoom(room) ? `<div class="chat-nim-note"><span>🤖 NVIDIA NIM 모델이 답하는 방이에요. 대화 내용이 NVIDIA로 전송돼요. 관리자만 대화할 수 있어요.</span>${user?.isAdmin ? '<label class="chat-nim-model">모델 <select id="chat-nim-model" aria-label="답할 NIM 모델"><option value="">기본 모델</option></select></label>' : ''}</div>` : ''}
     <div class="chat-box${rich ? ' rich' : ''}" id="chat-box">
       <div class="chat-more"><button class="btn btn-small" type="button" id="chat-more" hidden>이전 대화 더 보기</button></div>
       <ol class="chat-list" id="chat-list" role="log" aria-label="${esc(listLabel)}"></ol>
@@ -459,6 +459,25 @@ export async function mountChatPanel({
 
   // NIM 봇 방: 관리자가 보낸 뒤 봇의 답을 부른다. 답을 기다리는 동안은 다시 부르지 않는다
   // (보낸 글은 다음 부름 때 함께 읽히므로, 기다리는 동안 보낸 글도 답에 들어간다)
+  // 모델 고르기 (관리자, 이 기기에 기억 ttt-nim-model). 목록은 함수가 NVIDIA에서 받아 온다
+  const NIM_MODEL_KEY = 'ttt-nim-model';
+  const modelSelect = root.querySelector('#chat-nim-model');
+  const savedModel = () => { try { return cleanNimModel(localStorage.getItem(NIM_MODEL_KEY)); } catch { return ''; } };
+  const pickedModel = () => cleanNimModel(modelSelect?.value ?? '');
+  if (modelSelect) {
+    const keep = savedModel();
+    if (keep) modelSelect.add(new Option(keep.split('/').pop(), keep, true, true));
+    modelSelect.addEventListener('change', () => {
+      try { if (pickedModel()) localStorage.setItem(NIM_MODEL_KEY, pickedModel()); else localStorage.removeItem(NIM_MODEL_KEY); } catch { /* 기억 못 해도 지금 화면에서는 쓴다 */ }
+    });
+    api.nimModels(id).then(({ models, default: def }) => {
+      if (!live() || !models.length) return;
+      const now = pickedModel();
+      modelSelect.replaceChildren(...models.map((m) => new Option(m === def ? `${m} (기본)` : m, m)));
+      modelSelect.value = models.includes(now) ? now : def;
+    }).catch((err) => { if (live()) modelSelect.title = err.message; });
+  }
+
   let nimBusy = false;
   let nimAgain = false;
   async function askNim() {
@@ -469,7 +488,7 @@ export async function mountChatPanel({
     if (wait) wait.hidden = false;
     if (nearBottom()) box.scrollTop = box.scrollHeight;
     try {
-      await api.askNim(id);
+      await api.askNim(id, pickedModel());
     } catch (err) {
       if (live()) toast(err.message);
     } finally {
