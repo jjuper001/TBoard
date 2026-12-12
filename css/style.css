@@ -175,6 +175,24 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 .post-type-fixed { font-size: 13px; color: var(--text-sub); border: 1px solid var(--line-strong); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
 .post-type-hint { margin: -8px 0 14px; font-size: 13px; color: var(--text-sub); }
 .post-type-mark { margin-left: 4px; font-size: .9em; }
+.post-type-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.post-sub-choice .post-type-option span { padding: 5px 12px; font-size: 12px; }
+/* HTML 원문 글 (R0025, 작업 로그 79장): 글쓰기는 원문 칸 + 미리 보기, 보기는 격리된 칸(sandbox iframe) */
+.page-field { display: grid; gap: 8px; }
+.page-src-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.page-src-head .input { flex: 1 1 220px; min-width: 0; }
+.page-file-btn { cursor: pointer; }
+.page-src { width: 100%; min-height: 300px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.45; white-space: pre; overflow-wrap: normal; overflow-x: auto; }
+.page-preview:not(:empty) { border: 1px dashed var(--line-strong); border-radius: 6px; padding: 4px; }
+.jb-page-frame { display: block; width: 100%; min-height: 40px; border: 0; background: #fff; }
+.post-body.post-page { padding: 16px 0 24px; white-space: normal; min-height: 0; }
+/* 숨긴 글 (관리자 숨김, R0025) */
+.post-hidden-note { margin: 8px 0 0; padding: 10px 12px; background: #fff7e0; border: 1px solid #f0d58a; border-radius: 6px; color: #6b4e00; font-size: 13px; }
+.hidden-mark { margin-right: 4px; font-size: .9em; }
+.post-hide-panel { margin-top: 12px; padding: 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; }
+.post-hide-form { display: grid; gap: 10px; }
+.post-hide-form .check-line { display: flex; align-items: center; gap: 6px; }
+.post-hide-form .hint { margin: 0; font-size: 13px; color: var(--text-sub); }
 /* 글 형식 2단계 (R0010 뒤): 채팅 글 쓰기·채팅 글 화면·채팅 모음 */
 .field[hidden], .jb-ed-note[hidden] { display: none; }
 .chat-title-field .hint { color: var(--text-sub); font-weight: 400; font-size: 12px; }

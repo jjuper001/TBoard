@@ -585,7 +585,9 @@ export function createPostEditor({
   const sep = () => el('span', { class: 'jb-tool-sep', 'aria-hidden': 'true' });
   toolbar.append(
     button('undo', '↶', '실행 취소 (Ctrl+Z)'), button('redo', '↷', '다시 실행 (Ctrl+Shift+Z)'), sep(),
-    button('insert', '＋ 넣기', '블록 넣기 (본문에서 / 를 눌러도 돼요)', { 'data-popover': '' }), sep(),
+    // 사진·이모지는 '넣기' 바로 다음 (2026-12-12 사용자 요청, 작업 로그 79장)
+    button('insert', '＋ 넣기', '블록 넣기 (본문에서 / 를 눌러도 돼요)', { 'data-popover': '' }),
+    button('image', '🖼', '사진 넣기'), button('emoji', '😀', '이모지', { 'data-popover': '' }), sep(),
     button('bold', el('b', { text: 'B' }), '굵게 (Ctrl+B)'), button('italic', el('i', { text: 'I' }), '기울임 (Ctrl+I)'),
     button('underline', el('u', { text: 'U' }), '밑줄 (Ctrl+U)'), button('strike', el('s', { text: 'S' }), '취소선'),
     button('code', '</>', '코드 글자'), button('color', 'A', '글자색·배경색', { 'data-popover': '', class: 'jb-tool jb-tool-color' }),
@@ -594,7 +596,6 @@ export function createPostEditor({
     button('bullet', '•', '글머리 목록'), button('ordered', '1.', '번호 목록'), button('task', '☑', '할 일 목록'),
     button('outdent', '⇤', '내어쓰기 (Shift+Tab)'), button('indent', '⇥', '들여쓰기 (Tab)'),
     button('quote', '❝', '인용'), sep(),
-    button('image', '🖼', '사진 넣기'), button('emoji', '😀', '이모지', { 'data-popover': '' }), sep(),
     button('up', '↑', '블록을 위로 (Ctrl+Shift+↑)'), button('down', '↓', '블록을 아래로 (Ctrl+Shift+↓)'),
   );
   // 댓글: 짧은 글이라 블록 넣기·제목·할 일·들여쓰기·블록 옮기기 단추는 숨긴다 (본문에서 '/'로는 넣을 수 있다)

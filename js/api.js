@@ -143,8 +143,10 @@ export function mergeAggregatePage({ posts = [], postTotal = 0, docs = [], page 
 //   채팅방은 R0010이 이미 붙여 두므로 R0011 없이도 채팅이 된다. R0011은 서버에서 새 댓글을 막고 방 이름 규칙을 "마지막 활동 뒤 하루"로 바꾼다)
 // mark: 목록에서 제목 옆에 붙이는 표시
 export const POST_TYPES = [
-  { value: 'board_comment', label: '게시판-댓글', hint: '글 아래에 댓글을 달아요 (지금까지의 글)', enabled: true, stage: 1, chat: false, mark: '' },
-  { value: 'board_chat', label: '게시판-채팅', hint: '글 아래 댓글 자리에 채팅이 붙어요', enabled: true, stage: 1, chat: true, mark: '💬' },
+  { value: 'board_comment', label: '게시글-댓글', hint: '글 아래에 댓글을 달아요 (지금까지의 글)', enabled: true, stage: 1, chat: false, mark: '' },
+  { value: 'board_chat', label: '게시글-채팅', hint: '글 아래 댓글 자리에 채팅이 붙어요', enabled: true, stage: 1, chat: true, mark: '💬' },
+  // 게시글-없음 (DB 변경 R0025, 2026-12-12 사용자 지시, 작업 로그 79장): 글만 있고 아래에 댓글도 채팅도 없다
+  { value: 'board_none', label: '게시글-없음', hint: '글만 있고 아래에 댓글도 채팅도 없어요', enabled: false, stage: 3, chat: false, mark: '' },
   { value: 'chat', label: '채팅', hint: '제목(방 이름)만 쓰면 채팅방이 돼요. 채팅 메뉴에도 모여요', enabled: false, stage: 2, chat: true, mark: '💬' },
   { value: 'arcade', label: '오락실', hint: '같이 하기 방 글이에요. 첫 줄(제목)이 방 이름이 되고 오락실 메뉴에도 모여요. 글 아래 채팅은 게임 화면 아래 채팅과 같아요', enabled: false, stage: 2, chat: true, mark: '🕹️' },
 ];
@@ -156,12 +158,15 @@ export function postTypeInfo(value) {
 // 글쓰기 화면에서 고를 수 있는 형식들
 // collections: 모아 보기 방식(R0010 뒤)이면 네 가지 모두. 그때 채팅 게시판에서는 채팅·게시판-채팅(채팅 모음에 나오는 형식),
 // 오락실 게시판에서는 오락실만 (그 게시판은 그 형식의 글을 모아 보는 곳이라 다른 형식의 글은 거기 보이지 않는다)
-export function writablePostTypes({ collections = false, board = null } = {}) {
-  if (!collections) return POST_TYPES.filter((t) => t.enabled);
+// extra: R0025 뒤(게시글-없음을 쓸 수 있음)이면 보통 게시판에 게시글-없음도
+export function writablePostTypes({ collections = false, board = null, extra = false } = {}) {
+  if (!collections) return POST_TYPES.filter((t) => t.enabled || (extra && t.value === 'board_none'));
   if (board === CHAT_BOARD) return POST_TYPES.filter((t) => t.value === 'chat' || t.value === 'board_chat');
   if (board === ARCADE_BOARD) return POST_TYPES.filter((t) => t.value === 'arcade');
-  return POST_TYPES.filter((t) => t.stage <= 2);
+  return POST_TYPES.filter((t) => t.stage <= 2 || (extra && t.value === 'board_none'));
 }
+// 게시글 형식들 (HTML 원문 글을 쓸 수 있는 형식, 글쓰기 화면의 "게시글"·"HTML" 아래 댓글·채팅·없음)
+export const POST_SUB_TYPES = ['board_comment', 'board_chat', 'board_none'];
 // 새 글의 처음 형식: 채팅 게시판은 채팅, 오락실 게시판은 오락실 (모아 보기 방식일 때), 그 밖에는 게시판-댓글
 export function defaultPostType({ collections = false, board = null } = {}) {
   if (collections && board === CHAT_BOARD) return 'chat';
@@ -169,11 +174,11 @@ export function defaultPostType({ collections = false, board = null } = {}) {
   return DEFAULT_POST_TYPE;
 }
 // 글쓰기에서 받은 형식 검사 → 형식 값 (없으면 게시판-댓글)
-export function requirePostType(value, { collections = false } = {}) {
+export function requirePostType(value, { collections = false, extra = false } = {}) {
   const type = value == null || value === '' ? DEFAULT_POST_TYPE : String(value);
   const info = POST_TYPES.find((t) => t.value === type);
   if (!info) throw new Error('글 형식을 골라 주세요.');
-  if (!info.enabled && !(collections && info.stage <= 2)) throw new Error(`‘${info.label}’ 형식은 아직 쓸 수 없어요.`);
+  if (!info.enabled && !(collections && info.stage <= 2) && !(extra && type === 'board_none')) throw new Error(`‘${info.label}’ 형식은 아직 쓸 수 없어요.`);
   return type;
 }
 // 채팅 글의 제목 = 채팅방 이름 (1~30자, 서버 지킴이와 같은 규칙)
@@ -258,7 +263,9 @@ const POST_COLUMNS = 'id, board, title, content, content_format, user_id, author
 const TRASH_COLUMNS = 'trashed_at, trash_from_board, trashed_by, trashed_by_name';
 
 // 본문 형식: 'text' = 일반 텍스트(편집기 전의 글), 'html' = 편집기로 쓴 글(보여 줄 때 정화한다)
-export const CONTENT_FORMATS = ['text', 'html'];
+export const CONTENT_FORMATS = ['text', 'html', 'page'];
+// 'page' = HTML 원문 글 (DB 변경 R0025, 관리자만 쓴다): 정화하지 않고 화면이 격리된 칸(sandbox iframe)에서 그린다
+export const PAGE_MAX = 300000;
 // 본문 사진을 올리는 Storage 버킷 (공개 읽기). js/sanitize.js의 IMAGE_BUCKET과 같은 이름
 export const IMAGE_BUCKET = 'tboard-images';
 
@@ -348,6 +355,12 @@ export function countImages(html) {
 export function validatePost({ board, title, content, contentFormat = 'text' }) {
   if (!CONTENT_FORMATS.includes(contentFormat)) throw new Error('본문 형식이 올바르지 않습니다.');
   const row = { board: requireBoard(board), title: requireText(title, '제목', LIMITS.title) };
+  if (contentFormat === 'page') {
+    const page = String(content ?? '').trim();
+    if (!page) throw new Error('HTML 내용을 넣어 주세요.');
+    if (page.length > PAGE_MAX) throw new Error(`HTML 내용은 ${PAGE_MAX.toLocaleString('ko-KR')}자 이하로 넣어 주세요. 지금 ${page.length.toLocaleString('ko-KR')}자예요.`);
+    return { ...row, content: page, content_format: 'page' };
+  }
   if (contentFormat === 'text') {
     return { ...row, content: requireText(content, '내용', LIMITS.content), content_format: 'text' };
   }
@@ -430,7 +443,7 @@ function unwrapWithCount({ data, error, count }) {
 
 function summarize(row, now) {
   const { comments, ...rest } = row;
-  return { ...rest, post_type: postTypeInfo(row.post_type).value, commentCount: comments?.[0]?.count ?? 0, isNew: isNew(row.created_at, now) };
+  return { ...rest, post_type: postTypeInfo(row.post_type).value, hidden: Boolean(row.hidden_at), commentCount: comments?.[0]?.count ?? 0, isNew: isNew(row.created_at, now) };
 }
 
 // 휴지통 글의 삭제 정보 (화면용). row: 휴지통 칸, post: 그 글(작성자 견줌용)
@@ -495,7 +508,10 @@ export function createApi(client, { now = () => new Date() } = {}) {
   // 문서 삭제 요청 함수(DB 변경 R0013, docs/13.doc-delete/tdba-request.md)가 있는지. undefined = 아직 모름, false면 다시 묻지 않는다
   // 없으면(적용 전) 문서 게시판의 🗑 삭제 요청 단추·삭제 예정 표시를 그리지 않는다 (안내 없이, 기존 화면 그대로)
   let hasDocDelete;
-  const typeColumn = () => (hasPostType === true ? ', post_type' : '');
+  // 게시글-없음·HTML 원문 글·글 숨김(DB 변경 R0025, docs/25.html-post-hide/tdba-request.md)이 적용됐는지 (숨김 칸 hidden_at이 있는지). undefined = 아직 모름
+  // 없으면 글쓰기에 HTML·없음을 보이지 않고 숨김 단추도 그리지 않는다
+  let hasPostHide;
+  const typeColumn = () => `${hasPostType === true ? ', post_type' : ''}${hasPostHide === true ? ', hidden_at' : ''}`;
   const missingFunction = (error) => Boolean(error) && (error.code === 'PGRST202' || error.code === '42883'
     || /could not find the function|function [^ ]* ?(\([^)]*\) )?does not exist/i.test(String(error.message ?? '')));
   // 새 함수를 불러 보고, 없는 DB면 예전 방식(legacy)으로 한다 → { rich, data }
@@ -609,6 +625,23 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const res = await client.from('tboard_posts').select('post_type').limit(1);
       if (!res.error) hasPostType = true;
       else if (res.error.code === '42703' || /post_type/.test(String(res.error.message ?? ''))) hasPostType = false;
+    } catch { /* 모르는 채로 둔다 */ }
+  }
+
+  // HTML 원문 글 검사: 관리자만, R0025 뒤에만, 게시글 형식에서만 (서버 지킴이도 같은 규칙)
+  function checkPage(user, type) {
+    if (!user?.isAdmin) throw new Error('관리자만 HTML 글을 쓸 수 있어요.');
+    if (hasPostHide !== true) throw new Error('HTML 글은 DB 변경(R0025)이 적용된 뒤에 쓸 수 있어요. 새로고침해 주세요.');
+    if (!POST_SUB_TYPES.includes(type)) throw new Error('HTML 글은 게시글 형식에서만 쓸 수 있어요.');
+  }
+
+  // R0025(숨김 칸)가 적용된 DB인지 한 번 알아본다 (detectPostType과 같은 방식)
+  async function detectPostHide() {
+    if (hasPostHide !== undefined) return;
+    try {
+      const res = await client.from('tboard_posts').select('hidden_at').limit(1);
+      if (!res.error) hasPostHide = true;
+      else if (res.error.code === '42703' || /hidden_at/.test(String(res.error.message ?? ''))) hasPostHide = false;
     } catch { /* 모르는 채로 둔다 */ }
   }
 
@@ -792,7 +825,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const postId = Number(id);
       if (!Number.isInteger(postId) || postId < 1) throw new Error('글을 찾을 수 없습니다.');
       if (countView) unwrap(await client.rpc('increment_views', { p_id: postId }));
-      await detectPostType(); // 글 형식 칸이 있는지 아직 모르면 먼저 알아본다 (게시판-채팅 글을 댓글 글로 잘못 그리지 않게)
+      await Promise.all([detectPostType(), detectPostHide()]); // 글 형식·숨김 칸이 있는지 아직 모르면 먼저 알아본다 (게시판-채팅 글을 댓글 글로 잘못 그리지 않게)
       // 댓글 형식 칸(R0005)이 없는 DB면 "칸이 없다"는 오류가 온다 → 칸을 빼고 다시 읽는다 (그 댓글은 모두 일반 텍스트)
       const readPost = (withFormat) => client
         .from('tboard_posts')
@@ -827,6 +860,10 @@ export function createApi(client, { now = () => new Date() } = {}) {
         ...post,
         content_format: CONTENT_FORMATS.includes(post.content_format) ? post.content_format : 'text',
         post_type: type.value,
+        // HTML 원문 글(R0025): 화면이 격리된 칸에서 그린다
+        isPage: post.content_format === 'page',
+        // 숨긴 글(R0025): 관리자·작성자·지정 회원에게만 온다
+        hidden: Boolean(post.hidden_at),
         hasChat,
         chatId,
         // 채팅이 붙은 글에 남아 있는 예전 댓글 (오락실 글이 R0011 전에 받은 댓글): 화면이 채팅 위에 접어서 읽기만 보여 준다
@@ -853,16 +890,34 @@ export function createApi(client, { now = () => new Date() } = {}) {
     async createPost({ postType, ...input }) {
       const user = await api.requireLogin();
       const row = validatePost(input);
-      const type = requirePostType(postType, { collections: api.collectionsReady() });
+      const type = requirePostType(postType, { collections: api.collectionsReady(), extra: api.htmlPostsReady() });
       if (type === 'chat') throw new Error('채팅 글은 채팅방 이름만 써서 만들어요.');
       if (type === 'arcade') row.title = arcadeTitle(row.title);
       if (row.board === NOTICE_BOARD && !user?.isAdmin) throw new Error('공지사항은 관리자만 쓸 수 있어요.');
+      if (row.content_format === 'page') checkPage(user, type);
       if (type !== DEFAULT_POST_TYPE) {
         if (!api.postTypesReady()) throw new Error('글 형식은 DB 변경(R0009)이 적용된 뒤에 고를 수 있어요. 새로고침해 주세요.');
         row.post_type = type;
       }
       const data = unwrap(await client.from('tboard_posts').insert(row).select('id').single());
       return data.id;
+    },
+
+    // 게시글-없음·HTML 원문 글·글 숨김을 쓸 수 있는지 (DB에 R0025가 적용되어 숨김 칸을 읽었을 때만 true)
+    htmlPostsReady() {
+      return hasPostHide === true && hasPostType === true;
+    },
+
+    // 관리자: 글 숨기기·드러내기 (R0025). viewers = 숨긴 글을 볼 수 있는 회원 id 목록 (통째로 바꾼다)
+    async adminSetPostHidden(id, hidden, viewers = []) {
+      if (!api.htmlPostsReady()) throw new Error('글 숨기기는 DB 변경(R0025)이 적용된 뒤에 쓸 수 있어요. 새로고침해 주세요.');
+      await adminRpc('admin_set_post_hidden', { p_post: Number(id), p_hidden: Boolean(hidden), p_viewers: [...new Set(viewers.map(String))] });
+    },
+
+    // 관리자: 숨긴 글을 볼 수 있는 회원 id 목록 (R0025)
+    async adminPostViewers(id) {
+      if (!api.htmlPostsReady()) return [];
+      return ((await adminRpc('admin_post_viewers', { p_post: Number(id) })) ?? []).map((r) => String(r.user_id ?? r));
     },
 
     // 글 형식을 고를 수 있는지 (DB에 R0009가 적용되어 글 형식 칸을 읽었을 때만 true)
@@ -1010,6 +1065,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const row = validatePost(input);
       if (postType === 'chat') throw new Error('채팅 글은 고칠 수 없어요.');
       if (postType === 'arcade') row.title = arcadeTitle(row.title);
+      if (row.content_format === 'page') checkPage(await api.currentUser(), postType ?? DEFAULT_POST_TYPE);
       const data = unwrap(await client.from('tboard_posts').update(row).eq('id', Number(id)).select('id'));
       if (!data.length) throw new Error('내가 쓴 글만 수정할 수 있습니다. (관리자는 모든 글)');
     },
@@ -1264,7 +1320,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       if (res.error) res = await read('slug, name, sort');
       const { data, error } = res;
       if (!error) setBoards(data);
-      await Promise.all([detectTrash(), detectPostType()]);
+      await Promise.all([detectTrash(), detectPostType(), detectPostHide()]);
       collectionMode = api.collectionsReady();
       return BOARDS;
     },

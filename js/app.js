@@ -2,7 +2,7 @@
 import {
   createApi, BOARDS, LIMITS, titleFromFirstLine, NOTICE_BOARD, ARCADE_BOARD, boardName, isChatBoard, chatBoards,
   writableBoards, arcadeRoomName, arcadeRoomHref, hasArcadeBoard, TRASH_BOARD, hasTrashBoard, postBoards,
-  DEFAULT_POST_TYPE, postTypeInfo, writablePostTypes, defaultPostType, CHAT_BOARD, isCollectionBoard, collectionsOn, arcadeTitle,
+  DEFAULT_POST_TYPE, postTypeInfo, writablePostTypes, defaultPostType, POST_SUB_TYPES, PAGE_MAX, CHAT_BOARD, isCollectionBoard, collectionsOn, arcadeTitle,
   BOARD_TYPES, DEFAULT_BOARD_TYPE, FIXED_NORMAL_BOARDS, boardTypeInfo, boardTypeOf, aggregateBoards, aggregateDocsBoards, mergeAggregatePage,
 } from './api.js';
 import { renderDocsBoard, openDocsPicker, closeDocFullscreen, docLink } from './docs-view.js';
@@ -454,7 +454,7 @@ function postRow(post, { showBoard, notice = false }) {
         <div class="post-card-title">
           ${notice ? '<span class="tag-notice">공지</span>' : ''}
           ${showBoard && !notice ? `<span class="board-label">${esc(boardName(post.board))}</span>` : ''}
-          ${guestMark(post.is_guest)}<a class="post-title-link" href="#/post/${post.id}">${esc(post.title)}</a>
+          ${guestMark(post.is_guest)}${post.hidden ? '<span class="hidden-mark" title="숨긴 글">🙈</span>' : ''}<a class="post-title-link" href="#/post/${post.id}">${esc(post.title)}</a>
           ${postTypeMark(post)}${post.commentCount ? `<span class="comment-count" title="댓글 ${post.commentCount}개">[${post.commentCount}]</span>` : ''}
           ${post.isNew ? '<span class="badge-new" title="새 글">N</span>' : ''}
         </div>
@@ -497,7 +497,7 @@ function pagination(slug, page, totalPages, q) {
 async function renderList(slug, params, isCurrent) {
   // 채팅형 게시판이면 글 목록 대신 채팅방 목록
   if (isChatBoard(slug)) return renderChatList(isCurrent, slug);
-  // 모아 보기 방식(R0010 뒤)의 채팅 게시판: 모든 게시판의 채팅·게시판-채팅 글의 채팅방을 모아 보여 준다
+  // 모아 보기 방식(R0010 뒤)의 채팅 게시판: 모든 게시판의 채팅·게시글-채팅 글의 채팅방을 모아 보여 준다
   if (isCollectionBoard(slug) && slug === CHAT_BOARD) return renderChatCollection(isCurrent);
   // 모아 보기 방식의 오락실 게시판: 모든 게시판의 오락실 글
   const arcadeAll = isCollectionBoard(slug) && slug === ARCADE_BOARD;
@@ -649,7 +649,7 @@ function renderFolder(board, isCurrent) {
 }
 
 // ── 채팅 모아 보기 (모아 보기 방식, DB 변경 R0010 뒤) ───
-// 볼 수 있는 모든 게시판의 채팅·게시판-채팅 글의 채팅방 (서버 함수 chat_collection이 권한·휴지통·방 상태를 거른다)
+// 볼 수 있는 모든 게시판의 채팅·게시글-채팅 글의 채팅방 (서버 함수 chat_collection이 권한·휴지통·방 상태를 거른다)
 // 방을 누르면 그 글로 간다. "방 만들기"는 채팅 게시판에 채팅 글을 만든다 (다른 게시판에서 만든 채팅 글도 여기에 모인다)
 async function renderChatCollection(isCurrent) {
   const user = await api.currentUser();
@@ -671,11 +671,11 @@ async function renderChatCollection(isCurrent) {
       <h1 class="board-title">${CHAT_ICON}${esc(title)}<span class="board-total" id="room-total"></span></h1>
       ${liveStatusHtml}
     </div>
-    <p class="room-help" id="collection-help"><strong>모든 게시판의 채팅·게시판-채팅 글</strong>이 여기에 모여요. 방 이름만 쓰면 이 채팅 게시판에 채팅방(채팅 글)이 생기고, 다른 게시판에서 만든 채팅 글은 그 게시판 이름이 함께 보여요. 입장 방은 누구나 들어갈 수 있고, 마감·종료된 방은 참가한 사람과 관리자에게만 보여요.</p>
+    <p class="room-help" id="collection-help"><strong>모든 게시판의 채팅·게시글-채팅 글</strong>이 여기에 모여요. 방 이름만 쓰면 이 채팅 게시판에 채팅방(채팅 글)이 생기고, 다른 게시판에서 만든 채팅 글은 그 게시판 이름이 함께 보여요. 입장 방은 누구나 들어갈 수 있고, 마감·종료된 방은 참가한 사람과 관리자에게만 보여요.</p>
     ${createForm}
     <ul class="room-list" id="room-list"></ul>
     <div class="list-foot">
-      ${user ? `<a class="btn" href="#/write?board=${CHAT_BOARD}">글쓰기 (게시판-채팅)</a>` : ''}
+      ${user ? `<a class="btn" href="#/write?board=${CHAT_BOARD}">글쓰기 (게시글-채팅)</a>` : ''}
     </div>`;
 
   function draw() {
@@ -785,7 +785,7 @@ async function renderTrash(params, isCurrent) {
       <div class="post-card-body">
         <div class="post-card-title">
           <span class="board-label">${esc(p.trash.fromName ?? '게시판 모름')}${p.trash.from && !p.trash.fromExists ? ' (없어짐)' : ''}</span>
-          ${guestMark(p.is_guest)}<a class="post-title-link" href="#/post/${p.id}">${esc(p.title)}</a>
+          ${guestMark(p.is_guest)}${p.hidden ? '<span class="hidden-mark" title="숨긴 글">🙈</span>' : ''}<a class="post-title-link" href="#/post/${p.id}">${esc(p.title)}</a>
           ${p.commentCount ? `<span class="comment-count" title="댓글 ${p.commentCount}개">[${p.commentCount}]</span>` : ''}
         </div>
         <div class="post-card-meta">
@@ -874,6 +874,66 @@ function arcadeBox(post) {
   // "같이 하기 방 <방 이름>"·"아래 채팅은 게임 화면 아래 채팅과 같은 대화예요" 문구는 없앴다 (2026-12-05 사용자 지시, 작업 로그 55장)
 }
 
+// 글 숨김 설정 창 (관리자, R0025 뒤). 숨긴 글은 관리자·작성자·여기서 체크한 회원만 본다 (서버 can_see_post가 지킨다)
+async function openHidePanel(view, post, btn, isCurrent) {
+  const panel = view.querySelector('#post-hide-panel');
+  if (!panel.hidden) { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); return; }
+  btn.setAttribute('aria-expanded', 'true');
+  panel.hidden = false;
+  panel.innerHTML = '<p class="loading">회원 목록을 불러오는 중…</p>';
+  let viewers;
+  let members;
+  try {
+    [viewers, members] = await Promise.all([api.adminPostViewers(post.id), api.adminListMembers()]);
+  } catch (err) {
+    panel.innerHTML = `<p class="error">${esc(err.message)}</p>`;
+    return;
+  }
+  if (!isCurrent() || !panel.isConnected) return;
+  const chosen = new Set(viewers);
+  // 관리자는 늘 보므로 목록에서 뺀다. 체크한 회원을 위로
+  const list = members.filter((m) => !m.is_admin)
+    .sort((x, y) => (chosen.has(y.id) - chosen.has(x.id)) || String(x.name ?? '').localeCompare(String(y.name ?? ''), 'ko'));
+  panel.innerHTML = `
+    <form class="form-grid post-hide-form" id="post-hide-form">
+      <label class="check-line"><input type="checkbox" id="ph-hidden"${post.hidden ? ' checked' : ''}> <strong>🙈 이 글 숨기기</strong></label>
+      <p class="hint">숨기면 관리자·작성자와 아래에서 체크한 회원만 봐요. 숨김을 풀면 다시 게시판 권한대로 보여요.</p>
+      <fieldset class="field board-members">
+        <legend>볼 수 있는 회원 <span class="hint" id="ph-count"></span></legend>
+        ${list.length > 8 ? '<input class="input board-members-filter" id="ph-filter" type="search" placeholder="닉네임·이메일로 찾기" aria-label="회원 찾기">' : ''}
+        <ul class="board-members-list" id="ph-list">
+          ${list.map((m) => `<li data-member-text="${esc(`${m.name ?? ''} ${m.email ?? ''}`.toLowerCase())}"><label><input type="checkbox" name="viewer" value="${esc(m.id)}"${chosen.has(m.id) ? ' checked' : ''}> ${esc(m.name ?? '')} <small>${esc(m.email ?? '')}</small></label></li>`).join('') || '<li class="empty">회원이 없어요.</li>'}
+        </ul>
+      </fieldset>
+      <p class="error" id="ph-error"></p>
+      <div class="form-actions">
+        <button class="btn" type="button" id="ph-cancel">취소</button>
+        <button class="btn btn-primary" type="submit">저장</button>
+      </div>
+    </form>`;
+  const form = panel.querySelector('#post-hide-form');
+  const count = () => { panel.querySelector('#ph-count').textContent = `${form.querySelectorAll('input[name=viewer]:checked').length}명`; };
+  count();
+  form.addEventListener('change', count);
+  panel.querySelector('#ph-filter')?.addEventListener('input', (ev) => {
+    const q = ev.target.value.trim().toLowerCase();
+    for (const li of panel.querySelectorAll('#ph-list li[data-member-text]')) li.hidden = Boolean(q) && !li.dataset.memberText.includes(q);
+  });
+  panel.querySelector('#ph-cancel').addEventListener('click', () => { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); });
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const hidden = panel.querySelector('#ph-hidden').checked;
+    const ids = [...form.querySelectorAll('input[name=viewer]:checked')].map((i) => i.value);
+    try {
+      await withBusy(form.querySelector('button[type=submit]'), () => api.adminSetPostHidden(post.id, hidden, ids));
+      toast(hidden ? `글을 숨겼어요. (볼 수 있는 회원 ${ids.length}명)` : '숨김을 풀었어요. 다시 게시판 권한대로 보여요.');
+      render();
+    } catch (err) {
+      panel.querySelector('#ph-error').textContent = err.message;
+    }
+  });
+}
+
 async function renderPost(id, isCurrent) {
   // 같은 글을 새로고침할 때마다 조회수가 오르지 않도록 브라우저 탭마다 한 번만 센다
   const seenKey = `ttt-seen-${id}`;
@@ -952,7 +1012,10 @@ async function renderPost(id, isCurrent) {
           <button class="btn btn-danger" type="button" id="btn-purge-post">완전 삭제</button>
         </div>`;
   } else if (post.canEdit) {
+    // 관리자: 글 숨기기 (R0025 뒤, 2026-12-12 사용자 지시 "관리자랑 지정된 사용자만 볼 수 있도록", 작업 로그 79장)
+    const hideBtn = user?.isAdmin && api.htmlPostsReady() ? `<button class="btn" type="button" id="btn-hide-post" aria-expanded="false">🙈 ${post.hidden ? '숨김 설정' : '숨기기'}</button>` : '';
     actions = `<div>
+          ${hideBtn}
           <a class="btn" href="#/edit/${post.id}">수정</a>
           <button class="btn btn-danger" type="button" id="btn-delete-post">삭제</button>
         </div>`;
@@ -968,28 +1031,30 @@ async function renderPost(id, isCurrent) {
     <article>
       <a class="post-board" href="${boardHref(post.board)}">${post.inTrash ? TRASH_ICON : ''}${esc(boardName(post.board))} ›</a>
       ${post.inTrash ? `<p class="trash-note" id="trash-note"><strong>휴지통에 있는 글이에요.</strong> 관리자에게만 보여요. 원래 게시판: ${esc(post.trash.fromName ?? '모름')}${post.trash.from && !post.trash.fromExists ? ' (없어짐)' : ''} · 삭제: ${post.trash.at ? formatFullDate(post.trash.at) : '-'} · ${trashByText(post.trash)}</p>` : ''}
+      ${post.hidden ? '<p class="post-hidden-note" id="post-hidden-note">🙈 <strong>숨긴 글이에요.</strong> 관리자·작성자·지정한 회원에게만 보여요.</p>' : ''}
       <h1 class="post-title">${esc(post.title)}</h1>
       <div class="post-info">
         <span class="post-author"><span class="avatar" aria-hidden="true">${esc(post.author.slice(0, 1))}</span>${authorHtml(post.author, post.is_guest)}${post.isMine ? '<span class="tag-me">내 글</span>' : ''}</span>
         <span>${formatFullDate(post.created_at)}${post.updated_at ? ' (수정됨)' : ''}</span>
         <span>조회 ${post.views}</span>
-        ${post.hasChat ? `<span class="post-type-info">💬 ${esc(postTypeInfo(post.post_type).label)}</span>` : `<span>댓글 ${post.comments.length}</span>`}
+        ${post.hasChat ? `<span class="post-type-info">💬 ${esc(postTypeInfo(post.post_type).label)}</span>` : post.post_type === 'board_none' ? '' : `<span>댓글 ${post.comments.length}</span>`}
       </div>
       ${arcadeBox(post)}
-      ${shownContent === null ? '' : `<div class="post-body" id="post-body">${post.content_format === 'html' ? '' : esc(shownContent)}</div>`}
+      ${shownContent === null ? '' : post.isPage ? '<div class="post-body post-page" id="post-body"><p class="loading">HTML 글을 불러오는 중…</p></div>' : `<div class="post-body" id="post-body">${post.content_format === 'html' ? '' : esc(shownContent)}</div>`}
       <div class="post-actions">
         <div>
           <a class="btn" href="${boardHref(post.board)}">목록</a>
         </div>
         ${actions}
       </div>
+      <div class="post-hide-panel" id="post-hide-panel" hidden></div>
     </article>
 
     ${oldComments}
     ${post.hasChat ? `
     <section class="comments post-chat${post.post_type === 'arcade' ? ' arcade-chat' : ''}" id="post-chat" aria-label="이 글의 채팅"${post.chatId ? ` data-chat-id="${post.chatId}"` : ''}>
       <p class="loading" id="post-chat-loading">채팅을 불러오는 중…</p>
-    </section>` : `
+    </section>` : post.post_type === 'board_none' ? '' : `
     <section class="comments" aria-labelledby="comments-title">
       <h2 class="comments-title" id="comments-title">댓글 <em>${post.comments.length}</em></h2>
       <ul class="comment-list">${comments}</ul>
@@ -1035,6 +1100,22 @@ async function renderPost(id, isCurrent) {
 
   // 편집기로 쓴 글(html)은 정화한 뒤에 그린다. 옛 글(text)은 위에서 이스케이프해 넣은 그대로다
   if (post.content_format === 'html' && shownContent !== null) renderRich(view.querySelector('#post-body'), shownContent);
+  // HTML 원문 글(R0025): 정화하지 않고 격리된 칸(sandbox iframe)에 원본 모양 그대로 (js/page-view.js)
+  if (post.isPage && shownContent !== null) {
+    import('./page-view.js').then(({ mountPage }) => {
+      const body = view.querySelector('#post-body');
+      if (!isCurrent() || !body?.isConnected) return;
+      const stop = mountPage(body, post.content, { title: post.title });
+      const prevCleanup = editorCleanup;
+      editorCleanup = () => { stop(); prevCleanup?.(); };
+    }).catch((err) => {
+      console.error(err);
+      const body = view.querySelector('#post-body');
+      if (body) body.innerHTML = '<p class="error">HTML 글을 그리지 못했어요. 새로고침해 주세요.</p>';
+    });
+  }
+  // 관리자: 숨김 설정 (숨기기 + 볼 수 있는 회원 체크 — 게시판 허용 회원 고르기와 같은 모양)
+  view.querySelector('#btn-hide-post')?.addEventListener('click', (e) => openHidePanel(view, post, e.currentTarget, isCurrent));
   // 편집기로 쓴 댓글(html, R0005 뒤)도 정화한 뒤에 그린다
   for (const c of post.comments) {
     if (c.content_format === 'html') renderRich(view.querySelector(`[data-comment-html="${c.id}"]`), c.content);
@@ -1056,7 +1137,8 @@ async function renderPost(id, isCurrent) {
         limits: { chars: LIMITS.comment, images: LIMITS.commentImages },
         toast,
       });
-      editorCleanup = () => commentEditor.destroy();
+      const prevCleanup = editorCleanup; // HTML 글 칸 정리와 같이
+      editorCleanup = () => { commentEditor.destroy(); prevCleanup?.(); };
     }).catch((err) => {
       console.error(err);
       commentEditorFailed = true;
@@ -1334,26 +1416,47 @@ async function renderForm({ editId, board }, isCurrent) {
   // 오락실 게시판은 고르기를 보이지 않는다 (R0010 전: 오락실 글은 보통 글 / R0010 뒤: 오락실 형식 하나뿐)
   // 모아 보기 방식(R0010 뒤): 네 가지 [게시판-댓글, 게시판-채팅, 채팅, 오락실]. 채팅 게시판에서는 채팅·게시판-채팅, 오락실 게시판에서는 오락실만
   const collections = api.collectionsReady();
-  const allTypeChoices = !editing && api.postTypesReady() && (collections || selected !== ARCADE_BOARD) ? writablePostTypes({ collections, board: selected }) : [];
+  const extra = api.htmlPostsReady(); // R0025 뒤: 게시글-없음·HTML 원문 글
+  const allTypeChoices = !editing && api.postTypesReady() && (collections || selected !== ARCADE_BOARD) ? writablePostTypes({ collections, board: selected, extra }) : [];
   // 관리자만 형식을 고른다 (2026-12-05 사용자 지시, 작업 로그 54장): 다른 사람은 게시판-댓글을 고를 수 있는 게시판이면 고르기 없이 게시판-댓글로 쓴다
   // (채팅·오락실 게시판처럼 게시판-댓글이 없는 곳은 그대로)
   const typeChoices = !user?.isAdmin && allTypeChoices.some((t) => t.value === DEFAULT_POST_TYPE) ? [] : allTypeChoices;
   const firstType = typeChoices.length ? defaultPostType({ collections, board: selected }) : DEFAULT_POST_TYPE;
-  const typePicker = typeChoices.length > 1 ? `
-      <fieldset class="post-type-choice" id="post-type">
+  // 고르기는 두 줄 (2026-12-12 사용자 지시, 작업 로그 79장): 큰 갈래 [게시글 / 채팅 / 오락실 / HTML]
+  // + 게시글·HTML이면 아래에 붙는 것 [댓글(기본) / 채팅 / 없음]. HTML(원문 그대로 보이는 글)은 관리자 + R0025 뒤에만
+  const SUB_LABELS = { board_comment: '댓글', board_chat: '채팅', board_none: '없음' };
+  const subChoices = typeChoices.filter((t) => POST_SUB_TYPES.includes(t.value));
+  const kinds = [];
+  if (subChoices.length) kinds.push({ value: 'post', label: '게시글', hint: '편집기로 쓰는 글이에요' });
+  if (typeChoices.some((t) => t.value === 'chat')) kinds.push({ value: 'chat', label: '채팅', hint: postTypeInfo('chat').hint });
+  if (typeChoices.some((t) => t.value === 'arcade')) kinds.push({ value: 'arcade', label: '오락실', hint: postTypeInfo('arcade').hint });
+  if (subChoices.length && extra && user?.isAdmin) kinds.push({ value: 'html', label: 'HTML', hint: 'HTML 원문을 붙여 넣으면 꾸밈·스크립트까지 원본 모양 그대로 보여요 (관리자만)' });
+  const firstKind = firstType === 'chat' || firstType === 'arcade' ? firstType : 'post';
+  const firstSub = POST_SUB_TYPES.includes(firstType) ? firstType : (subChoices[0]?.value ?? DEFAULT_POST_TYPE);
+  const radio = (name, value, label, checked, hint = '') => `<label class="post-type-option"${hint ? ` title="${esc(hint)}"` : ''}><input type="radio" name="${name}" value="${esc(value)}"${checked ? ' checked' : ''}><span>${esc(label)}</span></label>`;
+  const typePicker = kinds.length > 1 || subChoices.length > 1 ? `
+      <div class="post-type-pick">
+      ${kinds.length > 1 ? `<fieldset class="post-type-choice" id="post-type">
         <legend class="sr-only">글 형식</legend>
-        ${typeChoices.map((t) => `<label class="post-type-option" title="${esc(t.hint)}"><input type="radio" name="postType" value="${esc(t.value)}"${t.value === firstType ? ' checked' : ''}><span>${esc(t.label)}</span></label>`).join('')}
-      </fieldset>` : '';
+        ${kinds.map((k) => radio('postKind', k.value, k.label, k.value === firstKind, k.hint)).join('')}
+      </fieldset>` : ''}
+      ${subChoices.length > 1 ? `<fieldset class="post-type-choice post-sub-choice" id="post-sub">
+        <legend class="sr-only">글 아래에 붙는 것</legend>
+        ${subChoices.map((t) => radio('postSub', t.value, SUB_LABELS[t.value], t.value === firstSub, t.hint)).join('')}
+      </fieldset>` : ''}
+      </div>` : '';
   // 고를 것이 하나뿐(오락실 게시판)이거나 수정이면 지금 형식만 보인다
   const fixedType = editing ? post.post_type : typeChoices.length === 1 ? typeChoices[0].value : null;
   const typeFixed = fixedType && api.postTypesReady()
-    ? `<span class="post-type-fixed" id="post-type-fixed" title="글 형식은 글을 만든 뒤에 바꿀 수 없어요">${esc(postTypeInfo(fixedType).label)}</span>` : '';
-  const typeHint = (value) => `<strong>${esc(postTypeInfo(value).label)}</strong> — ${esc(postTypeInfo(value).hint)}. 글 형식은 등록한 뒤에 바꿀 수 없어요.`;
+    ? `<span class="post-type-fixed" id="post-type-fixed" title="글 형식은 글을 만든 뒤에 바꿀 수 없어요">${editing && post.isPage ? 'HTML · ' : ''}${esc(postTypeInfo(fixedType).label)}</span>` : '';
+  const typeHint = (value, html = false) => `<strong>${html ? 'HTML · ' : ''}${esc(postTypeInfo(value).label)}</strong> — ${html ? 'HTML 원문을 원본 모양 그대로 보여요. ' : ''}${esc(postTypeInfo(value).hint)}. 글 형식은 등록한 뒤에 바꿀 수 없어요.`;
   // 오락실 글인지 (첫 줄이 같이 하기 방 이름): 오락실 형식이거나, 형식이 없던 때의 오락실 게시판 글
   const arcadeWrite = (type) => type === 'arcade' || (!collections && selected === ARCADE_BOARD);
   const arcadeShown = (type) => arcadeWrite(type) || (editing && post.board === ARCADE_BOARD);
   // 오락실 안내 줄을 둘지 (오락실 형식을 고를 수 있거나 오락실 글일 때만)
   const arcadeNoteNeeded = typeChoices.some((t) => t.value === 'arcade') || arcadeShown(editing ? post.post_type : firstType);
+  // HTML 원문 칸을 둘지 (HTML을 고를 수 있거나 HTML 글을 고칠 때)
+  const pageNeeded = kinds.some((k) => k.value === 'html') || Boolean(editing && post.isPage);
 
   view.innerHTML = `
     <div class="write-head">
@@ -1366,6 +1469,18 @@ async function renderForm({ editId, board }, isCurrent) {
         <label for="f-chat-title">채팅방 이름 <span class="hint">제목만 쓰면 채팅방이 돼요 (${LIMITS.roomName}자까지)</span></label>
         <input class="input" id="f-chat-title" name="chatTitle" maxlength="${LIMITS.roomName}" placeholder="새 채팅방 이름" autocomplete="off">
         <p class="chat-title-note">채팅 글은 본문 없이 채팅방만 있어요. 만들면 ‘${esc(boardName(selected))}’ 목록과 💬 채팅 모음에 함께 나오고, 만든 사람은 바로 참가자가 돼요.</p>
+      </div>` : ''}
+      ${pageNeeded ? `
+      <div class="field page-field" id="page-field" hidden>
+        <label for="f-page-title">제목</label>
+        <input class="input" id="f-page-title" maxlength="${LIMITS.title}" autocomplete="off" placeholder="글 제목 (비우면 HTML의 &lt;title&gt;)" value="${editing && post.isPage ? esc(post.title) : ''}">
+        <div class="page-src-head">
+          <label for="f-page">HTML 원문 <span class="hint">${PAGE_MAX.toLocaleString('ko-KR')}자까지 · 격리된 칸에서 보여서 사이트 로그인 정보에는 닿지 않아요</span></label>
+          <label class="btn btn-small page-file-btn">📂 HTML 파일 불러오기<input type="file" id="f-page-file" accept=".html,.htm,text/html" hidden></label>
+        </div>
+        <textarea class="input page-src" id="f-page" spellcheck="false" placeholder="&lt;!doctype html&gt;…">${editing && post.isPage ? esc(post.content) : ''}</textarea>
+        <div class="page-preview-head"><button type="button" class="btn btn-small" id="page-preview-btn">미리 보기</button></div>
+        <div class="page-preview" id="page-preview"></div>
       </div>` : ''}
       <div class="field" id="editor-field">
         <div id="f-editor" aria-label="제목(첫 줄)과 내용"><p class="loading">편집기를 불러오는 중…</p></div>
@@ -1387,31 +1502,72 @@ async function renderForm({ editId, board }, isCurrent) {
   const form = view.querySelector('#post-form');
   const errorEl = view.querySelector('#form-error');
   // 고른 글 형식 (고르기가 없으면 처음 형식: 오락실 게시판은 오락실, 그 밖에는 게시판-댓글)
-  const pickedType = () => (editing ? post.post_type : view.querySelector('#post-type input:checked')?.value ?? firstType);
+  const pickedKind = () => view.querySelector('#post-type input:checked')?.value ?? firstKind;
+  const pickedType = () => {
+    if (editing) return post.post_type;
+    const kind = pickedKind();
+    if (kind === 'chat' || kind === 'arcade') return kind;
+    return view.querySelector('#post-sub input:checked')?.value ?? firstSub;
+  };
+  // HTML 원문 글인지 (고친다면 그 글이 HTML 글인지)
+  const pickedHtml = () => (editing ? Boolean(post.isPage) : pickedKind() === 'html');
   // 채팅을 고르면 편집기 대신 채팅방 이름 한 줄 (비회원 비밀번호도 필요 없다: 지금 채팅방 만들기와 같다)
   const showType = () => {
     const type = pickedType();
     const chat = !editing && type === 'chat';
+    const html = pickedHtml();
     const chatField = view.querySelector('#chat-title-field');
     if (chatField) chatField.hidden = !chat;
-    view.querySelector('#editor-field').hidden = chat;
+    view.querySelector('#editor-field').hidden = chat || html;
+    const pageField = view.querySelector('#page-field');
+    if (pageField) pageField.hidden = !html;
+    const sub = view.querySelector('#post-sub');
+    if (sub) sub.hidden = type === 'chat' || type === 'arcade';
     const pw = view.querySelector('#guest-password-field');
     if (pw) pw.hidden = chat;
     const arcadeNote = view.querySelector('#arcade-note');
     if (arcadeNote) arcadeNote.hidden = !arcadeShown(type);
     const hint = view.querySelector('#post-type-hint');
-    if (hint) hint.innerHTML = typeHint(type);
+    if (hint) hint.innerHTML = typeHint(type, html);
   };
-  view.querySelector('#post-type')?.addEventListener('change', () => {
+  const onPick = () => {
     showType();
     if (pickedType() === 'chat') view.querySelector('#f-chat-title').focus();
-  });
+  };
+  view.querySelector('#post-type')?.addEventListener('change', onPick);
+  view.querySelector('#post-sub')?.addEventListener('change', onPick);
   showType();
+  // HTML 원문: 파일 불러오기(제목이 비었으면 <title>로)·미리 보기
+  if (pageNeeded) {
+    const { mountPage, pageTitle } = await import('./page-view.js');
+    if (!isCurrent()) return selected;
+    const src = view.querySelector('#f-page');
+    const titleIn = view.querySelector('#f-page-title');
+    let stopPreview = null;
+    view.querySelector('#f-page-file').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      if (file.size > PAGE_MAX * 4) { toast('파일이 너무 커요.'); return; }
+      src.value = await file.text();
+      if (!titleIn.value.trim()) titleIn.value = pageTitle(src.value) || file.name.replace(/\.html?$/i, '');
+      toast(`${file.name}을(를) 불러왔어요.`);
+    });
+    view.querySelector('#page-preview-btn').addEventListener('click', () => {
+      stopPreview?.();
+      const box = view.querySelector('#page-preview');
+      if (!src.value.trim()) { box.innerHTML = '<p class="hint">HTML 원문을 넣으면 여기에 보여요.</p>'; return; }
+      stopPreview = mountPage(box, src.value, { title: '미리 보기' });
+    });
+    const prevCleanup = editorCleanup;
+    editorCleanup = () => { stopPreview?.(); prevCleanup?.(); };
+  }
 
   // 편집기는 글쓰기 화면에서만 불러온다 (파일이 커서 다른 화면에서는 받지 않는다)
   // 옛 글(text)은 문단으로 바꿔 편집기에 열고, 저장하면 html 형식이 된다
   let postEditor = null;
-  try {
+  // HTML 원문 글을 고칠 때는 편집기를 부르지 않는다 (원문 칸만)
+  if (!(editing && post.isPage)) try {
     const { createPostEditor } = await import('./editor.js');
     if (!isCurrent()) return selected;
     // 첫 줄 = 제목 ("제목 1"로 시작). 수정할 때는 지금 제목을 첫 줄에 넣고 그 아래에 본문을 연다
@@ -1426,7 +1582,8 @@ async function renderForm({ editId, board }, isCurrent) {
       limits: { chars: LIMITS.content, images: LIMITS.images },
       toast,
     });
-    editorCleanup = () => postEditor.destroy();
+    const pageCleanup = editorCleanup;
+    editorCleanup = () => { postEditor.destroy(); pageCleanup?.(); };
   } catch (err) {
     console.error(err);
     view.querySelector('#f-editor').innerHTML = '<p class="error">편집기를 불러오지 못했어요. 새로고침해 주세요.</p>';
@@ -1445,6 +1602,31 @@ async function renderForm({ editId, board }, isCurrent) {
       } catch (err) {
         errorEl.textContent = err.message;
         view.querySelector('#f-chat-title').focus();
+      }
+      return;
+    }
+    // HTML 원문 글 (관리자만): 제목 칸(비우면 <title>) + 원문
+    if (pickedHtml()) {
+      try {
+        const { pageTitle } = await import('./page-view.js');
+        const content = view.querySelector('#f-page').value;
+        const rawTitle = view.querySelector('#f-page-title').value || pageTitle(content);
+        if (!rawTitle.trim()) throw new Error('제목을 써 주세요. (비워 두면 HTML의 <title>을 써요)');
+        const title = titleFromFirstLine(rawTitle);
+        const data = { board: selected, title, content, contentFormat: 'page', postType: pickedType() };
+        await withBusy(form.querySelector('button[type=submit]'), async () => {
+          if (editing) {
+            await api.updatePost(post.id, data);
+            toast('글을 수정했어요.');
+            location.hash = `#/post/${post.id}`;
+          } else {
+            const id = await api.createPost(data);
+            toast('글을 등록했어요.');
+            location.hash = `#/post/${id}`;
+          }
+        });
+      } catch (err) {
+        errorEl.textContent = err.message;
       }
       return;
     }
@@ -2331,7 +2513,7 @@ async function renderAdmin(params, isCurrent) {
       body = `
       <p class="admin-help board-move-help"><strong>줄을 꾹 눌러 끌면 게시판을 옮길 수 있어요</strong> (왼쪽 ⠿ 손잡이는 바로 끌 수 있어요). ${treeReady ? '위아래로 끌어 순서를 바꾸고, <strong>줄 가운데에 놓거나 오른쪽으로 밀면 하위</strong>가 돼요 (3단계까지). 왼쪽 메뉴가 그대로 트리로 보여요.' : '위아래로 끌어 순서를 바꿔요. 상하위 관계(메뉴 트리)는 DB 변경(R0008)이 적용된 뒤에 쓸 수 있어요.'} 키보드: 손잡이에서 Alt+↑↓${treeReady ? ' (순서), Alt+→ (하위로), Alt+← (위 단계로)' : ''}. 이름·비공개·접근할 수 있는 회원은 <strong>수정</strong>을 눌러 바꿔요.</p>
       <p class="sr-only" id="board-drag-live" aria-live="polite"></p>
-      <p class="admin-help">${collections ? '<strong>게시판에는 종류가 없고 글마다 형식</strong>(게시판-댓글·게시판-채팅·채팅·오락실)이 있어요. 💬 채팅과 🕹️ 오락실은 모든 게시판의 그 형식 글을 모아 보는 곳이라 지울 수 없어요.' : '게시판 종류(게시판·채팅)는 만든 뒤에 바꿀 수 없어요. 💬 채팅 게시판에 들어가면 글 대신 채팅방 목록이 나와요.'} 🔒 비공개 게시판은 허용한 회원과 관리자만 보고 쓸 수 있어요. <strong>공지사항은 관리자만 보고 쓰는 게시판</strong>이라 지우거나 공개로 바꿀 수 없고 허용 회원도 둘 수 없어요.${hasTrashBoard() ? ' 🗑 <strong>휴지통</strong>은 삭제한 글이 모이는 관리자 전용 게시판이라 지우거나 공개로 바꿀 수 없어요. 다른 게시판처럼 끌어서 옮길 수 있고, 어디에 두어도 관리자에게만 보여요. 휴지통 아래에는 게시판을 둘 수 없어요.' : ''}</p>
+      <p class="admin-help">${collections ? '<strong>게시판에는 종류가 없고 글마다 형식</strong>(게시글-댓글·게시글-채팅·게시글-없음·채팅·오락실)이 있어요. 💬 채팅과 🕹️ 오락실은 모든 게시판의 그 형식 글을 모아 보는 곳이라 지울 수 없어요.' : '게시판 종류(게시판·채팅)는 만든 뒤에 바꿀 수 없어요. 💬 채팅 게시판에 들어가면 글 대신 채팅방 목록이 나와요.'} 🔒 비공개 게시판은 허용한 회원과 관리자만 보고 쓸 수 있어요. <strong>공지사항은 관리자만 보고 쓰는 게시판</strong>이라 지우거나 공개로 바꿀 수 없고 허용 회원도 둘 수 없어요.${hasTrashBoard() ? ' 🗑 <strong>휴지통</strong>은 삭제한 글이 모이는 관리자 전용 게시판이라 지우거나 공개로 바꿀 수 없어요. 다른 게시판처럼 끌어서 옮길 수 있고, 어디에 두어도 관리자에게만 보여요. 휴지통 아래에는 게시판을 둘 수 없어요.' : ''}</p>
       <div class="admin-scroll"><table class="admin-table board-table">
         <thead><tr><th class="drag-col"><span class="sr-only">옮기기</span></th><th>게시판</th><th class="num">글 수</th><th>잠김</th><th></th></tr></thead>
         <tbody>${BOARDS.map((b) => `
