@@ -3,27 +3,27 @@
 //   '#이름'   방: # 뒤 글자가 방 이름. 같은 이름으로 들어온 사람끼리 모이고, 아무도 없으면 그 이름으로 방이 새로 생김
 //            입장 → 대기실(게임·난이도 고르기, 초대 링크) → 게임
 // 방 상태는 채널 tgame-room:<코드>, 게임은 판마다 채널 tgame-<게임>:<코드>:<판 번호> (room.js의 gameChannel)
-import { RoomMeta, GAMES, COUNTS, gameChannel, VOTE_MS } from './room.js?v=a5cfffe';
-import { mountPickle } from '../../pickle/js/room-view.js?v=a5cfffe';
-import { openPickleGuide } from '../../pickle/js/guide.js?v=a5cfffe';
-import { BOT_LEVELS, ENDS, MAX_SEATS as PICKLE_SEATS } from '../../pickle/js/pickle.js?v=a5cfffe';
-import { mountDraw, MAX_DRAWERS } from '../../draw/js/room-view.js?v=a5cfffe';
-import { CATS, TURNS, SECS, cleanWords, MY_WORDS_MAX } from '../../draw/js/words.js?v=a5cfffe';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=a5cfffe';
-import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=a5cfffe';
-import { createSession } from '../../common/session.js?v=a5cfffe';
-import { resolveIdentity, identityBar, memberMark, hostMark } from '../../common/identity.js?v=a5cfffe';
-import { isAdmin } from '../../common/auth.js?v=a5cfffe';
-import { getClient } from '../../common/supabase.js?v=a5cfffe';
-import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=a5cfffe';
-import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=a5cfffe';
-import { reportResult } from './results.js?v=a5cfffe';
-import { mountSudoku } from '../../sudoku/js/coop-view.js?v=a5cfffe';
-import { mountLadder } from '../../ladder/js/room-view.js?v=a5cfffe';
-import { mountQueens } from '../../queens/js/coop-view.js?v=a5cfffe';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=a5cfffe';
-import { mountZip } from '../../zip/js/race-view.js?v=a5cfffe';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=a5cfffe';
+import { RoomMeta, GAMES, COUNTS, gameChannel, VOTE_MS, majority } from './room.js?v=ef2ed8f';
+import { mountPickle } from '../../pickle/js/room-view.js?v=ef2ed8f';
+import { openPickleGuide } from '../../pickle/js/guide.js?v=ef2ed8f';
+import { BOT_LEVELS, ENDS, MAX_SEATS as PICKLE_SEATS } from '../../pickle/js/pickle.js?v=ef2ed8f';
+import { mountDraw, MAX_DRAWERS } from '../../draw/js/room-view.js?v=ef2ed8f';
+import { CATS, TURNS, SECS, cleanWords, MY_WORDS_MAX } from '../../draw/js/words.js?v=ef2ed8f';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=ef2ed8f';
+import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=ef2ed8f';
+import { createSession } from '../../common/session.js?v=ef2ed8f';
+import { resolveIdentity, identityBar, memberMark, hostMark } from '../../common/identity.js?v=ef2ed8f';
+import { isAdmin } from '../../common/auth.js?v=ef2ed8f';
+import { getClient } from '../../common/supabase.js?v=ef2ed8f';
+import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=ef2ed8f';
+import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=ef2ed8f';
+import { reportResult } from './results.js?v=ef2ed8f';
+import { mountSudoku } from '../../sudoku/js/coop-view.js?v=ef2ed8f';
+import { mountLadder } from '../../ladder/js/room-view.js?v=ef2ed8f';
+import { mountQueens } from '../../queens/js/coop-view.js?v=ef2ed8f';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=ef2ed8f';
+import { mountZip } from '../../zip/js/race-view.js?v=ef2ed8f';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=ef2ed8f';
 
 const app = document.getElementById('app');
 const CHOICE_KEY = 'tgame-room-choice';   // 마지막으로 고른 게임·난이도 (localStorage)
@@ -175,7 +175,7 @@ function postResult(code, result) {
     .catch(() => {});
 }
 
-// named: 방 만들기 화면에서 이 이름을 직접 적고 들어왔는지 → 그래서 내가 새 방을 만들게 되면 오락실 게시판에 글
+// named: 방 만들기 화면에서 이 이름을 직접 적고 들어왔는지 → 그러면 오락실 게시판에 방 글 (새 방이든 사람이 있는 방이든)
 function openRoom(code, me, named = false) {
   const main = app.querySelector('#entry');
   main.innerHTML = `
@@ -211,6 +211,19 @@ function openRoom(code, me, named = false) {
   // 방 채팅 (글 형식 4단계): 게임이 아니라 방에 붙는다 → 대기실·게임 화면 아래에 계속 있고, 게임을 바꿔도 떼지 않는다
   // J-Board 채팅 모듈에 채팅 키 arcade:<방 이름>으로 붙인다 (찾기만 하고 만들지 않음). 오락실 글이 없으면 상자에 "채팅 준비 중" 안내 (room-chat.js)
   const chat = mountRoomChat(main.querySelector('#room-chat'), code);
+  // 이름을 직접 적고 들어왔으면 방에 사람이 있어도 오락실 글을 올린다 (사용자 결정 2026-12-12 "그렇게 고쳐줘":
+  //   예전엔 아무도 없는 새 방일 때만 → 글이 지워졌거나 옮겨진 방에 다른 사람이 먼저 있으면 글·채팅이 다시 안 생겼다).
+  //   하루 안에 같은 이름의 글이 있으면 서버가 그 글 번호를 돌려주므로 글이 겹쳐 생기지 않는다
+  if (named) {
+    chat?.setContext('posting');
+    postToArcade(code, me, (id) => {
+      if (closed) return;
+      postId = id;
+      chat?.setContext(null);
+      chat?.retry(); // 하루 넘은 같은 이름 글의 채팅에 붙어 있었어도 새 글로 옮긴다 (모듈이 판단)
+      if (meta.game && meta.game.phase !== 'play') renderWait();
+    }, () => { if (!closed) chat?.setContext('failed'); });
+  }
   // 대기실에서 뒤로 가기 → 이 방의 오락실 게시판 글 (채팅이 붙은 글 번호, 없으면 내가 만든 글 번호). 글 번호를 모르면 예전처럼 방 만들기 화면
   leaveToPost = () => {
     if (meta.game?.phase === 'play') return null;
@@ -240,22 +253,9 @@ function openRoom(code, me, named = false) {
     me,
     Game: RoomMeta,
     // 방은 항상 이름으로만 정해진다: 같은 이름에 사람이 있으면 그 방으로, 아무도 없으면 이 이름으로 새 방
-    // 이름을 직접 적고 들어와 새 방을 만든 경우에만 오락실 게시판에 방 글 (자동 이름·링크 입장·이미 있는 방은 여기로 안 옴)
-    // 방 채팅 안내도 이 사정에 맞춘다: 이름을 적어 만든 방이면 "채팅을 여는 중", 아니면 "이름을 적어 만든 방에만 채팅이 있어요"
-    //   (자동 이름 방에 오락실 글을 만들지 않는 것은 사용자 결정 그대로. 글이 있는 방이면 안내 없이 채팅이 붙는다)
+    // 오락실 글은 위에서(이름을 직접 적고 들어왔으면) 이미 올렸다. 이름을 적지 않고 새 방을 만들면 글·채팅 없음 (자동 이름 방, 사용자 결정 그대로)
     autoCreate: () => {
-      if (named) {
-        chat?.setContext('posting');
-        postToArcade(code, me, (id) => {
-          if (closed) return;
-          postId = id;
-          chat?.setContext(null);
-          chat?.retry(); // 하루 넘은 같은 이름 글의 채팅에 붙어 있었어도 새 글로 옮긴다 (모듈이 판단)
-          if (meta.game?.phase !== 'play') renderWait();
-        }, () => { if (!closed) chat?.setContext('failed'); });
-      } else {
-        chat?.setContext('unnamed');
-      }
+      if (!named) chat?.setContext('unnamed');
       return RoomMeta.create(lastChoice().kind, lastChoice().level, lastChoice().count);
     },
     hooks: {
@@ -291,52 +291,57 @@ function openRoom(code, me, named = false) {
     voteEl.hidden = !v;
     if (!v) { voteEl.innerHTML = ''; return; }
     const who = voteCount(v);
+    const goal = majority(who.length); // 과반수가 확인하면 바로 대기실
     const mine = v.by === me.id;
     const yes = v.yes.includes(me.id);
+    const no = v.no?.includes(me.id);
     const sec = Math.ceil(voteLeft(v) / 1000);
     const chips = who.map((id) => {
       const ok = v.yes.includes(id);
-      return `<li class="${ok ? 'ok' : 'wait'}" style="--c:${m.players[id]?.color ?? 'var(--muted)'}">${ok ? '✔' : '…'} ${nameOf(id)}${id === me.id ? '<span class="sr-only"> (나)</span>' : ''}</li>`;
+      const nay = v.no?.includes(id);
+      return `<li class="${ok ? 'ok' : nay ? 'nay' : 'wait'}" style="--c:${m.players[id]?.color ?? 'var(--muted)'}">${ok ? '✔' : nay ? '✕' : '…'} ${nameOf(id)}${id === me.id ? '<span class="sr-only"> (나)</span>' : ''}</li>`;
     }).join('');
     let body;
     if (!isPlayer()) body = '<p>참가자들이 확인하는 중이에요</p>';
     else if (mine) body = '<div class="vote-btns"><button class="vote-no" data-v="no">요청 취소</button></div>';
     else if (yes) body = '<p>확인했어요. 남은 사람을 기다리는 중…</p><div class="vote-btns"><button class="vote-no" data-v="no">취소로 바꾸기</button></div>';
+    else if (no) body = '<p>취소했어요. 과반수가 확인하면 대기실로 가요</p><div class="vote-btns"><button class="vote-ok" data-v="yes">확인으로 바꾸기</button></div>';
     else body = '<div class="vote-btns"><button class="vote-no" data-v="no">취소</button><button class="vote-ok" data-v="yes">확인</button></div>';
     voteEl.innerHTML = `
       <div class="vote-card" role="alertdialog" aria-modal="true" aria-labelledby="vote-title">
         <h2 id="vote-title">${mine ? '🏠 대기실로 갈까요?' : `<b>${nameOf(v.by)}</b> 님이<br>대기실 이동을 요청했어요`}</h2>
-        ${mine ? '<p>모두 확인하면 다 같이 대기실로 가요</p>' : ''}
-        <div class="vote-count">${v.yes.length} / ${who.length}명 확인</div>
-        <div class="vote-bar"><i style="width:${Math.round((v.yes.length / Math.max(1, who.length)) * 100)}%"></i></div>
+        ${mine ? `<p>과반수(${goal}명)가 확인하면 다 같이 대기실로 가요</p>` : ''}
+        <div class="vote-count">${v.yes.length} / ${goal}명 확인 <small>(${who.length}명 중 과반수)</small></div>
+        <div class="vote-bar"><i style="width:${Math.min(100, Math.round((v.yes.length / goal) * 100))}%"></i></div>
         <ul class="vote-who" aria-label="확인한 사람">${chips}</ul>
         ${body}
-        <small class="vote-time">${mine ? `${sec}초 안에 모두 확인하지 않으면 요청이 취소돼요` : `남은 시간 ${sec}초`}</small>
+        <small class="vote-time">${voteTime(mine, sec)}</small>
       </div>`;
   }
   voteEl.addEventListener('click', (e) => {
     const a = e.target.closest('[data-v]')?.dataset.v;
     if (a && meta.game?.vote && isPlayer()) meta.request({ type: a });
   });
+  const voteTime = (mine, sec) => (mine ? `${sec}초 안에 과반수가 확인하지 않으면 요청이 취소돼요` : `남은 시간 ${sec}초`);
   // 1초마다: 남은 시간 표시. 판정 담당 화면이면 시간이 다 됐는지, 확인 안 한 사람이 나가서 남은 사람이 모두 확인했는지 확인
   const voteTick = setInterval(() => {
     const v = meta.game?.phase === 'play' ? meta.game.vote : null;
     if (!v) return;
     const left = voteLeft(v);
     const t = voteEl.querySelector('.vote-time');
-    if (t) t.textContent = v.by === me.id ? `${Math.ceil(left / 1000)}초 안에 모두 확인하지 않으면 요청이 취소돼요` : `남은 시간 ${Math.ceil(left / 1000)}초`;
+    if (t) t.textContent = voteTime(v.by === me.id, Math.ceil(left / 1000));
     if (!meta.amHost()) return;
     if (left <= 0) meta.request({ type: 'expire' });
-    else if (v.need.every((id) => v.yes.includes(id) || !meta.alive(id))) meta.request({ type: 'finish', present: present() });
+    else if (v.yes.length >= majority(voteCount(v).length)) meta.request({ type: 'finish', present: present() }); // 나간 사람을 빼면 과반수
   }, 1000);
 
   // 확인 결과 알림
   function voteNotice(ev) {
     if (ev.type === 'unvote') {
-      const text = { no: `✕ ${nameOf(ev.player)} 님이 취소해서 계속 게임해요`, cancel: `${nameOf(ev.player)} 님이 대기실 이동 요청을 취소했어요`, expire: '30초 안에 모두 확인하지 않아 요청이 취소됐어요' }[ev.why];
+      const text = { no: `✕ 취소한 사람이 많아 계속 게임해요`, cancel: `${nameOf(ev.player)} 님이 대기실 이동 요청을 취소했어요`, expire: '30초 안에 과반수가 확인하지 않아 요청이 취소됐어요' }[ev.why];
       toast(text, null, ev.why === 'no' ? meta.game?.players[ev.player]?.color : null);
     } else if (ev.type === 'back' && ev.vote) {
-      toast('🏠 모두 확인해서 대기실로 왔어요');
+      toast('🏠 과반수가 확인해서 대기실로 왔어요');
     }
   }
 

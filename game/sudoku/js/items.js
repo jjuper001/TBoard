@@ -3,7 +3,7 @@
 // - 아이템 6개: 물뿌리기·얼음·폭탄·두더지·풍선(나를 뺀 모두에게) + 방패(나에게)
 // - 판정(선물 칸·지급·사용·+1점)은 coop.js의 CoopGame이 하고, 여기 Effects는 "맞은 사람 화면"에서만 도는 미니게임 상태다
 //   (시각 now와 난수 random을 밖에서 받아서 테스트에서 시간을 마음대로 돌릴 수 있다)
-import { PEERS } from './sudoku.js?v=a5cfffe';
+import { PEERS } from './sudoku.js?v=ef2ed8f';
 
 export const ITEMS = {
   water: { name: '물뿌리기', emoji: '💦', desc: '판이 물에 젖어 흐려져요. 문질러 닦아요', ms: 10000 },
@@ -20,9 +20,13 @@ export const isAttack = (k) => isItem(k) && k !== 'shield';
 
 /** 선물 칸 비율: 그 판 빈칸의 25% */
 export const GIFT_RATE = 0.25;
-/** 미니게임에서 +1점을 받을 수 있는 횟수 (얼음 9상자, 폭탄 3개, 두더지 4번, 풍선 8개)
- *  얼음은 기획서 2판(2026-12-12 사용자 결정 "얼음판 점수는 1점으로"): 깬 상자마다 +1 */
-export const BONUS = { ice: 9, bomb: 3, mole: 4, balloon: 8 };
+/** 미니게임에서 점수를 받을 수 있는 횟수 (얼음 9상자, 폭탄 3개, 두더지 4번, 풍선 8개, 물은 다 닦았을 때 1번)
+ *  얼음은 기획서 2판(2026-12-12 사용자 결정 "얼음판 점수는 1점으로"): 깬 상자마다 */
+export const BONUS = { ice: 9, bomb: 3, mole: 4, balloon: 8, water: 1 };
+/** 한 번 성공할 때 점수 (사용자 결정 2026-12-12 "물을 모두 닦으면 5점", "폭탄은 1개당 2점") */
+export const PRIZE = { ice: 1, bomb: 2, mole: 1, balloon: 1, water: 5 };
+/** 한 번에 받을 수 있는 가장 큰 점수 (요청·이벤트 검사용) */
+export const PRIZE_MAX = Math.max(...Object.values(PRIZE));
 
 // 미니게임 시간 (밀리초)
 export const ICE_TAPS = 2;          // 두 번째 두드림에 깨짐 (1번 = 금, 기획서 2판)

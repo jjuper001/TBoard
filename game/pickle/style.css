@@ -32,12 +32,16 @@
 .pk-table.pk-last { box-shadow: inset 0 0 0 3px #ff5a4a, 0 0 18px rgb(255 90 74 / .55); animation: pk-glow 1.2s ease-in-out infinite alternate; }
 @keyframes pk-glow { to { box-shadow: inset 0 0 0 3px #ff8a5a, 0 0 6px rgb(255 90 74 / .3); } }
 .pk-played { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: flex-end; min-height: 92px; }
-.pk-played figure { margin: 0; display: grid; gap: 4px; justify-items: center; animation: pk-in .25s ease-out; }
+.pk-played figure { position: relative; margin: 0; display: grid; gap: 4px; justify-items: center; animation: pk-in .25s ease-out; }
 .pk-played figure .pk-card { --w: 46px; }
 .pk-played figure.top .pk-card { outline: 3px solid #f0c040; outline-offset: 1px; }
 .pk-played figure.wait { opacity: .55; animation: none; }
 .pk-played figure.wait.now { opacity: .9; }
 .pk-played figure.wait.now .pk-card { outline: 2px dashed #f0c040; outline-offset: 2px; }
+/* 낼 순서 번호 (사용자 요청 2026-12-12 "앞으로 낼 순서대로 … 순서를 정확히") */
+.pk-ord { position: absolute; z-index: 1; top: -7px; left: -7px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #fff; color: #1f5533; font: 800 12px/1 inherit; font-style: normal; box-shadow: 0 1px 3px rgb(0 0 0 / .35); }
+.pk-played figure.wait .pk-ord { background: #cfe3d4; }
+.pk-played figure.wait.now .pk-ord { background: #f0c040; color: #3a2a00; }
 .pk-played figcaption {
   max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .7rem; font-weight: 700;
   padding: 1px 6px; border-radius: 6px; background: var(--c); color: #fff;
@@ -112,3 +116,16 @@
 @media (prefers-reduced-motion: reduce) {
   .pk-played figure, .pk-fly { animation-duration: .01ms; }
 }
+
+/* 🙈 가리기 스위치: 내 카드 바로 위 오른쪽, 채팅 auto 스위치 모양에 피클 초록 (사용자 요청 2026-12-12) */
+.pk-hand-bar { display: flex; justify-content: flex-end; padding: 0 6px; margin-bottom: -6px; }
+.pk-switch { --sw-h: 19px; --sw-w: 40px; position: relative; display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 4px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; }
+.pk-switch::after { content: ""; position: absolute; inset: -6px; } /* 눈에 안 보이는 누르는 자리 */
+.pk-switch[aria-pressed="true"] { color: var(--ink); }
+.pk-switch-track { position: relative; flex: none; box-sizing: border-box; width: var(--sw-w); height: var(--sw-h); border-radius: 999px; background: var(--pk-switch-off, #e6e6e6); box-shadow: inset 0 1px 3px rgb(0 0 0 / .22), 0 0 0 1px var(--pk-switch-off-line, #d0d0d0); transition: background-color .18s ease; }
+.pk-switch-knob { position: absolute; top: 2px; left: 2px; width: calc(var(--sw-h) - 4px); height: calc(var(--sw-h) - 4px); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0%, #f3f3f3 100%); box-shadow: 0 1px 3px rgb(0 0 0 / .35); transition: transform .18s ease; }
+.pk-switch[aria-pressed="true"] .pk-switch-track { background: #77b255; box-shadow: inset 0 2px 4px rgb(0 0 0 / .2), 0 0 0 1px rgb(0 0 0 / .05); }
+.pk-switch[aria-pressed="true"] .pk-switch-knob { transform: translateX(calc(var(--sw-w) - var(--sw-h))); }
+.pk-switch:focus-visible { outline: 2px solid #77b255; outline-offset: 3px; border-radius: 999px; }
+@media (prefers-color-scheme: dark) { .pk-switch { --pk-switch-off: #3a3f48; --pk-switch-off-line: #4a505c; } }
+@media (prefers-reduced-motion: reduce) { .pk-switch-track, .pk-switch-knob { transition: none; } }

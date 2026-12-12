@@ -7,14 +7,14 @@
 // - 판이 끝나면 그 판 카드를 1.2초 보여 주고, 라운드가 끝나면 3초 동안 "○○ 🥒 +5" 창
 // - 🙈 가리기: 내 카드를 모두 뒷면으로, 누르고 있는 동안만 앞면. 위로 밀거나 두 번 누르면 냄 (localStorage tgame-pickle-hide)
 // - 📳 내 차례 알림: 진동(짧게 두 번), 진동이 안 되는 기기(아이폰)는 "띵" 소리, 탭 제목 앞 🔔 (localStorage tgame-pickle-buzz, 처음 켜짐)
-import { PickleGame, TURN_MS, HAND, picklesOf, topOf, trickWinner, BOT_LEVELS, ENDS, legalCards } from './pickle.js?v=a5cfffe';
-import { chooseCard, botContext } from './bot.js?v=a5cfffe';
-import { openPickleGuide, autoGuide } from './guide.js?v=a5cfffe';
-import { esc } from '../../common/util.js?v=a5cfffe';
-import { createSession } from '../../common/session.js?v=a5cfffe';
-import { memberMark } from '../../common/identity.js?v=a5cfffe';
-import { syncPlayerChips } from '../../common/rank-list.js?v=a5cfffe';
-import { createFinisher, pickleResult } from '../../play/js/results.js?v=a5cfffe';
+import { PickleGame, TURN_MS, HAND, picklesOf, topOf, trickWinner, BOT_LEVELS, ENDS, legalCards } from './pickle.js?v=ef2ed8f';
+import { chooseCard, botContext } from './bot.js?v=ef2ed8f';
+import { openPickleGuide, autoGuide } from './guide.js?v=ef2ed8f';
+import { esc } from '../../common/util.js?v=ef2ed8f';
+import { createSession } from '../../common/session.js?v=ef2ed8f';
+import { memberMark } from '../../common/identity.js?v=ef2ed8f';
+import { syncPlayerChips } from '../../common/rank-list.js?v=ef2ed8f';
+import { createFinisher, pickleResult } from '../../play/js/results.js?v=ef2ed8f';
 
 const HIDE_KEY = 'tgame-pickle-hide';
 const BUZZ_KEY = 'tgame-pickle-buzz';
@@ -36,13 +36,15 @@ export function mountPickle(root, { channel, me, creating = false, seats = [], o
       <p class="status" id="status" role="status"></p>
       <div class="pk-tools">
         <button type="button" data-t="guide">📖 설명</button>
-        <button type="button" data-t="hide" aria-pressed="false">🙈 가리기</button>
         <button type="button" data-t="buzz" aria-pressed="true">📳 알림</button>
       </div>
       <ul class="players" id="players" aria-label="참가자"></ul>
       <section class="pk-table" id="table" aria-label="이번 판"></section>
       <p class="pk-hint" id="hint"></p>
       <div class="pk-timer" id="timer" hidden><i></i></div>
+      <div class="pk-hand-bar">
+        <button type="button" class="pk-switch" data-t="hide" aria-pressed="false" aria-label="내 카드 가리기"><span class="pk-switch-label">🙈 가리기</span><span class="pk-switch-track" aria-hidden="true"><span class="pk-switch-knob"></span></span></button>
+      </div>
       <div class="pk-hand" id="hand" aria-label="내 카드"></div>
       <section class="pk-over" id="over" hidden></section>
       <div class="pk-flash" id="flash" hidden></div>
@@ -122,7 +124,7 @@ export function mountPickle(root, { channel, me, creating = false, seats = [], o
     else {
       const lv = BOT_LEVELS.find((l) => l.key === g.bot)?.name;
       const bots = g.seats.filter((id) => g.isBot(id)).length;
-      el.textContent = `🥒 피클 · ${g.seats.length}명${bots ? ` (🤖 ${bots} · ${lv})` : ''} · ${ENDS.find((e) => e.key === g.end)?.name}`
+      el.textContent = `🥒 피클 다섯개 · ${g.seats.length}명${bots ? ` (🤖 ${bots} · ${lv})` : ''} · ${ENDS.find((e) => e.key === g.end)?.name}`
         + (g.isSeat(me.id) ? '' : ' · 구경 중 (다음 게임부터 같이 해요)');
     }
   }
@@ -151,8 +153,14 @@ export function mountPickle(root, { channel, me, creating = false, seats = [], o
     const win = showLast ? g.lastTrick.winner : null;
     const top = topOf(table);
     const lastTrick = trick === HAND && g.phase === 'play';
-    // 아직 안 낸 사람 자리 (마지막 판은 뒷면 카드)
-    const waiting = showLast || g.over ? [] : g.alive().filter((id) => !table.some((t) => t.id === id));
+    // 아직 안 낸 사람 자리: 낼 순서대로 (지금 차례부터 자리 순서로 돌아감, 사용자 요청 2026-12-12 "앞으로 낼 순서대로")
+    const waiting = [];
+    if (!showLast && !g.over && g.turn) {
+      const left = g.alive().filter((id) => !table.some((t) => t.id === id));
+      for (let id = g.turn; id && left.includes(id) && !waiting.includes(id); id = g.nextOf(id)) waiting.push(id);
+      for (const id of left) if (!waiting.includes(id)) waiting.push(id); // 혹시 빠진 사람
+    }
+    const ord = (k) => `<i class="pk-ord" aria-label="${k + 1}번째">${k + 1}</i>`;
     const lead = table.length ? trickWinner(table) : null;
     let msg = '';
     if (g.over) msg = '🏁 게임 끝';
@@ -167,9 +175,9 @@ export function mountPickle(root, { channel, me, creating = false, seats = [], o
     el.innerHTML = `
       <header><b>${lastTrick && !showLast ? '🔥 마지막 판' : '판'} ${trick} / ${HAND}</b><span>라운드 ${g.deal}</span></header>
       <div class="pk-played">
-        ${table.map((t) => `<figure class="${t.card === top && (showLast ? t.id === win : t.id === lead) ? 'top' : ''}">
-          ${cardHTML(t.card)}<figcaption style="--c:${colorOf(t.id)}">${esc(nameOf(t.id))}</figcaption></figure>`).join('')}
-        ${waiting.map((id) => `<figure class="wait${id === g.turn ? ' now' : ''}"><span class="pk-card back"></span><figcaption style="--c:${colorOf(id)}">${esc(nameOf(id))}</figcaption></figure>`).join('')}
+        ${table.map((t, k) => `<figure class="${t.card === top && (showLast ? t.id === win : t.id === lead) ? 'top' : ''}">
+          ${ord(k)}${cardHTML(t.card)}<figcaption style="--c:${colorOf(t.id)}">${esc(nameOf(t.id))}</figcaption></figure>`).join('')}
+        ${waiting.map((id, k) => `<figure class="wait${id === g.turn ? ' now' : ''}">${ord(table.length + k)}<span class="pk-card back"></span><figcaption style="--c:${colorOf(id)}">${esc(nameOf(id))}</figcaption></figure>`).join('')}
       </div>
       ${msg ? `<p class="pk-msg">${msg}</p>` : ''}`;
   }
@@ -307,7 +315,7 @@ export function mountPickle(root, { channel, me, creating = false, seats = [], o
     if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); play(c); }
   });
 
-  root.querySelector('.pk-tools').addEventListener('click', (e) => {
+  for (const bar of root.querySelectorAll('.pk-tools, .pk-hand-bar')) bar.addEventListener('click', (e) => {
     const t = e.target.closest('[data-t]')?.dataset.t;
     if (t === 'guide') openPickleGuide();
     else if (t === 'hide') { hide = !hide; setFlag(HIDE_KEY, hide); render(); }

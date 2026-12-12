@@ -13,9 +13,9 @@ export function openPickleGuide() {
   document.querySelector('dialog.pk-guide')?.remove();
   const d = document.createElement('dialog');
   d.className = 'pk-guide';
-  d.setAttribute('aria-label', '피클 게임 설명');
+  d.setAttribute('aria-label', '피클 다섯개 게임 설명');
   d.innerHTML = `
-    <div class="pk-guide-head"><b>📖 피클 게임 설명</b><button type="button" class="pk-guide-close" aria-label="닫기">✕</button></div>
+    <div class="pk-guide-head"><b>📖 피클 다섯개 게임 설명</b><button type="button" class="pk-guide-close" aria-label="닫기">✕</button></div>
     <div class="pk-guide-track">${PAGES.map(([f, alt]) => `<img src="${src(f)}" alt="${alt}" draggable="false">`).join('')}</div>
     <div class="pk-guide-nav">
       <button type="button" data-go="-1" aria-label="이전">‹</button>

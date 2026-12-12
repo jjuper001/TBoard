@@ -17,8 +17,8 @@
 //      칸은 넓이의 절반 이상 닦이면 고를 수 있음 (Effects에는 그때 그 칸을 닦았다고 알림 → 판정·메시지는 그대로)
 //   이름표 아래·내 아이템 머리글 아이콘: 남은 시간만큼 아래쪽만 색 (지난 비율만큼 위에서부터 회색)
 //   ❓ 단추: 아이템 6개 설명 창
-import { ITEMS, ITEM_KINDS, bagList, Effects, isAttack, ICE_TAPS, BOMB_FLY_MS, BOMB_GAP_MS, SOOT_MS, MOLE_RUN_MS, MOLE_UP_MS, MOLE_GAP_MS, BONUS } from './items.js?v=a5cfffe';
-import { esc } from '../../common/util.js?v=a5cfffe';
+import { ITEMS, ITEM_KINDS, bagList, Effects, isAttack, ICE_TAPS, PRIZE, BOMB_FLY_MS, BOMB_GAP_MS, SOOT_MS, MOLE_RUN_MS, MOLE_UP_MS, MOLE_GAP_MS, BONUS } from './items.js?v=ef2ed8f';
+import { esc } from '../../common/util.js?v=ef2ed8f';
 
 // ── 그림 (아이템전 판이 시작될 때만 불러옴. 두더지는 그림이 없어 이모지 그대로) ──
 const IMG = (name) => new URL(`../img/item/${name}.webp`, import.meta.url).href;
@@ -193,8 +193,9 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
   }
 
   // ── +1점 ──
-  function bonus(x, y, label = '+1') {
-    request({ type: 'bonus' });
+  function bonus(x, y, n = 1) {
+    request(n === 1 ? { type: 'bonus' } : { type: 'bonus', n });
+    const label = `+${n}`;
     const tag = document.createElement('span');
     tag.className = 'fx-plus';
     tag.textContent = label;
@@ -234,7 +235,11 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
     }
     lastPt = p;
     const done = water.brush(pts);
-    for (const i of done) if (fx.wipe(i)) wiped.set(i, Date.now());
+    for (const i of done) {
+      if (!fx.wipe(i)) continue;
+      wiped.set(i, Date.now());
+      if (!fx.water) bonus(Math.min(95, Math.max(5, p.x * 100)), Math.min(95, Math.max(5, p.y * 100)), PRIZE.water); // 다 닦음 → +5
+    }
     if (done.length) paint();
     if (Math.random() < 0.25) drops(p);
   }
@@ -273,7 +278,7 @@ export function createItemView({ root, wrap, cells, me, game, request, players }
       if (n >= ICE_TAPS) { iceBreak(k); bonus(pos.x, pos.y); } // 깬 상자마다 +1 (기획서 2판)
       else if (n > 0) t.classList.add('tapped');
     } else if (kind === 'bomb') {
-      if (fx.hitBomb(k, now)) { boom(t, true); bonus(pos.x, pos.y); }
+      if (fx.hitBomb(k, now)) { boom(t, true); bonus(pos.x, pos.y, PRIZE.bomb); }
     } else if (kind === 'mole') {
       if (fx.hitMole(now)) { t.classList.add('bonk'); bonus(pos.x, pos.y); }
     } else if (kind === 'balloon') {
