@@ -63,8 +63,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .menu a:hover { background: var(--bg); }
 .menu a.active { color: var(--brand); font-weight: 700; background: var(--brand-soft); }
 .menu .count { color: var(--text-sub); font-size: 12px; font-weight: 400; }
-.menu .menu-all { border-bottom: 1px solid var(--line); margin-bottom: 4px; padding-bottom: 4px; }
-.menu .menu-all a { font-weight: 700; }
 .menu-title { margin: 0; padding: 12px 16px 0; font-size: 12px; font-weight: 700; color: var(--text-sub); }
 
 
@@ -343,7 +341,6 @@ a.room-item:hover { background: #fafafa; }
   .menu ul { display: flex; overflow-x: auto; padding: 6px; gap: 4px; scrollbar-width: none; }
   .menu li { flex: none; }
   .menu a { padding: 6px 12px; border-radius: 16px; gap: 6px; }
-  .menu .menu-all { border: none; margin: 0; padding: 0; }
   .chat-menu { order: 1; align-self: stretch; }
   .menu-title { display: none; }
   .content { padding: 16px; }

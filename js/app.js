@@ -346,7 +346,8 @@ function renderSidebar(stats, activeBoard) {
     </li>`;
   };
   const menu = document.getElementById('board-menu');
-  menu.innerHTML = item('all', '전체글보기', stats?.posts, 'menu-all') + BOARDS.filter((b) => b.depth === 1).map(node).join('');
+  // '전체글보기' 메뉴는 없앴다 (2026-12-12 사용자 요청, 작업 로그 78장). 첫 화면 #/ 은 그대로 전체 글 목록
+  menu.innerHTML = BOARDS.filter((b) => b.depth === 1).map(node).join('');
   if (!menu.dataset.bound) {
     // 접기·펴기 단추 (메뉴를 다시 그려도 한 번만 건다)
     menu.dataset.bound = '1';
