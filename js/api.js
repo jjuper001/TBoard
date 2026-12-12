@@ -107,6 +107,34 @@ export function aggregateBoards(slug) {
   return out;
 }
 
+// 종합 게시판 아래(3단계까지)의 문서 게시판들 — 종합 목록에 그 파일도 섞어 보인다 (2026-12-12 사용자 요청, 작업 로그 73장)
+export function aggregateDocsBoards(slug) {
+  const out = [];
+  const walk = (parent) => {
+    for (const b of BOARDS.filter((x) => x.parent === parent)) {
+      if (b.type === 'docs') out.push(b);
+      walk(b.slug);
+    }
+  };
+  walk(slug);
+  return out;
+}
+// 종합 목록의 한 쪽: 글(created_at)과 문서(date, 수정일)를 새것부터 섞어 page쪽만 잘라 준다 (DOM 없음, 시험에서 부름)
+// posts: 위에서부터 page*pageSize개 이상 받아 온 글, postTotal: 글 전체 수, docs: 모든 문서 { date }
+// 날짜 없는 문서는 맨 아래. → { items: [{ kind: 'post'|'doc', item }], total, page, totalPages }
+export function mergeAggregatePage({ posts = [], postTotal = 0, docs = [], page = 1, pageSize = 15 }) {
+  const t = (v) => { const n = Date.parse(v ?? ''); return Number.isNaN(n) ? -Infinity : n; };
+  const all = [
+    ...posts.map((item) => ({ kind: 'post', item, at: t(item.created_at) })),
+    ...docs.map((item) => ({ kind: 'doc', item, at: t(item.date) })),
+  ].sort((a, b) => b.at - a.at);
+  const total = postTotal + docs.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const current = Math.min(Math.max(1, Math.floor(Number(page)) || 1), totalPages);
+  const items = all.slice((current - 1) * pageSize, current * pageSize).map(({ kind, item }) => ({ kind, item }));
+  return { items, total, page: current, totalPages };
+}
+
 // 글 형식 (2026-12-03 사용자 지시 "게시판의 형식이 아니라 글의 형식으로", 설계 docs/09.post-type/design.md, DB 변경 R0009 docs/09.post-type/tdba-request.md)
 // 글마다 형식이 하나 있고 만든 뒤에는 바꿀 수 없다. 게시판-댓글이 아닌 글에는 채팅방이 하나 붙는다 (그 방 번호가 그 글의 채팅 고유번호)
 // enabled: 1단계(R0009 뒤)부터 글쓰기 화면에서 고를 수 있는지. stage: 켜지는 단계 — 1(R0009 뒤), 2(R0010 뒤, 모아 보기 방식)

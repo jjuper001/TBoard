@@ -35,7 +35,7 @@ function errorBox(err, retryId) {
 }
 
 // 목록의 문서 제목 링크. HTML은 처음부터 원래 주소(사이트 기준 상대 주소)를 새 창으로, 나머지는 게시판 안 보기 화면
-function docLink(board, path, f) {
+export function docLink(board, path, f) {
   if (f.kind === 'html') {
     try {
       return `<a class="post-title-link doc-newwin" href="${esc(docSiteHref(path, f.name))}" target="_blank" rel="noopener noreferrer">${esc(docTitle(f.name))}</a>`;

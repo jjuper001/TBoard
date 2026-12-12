@@ -3,10 +3,10 @@ import {
   createApi, BOARDS, LIMITS, titleFromFirstLine, NOTICE_BOARD, ARCADE_BOARD, boardName, isChatBoard, chatBoards,
   writableBoards, arcadeRoomName, arcadeRoomHref, hasArcadeBoard, TRASH_BOARD, hasTrashBoard, postBoards,
   DEFAULT_POST_TYPE, postTypeInfo, writablePostTypes, defaultPostType, CHAT_BOARD, isCollectionBoard, collectionsOn, arcadeTitle,
-  BOARD_TYPES, DEFAULT_BOARD_TYPE, FIXED_NORMAL_BOARDS, boardTypeInfo, boardTypeOf, aggregateBoards,
+  BOARD_TYPES, DEFAULT_BOARD_TYPE, FIXED_NORMAL_BOARDS, boardTypeInfo, boardTypeOf, aggregateBoards, aggregateDocsBoards, mergeAggregatePage,
 } from './api.js';
-import { renderDocsBoard, openDocsPicker, closeDocFullscreen } from './docs-view.js';
-import { docsFullPath } from './docs-board.js';
+import { renderDocsBoard, openDocsPicker, closeDocFullscreen, docLink } from './docs-view.js';
+import { docsFullPath, cleanDocsPath, listDocs, cachedDocDates, fetchDocDates, DOC_KINDS, docExt, docTitle } from './docs-board.js';
 import { SUPABASE_URL, SUPABASE_KEY, DOCS_CHAT_ID } from './config.js';
 import { renderRich } from './rich-view.js';
 import { roomState } from './chat-rich.js';
@@ -236,16 +236,26 @@ function saveClosedMenus(set) {
 let menuStats = null; // 메뉴를 마지막으로 그릴 때 쓴 값 (접기·펴기 단추를 누르면 같은 값으로 다시 그린다)
 let menuActive = null;
 
+// 휴대폰(메뉴가 옆으로 미는 한 줄, 760px 이하): 하위 게시판은 처음엔 접혀 있고, 상위를 한 번 누르면 하위가 밑으로 펼쳐지고
+// 한 번 더 누르면 상위 게시판으로 들어간다 (2026-12-12 사용자 요청, 작업 로그 73장). 펼친 것은 이 화면에서만 기억 (PC의 접기 기억과 따로)
+const PHONE_MENU = '(max-width: 760px)';
+const isPhoneMenu = () => typeof matchMedia === 'function' && matchMedia(PHONE_MENU).matches;
+let phoneOpen = new Set();
+
 function renderSidebar(stats, activeBoard) {
   const counts = stats?.boards ?? {};
   const rooms = stats?.rooms ?? {};
+  const phone = isPhoneMenu();
   // 다른 게시판으로 옮겨 가면 그 게시판의 상위들은 펼친다 (접어 두었어도. 지금 어디에 있는지 보이게)
-  const closed = closedMenus();
+  let closed = closedMenus();
   if (activeBoard !== menuActive) {
     const before = closed.size;
     for (const slug of ancestorsOf(BOARDS, activeBoard)) closed.delete(slug);
     if (closed.size !== before) saveClosedMenus(closed);
+    // 휴대폰: 옮겨 간 게시판과 그 상위만 펼쳐 둔다
+    phoneOpen = new Set([...ancestorsOf(BOARDS, activeBoard), activeBoard].filter(Boolean));
   }
+  if (phone) closed = new Set(BOARDS.filter((b) => !phoneOpen.has(b.slug)).map((b) => b.slug));
   menuStats = stats;
   menuActive = activeBoard;
   // 채팅형 게시판은 이름 앞에 💬, 숫자는 방 수 (화면 읽기 프로그램에는 "채팅"과 "방 N개"로 읽힌다)
@@ -280,15 +290,32 @@ function renderSidebar(stats, activeBoard) {
     menu.dataset.bound = '1';
     menu.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-menu-toggle]');
+      // 휴대폰: 접힌 상위 게시판 이름을 누르면 들어가지 않고 하위만 펼친다 (한 번 더 누르면 들어감)
+      const parentLink = !btn && isPhoneMenu() ? e.target.closest('li.has-sub > a') : null;
+      if (parentLink) {
+        const slug = parentLink.parentElement.dataset.slug;
+        if (phoneOpen.has(slug)) return;
+        e.preventDefault();
+        phoneOpen.add(slug);
+        renderSidebar(menuStats, menuActive);
+        document.querySelector(`#board-menu li[data-slug="${CSS.escape(slug)}"] > a`)?.focus();
+        return;
+      }
       if (!btn) return;
       e.preventDefault();
-      const set = closedMenus();
       const slug = btn.dataset.menuToggle;
-      if (set.has(slug)) set.delete(slug); else set.add(slug);
-      saveClosedMenus(set);
+      if (isPhoneMenu()) {
+        if (phoneOpen.has(slug)) phoneOpen.delete(slug); else phoneOpen.add(slug);
+      } else {
+        const set = closedMenus();
+        if (set.has(slug)) set.delete(slug); else set.add(slug);
+        saveClosedMenus(set);
+      }
       renderSidebar(menuStats, menuActive);
       document.querySelector(`[data-menu-toggle="${CSS.escape(slug)}"]`)?.focus();
     });
+    // 화면 너비가 휴대폰 ↔ PC로 바뀌면 그에 맞는 접힘으로 다시 그린다
+    if (typeof matchMedia === 'function') matchMedia(PHONE_MENU).addEventListener?.('change', () => renderSidebar(menuStats, menuActive));
   }
   // 휴대폰(메뉴가 옆으로 미는 한 줄)에서는 지금 게시판이 줄 밖에 있으면 보이는 곳으로 민다 (쪽 전체는 움직이지 않게 메뉴 줄만)
   const current = menu.querySelector('a.active');
@@ -414,7 +441,23 @@ async function renderList(slug, params, isCurrent) {
   const aggregate = boardType === 'aggregate';
   const board = slug === 'all' || BOARDS.some((b) => b.slug === slug) ? slug : 'all';
   const q = params.get('q') ?? '';
-  const result = await api.listPosts({ board, q, page: params.get('page'), pageSize: PAGE_SIZE, collection: arcadeAll ? 'arcade' : null, boards: aggregate ? aggregateBoards(board) : null });
+  // 종합 게시판 아래 문서 게시판이 있으면 그 파일도 날짜순으로 섞는다 (2026-12-12 사용자 요청, 작업 로그 73장)
+  const docsBoards = aggregate ? aggregateDocsBoards(board) : [];
+  let result;
+  let docRows = null;
+  if (docsBoards.length) {
+    const wantPage = Math.max(1, Math.floor(Number(params.get('page'))) || 1);
+    const [docs, top] = await Promise.all([
+      loadAggregateDocs(docsBoards, q),
+      api.listPosts({ board, q, page: 1, pageSize: wantPage * PAGE_SIZE, boards: aggregateBoards(board) }),
+    ]);
+    if (!isCurrent()) return board;
+    const merged = mergeAggregatePage({ posts: top.posts, postTotal: top.total, docs, page: wantPage, pageSize: PAGE_SIZE });
+    result = { notices: [], posts: [], total: merged.total, page: merged.page, totalPages: merged.totalPages };
+    docRows = merged.items;
+  } else {
+    result = await api.listPosts({ board, q, page: params.get('page'), pageSize: PAGE_SIZE, collection: arcadeAll ? 'arcade' : null, boards: aggregate ? aggregateBoards(board) : null });
+  }
   if (!isCurrent()) return board;
   const title = board === 'all' ? '전체글보기' : boardName(board);
   const showBoard = board === 'all' || arcadeAll || aggregate;
@@ -435,6 +478,7 @@ async function renderList(slug, params, isCurrent) {
   const rows = [
     ...result.notices.map((p) => postRow(p, { showBoard, notice: true })),
     ...result.posts.map((p) => postRow(p, { showBoard })),
+    ...(docRows ?? []).map((r) => (r.kind === 'doc' ? docRow(r.item) : postRow(r.item, { showBoard }))),
   ].join('');
 
   view.innerHTML = `
@@ -447,9 +491,9 @@ async function renderList(slug, params, isCurrent) {
       </form>
     </div>
     ${arcadeHead}
-    ${aggregate ? `<p class="aggregate-help" id="aggregate-help">🗂️ <strong>종합 게시판</strong>: 하위 게시판${aggregateBoards(board).length ? `(${aggregateBoards(board).map((x) => esc(boardName(x))).join(', ')})` : ''}의 글을 모아 보여 줘요. 글은 각 게시판에서 써요.</p>` : ''}
+    ${aggregate ? `<p class="aggregate-help" id="aggregate-help">🗂️ <strong>종합 게시판</strong>: 하위 게시판${aggregateBoards(board).length ? `(${aggregateBoards(board).map((x) => esc(boardName(x))).join(', ')})` : ''}의 글${docsBoards.length ? '과 문서' : ''}를 모아 보여 줘요. 글은 각 게시판에서 써요.</p>` : ''}
     <ul class="post-list" aria-label="${esc(title)} 글 목록">
-      ${rows || `<li class="post-empty empty">${q ? `‘${esc(q)}’에 대한 검색 결과가 없어요.` : aggregate ? (aggregateBoards(board).length ? '하위 게시판에 아직 글이 없어요.' : '아직 하위 게시판이 없어요. 관리자 화면에서 이 게시판 아래로 게시판을 옮겨 주세요.') : '아직 글이 없어요. 첫 글을 남겨 보세요!'}</li>`}
+      ${rows || `<li class="post-empty empty">${q ? `‘${esc(q)}’에 대한 검색 결과가 없어요.` : aggregate ? (aggregateBoards(board).length || docsBoards.length ? '하위 게시판에 아직 글이 없어요.' : '아직 하위 게시판이 없어요. 관리자 화면에서 이 게시판 아래로 게시판을 옮겨 주세요.') : '아직 글이 없어요. 첫 글을 남겨 보세요!'}</li>`}
     </ul>
     ${pagination(board, result.page, result.totalPages, q)}`;
 
@@ -461,6 +505,42 @@ async function renderList(slug, params, isCurrent) {
   });
   document.title = `${title} - J-Board`;
   return board;
+}
+
+// 종합 게시판에 섞을 문서들: 문서 게시판마다 목록(5분 저장)과 수정일(sha로 저장, 모자란 것만 물음). 실패한 게시판은 빼고 보인다
+async function loadAggregateDocs(boards, q = '') {
+  const word = q.trim().toLowerCase();
+  const lists = await Promise.all(boards.map(async (b) => {
+    try {
+      const path = cleanDocsPath(b.docsPath ?? '');
+      const list = await listDocs(path);
+      let dates = cachedDocDates(path, list.files).dates;
+      if (cachedDocDates(path, list.files).need.length) dates = { ...dates, ...(await fetchDocDates(path, list.files)).dates };
+      return list.files
+        .filter((f) => !word || f.name.toLowerCase().includes(word) || docTitle(f.name).toLowerCase().includes(word))
+        .map((f) => ({ board: b, path, file: f, date: dates[f.name] ?? null }));
+    } catch { return []; }
+  }));
+  return lists.flat();
+}
+// 종합 목록의 문서 한 줄 (글 줄과 같은 모양, 앞에 문서 게시판 이름)
+function docRow({ board, path, file, date }) {
+  const kind = DOC_KINDS[file.kind] ?? DOC_KINDS.other ?? { icon: '📄', label: '문서' };
+  return `
+    <li class="post-card doc-card agg-doc" data-board="${esc(board.slug)}" data-file="${esc(file.name)}">
+      <div class="post-card-body">
+        <div class="post-card-title">
+          <span class="board-label">${esc(board.name)}</span>
+          <span class="doc-kind" title="${esc(kind.label)}" aria-hidden="true">${kind.icon}</span>
+          ${docLink(board, path, file)}
+          ${docExt(file.name) ? `<span class="doc-ext">${esc(docExt(file.name))}</span>` : ''}
+        </div>
+        <div class="post-card-meta">
+          <span class="meta-author">${esc(kind.label)}</span>
+          ${date ? `<span class="meta-date">${formatListDate(date)}</span>` : ''}
+        </div>
+      </div>
+    </li>`;
 }
 
 // ── 폴더 게시판 (게시판 종류 "폴더", R0012): 글 대신 하위 게시판 카드 목록 ───

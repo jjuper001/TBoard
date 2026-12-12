@@ -404,12 +404,14 @@ a.room-item:hover { background: #fafafa; }
 .admin-table tr.drop-into td { background: var(--brand-soft); box-shadow: inset 0 2px 0 var(--brand), inset 0 -2px 0 var(--brand); } /* 줄 가운데에 놓으면 그 게시판 안으로 (작업 로그 26장) */
 .board-move-help { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--notice-bg); }
 @media (max-width: 760px) {
-  /* 휴대폰: 메뉴는 옆으로 미는 한 줄. 하위 게시판은 상위 바로 뒤에 "›"를 붙여 이어 놓고, 접기·펴기 단추는 상위 이름 옆에 둔다 */
+  /* 휴대폰: 메뉴는 옆으로 미는 한 줄. 하위 게시판은 상위 이름 밑에 세로로 놓고, 접기·펴기 단추는 상위 이름 옆에 둔다 */
   /* 메뉴 상자를 화면 너비에 맞춘다 (게시판이 많으면 내용 너비만큼 늘어나 쪽 전체가 옆으로 밀리던 것을 막는다. 넘치는 만큼은 메뉴 줄 안에서 민다) */
   .menu { align-self: stretch; min-width: 0; }
-  .menu li.has-sub { display: flex; align-items: center; gap: 4px; }
+  /* 하위 게시판은 상위 이름 밑에 세로로 (2026-12-12 사용자 요청, 작업 로그 73장): 상위 이름·접기 단추가 첫 줄, 하위 목록이 그 아래 */
+  .menu ul { align-items: flex-start; }
+  .menu li.has-sub { display: grid; grid-template-columns: auto auto; align-items: center; justify-content: start; column-gap: 4px; }
   .menu li.has-sub > a { padding-right: 12px; }
-  .menu ul.sub { display: flex; overflow: visible; margin: 0; padding: 0; border: 0; gap: 4px; }
+  .menu ul.sub { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; overflow: visible; margin: 2px 0 0 14px; padding: 0 0 0 4px; border: 0; border-left: 1px solid var(--line); gap: 0; }
   .menu ul.sub a { padding-left: 12px; }
   .menu ul.sub > li > a::before { content: '›'; color: var(--text-sub); margin-right: 2px; }
   .menu-toggle { position: static; flex: none; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 50%; }
