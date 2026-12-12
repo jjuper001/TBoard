@@ -3,11 +3,11 @@
 // - 아이템 6개: 물뿌리기·얼음·폭탄·두더지·풍선(나를 뺀 모두에게) + 방패(나에게)
 // - 판정(선물 칸·지급·사용·+1점)은 coop.js의 CoopGame이 하고, 여기 Effects는 "맞은 사람 화면"에서만 도는 미니게임 상태다
 //   (시각 now와 난수 random을 밖에서 받아서 테스트에서 시간을 마음대로 돌릴 수 있다)
-import { PEERS } from './sudoku.js?v=acfb975';
+import { PEERS } from './sudoku.js?v=a5cfffe';
 
 export const ITEMS = {
   water: { name: '물뿌리기', emoji: '💦', desc: '판이 물에 젖어 흐려져요. 문질러 닦아요', ms: 10000 },
-  ice: { name: '얼음', emoji: '🧊', desc: '상자 9개가 얼어요. 세 번 두드려 깨요', ms: 15000 },
+  ice: { name: '얼음', emoji: '🧊', desc: '상자 9개가 얼어요. 두 번 두드려 깨요 (상자마다 +1)', ms: 15000 },
   bomb: { name: '폭탄', emoji: '💣', desc: '폭탄 3개가 날아와요. 눌러서 쳐내요', ms: 0 },
   mole: { name: '두더지', emoji: '🐹', desc: '두더지가 4번 나와요. 때려요', ms: 0 },
   balloon: { name: '풍선', emoji: '🎈', desc: '큰 풍선 8개가 판을 가려요. 터뜨려요', ms: 10000 },
@@ -20,11 +20,12 @@ export const isAttack = (k) => isItem(k) && k !== 'shield';
 
 /** 선물 칸 비율: 그 판 빈칸의 25% */
 export const GIFT_RATE = 0.25;
-/** 미니게임에서 +1점을 받을 수 있는 횟수 (폭탄 3개, 두더지 4번, 풍선 8개) */
-export const BONUS = { bomb: 3, mole: 4, balloon: 8 };
+/** 미니게임에서 +1점을 받을 수 있는 횟수 (얼음 9상자, 폭탄 3개, 두더지 4번, 풍선 8개)
+ *  얼음은 기획서 2판(2026-12-12 사용자 결정 "얼음판 점수는 1점으로"): 깬 상자마다 +1 */
+export const BONUS = { ice: 9, bomb: 3, mole: 4, balloon: 8 };
 
 // 미니게임 시간 (밀리초)
-export const ICE_TAPS = 3;          // 세 번째 두드림에 깨짐
+export const ICE_TAPS = 2;          // 두 번째 두드림에 깨짐 (1번 = 금, 기획서 2판)
 export const BOMB_FLY_MS = 2600;    // 폭탄 하나가 날아오는 시간
 export const BOMB_GAP_MS = 700;     // 폭탄 사이 간격
 export const SOOT_MS = 5000;        // 못 막은 폭탄의 그을음
@@ -235,7 +236,7 @@ export class Effects {
     return true;
   }
 
-  /** 얼음 두드리기. 결과: 두드린 횟수(1, 2), 깨지면 3, 얼음이 없으면 0 */
+  /** 얼음 두드리기. 결과: 두드린 횟수(1 = 금), 깨지면 ICE_TAPS(2, +1점), 얼음이 없으면 0 */
   tapIce(b) {
     if (!this.ice || !(b >= 0 && b < 9) || this.ice.taps[b] >= ICE_TAPS) return 0;
     const n = ++this.ice.taps[b];

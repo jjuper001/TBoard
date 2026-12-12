@@ -15,7 +15,7 @@
 // - 색은 게임 화면 변수를 따른다 (theme: 'game' → 게임이 밝을 때·어두울 때 같이 바뀜, 설계 docs/chat-module/design.md 5장)
 // - 이 파일의 createRoomChat은 모듈 불러오기·연결·화면 자리를 밖에서 받는다 (tests/room-chat.test.js에서 가짜로 시험)
 
-import { getClient } from '../../common/supabase.js?v=acfb975';
+import { getClient } from '../../common/supabase.js?v=a5cfffe';
 
 // 사이트 맨 위의 채팅 모듈 (이 파일 = game/play/js/room-chat.js → 세 단계 위가 사이트 맨 위)
 // new URL로 만드는 것은 배포 도구(publish.sh)가 주소에 게임 버전(?v=)을 붙이지 않게 하려는 것:
@@ -102,6 +102,7 @@ export function createRoomChat({ code, loadMount, getClient: client = async () =
   let again = false;    // 그동안 다시 찾아 달라는 요청이 오면 끝난 뒤 한 번 더
   let context = null;   // 이 화면이 아는 사정 (MISSING_TEXTS)
   let shown = null;     // 지금 그려 둔 안내 { state, text } (사정이 바뀌면 다시 그림)
+  let beforeSend = null; // 게임이 넘긴 "보내기 전에 글 바꾸기" (그림 맞히기 중에만)
 
   // 상자는 채팅이 붙거나 보여 줄 안내가 있을 때만 보인다 (2026-12-05 사용자 요청 "임시 방에서 채팅이 안 된다는 메시지가 나오지 않게")
   //   오락실 글이 없는 방(missing)에서 사정이 '모름'·'unnamed'(자동 이름·링크로 연 임시 방)이면 안내 없이 상자를 숨긴다
@@ -161,6 +162,9 @@ export function createRoomChat({ code, loadMount, getClient: client = async () =
       theme: 'game', // 게임 화면 변수(--bg·--panel·--ink·--accent…)를 따름 (사용자 요청 "배경이랑 색 맞출 수 있으면")
       renderNote,
       onState,
+      // 보내기 전에 글을 바꿀 기회 (✏️ 그림 맞히기: 정답 단어를 ○○○로, 기획서 docs/design/draw/plan.md 3장)
+      //   채팅 모듈이 이 선택 사항을 지원해야 함 → TBoard에 부탁 (docs/design/draw/tboard-request.md). 지원 전에는 그냥 무시됨
+      onBeforeSend: (text) => { try { return beforeSend ? beforeSend(text) : text; } catch { return text; } },
     });
     return chat.ready;
   }
@@ -190,6 +194,8 @@ export function createRoomChat({ code, loadMount, getClient: client = async () =
       if (shown?.state === 'missing') drawNotice();
     },
     get context() { return context; },
+    /** 보내기 전에 글 바꾸기 (게임이 그 동안만 넘김, null이면 그대로 보냄) */
+    setBeforeSend(fn) { beforeSend = typeof fn === 'function' ? fn : null; },
     /** 처음 붙이기가 끝날 때까지 (시험용) */
     get ready() { return busy ?? Promise.resolve(state); },
     get state() { return state; },

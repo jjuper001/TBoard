@@ -1,0 +1,114 @@
+/* 🥒 피클 (같이 하기 방 안, js/room-view.js). 다른 게임에 걸리지 않게 .pk·.pk-* 안에서만
+   모양은 지금 같이 하기 화면(검정 스타일·이름표·방 채팅) 그대로, 카드만 새 부품(크림색, 큰 숫자, 아래 피클) — 시안 docs/design/pickle/pickle-mockup.png */
+.pk { display: grid; gap: 10px; }
+.pk-tools { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.pk-tools button {
+  font: inherit; font-size: .8rem; padding: 6px 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+}
+.pk-tools button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.players li.pk-turn { outline: 2px dashed #f0c040; outline-offset: 2px; }
+.players li.pk-out { opacity: .45; text-decoration: line-through; }
+
+/* 카드 */
+.pk-card {
+  --w: 50px;
+  position: relative; display: inline-grid; grid-template-rows: 1fr auto; justify-items: center; align-items: center;
+  width: var(--w); height: calc(var(--w) * 1.42); border-radius: 9px; padding: 4px 2px 5px; box-sizing: border-box;
+  background: linear-gradient(160deg, #fffdf4, #f3ead0); color: #2b2a26; border: 1px solid #d9cfae;
+  box-shadow: 0 2px 0 rgb(0 0 0 / .18), 0 4px 10px rgb(0 0 0 / .12); user-select: none; -webkit-user-select: none;
+}
+.pk-card b { font-size: calc(var(--w) * .5); line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
+.pk-card small { font-size: calc(var(--w) * .17); line-height: 1; letter-spacing: -1px; white-space: nowrap; }
+.pk-card.back { background: repeating-linear-gradient(45deg, #2f7d4a 0 6px, #2a6f42 6px 12px); border-color: #1f5533; }
+.pk-card.big { --w: 84px; }
+
+/* 판 (초록 판) */
+.pk-table {
+  display: grid; gap: 8px; padding: 10px 12px 12px; border-radius: 18px; min-height: 140px;
+  background: radial-gradient(ellipse at 50% 30%, #2f8a55, #1f6b3e); color: #f4fff7; box-shadow: inset 0 0 0 2px rgb(255 255 255 / .08);
+}
+.pk-table header { display: flex; justify-content: space-between; font-size: .85rem; opacity: .95; }
+.pk-table.pk-last { box-shadow: inset 0 0 0 3px #ff5a4a, 0 0 18px rgb(255 90 74 / .55); animation: pk-glow 1.2s ease-in-out infinite alternate; }
+@keyframes pk-glow { to { box-shadow: inset 0 0 0 3px #ff8a5a, 0 0 6px rgb(255 90 74 / .3); } }
+.pk-played { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: flex-end; min-height: 92px; }
+.pk-played figure { margin: 0; display: grid; gap: 4px; justify-items: center; animation: pk-in .25s ease-out; }
+.pk-played figure .pk-card { --w: 46px; }
+.pk-played figure.top .pk-card { outline: 3px solid #f0c040; outline-offset: 1px; }
+.pk-played figure.wait { opacity: .55; animation: none; }
+.pk-played figure.wait.now { opacity: .9; }
+.pk-played figure.wait.now .pk-card { outline: 2px dashed #f0c040; outline-offset: 2px; }
+.pk-played figcaption {
+  max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .7rem; font-weight: 700;
+  padding: 1px 6px; border-radius: 6px; background: var(--c); color: #fff;
+}
+@keyframes pk-in { from { transform: translateY(24px) scale(.8); opacity: 0; } }
+.pk-msg { margin: 0; text-align: center; font-size: .82rem; }
+.pk-hint { margin: 0; text-align: center; font-size: .85rem; color: var(--muted); min-height: 1.2em; }
+
+/* 남은 시간 막대 */
+.pk-timer { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.pk-timer[hidden] { display: none; }
+.pk-timer i { display: block; height: 100%; width: 100%; background: var(--muted); transition: width .2s linear; }
+.pk-timer.mine i { background: var(--accent); }
+.pk-timer.low i { background: #e8590c; }
+
+/* 내 손패: 낼 수 있는 카드만 위로 + 파란 테두리, 못 내는 카드는 어둡게 */
+.pk-hand { display: flex; justify-content: center; gap: 4px; padding: 14px 4px 6px; flex-wrap: nowrap; touch-action: manipulation; min-height: 90px; }
+.pk-hand .pk-card { --w: min(48px, calc((100vw - 60px) / 7)); cursor: pointer; transition: transform .15s, filter .15s; }
+.pk-hand.mine .pk-card.up { transform: translateY(-10px); border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 6px 12px rgb(0 0 0 / .2); }
+.pk-hand.mine .pk-card.sel { transform: translateY(-18px); box-shadow: 0 0 0 3px #f0c040, 0 8px 14px rgb(0 0 0 / .25); }
+.pk-hand.mine .pk-card.no { filter: brightness(.6) saturate(.6); cursor: default; }
+.pk-hand.mine { animation: pk-flash .6s ease-out 2; }
+@keyframes pk-flash { 50% { filter: drop-shadow(0 0 8px #f0c040); } }
+/* 🙈 가리기: 모두 뒷면, 누르고 있는 동안(.peek)만 앞면 */
+.pk-hand.hidden-cards:not(.peek) .pk-card { background: repeating-linear-gradient(45deg, #2f7d4a 0 6px, #2a6f42 6px 12px); border-color: #1f5533; }
+.pk-hand.hidden-cards:not(.peek) .pk-card > * { visibility: hidden; }
+.pk-hand.hidden-cards { touch-action: none; }
+
+/* 라운드 끝 창 */
+.pk-flash { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgb(0 0 0 / .35); animation: pk-fade .2s ease-out; }
+.pk-flash[hidden] { display: none; }
+.pk-flash-card { display: grid; gap: 8px; justify-items: center; padding: 18px 20px; border-radius: 18px; background: var(--panel); color: var(--ink); width: min(86vw, 320px); box-shadow: 0 10px 30px rgb(0 0 0 / .3); }
+.pk-flash-card p { margin: 0; font-size: 1.1rem; }
+.pk-flash-card small { font-size: .75rem; color: var(--muted); }
+.pk-flash-card ul { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 4px; }
+.pk-flash-card li { display: flex; justify-content: space-between; font-size: .85rem; }
+.pk-flash-card li span { padding: 1px 8px; border-radius: 6px; background: var(--c); color: #fff; font-weight: 700; }
+.pk-flash-card li.out { opacity: .5; }
+.pk-outmsg { color: #e8590c; font-weight: 800; }
+@keyframes pk-fade { from { opacity: 0; } }
+.pk-fly { position: fixed; z-index: 60; font-size: 1.8rem; pointer-events: none; transform: translate(-50%, -50%); animation: pk-fly 1s cubic-bezier(.4, 0, .2, 1) forwards; }
+@keyframes pk-fly { to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.6); opacity: .3; } }
+
+/* 게임 끝 */
+.pk-over { display: grid; gap: 10px; padding: 14px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); text-align: center; }
+.pk-over[hidden] { display: none; }
+.pk-over h2 { margin: 0; font-size: 1.2rem; }
+.pk-rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pk-rank li { display: grid; grid-template-columns: 2em 1fr auto; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: var(--bg); border-left: 5px solid var(--c); text-align: left; }
+
+/* 📖 게임 설명 창 (설명서 그림 4장 넘겨 보기) */
+.pk-guide { border: 0; padding: 12px; border-radius: 18px; background: #16181c; color: #e8e6e3; width: min(94vw, 400px); max-height: 94vh; box-sizing: border-box; }
+.pk-guide::backdrop { background: rgb(0 0 0 / .55); }
+.pk-guide-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.pk-guide-close { border: 0; background: #2a2e36; color: #fff; width: 32px; height: 32px; border-radius: 8px; font-size: 1rem; cursor: pointer; }
+.pk-guide-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: 14px; }
+.pk-guide-track::-webkit-scrollbar { display: none; }
+.pk-guide-track img { flex: 0 0 100%; width: 100%; max-height: 72vh; object-fit: contain; scroll-snap-align: center; display: block; }
+.pk-guide-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+.pk-guide-nav button { background: none; border: 1px solid #343944; color: #e8e6e3; border-radius: 999px; padding: 6px 14px; font-size: 1rem; cursor: pointer; }
+.pk-guide-nav button:disabled { opacity: .3; }
+.pk-guide-dots { display: flex; gap: 6px; }
+.pk-guide-dots i { width: 8px; height: 8px; border-radius: 4px; background: #343944; transition: width .2s; }
+.pk-guide-dots i.on { width: 20px; background: #6ea4ff; }
+
+/* 대기실: 컴퓨터 수·설명 단추 */
+.bot-pick { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.bot-count { font-weight: 800; min-width: 5em; text-align: center; }
+.guide-btn { border-style: solid; }
+.end-pick { grid-template-columns: repeat(2, 1fr); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-played figure, .pk-fly { animation-duration: .01ms; }
+}

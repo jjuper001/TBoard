@@ -6,9 +6,9 @@
 // - 임시 방(오락실 게시판에 방 글이 없는 방 = 게임 화면 아래 채팅이 숨는 방)인지는 서버가 판단해 적지 않는다 (null을 돌려줌)
 // - 같은 판을 여러 번 보내도(판정 담당이 바뀜·다시 그림) 서버가 열쇠(key)로 한 줄로 합친다. 나중에 온 등수로 바꾼다
 // - 오류(함수 없음 PGRST202 = R0015 적용 전, 연결 실패 등)는 조용히 넘어간다 → R0015 전에도 같이 하기는 그대로
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=acfb975';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=acfb975';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=acfb975';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=a5cfffe';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=a5cfffe';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=a5cfffe';
 
 export const RESULT_RPC = 'tgame_result_post';
 export const MAX_RANKS = 20;   // 서버 검사와 같다
@@ -84,6 +84,33 @@ export function ladderResult(room, channel) {
   rows.sort((a, b) => Number(win(b)) - Number(win(a)) || a.lane - b.lane);
   const ranks = rankRows(rows, { score: (p) => p.result, same: (a, b) => win(a) === win(b) });
   return pack('ladder', channel, String(room.seed), `${room.lanes}줄`, ranks);
+}
+
+/**
+ * 🥒 피클(PickleGame): 게임이 끝났을 때. 남은 사람 → 늦게 탈락한 순 (같은 라운드면 피클 적은 쪽). 컴퓨터도 넣음 (사용자 결정 피12)
+ * 점수 칸 "🥒 3" / "🥒 7 탈락". 같은 등수 = 같은 라운드에 탈락(또는 둘 다 남음) + 피클 같음
+ * (게임 이름 pickle은 DB 요청 R0023 적용 뒤에 서버가 받음. 그 전에는 서버가 거절 → 조용히 넘어감)
+ */
+export function pickleResult(game, channel) {
+  if (!game?.over) return null;
+  const ranks = rankRows(game.ranking(), {
+    score: (p) => `🥒 ${p.pickles}${p.out !== null ? ' 탈락' : ''}`,
+    same: (a, b) => a.out === b.out && a.pickles === b.pickles,
+  });
+  const bots = game.seats.filter((id) => game.isBot(id)).length;
+  const lv = { easy: '쉬움', normal: '보통', hard: '어려움' }[game.bot] ?? '';
+  const end = game.end === 'first' ? '첫 탈락까지' : '한 명 남을 때까지';
+  return pack('pickle', channel, `${game.game}:${game.startedAt}`, `${game.seats.length}명${bots ? ` · 🤖 ${lv}` : ''} · ${end}`, ranks);
+}
+
+/**
+ * ✏️ 그림 맞히기(DrawGame): 모든 차례가 끝났을 때. 점수 순 (게임 이름 draw는 DB 요청 R0023 적용 뒤에 서버가 받음)
+ */
+export function drawResult(game, channel) {
+  if (!game?.over) return null;
+  const ranks = rankRows(game.ranking(), { score: (p) => `${p.score}점`, same: (a, b) => a.score === b.score });
+  const cat = { all: '전체', animal: '동물', food: '음식', thing: '물건', place: '장소' }[game.cat] ?? '';
+  return pack('draw', channel, `${game.game}:${game.startedAt}`, `${game.seats.length}명 · ${game.turns}바퀴 · ${game.secs}초 · ${cat}`, ranks);
 }
 
 /**

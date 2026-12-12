@@ -1,0 +1,70 @@
+/* ✏️ 그림 맞히기 (같이 하기 방 안, js/room-view.js). 다른 게임에 걸리지 않게 .dr·.dr-* 안에서만
+   모양은 지금 같이 하기 화면(검정 스타일·이름표·방 채팅) 그대로 — 시안 docs/design/draw/draw-mockup.png */
+.dr { display: grid; gap: 8px; }
+.dr-top { text-align: center; font-size: .95rem; min-height: 1.4em; }
+.dr-top small { color: var(--muted); font-size: .75rem; }
+.dr-word { font-size: 1.15rem; color: var(--accent); }
+.dr-hint { font-size: 1.15rem; letter-spacing: 2px; font-variant-numeric: tabular-nums; }
+.dr-timer { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.dr-timer[hidden] { display: none; }
+.dr-timer i { display: block; height: 100%; width: 100%; background: var(--accent); transition: width .2s linear; }
+.dr-timer.low i { background: #e8590c; }
+
+/* 단어 고르기 (그리는 사람만) */
+.dr-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dr-pick[hidden] { display: none; }
+.dr-pick button {
+  display: grid; gap: 2px; padding: 14px 6px; border-radius: 14px; cursor: pointer; font: inherit; font-weight: 800; font-size: 1.05rem;
+  border: 2px solid var(--accent); background: var(--accent-soft); color: var(--ink); box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.dr-pick button small { font-weight: 400; font-size: .7rem; color: var(--muted); }
+
+/* 그림판 (흰 판, 가로 4:3) */
+.dr-board[hidden], .dr-log[hidden] { display: none; }
+.dr-board { position: relative; border-radius: 14px; overflow: hidden; border: 2px solid var(--line); background: #fff; }
+.dr-board canvas { display: block; width: 100%; aspect-ratio: 4 / 3; touch-action: none; cursor: crosshair; }
+.dr-reveal {
+  position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; padding: 12px;
+  background: rgb(20 22 26 / .78); color: #fff; animation: dr-in .25s ease-out;
+}
+.dr-reveal[hidden] { display: none; }
+.dr-reveal p { margin: 0; }
+.dr-reveal .big { font-size: 1.35rem; }
+.dr-reveal .big b { color: #ffd43b; }
+.dr-reveal ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center; }
+.dr-reveal li b { filter: brightness(1.4); }
+@keyframes dr-in { from { opacity: 0; } }
+
+/* 도구 (그리는 사람만): 색 8개 + 지우개, 굵기 3개, 되돌리기, 모두 지우기 */
+.dr-tools { display: grid; gap: 6px; }
+.dr-tools[hidden] { display: none; }
+.dr-colors, .dr-widths { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
+.dr-colors button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: var(--ink); cursor: pointer; padding: 0; }
+.dr-colors button.eraser { background: #fff; font-size: .95rem; }
+.dr-colors button[aria-pressed="true"], .dr-widths button[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 2px; }
+.dr-widths button { font: inherit; font-size: .8rem; min-width: 34px; height: 32px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; display: grid; place-items: center; }
+.dr-widths button i { display: block; width: var(--d); height: var(--d); border-radius: 50%; background: var(--ink); }
+.dr-rule { margin: 0; text-align: center; font-size: .72rem; color: var(--muted); }
+
+/* 정답 칸·입력 기록 (그림판 바로 아래) */
+.dr-answer { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.dr-answer[hidden] { display: none; }
+.dr-answer input { font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); min-width: 0; }
+.dr-answer button { font: inherit; font-weight: 700; padding: 0 16px; border-radius: 12px; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
+.dr-answer :disabled { opacity: .55; cursor: default; }
+.dr-note { margin: 0; min-height: 1.2em; text-align: center; font-size: .9rem; font-weight: 700; }
+.dr-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: .82rem; }
+.dr-log li.hit { color: #2b8a3e; }
+
+/* 게임 끝 */
+.dr-over { display: grid; gap: 10px; padding: 14px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); text-align: center; }
+.dr-over[hidden] { display: none; }
+.dr-over h2 { margin: 0; font-size: 1.2rem; }
+.dr-over h3 { margin: 4px 0 0; font-size: .95rem; }
+.dr-rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dr-rank li { display: grid; grid-template-columns: 2em 1fr auto; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: var(--bg); border-left: 5px solid var(--c); text-align: left; }
+.dr-gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.dr-gallery figure { margin: 0; display: grid; gap: 2px; }
+.dr-gallery img { width: 100%; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+.dr-gallery figcaption { font-size: .75rem; }
+.secondary-btn { font: inherit; font-weight: 700; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--peer); color: var(--ink); cursor: pointer; }

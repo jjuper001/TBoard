@@ -2,7 +2,7 @@
 // 규칙: 1번 칸에서 시작해 한 줄로 모든 칸을 한 번씩 지나며, 숫자 칸은 1, 2, 3… 순서대로 지나고 마지막 숫자에서 끝난다.
 //       가로·세로로만 움직이고, 벽이 있는 칸 사이는 지나갈 수 없다
 // 판: numbers = 길이 N×N 배열 (0 또는 숫자 1~K), walls = [[a, b], …] (서로 붙은 두 칸 a < b 사이의 벽)
-import { rng } from '../../common/util.js?v=acfb975';
+import { rng } from '../../common/util.js?v=a5cfffe';
 
 export const LEVELS = [
   { key: 'easy', name: '쉬움', size: 5, label: '5×5', numbers: 8, walls: 2 },

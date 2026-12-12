@@ -4,14 +4,14 @@
 //   channel: 이번 게임의 동기화 채널, level: 내가 시작한 사람이면 난이도(새 판을 만듦), 아니면 null
 // 조작: 한 번 누르면 ✕(내 화면에만), ✕를 다시 누르면 퀸 놓기(채점), 끌면 ✕를 여러 칸에
 // 누가 틀린 칸은 모두에게 그 사람 색 ✕로 보이고, 다시 누를 수 없다
-import { levelOf, EMPTY, CROSS, QUEEN } from './queens.js?v=acfb975';
-import { CoopQueens, POINTS, MAX_PLAYERS } from './coop.js?v=acfb975';
-import { boardHTML, paint, attachInput } from './board-view.js?v=acfb975';
-import { esc } from '../../common/util.js?v=acfb975';
-import { createSession } from '../../common/session.js?v=acfb975';
-import { createFinisher, queensResult } from '../../play/js/results.js?v=acfb975';
-import { memberMark } from '../../common/identity.js?v=acfb975';
-import { syncPlayerChips } from '../../common/rank-list.js?v=acfb975';
+import { levelOf, EMPTY, CROSS, QUEEN } from './queens.js?v=a5cfffe';
+import { CoopQueens, POINTS, MAX_PLAYERS } from './coop.js?v=a5cfffe';
+import { boardHTML, paint, attachInput } from './board-view.js?v=a5cfffe';
+import { esc } from '../../common/util.js?v=a5cfffe';
+import { createSession } from '../../common/session.js?v=a5cfffe';
+import { createFinisher, queensResult } from '../../play/js/results.js?v=a5cfffe';
+import { memberMark } from '../../common/identity.js?v=a5cfffe';
+import { syncPlayerChips } from '../../common/rank-list.js?v=a5cfffe';
 
 const BLOCK_MS = 500; // 틀린 뒤 이만큼 퀸 놓기를 막음 (연타로 감점이 쌓이지 않게)
 

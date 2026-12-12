@@ -3,18 +3,40 @@
 // - 진행(phase 'play'): 게임마다 따로 동기화 채널을 연다 → gameChannel(code, room)
 // - 누구나 뒤로(‹)를 누르면 대기실 이동 확인(vote): 지금 방에 있는 참가자 모두가 확인하면 대기실, 한 명이라도 취소하면 끝,
 //   30초 안에 모두 확인하지 않으면 끝(판정 담당 화면이 expire). 혼자면 바로 대기실 (참가자 유지, 사용자 요청 2026-12-07)
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=acfb975';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=acfb975';
-import { COUNTS, DEFAULT_COUNT, isCount } from '../../zip/js/race.js?v=acfb975';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=a5cfffe';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=a5cfffe';
+import { COUNTS, DEFAULT_COUNT, isCount } from '../../zip/js/race.js?v=a5cfffe';
+import { isBotLevel, isEnd, MAX_SEATS } from '../../pickle/js/pickle.js?v=a5cfffe';
+import { isDrawOpts, DRAW_DEFAULTS } from '../../draw/js/words.js?v=a5cfffe';
 
 export { COUNTS };
 
+// hidden: 아직 메뉴에 안 넣은 새 게임 (관리자에게만 보임, 사용자 결정 2026-12-12 공2 "관리자에게만 먼저") — play/js/app.js NEW_MENU
 export const GAMES = {
   sudoku: { name: '스도쿠', emoji: '🔢', desc: '한 판을 같이 채우며 점수 대결' },
   queens: { name: '퀸즈', emoji: '👑', desc: '한 판을 같이 풀며 점수 대결' },
   zip: { name: '잇다', emoji: '〰️', desc: '같은 판들을 누가 먼저 다 푸나 스피드런' },
   ladder: { name: '사다리 타기', emoji: '🪜', desc: '각자 자리를 고르고 같이 공개' },
+  pickle: { name: '피클', emoji: '🥒', desc: '2~8명 카드 · 마지막 판에 지면 이겨요', hidden: true },
+  draw: { name: '그림 맞히기', emoji: '✏️', desc: '2~10명 · 그리고 채팅으로 맞혀요', hidden: true },
 };
+
+/**
+ * 게임별 대기실 설정 (opts). 피클: bots 컴퓨터 수 · bot 실력 · end 끝 방식 / 그림 맞히기: turns 한 사람 몇 번 · secs 초 · cat 분야 · words 우리끼리 단어
+ * 받은 값은 하나씩 검사하고 모르는 키는 버림
+ */
+export const DEFAULT_OPTS = { bots: 0, bot: 'normal', end: 'last', ...DRAW_DEFAULTS };
+export function cleanOpts(o, base = DEFAULT_OPTS) {
+  const out = { ...base };
+  if (!o || typeof o !== 'object') return out;
+  if (Number.isInteger(o.bots) && o.bots >= 0 && o.bots < MAX_SEATS) out.bots = o.bots;
+  if (isBotLevel(o.bot)) out.bot = o.bot;
+  if (isEnd(o.end)) out.end = o.end;
+  const d = { turns: o.turns ?? out.turns, secs: o.secs ?? out.secs, cat: o.cat ?? out.cat, words: o.words ?? out.words };
+  if (isDrawOpts(d)) Object.assign(out, d);
+  return out;
+}
+const isOpts = (o) => !!o && typeof o === 'object' && JSON.stringify(cleanOpts(o)) === JSON.stringify({ ...DEFAULT_OPTS, ...o });
 const isKind = (k) => Object.hasOwn(GAMES, k);
 /** 스도쿠 방식: 일반 / 아이템전 (아이템전은 아직 메뉴에 안 보임 — play/js/app.js의 itemMenuShown) */
 export const MODES = ['normal', 'item'];
@@ -38,7 +60,7 @@ function isValidEvent(e) {
   if (!e || typeof e !== 'object' || !Number.isInteger(e.seq) || !isId(e.player)) return false;
   switch (e.type) {
     case 'join': return cleanName(e.name) === e.name && typeof e.member === 'boolean';
-    case 'choose': return isKind(e.kind) && isLevel(e.level) && (e.count === undefined || isCount(e.count)) && (e.mode === undefined || isMode(e.mode));
+    case 'choose': return isKind(e.kind) && isLevel(e.level) && (e.count === undefined || isCount(e.count)) && (e.mode === undefined || isMode(e.mode)) && (e.opts === undefined || isOpts(e.opts));
     case 'start': return Number.isInteger(e.round) && e.round >= 1;
     case 'back': return e.vote === undefined || typeof e.vote === 'boolean';
     case 'vote': return Number.isFinite(e.at) && isIds(e.need) && e.need.includes(e.player);
@@ -49,13 +71,14 @@ function isValidEvent(e) {
 }
 
 export class RoomMeta {
-  constructor({ seq = 0, phase = 'wait', kind = 'sudoku', level = 'easy', count = DEFAULT_COUNT, mode = 'normal', round = 0, starter = null, players = {}, order = [], vote = null } = {}) {
+  constructor({ seq = 0, phase = 'wait', kind = 'sudoku', level = 'easy', count = DEFAULT_COUNT, mode = 'normal', opts = null, round = 0, starter = null, players = {}, order = [], vote = null } = {}) {
     this.seq = seq;
     this.phase = phase;   // 'wait' 대기실 | 'play' 게임 중
     this.kind = kind;     // 'sudoku' | 'ladder' | 'queens'
     this.level = level;   // 난이도 (스도쿠·퀸즈·잇다가 같은 키 easy/normal/hard/expert를 씀)
     this.count = isCount(count) ? count : DEFAULT_COUNT; // 잇다 스피드런 판수
     this.mode = isMode(mode) ? mode : 'normal'; // 스도쿠 방식 (normal 일반 | item 아이템전)
+    this.opts = cleanOpts(opts);                 // 피클·그림 맞히기 설정
     this.round = round;   // 몇 번째 게임 (채널 이름에 씀)
     this.starter = starter; // 이번 게임을 시작한 사람 (게임 상태를 처음 만드는 사람)
     this.players = structuredClone(players); // id → { name, color, member }
@@ -74,6 +97,7 @@ export class RoomMeta {
     if (!isKind(s.kind) || !isLevel(s.level) || !Number.isInteger(s.round) || s.round < 0) return false;
     if (s.count !== undefined && !isCount(s.count)) return false;
     if (s.mode !== undefined && !isMode(s.mode)) return false;
+    if (s.opts !== undefined && s.opts !== null && !isOpts(s.opts)) return false;
     if (s.starter !== null && !isId(s.starter)) return false;
     if (!isValidVote(s.vote)) return false;
     if (!Array.isArray(s.order) || s.order.length > MAX_PLAYERS || !s.order.every(isId)) return false;
@@ -82,7 +106,7 @@ export class RoomMeta {
 
   snapshot() {
     return {
-      seq: this.seq, phase: this.phase, kind: this.kind, level: this.level, count: this.count, mode: this.mode, round: this.round,
+      seq: this.seq, phase: this.phase, kind: this.kind, level: this.level, count: this.count, mode: this.mode, opts: structuredClone(this.opts), round: this.round,
       starter: this.starter, players: structuredClone(this.players), order: this.order.slice(),
       vote: this.vote ? { by: this.vote.by, at: this.vote.at, need: this.vote.need.slice(), yes: this.vote.yes.slice() } : null,
     };
@@ -110,8 +134,9 @@ export class RoomMeta {
         const level = isLevel(req.level) ? req.level : this.level;
         const count = isCount(req.count) ? req.count : this.count;
         const mode = isMode(req.mode) ? req.mode : this.mode;
-        if (kind === this.kind && level === this.level && count === this.count && mode === this.mode) return null;
-        return this.#emit({ type: 'choose', player: id, kind, level, count, mode });
+        const opts = cleanOpts(req.opts, this.opts);
+        if (kind === this.kind && level === this.level && count === this.count && mode === this.mode && JSON.stringify(opts) === JSON.stringify(this.opts)) return null;
+        return this.#emit({ type: 'choose', player: id, kind, level, count, mode, opts });
       }
       case 'start':
         if (!known || this.phase !== 'wait') return null;
@@ -178,6 +203,7 @@ export class RoomMeta {
         this.level = e.level;
         if (e.count !== undefined) this.count = e.count;
         if (e.mode !== undefined) this.mode = e.mode;
+        if (e.opts !== undefined) this.opts = cleanOpts(e.opts);
         break;
       case 'start':
         this.phase = 'play';

@@ -103,3 +103,8 @@
 .vote-ok { background: var(--accent); color: #fff; }
 .vote-no { background: color-mix(in srgb, var(--ink) 10%, var(--panel)); color: var(--ink); }
 .vote-time { color: var(--muted); font-size: .75rem; }
+
+/* 그림 맞히기: 우리끼리 단어 */
+.my-words { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.my-words input { font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); min-width: 0; }
+.my-words button { font: inherit; font-weight: 700; padding: 0 14px; border-radius: 12px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--ink); cursor: pointer; }
