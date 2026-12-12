@@ -407,21 +407,8 @@ async function renderList(slug, params, isCurrent) {
   if (typed && boardType === 'docs') {
     // api: 이미 걸린 삭제 요청의 "삭제 예정"·↩ 취소를 관리자에게만 (R0013, 작업 로그 45·49장. 🗑 삭제 요청 단추는 없음)
     const shown = await renderDocsBoard({ view, board: typed, params, isCurrent, api });
-    if (isCurrent() && !params.get('file')) {
-      document.title = `${typed.name} - J-Board`;
-      // 문서 목록 아래에 채팅방 DOCS_CHAT_ID("Claude Chat")를 게시판-채팅 글처럼 붙인다 (사용자 지시 2026-12-05, 작업 로그 51장)
-      const sec = document.createElement('section');
-      sec.className = 'comments post-chat docs-chat';
-      sec.id = 'docs-chat';
-      sec.setAttribute('aria-label', '문서 게시판 채팅');
-      sec.innerHTML = '<p class="loading">채팅을 불러오는 중…</p>';
-      view.appendChild(sec);
-      chatCleanup = mountChat(sec, {
-        chatKey: `chat:${DOCS_CHAT_ID}`, api, guest: chatGuest, toast, loginHref, isCurrent,
-        css: false, title: '채팅', headingTag: 'h2', compact: true, header: false,
-        renderNote: (box, text) => { box.innerHTML = `<p class="post-chat-note">${esc(text)}</p>`; },
-      });
-    }
+    // 문서 목록 아래 채팅(Claude Chat, 작업 로그 51장)은 없앴다 (2026-12-12 사용자 지시 "문서 게시판에 채팅 댓글 없애줘", 작업 로그 71장)
+    if (isCurrent() && !params.get('file')) document.title = `${typed.name} - J-Board`;
     return shown;
   }
   const aggregate = boardType === 'aggregate';
