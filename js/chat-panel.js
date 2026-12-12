@@ -27,6 +27,8 @@
 //                   // auto 켬/끔도 같은 이름으로 기억한다 → localStorage ttt-chat-auto:<이름> ('1'/'0', 없으면 켬)
 //     headExtra,    // ({ slot, room, user }) => 머리 줄 오른쪽 끝 자리(slot)에 바깥에서 무엇을 붙일 때 (header가 true일 때만. 없으면 아무것도 안 함)
 //                   // 예: Claude Chat 방(DOCS_CHAT_ID)에서 관리자에게 "🤖 Chat Api" 단추 (2026-12-07, 작업 로그 66장)
+//     beforeSend,   // (글) => 보낼 글. 보내기 직전에 입력한 글을 바꿀 때 (TGame 그림 맞히기에서 정답 단어를 "○○○"로, 2026-12-12 TGame 부탁, 작업 로그 74장)
+//                   // 문자열이 아니거나 빈 글이거나 오류면 원래 글 그대로. 글이 바뀌면 서식(html) 없이 바뀐 글자만 보낸다 (정답이 서식 쪽에 남지 않게). 없으면 지금 그대로
 //     autoFit,      // 크기 조절 바 오른쪽 auto 단추 (2026-12-05 채팅오토스크롤, 작업 로그 48장, js/chat-fit.js). 기본 true = 단추를 두고 기억한 값이 없으면 켬
 //                   // 'off' = 단추는 두되 기억한 값이 없으면 끔, false = 단추 없음(높이 한도만). resizable: false면 단추도 없다
 //                   // 켬: 스크롤에 따라 채팅창 전체(입력칸 포함)가 화면에 들어오게 높이를 맞추고, 최소보다 작아지면 화면 아래 속보 띠로 새 글을 흘려 보인다
@@ -226,7 +228,7 @@ export function enableChatResize(box, handle, { key = null, onChange = () => {},
 export async function mountChatPanel({
   mount, api, roomId, guest = () => ({ token: '', name: '' }), toast = () => {}, loginHref = '#/login', isCurrent = () => true,
   title = null, headingTag = 'h1', compact = false, onGone = null,
-  header = true, resizable = true, heightKey, autoFit = true, headExtra = null,
+  header = true, resizable = true, heightKey, autoFit = true, headExtra = null, beforeSend = null,
 } = {}) {
   const id = roomId;
   const chatGuest = () => guest() ?? { token: '', name: '' };
@@ -341,7 +343,8 @@ export async function mountChatPanel({
       makeEngine: (opts) => (rich_ ? rich_.createRichEngine(opts) : createPlainEngine(opts)),
       upload: uploadFile,
       send: async ({ text, html, files, replyTo }) => {
-        await api.sendChat(id, { content: text, html, files, replyTo }, chatGuest());
+        const content = await applyBeforeSend(text);
+        await api.sendChat(id, { content, html: content === text ? html : null, files, replyTo }, chatGuest());
         await fetchNew();
         drawMessages({ stick: true });
         askNim();
@@ -763,6 +766,15 @@ export async function mountChatPanel({
     });
   }
 
+  // 보내기 직전에 바깥(게임)이 글을 바꿀 기회 (beforeSend). 게임 쪽 실수로 채팅이 막히지 않게 잘못되면 원래 글
+  async function applyBeforeSend(text) {
+    if (typeof beforeSend !== 'function' || typeof text !== 'string' || !text.trim()) return text;
+    try {
+      const out = await beforeSend(text);
+      return typeof out === 'string' && out.trim() ? out : text;
+    } catch { return text; }
+  }
+
   // 보내기 — 예전 방식의 한 줄 입력창 (Enter 키로도 보내진다)
   async function onSend(e) {
     e.preventDefault();
@@ -771,7 +783,7 @@ export async function mountChatPanel({
     const errorEl = root.querySelector('#chat-error');
     try {
       await withBusy(form.querySelector('button[type=submit]'), async () => {
-        await api.sendChat(id, { content: input.value }, chatGuest());
+        await api.sendChat(id, { content: await applyBeforeSend(input.value) }, chatGuest());
         await fetchNew();
       });
       askNim();

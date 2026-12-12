@@ -47,6 +47,7 @@
 //   isCurrent  () => 아직 이 화면인지 (게시판 주소 이동용. 기본 늘 true)
 //   texts      { loading, missing, unavailable, gone, goneLive, error } 안내 글 바꾸기 (goneLive: 보던 중에 마감·종료됐을 때, 없으면 패널이 준 글)
 //   renderNote (box, 글, 상태) => 안내를 직접 그리기 (기본은 제목 + 안내 한 줄)
+//   onBeforeSend (글) => 보낼 글. 보내기 직전에 글을 바꿈 (게임에서만 넘김: TGame 그림 맞히기 정답 → "○○○"). 잘못된 값·오류면 원래 글. 돌려준 값의 supportsBeforeSend = true (작업 로그 74장)
 //   onState    (상태, { chatId, postId, text, room, stale }) => 상태가 바뀔 때마다
 //   autoRetry  붙이지 못한 동안(missing·unavailable·error) 스스로 다시 찾기 (기본 true: 3·6·12·20·30초 뒤, 그 뒤 60초마다. 화면이 가려져 있으면 쉼)
 //              false = 끔, 숫자 배열 = 기다릴 ms 목록(마지막 값을 되풀이). 'arcade:' 키가 하루 넘은 오락실 글(stale)에 붙었으면 60초마다
@@ -247,7 +248,7 @@ export function mountChat(box, opts = {}) {
     title = '채팅', headingTag = 'h2', compact = true, onGone = null,
     create = false, css = true, isCurrent = () => true, texts = {}, renderNote = null, onState = null,
     autoRetry = true, theme = 'board', colors = null,
-    header = false, resizable = true, heightKey, autoFit = true, headExtra = null,
+    header = false, resizable = true, heightKey, autoFit = true, headExtra = null, onBeforeSend = null,
   } = opts;
   const sizeKey = heightKey === undefined ? defaultHeightKey(compact) : heightKey;
   const key = chatKey ?? (givenChatId != null ? { chatId: givenChatId } : givenPostId != null ? { postId: givenPostId } : arcadeRoom != null ? { arcadeRoom } : null);
@@ -353,7 +354,7 @@ export function mountChat(box, opts = {}) {
       const p = await mountChatPanel({
         mount: () => (live() && box?.isConnected !== false ? box : null),
         api, roomId: chatId, guest, toast: say, loginHref, isCurrent: live,
-        title, headingTag, compact, header, resizable, heightKey: sizeKey, autoFit, headExtra,
+        title, headingTag, compact, header, resizable, heightKey: sizeKey, autoFit, headExtra, beforeSend: onBeforeSend,
         onGone: (text) => {
           clearTimeout(timer);
           timer = 0;
@@ -411,6 +412,7 @@ export function mountChat(box, opts = {}) {
     stale: { get: () => stale },
     mounted: { get: () => Boolean(panel) },
     retrying: { get: () => Boolean(timer) },
+    supportsBeforeSend: { value: true }, // onBeforeSend(보내기 직전 글 바꾸기)를 아는 모듈인지 (TGame 그림 맞히기, 작업 로그 74장)
   });
   if (box && live()) defaultOrCustomLoading();
   handle.ready = run();
