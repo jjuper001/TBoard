@@ -237,11 +237,41 @@ function saveClosedMenus(set) {
 let menuStats = null; // 메뉴를 마지막으로 그릴 때 쓴 값 (접기·펴기 단추를 누르면 같은 값으로 다시 그린다)
 let menuActive = null;
 
-// 휴대폰(메뉴가 옆으로 미는 한 줄, 760px 이하): 하위 게시판은 처음엔 접혀 있고, 상위를 한 번 누르면 하위가 밑으로 펼쳐지고
-// 한 번 더 누르면 상위 게시판으로 들어간다 (2026-12-12 사용자 요청, 작업 로그 73장). 펼친 것은 이 화면에서만 기억 (PC의 접기 기억과 따로)
+// 휴대폰(메뉴가 옆으로 미는 한 줄, 760px 이하): 하위 게시판은 메뉴 줄 안에 펼치지 않고, 상위를 누르면 그 상위 밑에
+// 떠 있는 작은 창(#menu-pop)으로 내려온다 → 메뉴 줄 높이는 그대로 (2026-12-12 사용자 요청, 작업 로그 76장. 73장의 줄 안 펼침·접기 단추를 바꿈).
+// 창이 열린 상위를 한 번 더 누르면 상위 게시판으로 들어간다. 하위 게시판에 들어가 있으면 상위 자리에 "📁 + 지금 게시판"을 보이고,
+// 그것을 누르면 창이 다시 열린다 (창 맨 위에 상위 게시판 링크)
 const PHONE_MENU = '(max-width: 760px)';
 const isPhoneMenu = () => typeof matchMedia === 'function' && matchMedia(PHONE_MENU).matches;
-let phoneOpen = new Set();
+let phonePop = null; // 창이 열린 최상위 게시판 주소
+let phonePopHtml = new Map(); // 최상위 게시판 주소 → 창 안 목록 HTML (메뉴를 그릴 때 만든다)
+
+function closeMenuPop() {
+  const pop = document.getElementById('menu-pop');
+  if (pop) pop.remove();
+  if (phonePop) document.querySelector(`#board-menu li[data-slug="${CSS.escape(phonePop)}"] > a`)?.setAttribute('aria-expanded', 'false');
+  phonePop = null;
+}
+function openMenuPop(slug) {
+  closeMenuPop();
+  const link = document.querySelector(`#board-menu li[data-slug="${CSS.escape(slug)}"] > a`);
+  const html = phonePopHtml.get(slug);
+  if (!link || !html) return;
+  phonePop = slug;
+  link.setAttribute('aria-expanded', 'true');
+  const pop = document.createElement('div');
+  pop.id = 'menu-pop';
+  pop.className = 'menu-pop';
+  pop.setAttribute('role', 'group');
+  pop.setAttribute('aria-label', `${link.dataset.name || ''} 하위 게시판`);
+  pop.innerHTML = html;
+  document.body.appendChild(pop);
+  // 상위 이름 바로 밑에, 화면 밖으로 나가지 않게
+  const r = link.getBoundingClientRect();
+  const w = pop.offsetWidth;
+  pop.style.top = `${Math.round(r.bottom + 4)}px`;
+  pop.style.left = `${Math.round(Math.max(8, Math.min(r.left, window.innerWidth - w - 8)))}px`;
+}
 
 function renderSidebar(stats, activeBoard) {
   const counts = stats?.boards ?? {};
@@ -249,40 +279,71 @@ function renderSidebar(stats, activeBoard) {
   const phone = isPhoneMenu();
   // 다른 게시판으로 옮겨 가면 그 게시판의 상위들은 펼친다 (접어 두었어도. 지금 어디에 있는지 보이게)
   let closed = closedMenus();
-  if (activeBoard !== menuActive) {
+  const moved = activeBoard !== menuActive;
+  if (moved) {
     const before = closed.size;
     for (const slug of ancestorsOf(BOARDS, activeBoard)) closed.delete(slug);
     if (closed.size !== before) saveClosedMenus(closed);
-    // 휴대폰: 옮겨 간 게시판과 그 상위만 펼쳐 둔다
-    phoneOpen = new Set([...ancestorsOf(BOARDS, activeBoard), activeBoard].filter(Boolean));
   }
-  if (phone) closed = new Set(BOARDS.filter((b) => !phoneOpen.has(b.slug)).map((b) => b.slug));
+  // 휴대폰: 하위는 메뉴 줄에 펼치지 않는다 (떠 있는 창으로)
+  if (phone) closed = new Set(BOARDS.map((b) => b.slug));
+  const reopen = phone && !moved ? phonePop : null;
+  closeMenuPop();
   menuStats = stats;
   menuActive = activeBoard;
   // 채팅형 게시판은 이름 앞에 💬, 숫자는 방 수 (화면 읽기 프로그램에는 "채팅"과 "방 N개"로 읽힌다)
+  const label = (name, extra) => `${/\btype-(folder|aggregate|docs)\b/.test(extra) ? `<span class="board-icon" aria-hidden="true">${boardTypeInfo(/\btype-(\w+)/.exec(extra)[1]).icon}</span><span class="sr-only">${boardTypeInfo(/\btype-(\w+)/.exec(extra)[1]).label} 게시판 </span>` : ''}${extra.includes('chat') ? `${CHAT_ICON}<span class="sr-only">채팅 </span>` : ''}${extra.includes('arcade') ? ARCADE_SVG : ''}${extra.includes('trash') ? TRASH_ICON : ''}${esc(name)}${extra.includes('private') ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}`;
+  const countHtml = (count, extra) => `<span class="count"${extra.includes('chat') && count !== '' ? ` title="채팅방 ${count}개"` : ''}>${count ?? ''}</span>`;
+  const link = (slug, name, count, extra, attrs = '', inner = null) => `<a href="${boardHref(slug)}" class="${slug === activeBoard ? 'active' : ''}"${slug === activeBoard ? ' aria-current="page"' : ''}${attrs}>
+        <span>${inner ?? label(name, extra)}</span>${countHtml(count, extra)}
+      </a>`;
   // sub: 하위 게시판 목록(ul)과 접기·펴기 단추. 상하위 관계(DB 변경 R0008)대로 트리로 그린다
-  const item = (slug, name, count, extra = '', sub = '') => `
+  const item = (slug, name, count, extra = '', sub = '', attrs = '', inner = null) => `
     <li class="${extra}" data-slug="${esc(slug)}">
-      <a href="${boardHref(slug)}" class="${slug === activeBoard ? 'active' : ''}"${slug === activeBoard ? ' aria-current="page"' : ''}>
-        <span>${/\btype-(folder|aggregate|docs)\b/.test(extra) ? `<span class="board-icon" aria-hidden="true">${boardTypeInfo(/\btype-(\w+)/.exec(extra)[1]).icon}</span><span class="sr-only">${boardTypeInfo(/\btype-(\w+)/.exec(extra)[1]).label} 게시판 </span>` : ''}${extra.includes('chat') ? `${CHAT_ICON}<span class="sr-only">채팅 </span>` : ''}${extra.includes('arcade') ? ARCADE_SVG : ''}${extra.includes('trash') ? TRASH_ICON : ''}${esc(name)}${extra.includes('private') ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}</span><span class="count"${extra.includes('chat') && count !== '' ? ` title="채팅방 ${count}개"` : ''}>${count ?? ''}</span>
-      </a>${sub}
+      ${link(slug, name, count, extra, attrs, inner)}${sub}
     </li>`;
   // 모아 보기 방식(R0010 뒤): 채팅·오락실 게시판의 숫자는 모아 보는 수 (채팅 = 볼 수 있는 채팅방 수, 오락실 = 오락실 글 수)
   const coll = stats?.collections ?? null;
-  const node = (b) => {
+  const info = (b) => {
     const collected = isCollectionBoard(b.slug);
     const chat = b.kind === 'chat' || (collected && b.slug === CHAT_BOARD);
     // 게시판 종류(R0012): 폴더·문서는 숫자 없음, 종합은 모아 보는 (볼 수 있는) 하위 게시판 글 수의 합
     const type = b.type ?? DEFAULT_BOARD_TYPE;
     const count = !stats ? '' : collected ? (coll?.[b.slug] ?? '') : chat ? rooms[b.slug] ?? 0
       : type === 'folder' || type === 'docs' ? '' : type === 'aggregate' ? aggregateBoards(b.slug).reduce((n, x) => n + (Number(counts[x]) || 0), 0) : counts[b.slug] ?? 0;
+    const extra = [`depth-${b.depth}`, type !== DEFAULT_BOARD_TYPE ? `type-${type}` : '', b.isPrivate ? 'private' : '', chat ? 'chat' : '', b.slug === ARCADE_BOARD && !chat ? 'arcade' : '', b.slug === TRASH_BOARD ? 'trash' : ''].join(' ').replace(/\s+/g, ' ').trim();
+    return { count, extra };
+  };
+  // 휴대폰 창 안 목록: 맨 위에 상위 게시판, 그 아래 하위 전체(3단계까지 모두 펼침)
+  const popTree = (slug) => {
+    const kids = BOARDS.filter((c) => c.parent === slug);
+    if (!kids.length) return '';
+    return `<ul>${kids.map((k) => { const { count, extra } = info(k); return `<li class="${extra}" data-slug="${esc(k.slug)}">${link(k.slug, k.name, count, extra)}${popTree(k.slug)}</li>`; }).join('')}</ul>`;
+  };
+  phonePopHtml = new Map();
+  const node = (b) => {
+    const { count, extra: base } = info(b);
     const kids = BOARDS.filter((c) => c.parent === b.slug);
     const isClosed = kids.length > 0 && closed.has(b.slug);
-    const sub = kids.length ? `
-      <button type="button" class="menu-toggle" data-menu-toggle="${esc(b.slug)}" aria-expanded="${isClosed ? 'false' : 'true'}" aria-label="${esc(b.name)} 하위 게시판 ${isClosed ? '펼치기' : '접기'}" title="하위 게시판 ${isClosed ? '펼치기' : '접기'}">${isClosed ? '▸' : '▾'}</button>
-      <ul class="sub"${isClosed ? ' hidden' : ''}>${kids.map(node).join('')}</ul>` : '';
-    const extra = [`depth-${b.depth}`, type !== DEFAULT_BOARD_TYPE ? `type-${type}` : '', b.isPrivate ? 'private' : '', chat ? 'chat' : '', b.slug === ARCADE_BOARD && !chat ? 'arcade' : '', b.slug === TRASH_BOARD ? 'trash' : '', kids.length ? 'has-sub' : '', isClosed ? 'closed' : ''].join(' ').replace(/\s+/g, ' ').trim();
-    return item(b.slug, b.name, count, extra, sub);
+    const sub = !kids.length ? '' : `${phone ? '' : `
+      <button type="button" class="menu-toggle" data-menu-toggle="${esc(b.slug)}" aria-expanded="${isClosed ? 'false' : 'true'}" aria-label="${esc(b.name)} 하위 게시판 ${isClosed ? '펼치기' : '접기'}" title="하위 게시판 ${isClosed ? '펼치기' : '접기'}">${isClosed ? '▸' : '▾'}</button>`}
+      <ul class="sub"${isClosed ? ' hidden' : ''}>${kids.map(node).join('')}</ul>`;
+    const extra = [base, kids.length ? 'has-sub' : '', isClosed ? 'closed' : ''].join(' ').replace(/\s+/g, ' ').trim();
+    if (!(phone && kids.length && b.depth === 1)) return item(b.slug, b.name, count, extra, sub);
+    // 휴대폰 최상위: 창 목록을 만들어 두고, 하위에 들어가 있으면 이름 자리에 "📁 + 지금 게시판"
+    const { count: c0, extra: e0 } = info(b);
+    phonePopHtml.set(b.slug, `<ul class="menu-pop-top"><li class="${e0}" data-slug="${esc(b.slug)}">${link(b.slug, b.name, c0, e0)}</li></ul>${popTree(b.slug)}`);
+    const inside = activeBoard && activeBoard !== b.slug && ancestorsOf(BOARDS, activeBoard).includes(b.slug) ? BOARDS.find((x) => x.slug === activeBoard) : null;
+    const attrs = ` aria-haspopup="true" aria-expanded="false" data-name="${esc(b.name)}"`;
+    if (!inside) return item(b.slug, b.name, count, extra, sub, attrs);
+    const ci = info(inside);
+    const inner = `<span class="menu-folder" aria-hidden="true">📁</span><span class="sr-only">${esc(b.name)} 안의 </span>${label(inside.name, ci.extra)}`;
+    return `
+    <li class="${extra} inside" data-slug="${esc(b.slug)}">
+      <a href="${boardHref(b.slug)}" class="active" aria-current="page"${attrs}>
+        <span>${inner}</span>${countHtml(ci.count, ci.extra)}
+      </a>${sub}
+    </li>`;
   };
   const menu = document.getElementById('board-menu');
   menu.innerHTML = item('all', '전체글보기', stats?.posts, 'menu-all') + BOARDS.filter((b) => b.depth === 1).map(node).join('');
@@ -290,31 +351,42 @@ function renderSidebar(stats, activeBoard) {
     // 접기·펴기 단추 (메뉴를 다시 그려도 한 번만 건다)
     menu.dataset.bound = '1';
     menu.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-menu-toggle]');
-      // 휴대폰: 접힌 상위 게시판 이름을 누르면 들어가지 않고 하위만 펼친다 (한 번 더 누르면 들어감)
-      const parentLink = !btn && isPhoneMenu() ? e.target.closest('li.has-sub > a') : null;
+      // 휴대폰: 하위가 있는 상위를 누르면 들어가지 않고 하위 창을 연다. 창이 열린 상위를 또 누르면 들어간다
+      // (하위에 들어가 있어 "📁 + 지금 게시판"이 보일 때는 창을 닫기만 한다 — 상위 게시판은 창 맨 위 링크로)
+      const parentLink = isPhoneMenu() ? e.target.closest('#board-menu > li.has-sub > a') : null;
       if (parentLink) {
-        const slug = parentLink.parentElement.dataset.slug;
-        if (phoneOpen.has(slug)) return;
+        const li = parentLink.parentElement;
+        const slug = li.dataset.slug;
+        if (phonePop === slug && !li.classList.contains('inside')) { closeMenuPop(); return; }
         e.preventDefault();
-        phoneOpen.add(slug);
-        renderSidebar(menuStats, menuActive);
-        document.querySelector(`#board-menu li[data-slug="${CSS.escape(slug)}"] > a`)?.focus();
+        if (phonePop === slug) closeMenuPop(); else openMenuPop(slug);
         return;
       }
+      const btn = e.target.closest('[data-menu-toggle]');
       if (!btn) return;
       e.preventDefault();
       const slug = btn.dataset.menuToggle;
-      if (isPhoneMenu()) {
-        if (phoneOpen.has(slug)) phoneOpen.delete(slug); else phoneOpen.add(slug);
-      } else {
-        const set = closedMenus();
-        if (set.has(slug)) set.delete(slug); else set.add(slug);
-        saveClosedMenus(set);
-      }
+      const set = closedMenus();
+      if (set.has(slug)) set.delete(slug); else set.add(slug);
+      saveClosedMenus(set);
       renderSidebar(menuStats, menuActive);
       document.querySelector(`[data-menu-toggle="${CSS.escape(slug)}"]`)?.focus();
     });
+    // 휴대폰 창: 바깥을 누르거나 Esc·메뉴 줄 밀기·화면 크기 바뀜이면 닫는다. 창 안 링크를 누르면 그 게시판으로 가며 닫힌다
+    document.addEventListener('click', (e) => {
+      if (!phonePop) return;
+      if (e.target.closest('#menu-pop a')) { closeMenuPop(); return; }
+      if (e.target.closest('#menu-pop') || e.target.closest('#board-menu > li.has-sub > a')) return;
+      closeMenuPop();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !phonePop) return;
+      const slug = phonePop;
+      closeMenuPop();
+      document.querySelector(`#board-menu li[data-slug="${CSS.escape(slug)}"] > a`)?.focus();
+    });
+    menu.addEventListener('scroll', () => closeMenuPop(), { passive: true });
+    window.addEventListener('resize', () => closeMenuPop());
     // 화면 너비가 휴대폰 ↔ PC로 바뀌면 그에 맞는 접힘으로 다시 그린다
     if (typeof matchMedia === 'function') matchMedia(PHONE_MENU).addEventListener?.('change', () => renderSidebar(menuStats, menuActive));
   }
@@ -325,6 +397,8 @@ function renderSidebar(stats, activeBoard) {
     const a = current.getBoundingClientRect();
     if (a.left < box.left || a.right > box.right) menu.scrollLeft += a.left - box.left - 24;
   }
+  // 같은 게시판에서 메뉴만 다시 그렸으면(숫자 새로 고침 등) 열려 있던 휴대폰 창을 다시 연다
+  if (reopen) requestAnimationFrame(() => { if (!phonePop && isPhoneMenu()) openMenuPop(reopen); });
 
   const num = (n) => (stats ? n : '-');
   document.getElementById('cafe-stats').innerHTML = `
