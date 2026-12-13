@@ -4,8 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>J-Board</title>
-  <meta name="description" content="카페 스타일 간단 게시판">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232474c4'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'%3EJ%3C/text%3E%3C/svg%3E">
+  <meta name="description" content="함께 하는 작은 공간">
+  <link rel="icon" type="image/png" sizes="32x32" href="img/icon-32.png">
+  <link rel="icon" type="image/png" sizes="128x128" href="img/icon.png">
+  <link rel="apple-touch-icon" href="img/icon-180.png">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/editor.css">
   <link rel="stylesheet" href="css/chat.css">
@@ -23,7 +25,7 @@
     <div class="banner">
       <div class="wrap">
         <a class="banner-title" href="#/">J-Board</a>
-        <p class="banner-desc">함께 이야기 나누는 작은 커뮤니티</p>
+        <p class="banner-desc">함께 하는 작은 공간</p>
       </div>
     </div>
     <!-- 첫 화면(메인 그림이 화면 가득)에서만 보인다 (J-Board 버전 2 기획 4장, css/style.css body[data-screen="home"]) -->
@@ -33,10 +35,9 @@
   <div class="wrap layout">
     <aside class="sidebar">
       <section class="side-box cafe-info">
-        <div class="cafe-avatar" aria-hidden="true">J</div>
+        <img class="cafe-avatar" src="img/icon.png" alt="" width="44" height="44">
         <div>
           <strong class="cafe-name">J-Board</strong>
-          <p class="cafe-since">since 2026.11</p>
         </div>
         <dl class="cafe-stats" id="cafe-stats"></dl>
       </section>

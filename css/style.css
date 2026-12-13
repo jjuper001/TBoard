@@ -56,9 +56,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* 카페 정보 */
 .cafe-info { padding: 16px; display: grid; grid-template-columns: 44px 1fr; gap: 10px 12px; align-items: center; }
-.cafe-avatar { width: 44px; height: 44px; border-radius: 12px; background: var(--brand); color: #fff; font-weight: 800; font-size: 20px; display: grid; place-items: center; }
+.cafe-avatar { display: block; flex: none; width: 44px; height: 44px; border-radius: 12px; } /* 하늘 구름 사진 + 파란 J 아이콘 img/icon.png (2026-12-13) */
 .cafe-name { font-size: 15px; }
-.cafe-since { margin: 0; color: var(--text-sub); font-size: 12px; }
 .cafe-stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); margin: 6px 0 0; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; }
 .cafe-stats div { display: flex; flex-direction: column; gap: 2px; }
 .cafe-stats dt { color: var(--text-sub); font-size: 11px; }
@@ -674,6 +673,11 @@ body[data-screen="home"] .hero-down:hover { background: #fff; }
 .feed-card .post-title-link::after { content: none; }
 .feed-card .feed-title { margin: 0 0 6px; }
 .feed-media .media-carousel { margin-top: 10px; }
+/* 본문 속 주소 카드 (2026-12-13): 넘기기 칸 아래에 작게 */
+.feed-links { display: grid; gap: 8px; margin-top: 10px; }
+.feed-links .link-card { max-width: none; padding: 10px 12px; }
+.feed-links .link-card-image { aspect-ratio: 2.4; }
+.feed-links .link-card-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* 사진 + 바로 아래 글을 한 장으로 넘기는 칸 (media-carousel.js with-caption) */
 .media-carousel.with-caption { aspect-ratio: auto; max-height: none; background: transparent; container-type: inline-size; }
 .with-caption .mc-track { height: auto; align-items: flex-start; }

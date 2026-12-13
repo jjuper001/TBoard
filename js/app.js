@@ -19,7 +19,7 @@ import { VERSION } from './version.js';
 import { postLinkUrl, postYoutubeOnly, linkSiteName } from './link-post.js';
 import { buildCarousel, youtubeBlock, feedPieces } from './media-carousel.js';
 import { loadPreview, fillPreview } from './link-preview.js';
-import { addInlineLinkCards } from './inline-links.js';
+import { addInlineLinkCards, inlineLinkTargets } from './inline-links.js';
 
 const view = document.getElementById('view');
 // 하단 문구: 번호는 js/version.js 한 곳에서만 관리한다
@@ -670,15 +670,18 @@ async function renderList(slug, params, isCurrent, { home = false } = {}) {
 // ── 인스타형 목록 (R0028 list_style = feed, 기획 5장) ──
 // 글마다 카드: 작성자 줄 → 사진·유튜브 넘기기 칸(글 보기와 같은 모듈) → 제목 + 본문 앞부분 + 더 보기 → 💬 수·조회
 // 본문을 같이 받으므로 한 번에 FEED_PAGE_SIZE(10)개씩, 아래로 내리면 계속 불러온다(단추도 둠). 공지는 위에 리스트형 줄로
+const FEED_LINK_MAX = 3; // 인스타형 카드 아래 링크 카드 수
 function feedCard(post) {
   const card = document.createElement('article');
   card.className = 'feed-card';
   card.dataset.postId = String(post.id);
   const postHref = `#/post/${post.id}`;
   let pieces = { lead: '', items: [], more: false };
+  let links = []; // 본문 속 바깥 주소 (유튜브 빼고 3개까지) → 카드 아래 링크 카드 (2026-12-13 사용자 요청)
   if (post.content_format === 'html' && typeof post.content === 'string' && !['arcade', 'chat'].includes(post.post_type)) {
     const tmp = document.createElement('div');
     renderRich(tmp, post.content);
+    if (!post.linkUrl) links = inlineLinkTargets(tmp, 6).filter((t) => !t.youtube).slice(0, FEED_LINK_MAX).map((t) => t.url);
     pieces = feedPieces(tmp);
   } else if (post.content_format === 'text' && typeof post.content === 'string' && !['arcade', 'chat'].includes(post.post_type)) {
     const yt = postYoutubeOnly(post.content, 'text');
@@ -698,6 +701,7 @@ function feedCard(post) {
     </header>
     ${pieces.lead && !post.linkUrl ? `<p class="feed-text">${esc(pieces.lead)}</p>` : ''}
     <div class="feed-media"></div>
+    ${links.length ? `<div class="feed-links">${links.map((u) => linkCardHtml(u, ' feed-link-card')).join('')}</div>` : ''}
     <div class="feed-body">
       <div class="feed-meta">
         <a href="${postHref}" class="feed-comments">${post.post_type === 'board_none' ? '글 보기' : `💬 ${post.hasChat || ['board_chat', 'arcade', 'chat'].includes(post.post_type) ? '채팅' : `댓글 ${post.commentCount}`}`}</a>
@@ -717,6 +721,7 @@ function feedCard(post) {
     mediaSlot.innerHTML = linkCardHtml(post.linkUrl, ' feed-link-card');
     fillLinkCard(mediaSlot.querySelector('.link-card'));
   } else mediaSlot.remove();
+  for (const c of card.querySelectorAll('.feed-links .link-card')) fillLinkCard(c);
   return card;
 }
 
