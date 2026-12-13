@@ -13,7 +13,7 @@ import { sanitizer, renderMath } from './rich-view.js';
 import { prepareImage, IMAGE_RULES } from './image-upload.js';
 
 const COLOR_NAMES = { gray: '회색', brown: '갈색', orange: '주황', yellow: '노랑', green: '초록', blue: '파랑', purple: '보라', pink: '분홍', red: '빨강' };
-const CALLOUT_NAMES = { info: '💡 알림', ok: '✅ 완료', warn: '⚠️ 주의', danger: '❗ 경고', note: '📌 메모', claude: '✻ 클로드' };
+const CALLOUT_NAMES = { info: '💡 알림', ok: '✅ 완료', warn: '⚠️ 주의', danger: '❗ 경고', note: '📌 메모', claude: '✻ 클로드', answer: '👾 클로드 답변' };
 const EMOJIS = '😀 😄 😁 😆 😅 🤣 😂 🙂 😉 😊 😍 🥰 😘 😋 😎 🤩 🥳 🤔 🤨 😐 😴 😮 😢 😭 😤 😡 🥺 😱 🤯 🤗 🙏 👍 👎 👏 🙌 💪 👀 👋 🤝 ✌️ 👌 ❤️ 🧡 💛 💚 💙 💜 🖤 💔 ✨ ⭐ 🔥 💯 ✅ ❌ ⚠️ ❗ ❓ 💡 📌 📎 📝 📅 📷 🎉 🎁 🎂 ☕ 🍚 🍜 🍺 🏠 🚗 ✈️ ⚽ 🎮 🎵 🌞 🌙 ☔ ❄️ 🌸 🍀 🐶 🐱'.split(' ');
 
 const todayIso = (offsetDays = 0) => {
