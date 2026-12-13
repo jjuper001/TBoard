@@ -611,6 +611,11 @@ body[data-screen="home"] .hero-down:hover { background: #fff; }
 .post-body.link-only { white-space: normal; min-height: 0; }
 .link-card { display: grid; gap: 4px; max-width: 560px; padding: 16px 18px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--brand-soft); color: var(--text); }
 .link-card:hover { border-color: var(--brand); }
+/* 본문 속 주소 카드 (js/inline-links.js): 문단 사이에 들어가므로 위아래 여백만 */
+.post-body .inline-link-card { margin: 8px 0 12px; white-space: normal; }
+.post-body .link-card.inline-link-card { padding: 12px 14px; }
+.post-body li > .inline-link-card, .post-body td > .inline-link-card, .post-body th > .inline-link-card { margin: 6px 0; }
+.post-body .link-card.inline-link-card, .post-body .link-card.inline-link-card * { text-decoration: none; } /* 본문 링크 밑줄(.jb-rich a)이 카드 글자에 먹지 않게 */
 .link-card-site { font-weight: 700; color: var(--brand-dark); }
 .link-card-url { font-size: 13px; color: var(--text-sub); overflow-wrap: anywhere; }
 .link-card-go { justify-self: start; margin-top: 6px; padding: 6px 12px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 13px; font-weight: 700; }
@@ -648,11 +653,12 @@ body[data-screen="home"] .hero-down:hover { background: #fff; }
 @media (prefers-reduced-motion: reduce) { .mc-track { scroll-behavior: auto; } }
 .post-body.has-media { padding-top: 18px; }
 .post-body.media-only { min-height: 0; padding: 8px 0 16px; }
-@media (max-width: 760px) {
-  /* 유튜브 장: 검은 바탕은 영상 칸에만 (글 칸까지 검게 칠해져 글자가 안 보이던 문제, 2026-12-13) */
+/* 유튜브 장: 검은 바탕은 영상 칸에만 (글 칸까지 검게 칠해져 글자가 안 보이던 문제, 2026-12-13).
+   예전에는 이 두 줄이 아래 휴대폰 구역 안에 있어 PC에서는 글 칸이 검게 나왔다 (2026-12-13 사용자 신고) */
 .with-caption .mc-slide.mc-youtube { background: transparent; }
 .with-caption .mc-youtube .mc-media { background: #000; }
-.with-caption .mc-caption { padding: 8px var(--page-x, 14px) 0; }
+@media (max-width: 760px) {
+  .with-caption .mc-caption { padding: 8px var(--page-x, 14px) 0; }
   /* 휴대폰: 사진 칸은 화면 너비 가득 (본문 여백 밖으로) */
   .media-carousel { margin-left: calc(-1 * var(--page-x)); margin-right: calc(-1 * var(--page-x)); border-radius: 0; max-height: none; }
 }

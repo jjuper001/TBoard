@@ -214,7 +214,11 @@ export function createPostEditor({
   const bubble = el('div', { class: 'jb-bubble', hidden: true });
   const handle = el('button', { type: 'button', class: 'jb-handle', draggable: 'true', title: '끌어서 옮기기 · 눌러서 메뉴', 'aria-label': '블록 메뉴', hidden: true, text: '⋮⋮' });
   const fileInput = el('input', { type: 'file', accept: IMAGE_RULES.accept, multiple: true, hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
-  root.append(toolbar, context, body, status, fileInput);
+  // 도구 막대와 그 아래 콜아웃·표 도구 줄을 한 묶음으로 화면 위에 붙인다 (예전에는 도구 막대만 따라와
+  // 아래로 내리면 콜아웃 줄이 사라졌다, 2026-12-13 사용자 신고)
+  const top = el('div', { class: 'jb-ed-top' });
+  top.append(toolbar, context);
+  root.append(top, body, status, fileInput);
   body.append(handle);
   mount.replaceChildren(root);
   document.body.appendChild(bubble);

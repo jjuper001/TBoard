@@ -129,6 +129,8 @@
 .jb-tool-color { color: #d44c47; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; }
 .jb-tool-text { font-size: 12px; border-color: var(--line); background: var(--surface); }
 .jb-tool-sep { flex: none; width: 1px; height: 18px; background: var(--line-strong); margin: 0 4px; }
+.jb-ed-top { position: sticky; top: 0; z-index: 5; }
+.jb-ed-top > .jb-ed-toolbar { position: relative; top: auto; } /* 붙는 일은 묶음(.jb-ed-top)이 한다. 휴대폰 아래 막대(mobile-bar)는 아래 규칙이 이긴다 */
 .jb-ed-context { display: flex; flex-wrap: wrap; gap: 10px; padding: 6px 8px; background: #fffdf5; border-bottom: 1px solid var(--line); font-size: 12px; }
 .jb-ed-context[hidden], .jb-ctx-group[hidden] { display: none; }
 .jb-ctx-group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }

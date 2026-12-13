@@ -19,6 +19,7 @@ import { VERSION } from './version.js';
 import { postLinkUrl, postYoutubeOnly, linkSiteName } from './link-post.js';
 import { buildCarousel, youtubeBlock, feedPieces } from './media-carousel.js';
 import { loadPreview, fillPreview } from './link-preview.js';
+import { addInlineLinkCards } from './inline-links.js';
 
 const view = document.getElementById('view');
 // 하단 문구: 번호는 js/version.js 한 곳에서만 관리한다
@@ -1324,6 +1325,18 @@ async function renderPost(id, isCurrent) {
       postBody.classList.add('link-only');
       postBody.innerHTML = linkCardHtml(link);
       fillLinkCard(postBody.querySelector('.link-card'));
+    } else {
+      // 글 중간에 섞인 주소도 그 문단 바로 아래에 링크 카드(유튜브면 재생 칸) (2026-12-13 사용자 요청, js/inline-links.js)
+      addInlineLinkCards(postBody, {
+        makeCard: (url) => {
+          const tpl = document.createElement('template');
+          tpl.innerHTML = linkCardHtml(url).trim();
+          const card = tpl.content.firstElementChild;
+          fillLinkCard(card);
+          return card;
+        },
+        makeYoutube: (id) => youtubeBlock(id),
+      });
     }
   }
   // 글 보기는 넘기기 칸 없이 예전처럼 본문 그대로 (2026-12-13 사용자 요청. 넘기기 칸은 인스타형 목록에만)
