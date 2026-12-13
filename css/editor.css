@@ -42,6 +42,9 @@
 .jb-rich div[data-callout="danger"]::before { content: "❗"; }
 .jb-rich div[data-callout="note"] { background: #e7f0fb; }
 .jb-rich div[data-callout="note"]::before { content: "📌"; }
+/* 클로드 상자 (2026-12-13 사용자 요청): 따뜻한 바탕 + 주황 ✻ 표시 (그림 파일 없이 글자로) */
+.jb-rich div[data-callout="claude"] { background: #f9efe6; box-shadow: inset 3px 0 0 #d97757; }
+.jb-rich div[data-callout="claude"]::before { content: "✻"; color: #d97757; font-weight: 700; font-size: 20px; top: 9px; }
 
 /* 토글 */
 .jb-rich details { margin: 6px 0; }

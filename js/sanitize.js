@@ -13,7 +13,7 @@ export const IMAGE_BUCKET = 'tboard-images';
 
 // 글자색·배경색 이름 (Notion과 같은 9가지). 실제 색은 css/editor.css가 정한다
 export const COLORS = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'];
-export const CALLOUT_KINDS = ['info', 'ok', 'warn', 'danger', 'note'];
+export const CALLOUT_KINDS = ['info', 'ok', 'warn', 'danger', 'note', 'claude']; // claude = 클로드 상자 (2026-12-13 사용자 요청)
 const DATA_TYPES = ['taskList', 'taskItem', 'callout', 'toggle-body', 'math', 'math-block', 'date', 'post-link', 'youtube'];
 
 const YOUTUBE_ID = '[A-Za-z0-9_-]{11}';
