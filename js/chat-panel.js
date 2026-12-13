@@ -282,7 +282,7 @@ export async function mountChatPanel({
       <p class="chat-nim-wait" id="chat-nim-wait" hidden role="status">NIM이 답하는 중…</p>
       <div class="chat-drop" id="chat-drop" hidden>여기에 놓으면 첨부돼요</div>
     </div>
-    ${resizable ? `<div class="chat-resize-row"><div class="chat-resize" id="chat-resize" role="separator" aria-orientation="horizontal" aria-label="채팅 높이 조절 (끌거나 위아래 화살표, 두 번 누르면 처음 높이)" title="끌어서 높이 조절 (두 번 누르면 처음 높이)" tabindex="0"><span aria-hidden="true"></span></div>${fitOn ? '<button type="button" class="chat-auto" id="chat-auto" aria-pressed="true" aria-label="채팅창 높이 자동 맞춤 (auto)"><span class="chat-auto-label">auto</span><span class="chat-auto-track" aria-hidden="true"><span class="chat-auto-knob"></span></span></button>' : ''}</div>` : ''}
+    ${resizable ? `<div class="chat-resize-row"><div class="chat-resize" id="chat-resize" role="separator" aria-orientation="horizontal" aria-label="채팅 높이 조절 (끌거나 위아래 화살표, 두 번 누르면 처음 높이)" title="끌어서 높이 조절 (두 번 누르면 처음 높이)" tabindex="0"><span aria-hidden="true"></span></div><span class="chat-fit-tools">${fitOn ? '<button type="button" class="chat-auto" id="chat-auto" aria-pressed="true" aria-label="채팅창 높이 자동 맞춤 (auto)"><span class="chat-auto-label">auto</span><span class="chat-auto-track" aria-hidden="true"><span class="chat-auto-knob"></span></span></button>' : ''}</span></div>` : ''}
     <div id="chat-foot"></div>`;
 
   const extraSlot = root.querySelector('#chat-room-extra');

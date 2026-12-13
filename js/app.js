@@ -11,7 +11,7 @@ import { SUPABASE_URL, SUPABASE_KEY, DOCS_CHAT_ID } from './config.js';
 import { renderRich } from './rich-view.js';
 import { roomState } from './chat-rich.js';
 import { liveStatusHtml, mountChatPanel, roomBadge, watchRooms } from './chat-panel.js';
-import { mountChat } from './chat-mount.js';
+import { mountChat, CHAT_AUTO_FIT_DEFAULT } from './chat-mount.js';
 import { imageUrlPattern } from './sanitize.js';
 import { ancestorsOf, parentChoices } from './board-tree.js';
 import { enableBoardDrag } from './board-drag.js';
@@ -2073,6 +2073,7 @@ async function renderChatRoom(id, isCurrent) {
       onGone: (text) => { chatCleanup = null; view.innerHTML = goneHtml(text); },
       // Claude Chat 방(DOCS_CHAT_ID)이면 관리자에게만 방 이름 줄 오른쪽 끝에 "🤖 Chat Api" 단추 (2026-12-07 사용자 요청, 작업 로그 66장)
       headExtra: claudeChatExtra(id, isCurrent),
+      autoFit: CHAT_AUTO_FIT_DEFAULT, // auto 단추는 보이고 기본 끔 (글 아래 채팅과 같게, 2026-12-13 사용자 지시)
       mount: ({ room }) => {
         if (room.post_id) {
           location.replace(`#/post/${Number(room.post_id)}`);

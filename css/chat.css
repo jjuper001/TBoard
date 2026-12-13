@@ -103,7 +103,13 @@
 .chat-resize-row { position: relative; display: flex; align-items: center; min-height: 24px; margin: 2px 0; }
 .chat-resize { flex: 1; align-self: stretch; display: flex; align-items: center; justify-content: center; min-height: 14px; margin: 0; cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 7px; outline: none; }
 /* auto 스위치 (2026-12-05 사용자 지시, 모양은 켬 = 초록 바탕에 흰 손잡이가 오른쪽 / 끔 = 옅은 회색 바탕에 흰 손잡이가 왼쪽). aria-pressed가 켬/끔 */
-.chat-auto { --sw-h: 19px; --sw-w: 40px; position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--chat-text-sub, var(--text-sub, #767676)); font: inherit; font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: .02em; cursor: pointer; }
+/* 줄 오른쪽 끝 단추 묶음: auto 스위치 + "⛶ 전체"(js/chat-mount.js addExpand, 2026-12-13 사용자 지시 "on/off 버튼 옆에 크게 보기, 이름은 전체") */
+.chat-fit-tools { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 12px; }
+.chat-fit-tools:empty { display: none; }
+.chat-fit-tools .chat-expand { min-height: 24px; padding: 0 10px; font-size: 12px; }
+/* 좁은 화면은 단추 묶음이 바와 겹치므로 줄 안에 나란히 두고, 바는 단추 왼쪽 남은 자리의 가운데 */
+@media (max-width: 560px) { .chat-fit-tools { position: static; transform: none; flex: none; margin-left: 8px; } }
+.chat-auto { --sw-h: 19px; --sw-w: 40px; position: relative; display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--chat-text-sub, var(--text-sub, #767676)); font: inherit; font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: .02em; cursor: pointer; }
 .chat-auto::after { content: ""; position: absolute; inset: -6px -6px; } /* 눈에 보이지 않는 누르는 자리 */
 .chat-auto[aria-pressed="true"] { color: var(--chat-text-mid, var(--text, #555555)); }
 .chat-auto-track { position: relative; flex: none; box-sizing: border-box; width: var(--sw-w); height: var(--sw-h); border-radius: 999px; background: var(--chat-switch-off, #eeeeee); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .22), 0 0 0 1px var(--chat-switch-off-line, #d8d8d8); transition: background-color .18s ease; }
@@ -428,8 +434,8 @@ audio.chat-viewer-media { background: none; }
 .chat-room-extra { display: flex; align-items: center; }
 .chat-room-extra .routine-md-result:empty { display: none; }
 
-/* ── 크게 보기 (J-Board 버전 2 기획 3-6, js/chat-mount.js expandable) ──
-   글 아래 채팅·게임 채팅의 머리에 "⛶ 크게 보기" → 같은 대화를 화면 전체로 덮는다 (✕·Esc·뒤로가기로 원래 자리).
+/* ── 전체 (예전 이름 크게 보기, J-Board 버전 2 기획 3-6, js/chat-mount.js expandable) ──
+   글 아래 채팅·게임 채팅의 크기 조절 줄 auto 옆에 "⛶ 전체" → 같은 대화를 화면 전체로 덮는다 (✕·Esc·뒤로가기로 원래 자리).
    게임 화면은 이 파일만 불러오므로 여기에 둔다. 색은 상자의 테마(--chat-*)를 그대로 따른다 */
 .chat-expand-row { display: flex; justify-content: flex-end; margin: 0 0 4px; }
 .chat-expand { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 12px; border: 1px solid var(--chat-line-strong, var(--line-strong, #cfcfcf)); border-radius: 999px; background: var(--chat-surface, var(--surface, #fff)); color: var(--chat-text, var(--text, #222)); font: inherit; font-size: 13px; cursor: pointer; }
@@ -439,7 +445,8 @@ html.chat-full-on, html.chat-full-on body { overflow: hidden; }
 .chat-panel.chat-full { position: fixed; inset: 0; z-index: 1900; margin: 0; display: flex; flex-direction: column; padding: max(8px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: var(--chat-surface, var(--surface, #fff)); }
 .chat-panel.chat-full > .chat-expand-row { flex: none; }
 .chat-panel.chat-full .chat-box, .chat-panel.chat-full .chat-box.rich { flex: 1 1 auto; height: auto !important; min-height: 0; max-height: none; }
-.chat-panel.chat-full .chat-resize-row { display: none; }
+.chat-panel.chat-full .chat-resize, .chat-panel.chat-full .chat-auto { display: none; } /* 전체 화면에서는 손잡이·auto를 숨기고 "✕ 닫기"만 */
+.chat-panel.chat-full .chat-resize-row { flex: none; min-height: 32px; }
 .chat-panel.chat-full #chat-foot { flex: none; }
 /* 크게 보기 위에 떠야 하는 것: 이모지·고르기 창, 편집기 떠 있는 메뉴, 알림 */
 html.chat-full-on .chat-popover, html.chat-full-on .jb-popover, html.chat-full-on .jb-menu, html.chat-full-on .jb-bubble { z-index: 1950; }
