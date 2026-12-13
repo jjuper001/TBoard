@@ -3,37 +3,37 @@
 //   '#이름'   방: # 뒤 글자가 방 이름. 같은 이름으로 들어온 사람끼리 모이고, 아무도 없으면 그 이름으로 방이 새로 생김
 //            입장 → 대기실(게임·난이도 고르기, 초대 링크) → 게임
 // 방 상태는 채널 tgame-room:<코드>, 게임은 판마다 채널 tgame-<게임>:<코드>:<판 번호> (room.js의 gameChannel)
-import { RoomMeta, GAMES, COUNTS, gameChannel, VOTE_MS, majority } from './room.js?v=ef2ed8f';
-import { mountPickle } from '../../pickle/js/room-view.js?v=ef2ed8f';
-import { openPickleGuide } from '../../pickle/js/guide.js?v=ef2ed8f';
-import { BOT_LEVELS, ENDS, MAX_SEATS as PICKLE_SEATS } from '../../pickle/js/pickle.js?v=ef2ed8f';
-import { mountDraw, MAX_DRAWERS } from '../../draw/js/room-view.js?v=ef2ed8f';
-import { CATS, TURNS, SECS, cleanWords, MY_WORDS_MAX } from '../../draw/js/words.js?v=ef2ed8f';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=ef2ed8f';
-import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=ef2ed8f';
-import { createSession } from '../../common/session.js?v=ef2ed8f';
-import { resolveIdentity, identityBar, memberMark, hostMark } from '../../common/identity.js?v=ef2ed8f';
-import { isAdmin } from '../../common/auth.js?v=ef2ed8f';
-import { getClient } from '../../common/supabase.js?v=ef2ed8f';
-import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=ef2ed8f';
-import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=ef2ed8f';
-import { reportResult } from './results.js?v=ef2ed8f';
-import { mountSudoku } from '../../sudoku/js/coop-view.js?v=ef2ed8f';
-import { mountLadder } from '../../ladder/js/room-view.js?v=ef2ed8f';
-import { mountQueens } from '../../queens/js/coop-view.js?v=ef2ed8f';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=ef2ed8f';
-import { mountZip } from '../../zip/js/race-view.js?v=ef2ed8f';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=ef2ed8f';
+import { RoomMeta, GAMES, COUNTS, gameChannel, VOTE_MS, majority } from './room.js?v=619d50e';
+import { mountPickle } from '../../pickle/js/room-view.js?v=619d50e';
+import { openPickleGuide } from '../../pickle/js/guide.js?v=619d50e';
+import { BOT_LEVELS, ENDS, MAX_SEATS as PICKLE_SEATS } from '../../pickle/js/pickle.js?v=619d50e';
+import { mountDraw, MAX_DRAWERS } from '../../draw/js/room-view.js?v=619d50e';
+import { CATS, TURNS, SECS, cleanWords, MY_WORDS_MAX } from '../../draw/js/words.js?v=619d50e';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=619d50e';
+import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=619d50e';
+import { createSession } from '../../common/session.js?v=619d50e';
+import { resolveIdentity, identityBar, memberMark, hostMark } from '../../common/identity.js?v=619d50e';
+import { isAdmin } from '../../common/auth.js?v=619d50e';
+import { getClient } from '../../common/supabase.js?v=619d50e';
+import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=619d50e';
+import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=619d50e';
+import { reportResult } from './results.js?v=619d50e';
+import { mountSudoku } from '../../sudoku/js/coop-view.js?v=619d50e';
+import { mountLadder } from '../../ladder/js/room-view.js?v=619d50e';
+import { mountQueens } from '../../queens/js/coop-view.js?v=619d50e';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=619d50e';
+import { mountZip } from '../../zip/js/race-view.js?v=619d50e';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=619d50e';
 
 const app = document.getElementById('app');
 const CHOICE_KEY = 'tgame-room-choice';   // 마지막으로 고른 게임·난이도 (localStorage)
 // 스도쿠 아이템전 고르기(일반 / 아이템전)를 대기실에 보일지. 아직 메뉴에 넣지 않음 (사용자 요청 2026-12-08 "메뉴에는 아직 넣지마")
 //   → 관리자 계정(서버 is_admin())에게만 보인다 (사용자 요청 2026-12-08 "관리자에게만 보이게 올려줘").
-//   주소에 ?item 을 붙여도 관리자가 아니면 안 보인다. 모두에게 보이게 할 때(메뉴에 넣을 때)는 ITEM_MENU를 true로
-const ITEM_MENU = false;
+//   → 2026-12-13 모두에게 보이게 함 (사용자 요청 "관리자가 아니여도 모두가 볼수 있도록"). 다시 관리자에게만 하려면 false로
+const ITEM_MENU = true;
 // 새 게임(🥒 피클 · ✏️ 그림 맞히기)도 처음엔 관리자에게만 보인다 (사용자 결정 2026-12-12 공2 "관리자에게만 먼저, 해 보고 모두에게")
-//   모두에게 보이게 할 때는 NEW_MENU를 true로 (room.js GAMES의 hidden 게임)
-const NEW_MENU = false;
+//   → 2026-12-13 모두에게 보이게 함 (사용자 요청 "관리자가 아니여도 모두가 볼수 있도록"). 다시 관리자에게만 하려면 false로 (room.js GAMES의 hidden 게임)
+const NEW_MENU = true;
 let active = null;
 
 const rerender = () => dispatchEvent(new HashChangeEvent('hashchange'));

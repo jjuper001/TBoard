@@ -4,15 +4,15 @@
 // - 누구나 뒤로(‹)를 누르면 대기실 이동 확인(vote): 확인한 사람이 과반수(절반 초과)가 되면 바로 대기실
 //   (2명이면 2명, 3명이면 2명, 4명이면 3명. 사용자 결정 2026-12-12), 취소한 사람이 많아 과반수가 될 수 없으면 끝,
 //   요청한 사람이 취소해도 끝, 30초 안에 과반수가 안 되면 끝(판정 담당 화면이 expire). 혼자면 바로 대기실 (참가자 유지, 사용자 요청 2026-12-07)
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=ef2ed8f';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=ef2ed8f';
-import { COUNTS, DEFAULT_COUNT, isCount } from '../../zip/js/race.js?v=ef2ed8f';
-import { isBotLevel, isEnd, MAX_SEATS } from '../../pickle/js/pickle.js?v=ef2ed8f';
-import { isDrawOpts, DRAW_DEFAULTS } from '../../draw/js/words.js?v=ef2ed8f';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=619d50e';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=619d50e';
+import { COUNTS, DEFAULT_COUNT, isCount } from '../../zip/js/race.js?v=619d50e';
+import { isBotLevel, isEnd, MAX_SEATS } from '../../pickle/js/pickle.js?v=619d50e';
+import { isDrawOpts, DRAW_DEFAULTS } from '../../draw/js/words.js?v=619d50e';
 
 export { COUNTS };
 
-// hidden: 아직 메뉴에 안 넣은 새 게임 (관리자에게만 보임, 사용자 결정 2026-12-12 공2 "관리자에게만 먼저") — play/js/app.js NEW_MENU
+// hidden: 아직 메뉴에 안 넣은 새 게임 (처음엔 관리자에게만 보였고 2026-12-13부터 모두에게, play/js/app.js NEW_MENU가 true면 모두에게)
 export const GAMES = {
   sudoku: { name: '스도쿠', emoji: '🔢', desc: '한 판을 같이 채우며 점수 대결' },
   queens: { name: '퀸즈', emoji: '👑', desc: '한 판을 같이 풀며 점수 대결' },
