@@ -101,27 +101,29 @@ export function normalizeLink(input) {
 // keywords: 한글·영문 검색어. run(editor, ui): 고르면 실행
 function blockItems(ui) {
   const chain = (editor) => editor.chain().focus();
+  // 순서는 도구 막대와 똑같다 (2026-12-13 사용자 요청: 막대와 넣기 메뉴의 순서를 같게). 사진·이모지가 맨 앞 (작업 로그 79장)
+  // cmd: 도구 막대 단추 이름 (막대의 같은 단추가 이 목록에서 만들어진다)
   return [
-    { icon: '¶', label: '본문', hint: '보통 글', keywords: 'text paragraph 본문 문단 글', run: (e) => chain(e).setParagraph().run() },
-    { icon: 'H1', label: '제목 1', hint: '큰 제목', keywords: 'h1 heading 제목1 제목 큰', run: (e) => chain(e).setHeading({ level: 1 }).run() },
-    { icon: 'H2', label: '제목 2', hint: '중간 제목', keywords: 'h2 heading 제목2 제목 중간', run: (e) => chain(e).setHeading({ level: 2 }).run() },
-    { icon: 'H3', label: '제목 3', hint: '작은 제목', keywords: 'h3 heading 제목3 제목 작은', run: (e) => chain(e).setHeading({ level: 3 }).run() },
-    { icon: '•', label: '글머리 목록', hint: '- 로 시작', keywords: 'bullet list ul 글머리 목록 리스트', run: (e) => chain(e).toggleBulletList().run() },
-    { icon: '1.', label: '번호 목록', hint: '1. 로 시작', keywords: 'number ordered list ol 번호 목록 리스트', run: (e) => chain(e).toggleOrderedList().run() },
-    { icon: '☑', label: '할 일 목록', hint: '[ ] 로 시작', keywords: 'todo task check 할일 할 일 체크 목록', run: (e) => chain(e).toggleTaskList().run() },
-    { icon: '▸', label: '토글', hint: '접었다 펴기', keywords: 'toggle details 토글 접기', run: (e) => ui.insertToggle() },
-    { icon: '❝', label: '인용', hint: '> 로 시작', keywords: 'quote blockquote 인용', run: (e) => chain(e).toggleBlockquote().run() },
-    { icon: '💡', label: '콜아웃', hint: '강조 상자', keywords: 'callout 콜아웃 강조 상자 알림', run: (e) => ui.insertCallout() },
-    { icon: '—', label: '구분선', hint: '--- 입력', keywords: 'divider hr line 구분선 줄 선', run: (e) => chain(e).setHorizontalRule().run() },
-    { icon: '</>', label: '코드 블록', hint: '``` 입력', keywords: 'code 코드 블록', run: (e) => chain(e).toggleCodeBlock().run() },
-    { icon: '▦', label: '표', hint: '3×3 표', keywords: 'table 표 테이블', run: (e) => chain(e).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
-    { icon: '🖼', label: '사진', hint: '사진 올리기', keywords: 'image photo picture 사진 이미지 그림', run: () => ui.pickImages() },
-    { icon: '▶', label: '유튜브', hint: '동영상 주소', keywords: 'youtube video 유튜브 동영상 영상', run: () => ui.insertYoutube() },
-    { icon: '∑', label: '수식', hint: 'LaTeX', keywords: 'math latex equation 수식', run: () => ui.insertMath(false) },
-    { icon: '∑', label: '수식 블록', hint: '가운데 큰 수식', keywords: 'math block latex equation 수식 블록', run: () => ui.insertMath(true) },
-    { icon: '📅', label: '날짜', hint: '오늘 날짜', keywords: 'date today 날짜 오늘', run: (e) => chain(e).insertContent({ type: 'dateMention', attrs: { date: todayIso() } }).insertContent(' ').run() },
-    { icon: '🔗', label: '글 링크', hint: '다른 글 걸기', keywords: 'mention post link 글 링크 멘션', run: (e) => chain(e).insertContent('@').run() },
-    { icon: '😀', label: '이모지', hint: '', keywords: 'emoji 이모지 이모티콘', run: () => ui.openEmoji() },
+    { cmd: 'image', icon: '🖼', label: '사진', hint: '사진 올리기', keywords: 'image photo picture 사진 이미지 그림', run: () => ui.pickImages() },
+    { cmd: 'emoji', icon: '😀', label: '이모지', hint: '', keywords: 'emoji 이모지 이모티콘', run: () => ui.openEmoji() },
+    { cmd: 'paragraph', icon: '¶', label: '본문', hint: '보통 글', keywords: 'text paragraph 본문 문단 글', run: (e) => chain(e).setParagraph().run() },
+    { cmd: 'h1', icon: 'H1', label: '제목 1', hint: '큰 제목', keywords: 'h1 heading 제목1 제목 큰', run: (e) => chain(e).setHeading({ level: 1 }).run() },
+    { cmd: 'h2', icon: 'H2', label: '제목 2', hint: '중간 제목', keywords: 'h2 heading 제목2 제목 중간', run: (e) => chain(e).setHeading({ level: 2 }).run() },
+    { cmd: 'h3', icon: 'H3', label: '제목 3', hint: '작은 제목', keywords: 'h3 heading 제목3 제목 작은', run: (e) => chain(e).setHeading({ level: 3 }).run() },
+    { cmd: 'bullet', icon: '•', label: '글머리 목록', hint: '- 로 시작', keywords: 'bullet list ul 글머리 목록 리스트', run: (e) => chain(e).toggleBulletList().run() },
+    { cmd: 'ordered', icon: '1.', label: '번호 목록', hint: '1. 로 시작', keywords: 'number ordered list ol 번호 목록 리스트', run: (e) => chain(e).toggleOrderedList().run() },
+    { cmd: 'task', icon: '☑', label: '할 일 목록', hint: '[ ] 로 시작', keywords: 'todo task check 할일 할 일 체크 목록', run: (e) => chain(e).toggleTaskList().run() },
+    { cmd: 'toggle', icon: '▸', label: '토글', hint: '접었다 펴기', keywords: 'toggle details 토글 접기', run: () => ui.insertToggle() },
+    { cmd: 'quote', icon: '❝', label: '인용', hint: '> 로 시작', keywords: 'quote blockquote 인용', run: (e) => chain(e).toggleBlockquote().run() },
+    { cmd: 'callout', icon: '💡', label: '콜아웃', hint: '강조 상자', keywords: 'callout 콜아웃 강조 상자 알림', run: () => ui.insertCallout() },
+    { cmd: 'hr', icon: '—', label: '구분선', hint: '--- 입력', keywords: 'divider hr line 구분선 줄 선', run: (e) => chain(e).setHorizontalRule().run() },
+    { cmd: 'codeblock', icon: '{ }', label: '코드 블록', hint: '``` 입력', keywords: 'code 코드 블록', run: (e) => chain(e).toggleCodeBlock().run() },
+    { cmd: 'table', icon: '▦', label: '표', hint: '3×3 표', keywords: 'table 표 테이블', run: (e) => chain(e).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+    { cmd: 'youtube', icon: '▶', label: '유튜브', hint: '동영상 주소', keywords: 'youtube video 유튜브 동영상 영상', run: () => ui.insertYoutube() },
+    { cmd: 'math', icon: '√x', label: '수식', hint: 'LaTeX', keywords: 'math latex equation 수식', run: () => ui.insertMath(false) },
+    { cmd: 'mathblock', icon: '∑', label: '수식 블록', hint: '가운데 큰 수식', keywords: 'math block latex equation 수식 블록', run: () => ui.insertMath(true) },
+    { cmd: 'date', icon: '📅', label: '날짜', hint: '오늘 날짜', keywords: 'date today 날짜 오늘', run: (e) => chain(e).insertContent({ type: 'dateMention', attrs: { date: todayIso() } }).insertContent(' ').run() },
+    { cmd: 'mention', icon: '@', label: '글 링크', hint: '다른 글 걸기', keywords: 'mention post link 글 링크 멘션', run: (e) => chain(e).insertContent('@').run() },
   ];
 }
 
@@ -583,24 +585,26 @@ export function createPostEditor({
   // ── 도구 막대 ──
   const button = (cmd, label, title, attrs = {}) => el('button', { type: 'button', class: 'jb-tool', 'data-cmd': cmd, title, 'aria-label': title, ...attrs }, label);
   const sep = () => el('span', { class: 'jb-tool-sep', 'aria-hidden': 'true' });
+  // 넣기 메뉴의 모든 블록을 막대에도 단추로, 넣기 메뉴와 같은 순서로 (2026-12-13 사용자 요청)
+  // 사진·이모지는 '넣기' 바로 다음 (2026-12-12 사용자 요청, 작업 로그 79장), 글자 서식 단추는 그 뒤
+  const items = blockItems(ui);
+  const itemButton = (it) => button(it.cmd, it.icon, it.label, it.cmd === 'emoji' ? { 'data-popover': '' } : {});
+  const [picks, blocks] = [items.filter((it) => ['image', 'emoji'].includes(it.cmd)), items.filter((it) => !['image', 'emoji'].includes(it.cmd))];
   toolbar.append(
     button('undo', '↶', '실행 취소 (Ctrl+Z)'), button('redo', '↷', '다시 실행 (Ctrl+Shift+Z)'), sep(),
-    // 사진·이모지는 '넣기' 바로 다음 (2026-12-12 사용자 요청, 작업 로그 79장)
     button('insert', '＋ 넣기', '블록 넣기 (본문에서 / 를 눌러도 돼요)', { 'data-popover': '' }),
-    button('image', '🖼', '사진 넣기'), button('emoji', '😀', '이모지', { 'data-popover': '' }), sep(),
+    ...picks.map(itemButton), sep(),
     button('bold', el('b', { text: 'B' }), '굵게 (Ctrl+B)'), button('italic', el('i', { text: 'I' }), '기울임 (Ctrl+I)'),
     button('underline', el('u', { text: 'U' }), '밑줄 (Ctrl+U)'), button('strike', el('s', { text: 'S' }), '취소선'),
     button('code', '</>', '코드 글자'), button('color', 'A', '글자색·배경색', { 'data-popover': '', class: 'jb-tool jb-tool-color' }),
     button('link', '🔗', '링크 (Ctrl+K)'), sep(),
-    button('h1', 'H1', '제목 1'), button('h2', 'H2', '제목 2'), button('h3', 'H3', '제목 3'),
-    button('bullet', '•', '글머리 목록'), button('ordered', '1.', '번호 목록'), button('task', '☑', '할 일 목록'),
+    ...blocks.map(itemButton), sep(),
     button('outdent', '⇤', '내어쓰기 (Shift+Tab)'), button('indent', '⇥', '들여쓰기 (Tab)'),
-    button('quote', '❝', '인용'), sep(),
     button('up', '↑', '블록을 위로 (Ctrl+Shift+↑)'), button('down', '↓', '블록을 아래로 (Ctrl+Shift+↓)'),
   );
   // 댓글: 짧은 글이라 블록 넣기·제목·할 일·들여쓰기·블록 옮기기 단추는 숨긴다 (본문에서 '/'로는 넣을 수 있다)
   if (kind === 'comment') {
-    for (const cmd of ['insert', 'h1', 'h2', 'h3', 'task', 'outdent', 'indent', 'up', 'down']) toolbar.querySelector(`[data-cmd="${cmd}"]`).hidden = true;
+    for (const cmd of ['insert', 'paragraph', 'h1', 'h2', 'h3', 'task', 'toggle', 'callout', 'hr', 'codeblock', 'table', 'youtube', 'math', 'mathblock', 'date', 'mention', 'outdent', 'indent', 'up', 'down']) toolbar.querySelector(`[data-cmd="${cmd}"]`).hidden = true;
     // 숨긴 단추 때문에 구분선이 겹치거나 끝에 남지 않게 정리한다
     let prevSep = true;
     for (const node of toolbar.children) {
@@ -611,7 +615,9 @@ export function createPostEditor({
     if (visible.at(-1)?.classList.contains('jb-tool-sep')) visible.at(-1).hidden = true;
   }
   const listItemType = () => (editor.isActive('taskItem') ? 'taskItem' : 'listItem');
+  // 막대에만 있는 단추(제목·목록 등은 다시 누르면 풀리게)와 넣기 메뉴 블록 단추
   const actions = {
+    ...Object.fromEntries(items.map((it) => [it.cmd, () => it.run(editor, ui)])),
     undo: () => editor.chain().focus().undo().run(),
     redo: () => editor.chain().focus().redo().run(),
     insert: (btn) => ui.openInsert(btn),
@@ -642,7 +648,7 @@ export function createPostEditor({
     color: () => editor.isActive('textColor') || editor.isActive('bgColor'),
     h1: () => editor.isActive('heading', { level: 1 }), h2: () => editor.isActive('heading', { level: 2 }), h3: () => editor.isActive('heading', { level: 3 }),
     bullet: () => editor.isActive('bulletList'), ordered: () => editor.isActive('orderedList'), task: () => editor.isActive('taskList'),
-    quote: () => editor.isActive('blockquote'),
+    quote: () => editor.isActive('blockquote'), codeblock: () => editor.isActive('codeBlock'),
   };
   // 도구 막대를 눌러도 본문의 선택과 키보드가 유지되게 한다
   const keepFocus = (e) => { if (!e.target.closest('input, textarea, select')) e.preventDefault(); };

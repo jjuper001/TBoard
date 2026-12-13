@@ -641,7 +641,10 @@ body[data-screen="home"] .hero-down:hover { background: #fff; }
 .post-body.has-media { padding-top: 18px; }
 .post-body.media-only { min-height: 0; padding: 8px 0 16px; }
 @media (max-width: 760px) {
-  .with-caption .mc-caption { padding: 8px var(--page-x, 14px) 0; }
+  /* 유튜브 장: 검은 바탕은 영상 칸에만 (글 칸까지 검게 칠해져 글자가 안 보이던 문제, 2026-12-13) */
+.with-caption .mc-slide.mc-youtube { background: transparent; }
+.with-caption .mc-youtube .mc-media { background: #000; }
+.with-caption .mc-caption { padding: 8px var(--page-x, 14px) 0; }
   /* 휴대폰: 사진 칸은 화면 너비 가득 (본문 여백 밖으로) */
   .media-carousel { margin-left: calc(-1 * var(--page-x)); margin-right: calc(-1 * var(--page-x)); border-radius: 0; max-height: none; }
 }
