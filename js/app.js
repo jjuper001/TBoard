@@ -1122,7 +1122,7 @@ async function renderPost(id, isCurrent) {
     import('./page-view.js').then(({ mountPage }) => {
       const body = view.querySelector('#post-body');
       if (!isCurrent() || !body?.isConnected) return;
-      const stop = mountPage(body, post.content, { title: post.title });
+      const stop = mountPage(body, post.content, { title: post.title, stateId: post.id });
       const prevCleanup = editorCleanup;
       editorCleanup = () => { stop(); prevCleanup?.(); };
     }).catch((err) => {
