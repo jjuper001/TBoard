@@ -1117,6 +1117,17 @@ async function renderPost(id, isCurrent) {
 
   // 편집기로 쓴 글(html)은 정화한 뒤에 그린다. 옛 글(text)은 위에서 이스케이프해 넣은 그대로다
   if (post.content_format === 'html' && shownContent !== null) renderRich(view.querySelector('#post-body'), shownContent);
+  // 할 일 목록 체크: 글을 고칠 수 있는 사람(글쓴이·관리자)은 글 보기에서 바로 바꾸고 글에 저장 (작업 로그 85장)
+  if (post.content_format === 'html' && post.canEdit && shownContent === post.content && /data-type="taskItem"/.test(post.content)) {
+    import('./task-toggle.js').then(({ enableTaskToggle }) => {
+      if (!isCurrent()) return;
+      enableTaskToggle(view.querySelector('#post-body'), {
+        html: post.content,
+        save: (content) => api.updatePost(post.id, { board: post.board, title: post.title, content, contentFormat: 'html', postType: post.post_type }),
+        onError: (err) => toast(err.message),
+      });
+    }).catch(() => {});
+  }
   // HTML 원문 글(R0025): 정화하지 않고 격리된 칸(sandbox iframe)에 원본 모양 그대로 (js/page-view.js)
   if (post.isPage && shownContent !== null) {
     import('./page-view.js').then(({ mountPage }) => {

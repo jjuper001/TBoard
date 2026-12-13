@@ -201,3 +201,4 @@
   .jb-emoji { width: 34px; height: 34px; }
   .jb-menu { width: min(260px, calc(100vw - 16px)); }
 }
+.jb-rich ul[data-type="taskList"] > li > label input.task-live { cursor: pointer; }
