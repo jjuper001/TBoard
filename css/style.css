@@ -1,14 +1,21 @@
 :root {
-  --brand: #1f8a5b;
-  --brand-dark: #176b46;
-  --brand-soft: #e8f5ee;
-  --bg: #f4f5f7;
+  /* J-Board 버전 2 색 (기획 4장: 메인 그림의 하늘·바다, docs/board-redesign/design.md 4-3). 바꿀 때는 여기만 */
+  --brand: #2474c4; /* 바다. 기획 초안 #2A7FD4는 흰 글자 대비 4.1이라 조금 깊게(4.8, 작은 글자 기준 4.5 이상) */
+  --brand-dark: #1b5ea3;
+  --brand-soft: #e6f2fe; /* 수평선 근처 하늘 */
+  --sea: #2a7fd4;
+  --sky: #62aaf4; /* 위쪽 하늘 */
+  --sand: #f6e3d2; /* 모래 */
+  --bg: #ffffff; /* 구름 (전체 흰 바탕, 기획 3-4의 5) */
   --surface: #ffffff;
-  --text: #222;
-  --text-sub: #767676;
-  --line: #e5e5e5;
-  --line-strong: #cfcfcf;
-  --notice-bg: #f7fbf8;
+  --text: #22304a; /* 두 사람 옷의 남색 */
+  --text-sub: #5e6d83;
+  --line: #e3eaf2;
+  --line-strong: #c9d4e1;
+  --notice-bg: #f4f9ff;
+  --page-x: 28px; /* 본문 양옆 여백 (휴대폰은 아래에서 14px) */
+  --chat-brand-line: #b9d8f7;
+  --chat-reply-bg: #eaf3fd;
   --danger: #d93838;
   --new: #ff5b4a;
   --radius: 6px;
@@ -34,7 +41,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .auth-nav .user-name { font-weight: 700; color: var(--text); padding: 0 4px; }
 .auth-nav .sep { color: var(--line-strong); }
 .banner {
-  background: linear-gradient(120deg, #1f8a5b 0%, #2fa37a 55%, #6cc3a0 100%);
+  background: linear-gradient(120deg, #2474c4 0%, #3d8fde 55%, #62aaf4 100%); /* 그림을 못 받을 때. 보통은 아래 "J-Board 버전 2"의 하늘 그림 */
   color: #fff;
   padding: 34px 0 30px;
 }
@@ -45,7 +52,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .layout { display: grid; grid-template-columns: 220px 1fr; gap: 20px; padding-top: 20px; padding-bottom: 40px; align-items: start; }
 .sidebar { display: flex; flex-direction: column; gap: 10px; }
 .side-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.content { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px 28px; min-height: 480px; min-width: 0; outline: none; }
+.content { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px var(--page-x); min-height: 480px; min-width: 0; outline: none; }
 
 /* 카페 정보 */
 .cafe-info { padding: 16px; display: grid; grid-template-columns: 44px 1fr; gap: 10px 12px; align-items: center; }
@@ -91,10 +98,10 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 /* 글 목록 카드 (2026-12-02, 작업 로그 10장): 제목 링크가 카드 전체를 덮어서 카드 어디를 눌러도 글로 간다 */
 .post-list { list-style: none; margin: 0; padding: 0; }
 .post-card { position: relative; display: flex; align-items: center; gap: 16px; padding: 14px 12px; border-bottom: 1px solid var(--line); transition: background .12s; }
-.post-card:hover { background: #f7f9f8; }
-.post-card:active { background: #eef4f0; }
+.post-card:hover { background: #f5f9fe; }
+.post-card:active { background: #eaf3fd; }
 .post-card.notice { background: var(--notice-bg); }
-.post-card.notice:hover { background: #eef7f1; }
+.post-card.notice:hover { background: #edf5fe; }
 .post-card-body { flex: 1; min-width: 0; }
 .post-card-title { font-size: 15px; line-height: 1.45; color: var(--text); word-break: keep-all; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -108,10 +115,10 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 .post-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin-top: 6px; color: var(--text-sub); font-size: 12px; font-variant-numeric: tabular-nums; }
 .post-card-meta > span + span::before { content: "·"; margin: 0 6px; color: var(--line-strong); }
 .meta-author { color: #555; }
-.post-thumb { position: relative; flex: none; width: 104px; height: 78px; border-radius: 8px; overflow: hidden; background: #eef1ef; display: grid; place-items: center; }
-.post-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #eef1ef; }
-.post-thumb.no-image { background: linear-gradient(135deg, #f3f6f4, #e9efeb); }
-.thumb-icon { color: #b7c4bc; display: grid; }
+.post-thumb { position: relative; flex: none; width: 104px; height: 78px; border-radius: 8px; overflow: hidden; background: #eef3f9; display: grid; place-items: center; }
+.post-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #eef3f9; }
+.post-thumb.no-image { background: linear-gradient(135deg, #f3f7fc, #e7eef7); }
+.thumb-icon { color: #a9bbd1; display: grid; }
 .thumb-icon svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .notice .post-thumb.no-image { background: var(--brand-soft); }
 .notice .thumb-icon { color: var(--brand); opacity: .6; }
@@ -416,7 +423,7 @@ a.room-item:hover { background: #fafafa; }
 .admin-table tr.depth-2 .tree-indent { padding-left: 18px; }
 .admin-table tr.depth-3 .tree-indent { padding-left: 36px; }
 .tree-mark { color: var(--text-sub); margin-right: 4px; }
-.admin-table tr.drag-armed td { background: #f3f8f5; transition: background .3s; }
+.admin-table tr.drag-armed td { background: #f1f7fe; transition: background .3s; }
 .admin-table tr.dragging td { background: var(--brand-soft); opacity: .65; }
 .admin-table.drag-on { cursor: grabbing; }
 .admin-table.drag-on .drag-handle { cursor: grabbing; }
@@ -541,3 +548,119 @@ html.doc-fs-on, html.doc-fs-on body { overflow: hidden; }
 .doc-fs-close { position: fixed; top: max(8px, env(safe-area-inset-top, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); z-index: 2001; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgba(255, 255, 255, .7); border-radius: 50%; background: rgba(0, 0, 0, .45); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; opacity: .7; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
 .doc-fs-close:hover, .doc-fs-close:focus-visible { opacity: 1; }
 .doc-fs-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ══ J-Board 버전 2 (2026-12-13, 기획 docs/board-redesign/design.md, 작업 로그 87장) ══════════════════════
+   3장 화면 가득(상자 없이) · 4장 메인 그림·하늘 탑 영역 · 1장 주소만 있는 글 · 2장 사진 넘기기 칸 · 5장 인스타형 목록 */
+
+/* ── 4장: 탑 영역 = 메인 그림의 하늘 (모든 화면). 첫 화면(body[data-screen=home])은 그림이 화면 가득 ── */
+.cafe-header { position: relative; background: var(--sky) url("../img/main.jpg") center top / cover no-repeat; color: #fff; }
+.cafe-header .topbar { background: transparent; border-bottom: 0; }
+.cafe-header .topbar-home { color: #fff; text-shadow: 0 1px 3px rgba(20, 50, 90, .35); }
+.cafe-header .auth-nav a, .cafe-header .auth-nav button, .cafe-header .auth-nav .user-name { color: #fff; text-shadow: 0 1px 3px rgba(20, 50, 90, .4); }
+.cafe-header .auth-nav a:hover, .cafe-header .auth-nav button:hover { color: #fff; }
+.cafe-header .auth-nav .sep { color: rgba(255, 255, 255, .6); }
+.cafe-header .banner { background: transparent; padding: 18px 0 26px; text-shadow: 0 2px 8px rgba(20, 50, 90, .35); }
+.hero-down { display: none; }
+body[data-screen="home"] .cafe-header { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background-position: center bottom; }
+body[data-screen="home"] .cafe-header .banner { padding-top: 6vh; }
+body[data-screen="home"] .banner-title { font-size: 40px; }
+body[data-screen="home"] .hero-down { display: inline-flex; align-items: center; gap: 6px; margin: auto auto max(24px, env(safe-area-inset-bottom, 0px)); padding: 10px 18px; border-radius: 999px; background: rgba(255, 255, 255, .85); color: var(--brand-dark); font-weight: 700; box-shadow: 0 2px 10px rgba(20, 50, 90, .2); }
+body[data-screen="home"] .hero-down:hover { background: #fff; }
+.home-list-title { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--text-sub); }
+
+/* ── 3장: 상자 안의 상자를 없앤다 (PC는 테두리만 줄임, 휴대폰은 화면 끝까지) ── */
+.content { border-color: transparent; }
+.side-box { border-color: var(--line); }
+.comments { background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 16px 0 4px; }
+.comments.post-chat { padding: 10px 0 0; }
+.comment-form { border-color: var(--line-strong); }
+.footer { background: #f7fafd; }
+@media (max-width: 760px) {
+  :root { --page-x: 14px; }
+  .wrap.layout { padding: 0; gap: 0; }
+  .layout { padding-top: 0; padding-bottom: 0; }
+  .content { border: 0; border-radius: 0; padding: 14px var(--page-x) 28px; }
+  .menu { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; position: sticky; top: 0; z-index: 40; background: rgba(255, 255, 255, .96); transition: transform .2s ease; }
+  body.menu-hide .menu { transform: translateY(-105%); }
+  .post-card { padding: 12px 0; }
+  .comments { padding: 14px 0 4px; }
+  .comments.post-chat { padding: 8px 0 0; }
+  .cafe-header .banner { padding: 12px 0 20px; }
+  body[data-screen="home"] .banner-title { font-size: 34px; }
+}
+@media (prefers-reduced-motion: reduce) { .menu { transition: none; } }
+
+/* 휴대폰 채팅방(채팅방 #/room, 채팅 글): 카카오톡처럼 위 탑 영역·메뉴·아래 문구를 접고 대화가 화면 가득 (기획 3장)
+   ‹ 목록 줄이 뒤로 가기. 대화 상자는 남은 높이를 다 쓰고(크기 조절 바 없음) 입력칸은 그 아래 */
+@media (max-width: 760px) {
+  body[data-screen="room"] .cafe-header, body[data-screen="room"] .menu, body[data-screen="room"] .chat-menu, body[data-screen="room"] .footer { display: none; }
+  body[data-screen="room"] .content { padding: 0 10px; min-height: 100vh; min-height: 100dvh; }
+  body[data-screen="room"] .content > .post-board, body[data-screen="room"] .chat-post > .post-board { display: flex; align-items: center; height: 44px; position: sticky; top: 0; z-index: 5; margin: 0 -10px; padding: 0 12px; background: var(--sky) url("../img/main.jpg") center top / cover no-repeat; color: #fff; text-shadow: 0 1px 3px rgba(20, 50, 90, .4); }
+  body[data-screen="room"] #chat-panel, body[data-screen="room"] .chat-post-room { display: flex; flex-direction: column; height: calc(100vh - 44px); height: calc(100dvh - 44px); }
+  body[data-screen="room"] .chat-post-room > .post-title { display: none; }
+  body[data-screen="room"] .chat-panel .chat-box, body[data-screen="room"] .chat-panel .chat-box.rich { flex: 1 1 auto; height: auto !important; min-height: 0; border-radius: 0; margin-left: -10px; margin-right: -10px; border-left: 0; border-right: 0; background: var(--brand-soft); }
+  body[data-screen="room"] .chat-panel .chat-resize-row { display: none; }
+  body[data-screen="room"] .chat-panel #chat-foot { flex: none; padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
+
+/* ── 1장: 주소만 있는 글 ── */
+.link-mark { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-size: 12px; color: var(--text-sub); vertical-align: 1px; }
+.link-site { max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post-open-link { position: relative; z-index: 2; color: var(--brand-dark); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; padding: 6px 4px; margin: -6px 0; }
+.post-card-meta > .post-open-link::before { content: "·"; margin: 0 6px; color: var(--line-strong); text-decoration: none; display: inline-block; }
+.post-body.link-only { white-space: normal; min-height: 0; }
+.link-card { display: grid; gap: 4px; max-width: 560px; padding: 16px 18px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--brand-soft); color: var(--text); }
+.link-card:hover { border-color: var(--brand); }
+.link-card-site { font-weight: 700; color: var(--brand-dark); }
+.link-card-url { font-size: 13px; color: var(--text-sub); overflow-wrap: anywhere; }
+.link-card-go { justify-self: start; margin-top: 6px; padding: 6px 12px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 13px; font-weight: 700; }
+
+/* ── 2장: 사진·동영상 넘기기 칸 (js/media-carousel.js) ── */
+.media-carousel { position: relative; margin: 16px 0 0; background: #f2f6fb; aspect-ratio: var(--mc-ratio, 1); max-height: 80vh; overflow: hidden; border-radius: 10px; }
+.mc-track { display: flex; width: 100%; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-behavior: smooth; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.mc-track::-webkit-scrollbar { display: none; }
+.mc-track:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.mc-slide { flex: 0 0 100%; width: 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; display: flex; align-items: center; justify-content: center; }
+.mc-slide .jb-image-link, .mc-slide > a { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; }
+.mc-slide img { display: block; width: 100%; height: 100%; max-width: none; margin: 0; object-fit: contain; border-radius: 0; }
+.mc-youtube { background: #000; }
+.mc-slide div[data-type="youtube"] { position: relative; width: 100%; max-width: none; aspect-ratio: 16 / 9; margin: 0; border-radius: 0; background: #000; }
+.mc-slide div[data-type="youtube"] iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.mc-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .88); color: var(--text); font-size: 24px; line-height: 1; cursor: pointer; box-shadow: 0 1px 6px rgba(0, 0, 0, .2); display: grid; place-items: center; padding: 0 0 3px; }
+.mc-prev { left: 10px; }
+.mc-next { right: 10px; }
+.mc-arrow:disabled { opacity: 0; pointer-events: none; }
+.mc-arrow:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.mc-count { position: absolute; top: 10px; right: 10px; z-index: 2; padding: 2px 9px; border-radius: 999px; background: rgba(20, 30, 45, .6); color: #fff; font-size: 12px; font-variant-numeric: tabular-nums; }
+.mc-dots { position: absolute; left: 0; right: 0; bottom: 8px; z-index: 2; display: flex; justify-content: center; gap: 2px; }
+.mc-dot { width: 16px; height: 16px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.mc-dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .7); box-shadow: 0 0 2px rgba(0, 0, 0, .4); }
+.mc-dot.on::before { background: var(--brand); width: 7px; height: 7px; }
+@media (pointer: coarse) { .mc-arrow { display: none; } }
+@media (prefers-reduced-motion: reduce) { .mc-track { scroll-behavior: auto; } }
+.post-body.has-media { padding-top: 18px; }
+.post-body.media-only { min-height: 0; padding: 8px 0 16px; }
+@media (max-width: 760px) {
+  /* 휴대폰: 사진 칸은 화면 너비 가득 (본문 여백 밖으로) */
+  .media-carousel { margin-left: calc(-1 * var(--page-x)); margin-right: calc(-1 * var(--page-x)); border-radius: 0; max-height: none; }
+}
+
+/* ── 5장: 인스타형 목록 ── */
+.feed { display: grid; gap: 0; max-width: 600px; margin: 0 auto; }
+.feed-card { border-bottom: 1px solid var(--line); padding: 14px 0 16px; }
+.feed-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.feed-author { font-weight: 700; }
+.feed-date { color: var(--text-sub); font-size: 12px; }
+.feed-media .media-carousel { margin-top: 10px; }
+.feed-body { padding-top: 10px; }
+.feed-title { margin: 0; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.feed-title-link { color: var(--text); }
+.feed-title-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.feed-text { margin: 6px 0 0; color: #3a4860; font-size: 14px; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.feed-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 8px; color: var(--text-sub); font-size: 12px; }
+.feed-comments { color: var(--text-sub); }
+.feed-comments:hover, .feed-more-link:hover { color: var(--brand-dark); }
+.feed-more-link { color: var(--brand-dark); font-weight: 600; }
+.feed-foot { display: flex; justify-content: center; padding: 18px 0 6px; }
+.feed-foot .btn[hidden] { display: none; }
+.feed-notices { margin-bottom: 4px; }

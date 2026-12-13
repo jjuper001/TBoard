@@ -6,6 +6,7 @@
 import { cleanImagePath, firstImage } from './sanitize.js';
 import { BOARD_MAX_DEPTH, boardTree, hiddenByAncestor } from './board-tree.js';
 import { cleanDocsPath, cleanDocDeletePath } from './docs-board.js';
+import { safeLinkUrl } from './link-post.js';
 import {
   CHAT_BUCKET, CHAT_LIMITS, ROOM_STATES, cleanChatFilePath, cleanFileName, isReactionEmoji, roomState, splitReply, validateChatMessage, validateReplyMessage,
 } from './chat-rich.js';
@@ -231,6 +232,7 @@ export function setBoards(rows) {
       type: BOARD_TYPES.some((t) => t.value === r.board_type) ? r.board_type : DEFAULT_BOARD_TYPE,
       docsPath: r.board_type === 'docs' && typeof r.docs_path === 'string' ? r.docs_path : null,
       postSort: POST_SORTS.some((x) => x.value === r.post_sort) ? r.post_sort : DEFAULT_POST_SORT,
+      listStyle: LIST_STYLES.some((x) => x.value === r.list_style) ? r.list_style : DEFAULT_LIST_STYLE,
     }))));
 }
 
@@ -266,6 +268,16 @@ const LIST_COLUMNS = 'id, board, title, author, is_guest, user_id, views, create
 // 목록 썸네일: 본문 첫 사진의 버킷 안 경로 (DB 자동 생성 칸, TDba 요청서 docs/02.list-thumb/tdba-request.md)
 // 이 칸이 아직 없는 DB에서는 오류를 보고 빼고 다시 읽은 뒤, 사진이 든 html 글의 본문만 따로 받아 첫 사진을 찾는다
 const THUMB_COLUMN = 'thumb_path';
+// 주소만 있는 글의 주소 (DB 자동 생성 칸, R0028 docs/28.board-v2/tdba-request.md). 없는 DB에서는 빼고 다시 읽는다 (그때는 모두 보통 글)
+const LINK_COLUMN = 'link_url';
+// 인스타형 목록(R0028 list_style = feed)은 본문을 같이 받는다 → 한 번에 받는 글 수를 줄인다
+export const FEED_PAGE_SIZE = 10;
+// 게시판 목록 모양 (R0028): 리스트형(기본) / 인스타형
+export const LIST_STYLES = [
+  { value: 'list', label: '리스트형', hint: '줄마다 제목·작은 사진 (지금 모양)' },
+  { value: 'feed', label: '인스타형', hint: '글마다 큰 사진 넘기기 칸과 본문 앞부분' },
+];
+export const DEFAULT_LIST_STYLE = 'list';
 // 글 하나를 읽을 때 가져오는 칸 (검색용 content_text는 본문과 내용이 겹쳐서 가져오지 않는다)
 const POST_COLUMNS = 'id, board, title, content, content_format, user_id, author, is_guest, views, created_at, updated_at';
 // 휴지통 글에만 값이 있는 칸 (DB 변경 R0007): 삭제 시각, 원래 게시판, 삭제한 회원, 삭제한 사람 이름
@@ -451,8 +463,11 @@ function unwrapWithCount({ data, error, count }) {
 }
 
 function summarize(row, now) {
-  const { comments, ...rest } = row;
-  return { ...rest, post_type: postTypeInfo(row.post_type).value, hidden: Boolean(row.hidden_at), commentCount: comments?.[0]?.count ?? 0, isNew: isNew(row.created_at, now) };
+  const { comments, link_url: linkRaw, ...rest } = row;
+  const type = postTypeInfo(row.post_type).value;
+  // 주소만 있는 글(R0028): 게시글 형식만 (채팅·오락실 글은 제외). DB 값도 http·https 주소인지 다시 본다
+  const linkUrl = POST_SUB_TYPES.includes(type) && row.content_format !== 'page' ? safeLinkUrl(linkRaw) : null;
+  return { ...rest, post_type: type, hidden: Boolean(row.hidden_at), linkUrl, commentCount: comments?.[0]?.count ?? 0, isNew: isNew(row.created_at, now) };
 }
 
 // 휴지통 글의 삭제 정보 (화면용). row: 휴지통 칸, post: 그 글(작성자 견줌용)
@@ -509,6 +524,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
   // 게시판 종류 칸(tboard_boards.board_type·docs_path, DB 변경 R0012 docs/12.board-types/tdba-request.md)이 있는지 (undefined = 아직 모름)
   let hasBoardType;
   let hasPostSort; // 게시판 글 순서 칸(post_sort, R0027)이 있는지
+  let hasListStyle; // 게시판 목록 모양 칸(list_style, R0028)이 있는지
   // 글 형식 칸(tboard_posts.post_type, DB 변경 R0009 docs/09.post-type/tdba-request.md)이 있는지. 게시판 목록을 읽을 때 한 번 알아본다 (undefined = 아직 모름)
   // 없으면 글쓰기에 형식 고르기를 보이지 않고 모든 글을 게시판-댓글로 다룬다 (R0009 적용 전 DB에서도 지금처럼 동작한다)
   let hasPostType;
@@ -566,10 +582,15 @@ export function createApi(client, { now = () => new Date() } = {}) {
   // 이 화면에서 방금 올린 첨부의 내용 (경로 → Blob). 보낸 사진을 서버에서 다시 받지 않고 바로 보여 준다
   const localFiles = new Map();
 
-  const listColumns = () => `${hasThumbColumn ? `${LIST_COLUMNS}, ${THUMB_COLUMN}` : LIST_COLUMNS}${typeColumn()}`;
-  // 썸네일 칸이 없다는 오류인지 (그렇다면 칸을 빼고 다시 읽게 표시한다)
+  // 주소만 있는 글 칸(link_url, R0028 docs/28.board-v2/)이 있는지. 없다는 오류를 한 번 보면 이 화면에서는 다시 묻지 않는다 (undefined = 아직 모름)
+  let hasLinkColumn;
+  const listColumns = () => `${hasThumbColumn ? `${LIST_COLUMNS}, ${THUMB_COLUMN}` : LIST_COLUMNS}${hasLinkColumn !== false ? `, ${LINK_COLUMN}` : ''}${typeColumn()}`;
+  // 썸네일 칸·주소 칸이 없다는 오류인지 (그렇다면 칸을 빼고 다시 읽게 표시한다)
   function missingThumbColumn(res) {
-    if (!hasThumbColumn || !res?.error || !new RegExp(THUMB_COLUMN).test(String(res.error.message ?? ''))) return false;
+    const msg = String(res?.error?.message ?? '');
+    if (!res?.error) return false;
+    if (hasLinkColumn !== false && new RegExp(`\\b${LINK_COLUMN}\\b`).test(msg)) { hasLinkColumn = false; return true; }
+    if (!hasThumbColumn || !new RegExp(THUMB_COLUMN).test(msg)) return false;
     hasThumbColumn = false;
     return true;
   }
@@ -762,7 +783,8 @@ export function createApi(client, { now = () => new Date() } = {}) {
     // 돌려주는 글마다 thumbUrl(본문 첫 사진의 공개 주소, 없으면 null)이 붙는다
     // collection: 'arcade'면 오락실 모아 보기 — 게시판과 상관없이 볼 수 있는 모든 오락실 형식 글(휴지통 제외. 모아 보기 방식 R0010 뒤에만)
     // boards: 종합 게시판(R0012)일 때 모아 볼 게시판 주소들 (aggregateBoards). 비어 있으면 서버에 묻지 않고 빈 목록
-    async listPosts({ board = 'all', q = '', page = 1, pageSize = 15, collection = null, boards = null } = {}) {
+    // withContent: 본문(content)도 받는다 (인스타형 목록, R0028)
+    async listPosts({ board = 'all', q = '', page = 1, pageSize = 15, collection = null, boards = null, withContent = false } = {}) {
       const arcadeAll = collection === 'arcade' && hasPostType === true;
       if (Array.isArray(boards) && !boards.length) return { posts: [], notices: [], total: 0, page: 1, totalPages: 1 };
       const keyword = sanitizeKeyword(q);
@@ -774,7 +796,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const query = (from) => {
         let req = client
           .from('tboard_posts')
-          .select(listColumns(), { count: 'exact' });
+          .select(withContent ? `${listColumns()}, content` : listColumns(), { count: 'exact' });
         if (sortBy !== DEFAULT_POST_SORT) req = req.order('created_at', { ascending: sortBy === 'created_asc' });
         req = req.order('id', { ascending: sortBy === 'created_asc' })
           .range(from, from + pageSize - 1);
@@ -793,11 +815,11 @@ export function createApi(client, { now = () => new Date() } = {}) {
       };
       const run = async (from) => {
         let res = await query(from);
-        if (missingThumbColumn(res)) res = await query(from);
+        for (let i = 0; i < 2 && missingThumbColumn(res); i += 1) res = await query(from);
         if (res.error && keyword && contentColumn === 'content_text' && /content_text/.test(String(res.error.message ?? ''))) {
           contentColumn = 'content';
           res = await query(from);
-          if (missingThumbColumn(res)) res = await query(from);
+          for (let i = 0; i < 2 && missingThumbColumn(res); i += 1) res = await query(from);
         }
         return unwrapWithCount(res);
       };
@@ -817,7 +839,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
         const noticeQuery = () => client.from('tboard_posts').select(listColumns()).eq('board', 'notice')
           .order('id', { ascending: false }).limit(3);
         let res = await noticeQuery();
-        if (missingThumbColumn(res)) res = await noticeQuery();
+        for (let i = 0; i < 2 && missingThumbColumn(res); i += 1) res = await noticeQuery();
         notices = unwrap(res);
       }
 
@@ -1320,9 +1342,12 @@ export function createApi(client, { now = () => new Date() } = {}) {
       let withType = hasBoardType !== false;
       if (recheck && hasPostSort === false) hasPostSort = undefined;
       let withSort = hasPostSort !== false;
+      if (recheck && hasListStyle === false) hasListStyle = undefined;
+      let withStyle = hasListStyle !== false;
       let res = null;
-      for (let i = 0; i < 5; i += 1) {
-        res = await read(`slug, name, sort, is_private${withKind ? ', kind' : ''}${withTree ? ', parent_slug' : ''}${withType ? ', board_type, docs_path' : ''}${withSort ? ', post_sort' : ''}`);
+      for (let i = 0; i < 6; i += 1) {
+        res = await read(`slug, name, sort, is_private${withKind ? ', kind' : ''}${withTree ? ', parent_slug' : ''}${withType ? ', board_type, docs_path' : ''}${withSort ? ', post_sort' : ''}${withStyle ? ', list_style' : ''}`);
+        if (withStyle && lacks(res, 'list_style')) { hasListStyle = false; withStyle = false; continue; }
         if (withSort && lacks(res, 'post_sort')) { hasPostSort = false; withSort = false; continue; }
         if (withType && (lacks(res, 'board_type') || lacks(res, 'docs_path'))) { hasBoardType = false; withType = false; continue; }
         if (withTree && lacks(res, 'parent_slug')) { hasTree = false; withTree = false; continue; }
@@ -1332,6 +1357,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       if (!res.error) {
         if (withType) hasBoardType = true;
         if (withSort) hasPostSort = true;
+        if (withStyle) hasListStyle = true;
         if (withTree) hasTree = true;
         if (withKind) hasKindColumn = true;
       }
@@ -1354,6 +1380,26 @@ export function createApi(client, { now = () => new Date() } = {}) {
       if (!POST_SORTS.some((x) => x.value === sort)) throw new Error('글 순서를 골라 주세요.');
       await adminRpc('admin_set_board_sort', { p_slug: String(slug), p_sort: sort });
       await api.loadBoards();
+    },
+
+    // 게시판마다 목록 모양(리스트형·인스타형)을 고를 수 있는지 (DB에 R0028이 적용되어 list_style 칸을 읽었을 때만 true)
+    listStyleReady() {
+      return hasListStyle === true;
+    },
+
+    // 게시판 목록 모양 바꾸기 (R0028 뒤, 관리자만): style = list | feed
+    async adminSetBoardListStyle(slug, style) {
+      if (!api.listStyleReady()) throw new Error('목록 모양은 DB 변경(R0028)이 적용된 뒤에 고를 수 있어요.');
+      if (!LIST_STYLES.some((x) => x.value === style)) throw new Error('목록 모양을 골라 주세요.');
+      await adminRpc('admin_set_board_list_style', { p_slug: String(slug), p_style: style });
+      await api.loadBoards();
+    },
+
+    // 목록에서 주소만 있는 글을 눌러 바로 주소로 갈 때 조회수를 센다 (글 화면을 거치지 않으므로). 실패해도 조용히
+    async countView(id) {
+      const postId = Number(id);
+      if (!Number.isInteger(postId) || postId < 1) return false;
+      try { return !(await client.rpc('increment_views', { p_id: postId })).error; } catch { return false; }
     },
 
     // 게시판 종류(일반·폴더·종합·문서)를 쓸 수 있는지 (DB에 R0012가 적용되어 종류 칸을 읽었을 때만 true)

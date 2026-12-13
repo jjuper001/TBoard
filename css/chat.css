@@ -427,3 +427,20 @@ audio.chat-viewer-media { background: none; }
 /* Claude Chat 방 이름 줄 오른쪽 끝 자리 ("🤖 Chat Api" 단추, 관리자만 — 작업 로그 66장) */
 .chat-room-extra { display: flex; align-items: center; }
 .chat-room-extra .routine-md-result:empty { display: none; }
+
+/* ── 크게 보기 (J-Board 버전 2 기획 3-6, js/chat-mount.js expandable) ──
+   글 아래 채팅·게임 채팅의 머리에 "⛶ 크게 보기" → 같은 대화를 화면 전체로 덮는다 (✕·Esc·뒤로가기로 원래 자리).
+   게임 화면은 이 파일만 불러오므로 여기에 둔다. 색은 상자의 테마(--chat-*)를 그대로 따른다 */
+.chat-expand-row { display: flex; justify-content: flex-end; margin: 0 0 4px; }
+.chat-expand { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 12px; border: 1px solid var(--chat-line-strong, var(--line-strong, #cfcfcf)); border-radius: 999px; background: var(--chat-surface, var(--surface, #fff)); color: var(--chat-text, var(--text, #222)); font: inherit; font-size: 13px; cursor: pointer; }
+.chat-expand:hover, .chat-expand:focus-visible { border-color: var(--chat-brand, var(--brand, #1f8a5b)); }
+.chat-expand:focus-visible { outline: 2px solid var(--chat-brand, var(--brand, #1f8a5b)); outline-offset: 2px; }
+html.chat-full-on, html.chat-full-on body { overflow: hidden; }
+.chat-panel.chat-full { position: fixed; inset: 0; z-index: 1900; margin: 0; display: flex; flex-direction: column; padding: max(8px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); background: var(--chat-surface, var(--surface, #fff)); }
+.chat-panel.chat-full > .chat-expand-row { flex: none; }
+.chat-panel.chat-full .chat-box, .chat-panel.chat-full .chat-box.rich { flex: 1 1 auto; height: auto !important; min-height: 0; max-height: none; }
+.chat-panel.chat-full .chat-resize-row { display: none; }
+.chat-panel.chat-full #chat-foot { flex: none; }
+/* 크게 보기 위에 떠야 하는 것: 이모지·고르기 창, 편집기 떠 있는 메뉴, 알림 */
+html.chat-full-on .chat-popover, html.chat-full-on .jb-popover, html.chat-full-on .jb-menu, html.chat-full-on .jb-bubble { z-index: 1950; }
+html.chat-full-on .chat-mount-toast, html.chat-full-on .toast { z-index: 2100; }

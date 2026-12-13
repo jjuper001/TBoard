@@ -39,9 +39,13 @@
 //   heightKey  바꾼 높이·auto 켬/끔을 이 기기에 기억할 이름 (null = 기억 안 함). 기본: 게시판 화면이면 compact면 'compact', 아니면 'room'.
 //              게시판 밖(사이트 맨 위가 아닌 곳, 예: 게임 화면 game/…)이면 'game'·'game-room' — 게시판 글 아래 채팅과 따로 기억한다 (2026-12-05, 작업 로그 48장)
 //   headExtra  ({ slot, room, user }) => 머리 줄 오른쪽 끝 자리를 채움 (header: true일 때만, mountChatPanel에 그대로 넘김. 작업 로그 67장)
-//   autoFit    크기 조절 바 오른쪽 auto 단추 (기본 true: 단추를 두고 기억한 값이 없으면 켬, 'off': 단추는 두되 기본 끔, false: 단추 없음).
+//   autoFit    크기 조절 바 오른쪽 auto 단추 (true: 단추를 두고 기억한 값이 없으면 켬, 'off': 단추는 두되 기본 끔, false: 단추 없음).
+//              **기본값은 CHAT_AUTO_FIT_DEFAULT (지금 false = 단추·속보 띠 안 보임)** — J-Board 버전 2 사용자 결정 2026-12-13 "없애지 않고 가려 둔다"
+//              (기획 docs/board-redesign/design.md 3-6). 다시 살릴 때는 CHAT_AUTO_FIT_DEFAULT만 true로 되돌린다. 기억한 설정(ttt-chat-auto:*)은 지우지 않는다
 //              켬이면 스크롤에 따라 채팅창 전체(입력칸 포함)가 화면에 들어오게 높이를 맞추고, 최소보다 작아지면 화면 아래 속보 띠로 새 글을 흘린다
 //              (2026-12-05 채팅오토스크롤, 작업 로그 48장, js/chat-fit.js, 설계 docs/chat-autoscroll/design.md)
+//   expandable 붙는 자리의 "⛶ 크게 보기" 단추 (기본: 머리 줄이 없을 때 = 글 아래·게임 채팅). 누르면 같은 대화를 화면 전체로 덮고
+//              ✕·Esc·뒤로가기로 원래 자리로 돌아온다 (대화·게임은 끊기지 않음). J-Board 버전 2 기획 3-6
 //   create     'arcade:' 키에서 글이 없으면 만들지 (기본 false)
 //   css        chat.css를 불러올지 (기본 true. 이미 있으면 다시 넣지 않는다)
 //   isCurrent  () => 아직 이 화면인지 (게시판 주소 이동용. 기본 늘 true)
@@ -67,6 +71,9 @@ export const STALE_RECHECK_MS = 60000;
 export const CHAT_THEMES = ['board', 'light', 'dark', 'auto', 'game'];
 export const CHAT_COLOR_KEYS = ['bg', 'boxBg', 'surface', 'soft', 'text', 'textSub', 'textMid', 'line', 'lineStrong', 'brand', 'brandSoft', 'brandDark',
   'brandLine', 'onBrand', 'mineBg', 'mineText', 'replyBg', 'link', 'danger', 'radius'];
+// 채팅 auto(높이 자동 맞춤)·속보 띠 기본값 (위 autoFit 설명). 가려 둔 상태 = false
+// 화면 시험(tests/browser/chat-autoscroll.mjs)은 가려 둔 기능을 그대로 시험하려고 window.__tttChatAutoFit = true를 먼저 넣는다
+export const CHAT_AUTO_FIT_DEFAULT = globalThis.__tttChatAutoFit === true;
 export const GUEST_TOKEN_KEY = 'ttt-guest-token';
 export const GUEST_NAME_KEY = 'ttt-guest-name';
 
@@ -248,7 +255,8 @@ export function mountChat(box, opts = {}) {
     title = '채팅', headingTag = 'h2', compact = true, onGone = null,
     create = false, css = true, isCurrent = () => true, texts = {}, renderNote = null, onState = null,
     autoRetry = true, theme = 'board', colors = null,
-    header = false, resizable = true, heightKey, autoFit = true, headExtra = null, onBeforeSend = null,
+    header = false, resizable = true, heightKey, autoFit = CHAT_AUTO_FIT_DEFAULT, headExtra = null, onBeforeSend = null,
+    expandable = !header,
   } = opts;
   const sizeKey = heightKey === undefined ? defaultHeightKey(compact) : heightKey;
   const key = chatKey ?? (givenChatId != null ? { chatId: givenChatId } : givenPostId != null ? { postId: givenPostId } : arcadeRoom != null ? { arcadeRoom } : null);
@@ -267,6 +275,8 @@ export function mountChat(box, opts = {}) {
   let noteKey = '';        // 지금 그려 둔 안내 (같은 안내를 다시 그려 단추 초점이 사라지지 않게)
   let timer = 0;
   let tries = 0;
+  let stopExpand = null; // 크게 보기 단추 떼기 (addExpand)
+  let expandTo = null; // 크게 보기 켜고 끄기
   const live = () => !closed && isCurrent();
   const untheme = applyChatTheme(box, { theme, colors });
   const retryDelays = Array.isArray(autoRetry) && autoRetry.length ? autoRetry : RETRY_DELAYS;
@@ -323,7 +333,7 @@ export function mountChat(box, opts = {}) {
     try { got = await resolveChatKey(api, key, { create: false, guest }); } catch { got = null; }
     if (!live()) return;
     if (got?.state === 'ready' && got.chatId !== chatId) {
-      try { panel?.destroy(); } catch { /* 무시 */ }
+      try { stopExpand?.(); panel?.destroy(); } catch { /* 무시 */ }
       panel = null;
       tries = 0;
       run();
@@ -358,7 +368,7 @@ export function mountChat(box, opts = {}) {
         onGone: (text) => {
           clearTimeout(timer);
           timer = 0;
-          panel?.destroy();
+          stopExpand?.(); panel?.destroy();
           panel = null;
           if (onGone) onGone(text);
           setState('gone', T.goneLive || text || T.gone);
@@ -367,6 +377,7 @@ export function mountChat(box, opts = {}) {
       if (!p) return state; // 그리는 사이 화면을 떠남
       if (!live()) { p.destroy(); return state; }
       panel = p;
+      if (expandable) addExpand();
       setState('ready');
     } catch (err) {
       if (!live()) return state;
@@ -393,6 +404,7 @@ export function mountChat(box, opts = {}) {
     closed = true;
     clearTimeout(timer);
     timer = 0;
+    try { stopExpand?.(); } catch { /* 무시 */ }
     try { panel?.destroy(); } catch { /* 무시 */ }
     panel = null;
     try { untheme(); } catch { /* 무시 */ }
@@ -416,7 +428,54 @@ export function mountChat(box, opts = {}) {
   });
   if (box && live()) defaultOrCustomLoading();
   handle.ready = run();
+  Object.defineProperty(handle, 'expanded', { get: () => Boolean(box?.classList?.contains('chat-full')) });
+  handle.expand = (on = true) => expandTo?.(on);
   return handle;
+
+  // "⛶ 크게 보기": 상자(box)를 화면 전체로 덮는다 (같은 대화 그대로). 패널을 다시 붙이면(새 글로 옮김 등) 단추도 다시 단다
+  function addExpand() {
+    stopExpand?.(); // 패널을 다시 붙였으면 예전 단추·이벤트를 먼저 뗀다
+    const doc = box?.ownerDocument;
+    if (!doc) return;
+    const row = doc.createElement('div');
+    row.className = 'chat-expand-row';
+    row.innerHTML = '<button type="button" class="chat-expand" aria-pressed="false"><span aria-hidden="true">⛶</span> 크게 보기</button>';
+    box.prepend(row);
+    const btn = row.querySelector('button');
+    const win = doc.defaultView;
+    let pushed = false;
+    const set = (on, { fromPop = false } = {}) => {
+      const now = box.classList.contains('chat-full');
+      if (on === now) return;
+      box.classList.toggle('chat-full', on);
+      doc.documentElement.classList.toggle('chat-full-on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.innerHTML = on ? '<span aria-hidden="true">✕</span> 닫기' : '<span aria-hidden="true">⛶</span> 크게 보기';
+      btn.setAttribute('aria-label', on ? '크게 보기 닫기' : '채팅 크게 보기');
+      // 뒤로가기로 닫을 수 있게 방문 기록을 하나 넣는다 (주소는 그대로라 게시판 화면은 다시 그려지지 않는다)
+      if (on && win?.history?.pushState) { try { win.history.pushState({ chatFull: true }, ''); pushed = true; } catch { pushed = false; } }
+      if (!on && pushed && !fromPop) { pushed = false; try { win.history.back(); } catch { /* 무시 */ } }
+      if (!on) pushed = false;
+      const list = box.querySelector('.chat-box');
+      if (list) list.scrollTop = list.scrollHeight;
+      btn.focus?.({ preventScroll: true });
+    };
+    const onClick = () => set(!box.classList.contains('chat-full'));
+    const onKey = (e) => { if (e.key === 'Escape' && box.classList.contains('chat-full') && !doc.querySelector('dialog[open]')) { e.preventDefault(); set(false); } };
+    const onPop = () => { if (box.classList.contains('chat-full')) set(false, { fromPop: true }); };
+    btn.addEventListener('click', onClick);
+    doc.addEventListener('keydown', onKey);
+    win?.addEventListener('popstate', onPop);
+    expandTo = (on) => set(Boolean(on));
+    stopExpand = () => {
+      btn.removeEventListener('click', onClick);
+      doc.removeEventListener('keydown', onKey);
+      win?.removeEventListener('popstate', onPop);
+      if (box.classList.contains('chat-full')) { box.classList.remove('chat-full'); doc.documentElement.classList.remove('chat-full-on'); }
+      row.remove();
+      stopExpand = null;
+    };
+  }
 
   function defaultOrCustomLoading() {
     if (renderNote) renderNote(box, T.loading, 'loading');
