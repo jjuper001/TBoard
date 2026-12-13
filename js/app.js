@@ -17,7 +17,7 @@ import { ancestorsOf, parentChoices } from './board-tree.js';
 import { enableBoardDrag } from './board-drag.js';
 import { VERSION } from './version.js';
 import { postLinkUrl, postYoutubeOnly, linkSiteName } from './link-post.js';
-import { mountPostMedia, buildCarousel, youtubeBlock, feedPieces } from './media-carousel.js';
+import { buildCarousel, youtubeBlock, feedPieces } from './media-carousel.js';
 
 const view = document.getElementById('view');
 // 하단 문구: 번호는 js/version.js 한 곳에서만 관리한다
@@ -519,6 +519,13 @@ function pagination(slug, page, totalPages, q) {
   return `<nav class="pagination" aria-label="페이지">${html}</nav>`;
 }
 
+// 첫 화면 (#/): 메인 그림 아래에는 게시판 메뉴만 (2026-12-13 사용자 요청 "메인 화면에 전체글보기 없애고 메뉴만"). 본문 칸은 CSS가 숨긴다
+function renderHome() {
+  view.innerHTML = '';
+  document.title = 'J-Board';
+  return 'all';
+}
+
 async function renderList(slug, params, isCurrent, { home = false } = {}) {
   // 채팅형 게시판이면 글 목록 대신 채팅방 목록
   if (isChatBoard(slug)) return renderChatList(isCurrent, slug);
@@ -620,7 +627,7 @@ function feedCard(post) {
   card.className = 'feed-card';
   card.dataset.postId = String(post.id);
   const postHref = `#/post/${post.id}`;
-  let pieces = { items: [], text: '', more: false };
+  let pieces = { lead: '', items: [], more: false };
   if (post.content_format === 'html' && typeof post.content === 'string' && !['arcade', 'chat'].includes(post.post_type)) {
     const tmp = document.createElement('div');
     renderRich(tmp, post.content);
@@ -628,21 +635,22 @@ function feedCard(post) {
   } else if (post.content_format === 'text' && typeof post.content === 'string' && !['arcade', 'chat'].includes(post.post_type)) {
     const yt = postYoutubeOnly(post.content, 'text');
     const text = post.content.replace(/\s+/g, ' ').trim();
-    pieces = yt ? { items: [{ kind: 'youtube', node: youtubeBlock(yt), width: 16, height: 9 }], text: '', more: false }
-      : { items: [], text: text.length > 240 ? `${text.slice(0, 240).trimEnd()}…` : text, more: text.length > 240 };
+    pieces = yt ? { lead: '', items: [{ kind: 'youtube', node: youtubeBlock(yt), width: 16, height: 9 }], more: false }
+      : { lead: text.length > 240 ? `${text.slice(0, 240).trimEnd()}…` : text, items: [], more: text.length > 240 };
   }
   const titleHtml = post.linkUrl ? postTitleLink(post) : `<a class="feed-title-link" href="${postHref}">${esc(post.title)}</a>`;
+  // 순서 (2026-12-13 사용자 요청): 제목 → 작성자 줄 → 첫 사진 앞 글 → 넘기기 칸(사진 + 바로 아래 글이 한 장) → 💬·조회
   card.innerHTML = `
+    <h2 class="feed-title">${titleHtml}${postTypeMark(post)}${post.isNew ? '<span class="badge-new" title="새 글">N</span>' : ''}</h2>
     <header class="feed-head">
       <span class="avatar" aria-hidden="true">${esc(String(post.author ?? '').slice(0, 1))}</span>
       <span class="feed-author">${authorHtml(post.author, post.is_guest)}</span>
       <span class="feed-date">${formatListDate(post.created_at)}</span>
       ${post.hidden ? '<span class="hidden-mark" title="비공개 글" aria-label="비공개 글">🔒</span>' : ''}
     </header>
+    ${pieces.lead ? `<p class="feed-text">${esc(pieces.lead)}</p>` : ''}
     <div class="feed-media"></div>
     <div class="feed-body">
-      <h2 class="feed-title">${titleHtml}${postTypeMark(post)}${post.isNew ? '<span class="badge-new" title="새 글">N</span>' : ''}</h2>
-      ${pieces.text ? `<p class="feed-text">${esc(pieces.text)}</p>` : ''}
       <div class="feed-meta">
         <a href="${postHref}" class="feed-comments">${post.post_type === 'board_none' ? '글 보기' : `💬 ${post.hasChat || ['board_chat', 'arcade', 'chat'].includes(post.post_type) ? '채팅' : `댓글 ${post.commentCount}`}`}</a>
         <span>조회 ${post.views}</span>
@@ -1254,7 +1262,6 @@ async function renderPost(id, isCurrent) {
   // 편집기로 쓴 글(html)은 정화한 뒤에 그린다. 옛 글(text)은 위에서 이스케이프해 넣은 그대로다
   if (post.content_format === 'html' && shownContent !== null) renderRich(view.querySelector('#post-body'), shownContent);
   // J-Board 버전 2 (기획 1·2장): 주소만 있는 글은 큰 링크 카드, 유튜브 주소만 있는 글은 바로 재생 칸,
-  // 사진·유튜브가 있는 글은 위에 넘기기 칸(본문에서 꺼내 옮김. 저장된 글은 그대로)
   const postBody = view.querySelector('#post-body');
   if (postBody && shownContent !== null && shownContent === post.content && POST_SUB_TYPES.includes(post.post_type) && !post.isPage) {
     const yt = postYoutubeOnly(post.content, post.content_format);
@@ -1269,7 +1276,7 @@ async function renderPost(id, isCurrent) {
       </a>`;
     }
   }
-  if (postBody && shownContent !== null && (post.content_format === 'html' || postBody.querySelector('div[data-type="youtube"]'))) mountPostMedia(postBody);
+  // 글 보기는 넘기기 칸 없이 예전처럼 본문 그대로 (2026-12-13 사용자 요청. 넘기기 칸은 인스타형 목록에만)
   // 할 일 목록 체크: 글을 고칠 수 있는 사람(글쓴이·관리자)은 글 보기에서 바로 바꾸고 글에 저장 (작업 로그 85장)
   if (post.content_format === 'html' && post.canEdit && shownContent === post.content && /data-type="taskItem"/.test(post.content)) {
     import('./task-toggle.js').then(({ enableTaskToggle }) => {
@@ -2940,6 +2947,7 @@ async function render() {
     else if (name === 'room') active = await renderChatRoom(arg, isCurrent);
     else if (name === 'chat') active = await renderChatList(isCurrent); // 예전 방식(R0003 전)의 방 목록
     else if (name === 'admin') active = await renderAdmin(params, isCurrent);
+    else if (home && !params.get('q') && !params.get('page')) active = renderHome();
     else active = await renderList(name === 'board' ? arg ?? 'all' : 'all', params, isCurrent, { home });
   } catch (err) {
     if (isCurrent()) {
@@ -2989,7 +2997,7 @@ function start() {
   });
   window.addEventListener('hashchange', render);
   watchMenuScroll();
-  // 첫 화면의 "새 글 보기 ↓": 그림 아래 새 글 목록으로 내려간다
+  // 첫 화면의 "게시판 보기 ↓": 그림 아래 게시판 메뉴로 내려간다
   document.getElementById('hero-down')?.addEventListener('click', (e) => {
     e.preventDefault();
     const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

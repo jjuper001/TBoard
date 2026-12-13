@@ -12,8 +12,8 @@ const MIN_RATIO = 0.8; // 가로/세로: 세로 4:5
 const MAX_RATIO = 1; // 정사각형
 const VIDEO_RATIO = 16 / 9;
 
-/** 그려진 본문에서 사진·유튜브를 꺼낸다 (container에서 빠진다). → [{ kind: 'image'|'youtube', node, width, height }] */
-export function extractMedia(container) {
+/** 그려진 본문에서 사진·유튜브를 순서대로 찾는다 (빼지 않음). → [{ kind: 'image'|'youtube', node, width, height }] */
+function findMedia(container) {
   const found = [];
   for (const el of container.querySelectorAll('img, div[data-type="youtube"]')) {
     if (el.closest('.media-carousel')) continue;
@@ -25,6 +25,11 @@ export function extractMedia(container) {
       found.push({ kind: 'youtube', node: el, width: 16, height: 9 });
     }
   }
+  return found;
+}
+
+/** 그려진 본문에서 사진·유튜브를 꺼낸다 (container에서 빠진다). → [{ kind: 'image'|'youtube', node, width, height }] */
+export function extractMedia(container, found = findMedia(container)) {
   for (const item of found) {
     const parent = item.node.parentElement;
     item.node.remove();
@@ -51,7 +56,8 @@ export function buildCarousel(items, { doc = globalThis.document, label = '사�
   const win = doc.defaultView ?? globalThis;
   const total = items.length;
   const el = doc.createElement('div');
-  el.className = `media-carousel${total > 1 ? ' multi' : ''}`;
+  const sets = items.some((i) => i.caption);
+  el.className = `media-carousel${total > 1 ? ' multi' : ''}${sets ? ' with-caption' : ''}`;
   el.setAttribute('role', 'region');
   el.setAttribute('aria-roledescription', '넘기기 칸');
   el.setAttribute('aria-label', `${label} ${total}개`);
@@ -65,7 +71,19 @@ export function buildCarousel(items, { doc = globalThis.document, label = '사�
     slide.setAttribute('role', 'group');
     slide.setAttribute('aria-roledescription', '장');
     slide.setAttribute('aria-label', `${item.kind === 'youtube' ? '동영상' : '사진'} ${i + 1}/${total}`);
-    slide.appendChild(item.node);
+    if (sets) {
+      // 사진 + 바로 아래 글을 한 장으로 (인스타형 목록, 2026-12-13 사용자 요청): 사진 칸은 같은 비율, 글은 그 아래
+      const media = doc.createElement('div');
+      media.className = 'mc-media';
+      media.appendChild(item.node);
+      slide.appendChild(media);
+      if (item.caption) {
+        const cap = doc.createElement('p');
+        cap.className = 'mc-caption';
+        cap.textContent = item.caption; // 글자로만 넣는다 (HTML 아님)
+        slide.appendChild(cap);
+      }
+    } else slide.appendChild(item.node);
     if (item.kind === 'image' && i > 0) item.node.querySelector?.('img')?.setAttribute('loading', 'lazy');
     track.appendChild(slide);
   });
@@ -176,13 +194,40 @@ export function youtubeBlock(id, doc = globalThis.document) {
 }
 
 /**
- * 인스타형 목록 카드 재료: 그려진 본문 요소(renderRich 뒤) → { items(사진·유튜브), text(나머지 글자 앞부분) }
- * text는 화면에 글자로만 넣는다 (HTML로 넣지 않는다)
+ * 인스타형 목록 카드 재료: 그려진 본문 요소(renderRich 뒤) → { lead, items, text, more }
+ * - 본문이 "사진 글 사진 글" 순이면 사진마다 바로 아래 글(다음 사진 전까지)을 caption으로 묶는다 → 넘기기 칸에서 한 장으로 같이 넘어간다
+ *   (2026-12-13 사용자 요청 "사진과 바로 아래글을 셋트로 같이 스와이프")
+ * - 첫 사진보다 앞에 있는 글은 lead (칸 위에 보인다). 사진이 없으면 글 전체가 lead
+ * - text: 예전 이름 그대로 lead와 같은 값 (예전 호출과 맞춤)
+ * 글은 화면에 글자로만 넣는다 (HTML로 넣지 않는다)
  */
 export function feedPieces(rendered, { maxText = 240 } = {}) {
-  const items = extractMedia(rendered);
-  // 문단·목록 사이가 붙지 않게 덩어리 끝마다 빈칸을 하나 둔다 (화면에 붙이지 않은 임시 요소라 괜찮다)
-  for (const block of rendered.querySelectorAll('p, li, h1, h2, h3, blockquote, pre, tr, div')) block.append(' ');
-  const text = String(rendered.textContent ?? '').replace(/\s+/g, ' ').trim();
-  return { items, text: text.length > maxText ? `${text.slice(0, maxText).trimEnd()}…` : text, more: text.length > maxText };
+  const found = findMedia(rendered);
+  // 문단·목록 사이가 붙지 않게 덩어리 끝마다 빈칸을 하나 둔다 (화면에 붙이지 않은 임시 요소라 괜찮다). 사진·유튜브 안에는 넣지 않는다
+  const inMedia = (n) => found.some((f) => f.node === n || f.node.contains(n));
+  for (const block of rendered.querySelectorAll('p, li, h1, h2, h3, blockquote, pre, tr, div')) if (!inMedia(block)) block.append(' ');
+  // 문서 순서대로 걸으며 글자를 "몇 번째 사진 뒤"에 나눠 담는다 (0 = 첫 사진 앞)
+  const segs = Array.from({ length: found.length + 1 }, () => '');
+  let k = 0;
+  const walk = (node) => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === 3) segs[k] += child.nodeValue;
+      else if (child.nodeType === 1) {
+        if (found.some((f) => f.node === child)) { k = found.indexOf(found.find((f) => f.node === child)) + 1; continue; }
+        walk(child);
+      }
+    }
+  };
+  walk(rendered);
+  let more = false;
+  const cut = (t) => {
+    const v = String(t).replace(/\s+/g, ' ').trim();
+    if (v.length <= maxText) return v;
+    more = true;
+    return `${v.slice(0, maxText).trimEnd()}…`;
+  };
+  const lead = cut(segs[0]);
+  const items = extractMedia(rendered, found);
+  items.forEach((item, i) => { const c = cut(segs[i + 1]); if (c) item.caption = c; });
+  return { lead, items, text: lead, more };
 }

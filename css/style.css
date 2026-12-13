@@ -641,6 +641,7 @@ body[data-screen="home"] .hero-down:hover { background: #fff; }
 .post-body.has-media { padding-top: 18px; }
 .post-body.media-only { min-height: 0; padding: 8px 0 16px; }
 @media (max-width: 760px) {
+  .with-caption .mc-caption { padding: 8px var(--page-x, 14px) 0; }
   /* 휴대폰: 사진 칸은 화면 너비 가득 (본문 여백 밖으로) */
   .media-carousel { margin-left: calc(-1 * var(--page-x)); margin-right: calc(-1 * var(--page-x)); border-radius: 0; max-height: none; }
 }
@@ -651,7 +652,20 @@ body[data-screen="home"] .hero-down:hover { background: #fff; }
 .feed-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .feed-author { font-weight: 700; }
 .feed-date { color: var(--text-sub); font-size: 12px; }
+.feed-card { position: relative; }
+/* 주소만 있는 글: 목록 줄처럼 카드 전체를 덮는 누름 칸을 쓰지 않는다 → 제목 글자만 주소로 (아래 글·사진까지 덮던 문제, 2026-12-13) */
+.feed-card .post-title-link::after { content: none; }
+.feed-card .feed-title { margin: 0 0 6px; }
 .feed-media .media-carousel { margin-top: 10px; }
+/* 사진 + 바로 아래 글을 한 장으로 넘기는 칸 (media-carousel.js with-caption) */
+.media-carousel.with-caption { aspect-ratio: auto; max-height: none; background: transparent; container-type: inline-size; }
+.with-caption .mc-track { height: auto; align-items: flex-start; }
+.with-caption .mc-slide { height: auto; flex-direction: column; align-items: stretch; justify-content: flex-start; }
+.with-caption .mc-media { width: 100%; aspect-ratio: var(--mc-ratio, 1); background: #f2f6fb; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.with-caption .mc-caption { margin: 0; padding: 8px 2px 0; color: #3a4860; font-size: 14px; line-height: 1.6; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+/* 화살표·점·번호는 사진 칸 위에 (사진 칸 높이 = 칸 너비 ÷ 비율) */
+.with-caption .mc-arrow { top: calc(50cqw / var(--mc-ratio, 1)); }
+.with-caption .mc-dots { top: calc(100cqw / var(--mc-ratio, 1) - 24px); bottom: auto; }
 .feed-body { padding-top: 10px; }
 .feed-title { margin: 0; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
 .feed-title-link { color: var(--text); }
@@ -664,3 +678,16 @@ body[data-screen="home"] .hero-down:hover { background: #fff; }
 .feed-foot { display: flex; justify-content: center; padding: 18px 0 6px; }
 .feed-foot .btn[hidden] { display: none; }
 .feed-notices { margin-bottom: 4px; }
+
+/* 첫 화면(#/): 메인 그림 아래에는 게시판 메뉴만 (2026-12-13 사용자 요청 "전체글보기 없애고 메뉴만") */
+body[data-screen="home"] .content, body[data-screen="home"] .cafe-info { display: none; }
+body[data-screen="home"] .layout { grid-template-columns: minmax(0, 420px); justify-content: center; }
+@media (max-width: 760px) {
+  body[data-screen="home"] .layout { padding: 12px var(--page-x, 14px) 28px; }
+  body[data-screen="home"] .menu { position: static; border: 1px solid var(--line); border-radius: var(--radius); transform: none; }
+  body[data-screen="home"] .menu ul { display: block; overflow: visible; padding: 8px 0; }
+  body[data-screen="home"] .menu ul.sub { padding: 0; }
+  body[data-screen="home"] .menu ul.sub[hidden] { display: none; }
+  body[data-screen="home"] .menu a { border-radius: 0; padding: 10px 16px; }
+  body[data-screen="home"] .chat-menu { border: 1px solid var(--line); border-radius: var(--radius); margin-top: 10px; }
+}
