@@ -83,6 +83,14 @@ export const BOARD_TYPES = [
   { value: 'aggregate', label: '종합', icon: '🗂️', hint: '하위 게시판(3단계 아래까지)의 글을 모아 보여 줘요. 글은 쓸 수 없어요' },
   { value: 'docs', label: '문서', icon: '📄', hint: 'Docs 아래 폴더의 파일을 글 목록처럼 보여 줘요. 글은 쓸 수 없어요' },
 ];
+// 게시판 글 목록 순서 (R0027, 2026-12-13): 관리자가 게시판마다 고른다. 칸이 없는 DB에서는 모두 글 번호 최신순
+export const POST_SORTS = [
+  { value: 'id_desc', label: '글 번호 최신순' },
+  { value: 'created_desc', label: '작성일 최신순' },
+  { value: 'created_asc', label: '작성일 오래된순' },
+];
+export const DEFAULT_POST_SORT = 'id_desc';
+
 export const DEFAULT_BOARD_TYPE = 'normal';
 // 늘 일반인 특수 게시판 (DB 제약 tboard_boards_special_type과 같다)
 export const FIXED_NORMAL_BOARDS = ['notice', 'trash', 'chat', 'arcade'];
@@ -222,6 +230,7 @@ export function setBoards(rows) {
       // 게시판 종류 (R0012). 모르는 값·칸 없음은 일반. 문서 게시판만 폴더 경로가 있다
       type: BOARD_TYPES.some((t) => t.value === r.board_type) ? r.board_type : DEFAULT_BOARD_TYPE,
       docsPath: r.board_type === 'docs' && typeof r.docs_path === 'string' ? r.docs_path : null,
+      postSort: POST_SORTS.some((x) => x.value === r.post_sort) ? r.post_sort : DEFAULT_POST_SORT,
     }))));
 }
 
@@ -499,6 +508,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
   let hasTree;
   // 게시판 종류 칸(tboard_boards.board_type·docs_path, DB 변경 R0012 docs/12.board-types/tdba-request.md)이 있는지 (undefined = 아직 모름)
   let hasBoardType;
+  let hasPostSort; // 게시판 글 순서 칸(post_sort, R0027)이 있는지
   // 글 형식 칸(tboard_posts.post_type, DB 변경 R0009 docs/09.post-type/tdba-request.md)이 있는지. 게시판 목록을 읽을 때 한 번 알아본다 (undefined = 아직 모름)
   // 없으면 글쓰기에 형식 고르기를 보이지 않고 모든 글을 게시판-댓글로 다룬다 (R0009 적용 전 DB에서도 지금처럼 동작한다)
   let hasPostType;
@@ -758,11 +768,15 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const keyword = sanitizeKeyword(q);
       // 본문 검색은 태그를 뺀 글자 칸(content_text)에서 한다. 그 칸이 없는 DB에서는 content로 찾는다
       let contentColumn = 'content_text';
+      // 한 게시판 목록이면 그 게시판의 글 순서(R0027), 모아 보는 목록은 늘 글 번호 최신순
+      const single = !arcadeAll && !Array.isArray(boards) && board !== 'all';
+      const sortBy = (single && BOARDS.find((b) => b.slug === board)?.postSort) || DEFAULT_POST_SORT;
       const query = (from) => {
         let req = client
           .from('tboard_posts')
-          .select(listColumns(), { count: 'exact' })
-          .order('id', { ascending: false })
+          .select(listColumns(), { count: 'exact' });
+        if (sortBy !== DEFAULT_POST_SORT) req = req.order('created_at', { ascending: sortBy === 'created_asc' });
+        req = req.order('id', { ascending: sortBy === 'created_asc' })
           .range(from, from + pageSize - 1);
         if (arcadeAll) req = req.eq('post_type', 'arcade').neq('board', TRASH_BOARD);
         else if (Array.isArray(boards)) req = req.in('board', boards.filter((b) => b !== TRASH_BOARD && !HIDDEN_BOARDS.has(b)));
@@ -1304,9 +1318,12 @@ export function createApi(client, { now = () => new Date() } = {}) {
       // 게시판 종류 칸(board_type·docs_path, R0012)도 같은 방식으로: 없다는 오류면 빼고 다시 읽는다 (그때 모든 게시판이 일반)
       if (recheck && hasBoardType === false) hasBoardType = undefined;
       let withType = hasBoardType !== false;
+      if (recheck && hasPostSort === false) hasPostSort = undefined;
+      let withSort = hasPostSort !== false;
       let res = null;
-      for (let i = 0; i < 4; i += 1) {
-        res = await read(`slug, name, sort, is_private${withKind ? ', kind' : ''}${withTree ? ', parent_slug' : ''}${withType ? ', board_type, docs_path' : ''}`);
+      for (let i = 0; i < 5; i += 1) {
+        res = await read(`slug, name, sort, is_private${withKind ? ', kind' : ''}${withTree ? ', parent_slug' : ''}${withType ? ', board_type, docs_path' : ''}${withSort ? ', post_sort' : ''}`);
+        if (withSort && lacks(res, 'post_sort')) { hasPostSort = false; withSort = false; continue; }
         if (withType && (lacks(res, 'board_type') || lacks(res, 'docs_path'))) { hasBoardType = false; withType = false; continue; }
         if (withTree && lacks(res, 'parent_slug')) { hasTree = false; withTree = false; continue; }
         if (withKind && lacks(res, 'kind')) { hasKindColumn = false; withKind = false; continue; }
@@ -1314,6 +1331,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       }
       if (!res.error) {
         if (withType) hasBoardType = true;
+        if (withSort) hasPostSort = true;
         if (withTree) hasTree = true;
         if (withKind) hasKindColumn = true;
       }
@@ -1323,6 +1341,19 @@ export function createApi(client, { now = () => new Date() } = {}) {
       await Promise.all([detectTrash(), detectPostType(), detectPostHide()]);
       collectionMode = api.collectionsReady();
       return BOARDS;
+    },
+
+    // 게시판마다 글 순서를 고를 수 있는지 (DB에 R0027이 적용되어 post_sort 칸을 읽었을 때만 true)
+    postSortReady() {
+      return hasPostSort === true;
+    },
+
+    // 게시판 글 순서 바꾸기 (R0027 뒤, 관리자만): sort = id_desc | created_desc | created_asc
+    async adminSetBoardSort(slug, sort) {
+      if (!api.postSortReady()) throw new Error('글 순서는 DB 변경(R0027)이 적용된 뒤에 고를 수 있어요.');
+      if (!POST_SORTS.some((x) => x.value === sort)) throw new Error('글 순서를 골라 주세요.');
+      await adminRpc('admin_set_board_sort', { p_slug: String(slug), p_sort: sort });
+      await api.loadBoards();
     },
 
     // 게시판 종류(일반·폴더·종합·문서)를 쓸 수 있는지 (DB에 R0012가 적용되어 종류 칸을 읽었을 때만 true)

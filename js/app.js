@@ -3,7 +3,7 @@ import {
   createApi, BOARDS, LIMITS, titleFromFirstLine, NOTICE_BOARD, ARCADE_BOARD, boardName, isChatBoard, chatBoards,
   writableBoards, arcadeRoomName, arcadeRoomHref, hasArcadeBoard, TRASH_BOARD, hasTrashBoard, postBoards,
   DEFAULT_POST_TYPE, postTypeInfo, writablePostTypes, defaultPostType, POST_SUB_TYPES, PAGE_MAX, CHAT_BOARD, isCollectionBoard, collectionsOn, arcadeTitle,
-  BOARD_TYPES, DEFAULT_BOARD_TYPE, FIXED_NORMAL_BOARDS, boardTypeInfo, boardTypeOf, aggregateBoards, aggregateDocsBoards, mergeAggregatePage,
+  POST_SORTS, DEFAULT_POST_SORT, BOARD_TYPES, DEFAULT_BOARD_TYPE, FIXED_NORMAL_BOARDS, boardTypeInfo, boardTypeOf, aggregateBoards, aggregateDocsBoards, mergeAggregatePage,
 } from './api.js';
 import { renderDocsBoard, openDocsPicker, closeDocFullscreen, docLink } from './docs-view.js';
 import { docsFullPath, cleanDocsPath, listDocs, cachedDocDates, fetchDocDates, DOC_KINDS, docExt, docTitle } from './docs-board.js';
@@ -2463,6 +2463,10 @@ async function renderAdmin(params, isCurrent) {
             lockReason: countOf(b) > 0 && (b.type ?? DEFAULT_BOARD_TYPE) === DEFAULT_BOARD_TYPE ? `글이 ${countOf(b)}개 있어 일반으로만 둘 수 있어요. 글을 다른 게시판으로 옮기거나 지운 뒤 바꿀 수 있어요.` : '',
           })}
           ${parentPicker}
+          ${api.postSortReady() && (b.type ?? DEFAULT_BOARD_TYPE) === DEFAULT_BOARD_TYPE && b.kind !== 'chat' && !isCollectionBoard(b.slug) ? `<div class="field">
+            <label for="be-sort">글 순서</label>
+            <select class="input" id="be-sort">${POST_SORTS.map((o) => `<option value="${o.value}"${(b.postSort ?? DEFAULT_POST_SORT) === o.value ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>
+          </div>` : ''}
           <div class="field">
             <label class="check-line"><input type="checkbox" id="be-private" name="private"${b.isPrivate ? ' checked' : ''}${fixed ? ' disabled' : ''}> 🔒 비공개 <span class="hint">${fixed ? '늘 관리자 전용이라 바꿀 수 없어요' : '허용한 회원과 관리자만 보고 쓸 수 있어요'}</span></label>
           </div>
@@ -2505,12 +2509,14 @@ async function renderAdmin(params, isCurrent) {
           const typeInput = form.querySelector('#be-types [name=type]:checked');
           const newType = typeInput ? typeInput.value : (b.type ?? DEFAULT_BOARD_TYPE);
           const newDocs = newType === 'docs' ? form.querySelector('#be-docs-path').value : null;
+          const sortSel = form.querySelector('#be-sort');
           try {
             await withBusy(form.querySelector('#be-save'), async () => {
               if (name.trim() !== b.name) await api.adminUpdateBoard(b.slug, { name, sort: b.sort }); // 순서는 목록에서 끌어서
               if (typeInput && (newType !== (b.type ?? DEFAULT_BOARD_TYPE) || (newType === 'docs' && (newDocs ?? '').trim().replace(/^\/+|\/+$/g, '') !== (b.docsPath ?? '')))) {
                 await api.adminSetBoardType(b.slug, { type: newType, docsPath: newDocs });
               }
+              if (sortSel && sortSel.value !== (b.postSort ?? DEFAULT_POST_SORT)) await api.adminSetBoardSort(b.slug, sortSel.value);
               if (!fixed && isPrivate !== b.isPrivate) await api.adminSetBoardPrivate(b.slug, isPrivate);
               if (parentSel && (parent ?? null) !== (b.parent ?? null)) await api.adminMoveBoard(b.slug, { parent, position: null });
               // 허용 회원은 비공개일 때만 맞춘다 (공개로 바꾸면 고른 회원은 그대로 두어 다시 비공개로 하면 이어진다)
