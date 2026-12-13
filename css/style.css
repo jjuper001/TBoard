@@ -187,8 +187,17 @@ textarea.input { height: auto; min-height: 280px; padding: 12px; resize: vertica
 .jb-page-frame { display: block; width: 100%; min-height: 40px; border: 0; background: #fff; }
 .post-body.post-page { padding: 16px 0 24px; white-space: normal; min-height: 0; }
 /* 숨긴 글 (관리자 숨김, R0025) */
-.post-hidden-note { margin: 8px 0 0; padding: 10px 12px; background: #fff7e0; border: 1px solid #f0d58a; border-radius: 6px; color: #6b4e00; font-size: 13px; }
-.hidden-mark { margin-right: 4px; font-size: .9em; }
+.hidden-mark { margin-left: 4px; font-size: .85em; }
+/* 공개 켬/끔 단추 (관리자, 작업 로그 80장): 켬 = 초록 공개, 끔 = 회색 비공개 */
+.pub-switch { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; flex: none; min-height: 36px; padding: 0 12px 0 8px; border: 1px solid var(--line-strong); border-radius: 999px; background: #fff; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; vertical-align: middle; }
+.pub-switch:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.pub-switch:disabled { opacity: .6; cursor: progress; }
+.pub-track { position: relative; width: 38px; height: 22px; border-radius: 999px; background: #c9ced6; transition: background .15s; flex: none; }
+.pub-knob { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; }
+.pub-switch[aria-checked="true"] .pub-track { background: var(--brand); }
+.pub-switch[aria-checked="true"] .pub-knob { transform: translateX(16px); }
+.pub-switch[aria-checked="false"] .pub-label { color: var(--text-sub); }
+@media (prefers-reduced-motion: reduce) { .pub-track, .pub-knob { transition: none; } }
 .post-hide-panel { margin-top: 12px; padding: 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; }
 .post-hide-form { display: grid; gap: 10px; }
 .post-hide-form .check-line { display: flex; align-items: center; gap: 6px; }

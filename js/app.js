@@ -454,7 +454,7 @@ function postRow(post, { showBoard, notice = false }) {
         <div class="post-card-title">
           ${notice ? '<span class="tag-notice">공지</span>' : ''}
           ${showBoard && !notice ? `<span class="board-label">${esc(boardName(post.board))}</span>` : ''}
-          ${guestMark(post.is_guest)}${post.hidden ? '<span class="hidden-mark" title="숨긴 글">🙈</span>' : ''}<a class="post-title-link" href="#/post/${post.id}">${esc(post.title)}</a>
+          ${guestMark(post.is_guest)}<a class="post-title-link" href="#/post/${post.id}">${esc(post.title)}</a>${post.hidden ? '<span class="hidden-mark" title="비공개 글" aria-label="비공개 글">🔒</span>' : ''}
           ${postTypeMark(post)}${post.commentCount ? `<span class="comment-count" title="댓글 ${post.commentCount}개">[${post.commentCount}]</span>` : ''}
           ${post.isNew ? '<span class="badge-new" title="새 글">N</span>' : ''}
         </div>
@@ -785,7 +785,7 @@ async function renderTrash(params, isCurrent) {
       <div class="post-card-body">
         <div class="post-card-title">
           <span class="board-label">${esc(p.trash.fromName ?? '게시판 모름')}${p.trash.from && !p.trash.fromExists ? ' (없어짐)' : ''}</span>
-          ${guestMark(p.is_guest)}${p.hidden ? '<span class="hidden-mark" title="숨긴 글">🙈</span>' : ''}<a class="post-title-link" href="#/post/${p.id}">${esc(p.title)}</a>
+          ${guestMark(p.is_guest)}<a class="post-title-link" href="#/post/${p.id}">${esc(p.title)}</a>${p.hidden ? '<span class="hidden-mark" title="비공개 글" aria-label="비공개 글">🔒</span>' : ''}
           ${p.commentCount ? `<span class="comment-count" title="댓글 ${p.commentCount}개">[${p.commentCount}]</span>` : ''}
         </div>
         <div class="post-card-meta">
@@ -874,8 +874,27 @@ function arcadeBox(post) {
   // "같이 하기 방 <방 이름>"·"아래 채팅은 게임 화면 아래 채팅과 같은 대화예요" 문구는 없앴다 (2026-12-05 사용자 지시, 작업 로그 55장)
 }
 
-// 글 숨김 설정 창 (관리자, R0025 뒤). 숨긴 글은 관리자·작성자·여기서 체크한 회원만 본다 (서버 can_see_post가 지킨다)
-async function openHidePanel(view, post, btn, isCurrent) {
+// 글 공개 켬/끔 (관리자, R0025 뒤. 2026-12-13 사용자 지시 "숨기기 버튼 디자인은 공개 온오프 버튼으로", 작업 로그 80장)
+// 끄면 바로 비공개(숨김) → 관리자·작성자·지정한 회원만 본다 (서버 can_see_post가 지킨다). 켜면 다시 게시판 권한대로
+// 볼 회원 목록은 끌 때·켤 때 그대로 두고, "👥 볼 회원" 창에서 고친다
+let openViewersFor = null; // 공개를 끈 직후 다시 그린 화면에서 볼 회원 창을 바로 연다
+async function togglePostPublic(view, post, btn) {
+  const makePublic = Boolean(post.hidden);
+  try {
+    await withBusy(btn, async () => {
+      const viewers = await api.adminPostViewers(post.id);
+      await api.adminSetPostHidden(post.id, !makePublic, viewers);
+    });
+    toast(makePublic ? '공개로 바꿨어요. 다시 게시판 권한대로 보여요.' : '비공개로 바꿨어요. 관리자·작성자·볼 회원만 봐요.');
+    if (!makePublic) openViewersFor = post.id;
+    render();
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+// 볼 회원 창 (비공개 글): 회원 체크 → 저장 (게시판 허용 회원 고르기와 같은 모양)
+async function openViewersPanel(view, post, btn, isCurrent) {
   const panel = view.querySelector('#post-hide-panel');
   if (!panel.hidden) { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); return; }
   btn.setAttribute('aria-expanded', 'true');
@@ -896,8 +915,7 @@ async function openHidePanel(view, post, btn, isCurrent) {
     .sort((x, y) => (chosen.has(y.id) - chosen.has(x.id)) || String(x.name ?? '').localeCompare(String(y.name ?? ''), 'ko'));
   panel.innerHTML = `
     <form class="form-grid post-hide-form" id="post-hide-form">
-      <label class="check-line"><input type="checkbox" id="ph-hidden"${post.hidden ? ' checked' : ''}> <strong>🙈 이 글 숨기기</strong></label>
-      <p class="hint">숨기면 관리자·작성자와 아래에서 체크한 회원만 봐요. 숨김을 풀면 다시 게시판 권한대로 보여요.</p>
+      <p class="hint">비공개 글은 관리자·작성자와 아래에서 체크한 회원만 봐요.</p>
       <fieldset class="field board-members">
         <legend>볼 수 있는 회원 <span class="hint" id="ph-count"></span></legend>
         ${list.length > 8 ? '<input class="input board-members-filter" id="ph-filter" type="search" placeholder="닉네임·이메일로 찾기" aria-label="회원 찾기">' : ''}
@@ -907,7 +925,7 @@ async function openHidePanel(view, post, btn, isCurrent) {
       </fieldset>
       <p class="error" id="ph-error"></p>
       <div class="form-actions">
-        <button class="btn" type="button" id="ph-cancel">취소</button>
+        <button class="btn" type="button" id="ph-cancel">닫기</button>
         <button class="btn btn-primary" type="submit">저장</button>
       </div>
     </form>`;
@@ -922,11 +940,10 @@ async function openHidePanel(view, post, btn, isCurrent) {
   panel.querySelector('#ph-cancel').addEventListener('click', () => { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); });
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const hidden = panel.querySelector('#ph-hidden').checked;
     const ids = [...form.querySelectorAll('input[name=viewer]:checked')].map((i) => i.value);
     try {
-      await withBusy(form.querySelector('button[type=submit]'), () => api.adminSetPostHidden(post.id, hidden, ids));
-      toast(hidden ? `글을 숨겼어요. (볼 수 있는 회원 ${ids.length}명)` : '숨김을 풀었어요. 다시 게시판 권한대로 보여요.');
+      await withBusy(form.querySelector('button[type=submit]'), () => api.adminSetPostHidden(post.id, true, ids));
+      toast(`볼 회원을 저장했어요. (${ids.length}명)`);
       render();
     } catch (err) {
       panel.querySelector('#ph-error').textContent = err.message;
@@ -1013,7 +1030,8 @@ async function renderPost(id, isCurrent) {
         </div>`;
   } else if (post.canEdit) {
     // 관리자: 글 숨기기 (R0025 뒤, 2026-12-12 사용자 지시 "관리자랑 지정된 사용자만 볼 수 있도록", 작업 로그 79장)
-    const hideBtn = user?.isAdmin && api.htmlPostsReady() ? `<button class="btn" type="button" id="btn-hide-post" aria-expanded="false">🙈 ${post.hidden ? '숨김 설정' : '숨기기'}</button>` : '';
+    // 공개 켬/끔 단추 (켬 = 공개, 끔 = 비공개 숨김). 비공개면 옆에 볼 회원 단추
+    const hideBtn = user?.isAdmin && api.htmlPostsReady() ? `<button class="pub-switch" type="button" id="btn-hide-post" role="switch" aria-checked="${post.hidden ? 'false' : 'true'}" title="${post.hidden ? '비공개 글이에요. 누르면 공개' : '공개 글이에요. 누르면 비공개(관리자·작성자·볼 회원만)'}"><span class="pub-track" aria-hidden="true"><span class="pub-knob"></span></span><span class="pub-label">공개</span></button>${post.hidden ? '<button class="btn" type="button" id="btn-post-viewers" aria-expanded="false">👥 볼 회원</button>' : ''}` : '';
     actions = `<div>
           ${hideBtn}
           <a class="btn" href="#/edit/${post.id}">수정</a>
@@ -1031,7 +1049,6 @@ async function renderPost(id, isCurrent) {
     <article>
       <a class="post-board" href="${boardHref(post.board)}">${post.inTrash ? TRASH_ICON : ''}${esc(boardName(post.board))} ›</a>
       ${post.inTrash ? `<p class="trash-note" id="trash-note"><strong>휴지통에 있는 글이에요.</strong> 관리자에게만 보여요. 원래 게시판: ${esc(post.trash.fromName ?? '모름')}${post.trash.from && !post.trash.fromExists ? ' (없어짐)' : ''} · 삭제: ${post.trash.at ? formatFullDate(post.trash.at) : '-'} · ${trashByText(post.trash)}</p>` : ''}
-      ${post.hidden ? '<p class="post-hidden-note" id="post-hidden-note">🙈 <strong>숨긴 글이에요.</strong> 관리자·작성자·지정한 회원에게만 보여요.</p>' : ''}
       <h1 class="post-title">${esc(post.title)}</h1>
       <div class="post-info">
         <span class="post-author"><span class="avatar" aria-hidden="true">${esc(post.author.slice(0, 1))}</span>${authorHtml(post.author, post.is_guest)}${post.isMine ? '<span class="tag-me">내 글</span>' : ''}</span>
@@ -1115,7 +1132,11 @@ async function renderPost(id, isCurrent) {
     });
   }
   // 관리자: 숨김 설정 (숨기기 + 볼 수 있는 회원 체크 — 게시판 허용 회원 고르기와 같은 모양)
-  view.querySelector('#btn-hide-post')?.addEventListener('click', (e) => openHidePanel(view, post, e.currentTarget, isCurrent));
+  view.querySelector('#btn-hide-post')?.addEventListener('click', (e) => togglePostPublic(view, post, e.currentTarget));
+  const viewersBtn = view.querySelector('#btn-post-viewers');
+  viewersBtn?.addEventListener('click', () => openViewersPanel(view, post, viewersBtn, isCurrent));
+  if (viewersBtn && openViewersFor === post.id) openViewersPanel(view, post, viewersBtn, isCurrent);
+  openViewersFor = null;
   // 편집기로 쓴 댓글(html, R0005 뒤)도 정화한 뒤에 그린다
   for (const c of post.comments) {
     if (c.content_format === 'html') renderRich(view.querySelector(`[data-comment-html="${c.id}"]`), c.content);
