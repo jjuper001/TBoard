@@ -7,6 +7,7 @@ import {
   classifyChatFile, cleanFileName, collectChatLinks, fileExt, fileIcon, fileViewKind, formatBytes, linkCardInfo, splitTextLinks,
 } from './chat-rich.js';
 import { youtubeEmbedUrl } from './sanitize.js';
+import { loadPreview, fillPreview } from './link-preview.js';
 
 // 요소 만들기: el('div', { class: 'x', text: '글자', onclick: fn }, 자식들…)
 export function el(tag, props = {}, ...children) {
@@ -148,8 +149,19 @@ export function youtubeElement(info) {
     el('a', { class: 'chat-youtube-link', href: info.href, target: '_blank', rel: 'noopener noreferrer nofollow ugc', text: '유튜브에서 보기 ↗' }));
 }
 
-// 링크 카드 (카카오톡처럼). 대표 사진·제목은 가져오지 않는다 — 이유는 chat-rich.js "링크 미리보기"
+// 링크 카드 (카카오톡처럼). 대표 사진·제목·설명은 서버 함수 link-preview가 읽어 온 것으로 나중에 채운다 (2026-12-13, R0029)
 export function linkCardElement(info) {
+  const card = linkCardBase(info);
+  loadPreview(info.href).then((p) => {
+    if (!p || !card.isConnected && !card.parentNode) return;
+    fillPreview(card, p, { textBox: card.querySelector('.chat-link-text'), cls: 'chat-lp' });
+    // 미리 보기 제목이 있으면 주소 줄 대신 제목·설명을 보인다
+    if (p.title || p.description) card.querySelector('.chat-link-path')?.remove();
+    if (p.siteName) { const host = card.querySelector('.chat-link-host'); if (host) host.textContent = p.siteName; }
+  });
+  return card;
+}
+function linkCardBase(info) {
   return el('a', { class: 'chat-link-card', href: info.href, target: '_blank', rel: 'noopener noreferrer nofollow ugc', title: `${info.href} (새 창)` },
     el('span', { class: 'chat-link-icon', 'aria-hidden': 'true', text: info.initial }),
     el('span', { class: 'chat-link-text' },

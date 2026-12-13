@@ -18,6 +18,7 @@ import { enableBoardDrag } from './board-drag.js';
 import { VERSION } from './version.js';
 import { postLinkUrl, postYoutubeOnly, linkSiteName } from './link-post.js';
 import { buildCarousel, youtubeBlock, feedPieces } from './media-carousel.js';
+import { loadPreview, fillPreview } from './link-preview.js';
 
 const view = document.getElementById('view');
 // 하단 문구: 번호는 js/version.js 한 곳에서만 관리한다
@@ -224,6 +225,8 @@ const ARCADE_SVG = `<svg class="arcade-icon" viewBox="0 0 20 24" aria-hidden="tr
 
 // 휴지통 게시판 표시 (왼쪽 메뉴·관리자 화면). 관리자에게만 보이는 게시판이다
 const TRASH_ICON = '<span class="board-icon" aria-hidden="true">🗑</span>';
+// 일반 게시판 표시 (왼쪽 메뉴, 2026-12-13 사용자 요청). 관리자 화면의 일반 게시판 아이콘과 같다
+const NORMAL_ICON = '<span class="board-icon" aria-hidden="true">📝</span>';
 
 // 메뉴 트리에서 접어 둔 게시판(하위를 숨긴 상위 게시판)의 주소들. 이 기기에 기억한다
 const MENU_CLOSED_KEY = 'ttt-menu-closed';
@@ -294,7 +297,7 @@ function renderSidebar(stats, activeBoard) {
   menuStats = stats;
   menuActive = activeBoard;
   // 채팅형 게시판은 이름 앞에 💬, 숫자는 방 수 (화면 읽기 프로그램에는 "채팅"과 "방 N개"로 읽힌다)
-  const label = (name, extra) => `${/\btype-(folder|aggregate|docs)\b/.test(extra) ? `<span class="board-icon" aria-hidden="true">${boardTypeInfo(/\btype-(\w+)/.exec(extra)[1]).icon}</span><span class="sr-only">${boardTypeInfo(/\btype-(\w+)/.exec(extra)[1]).label} 게시판 </span>` : ''}${extra.includes('chat') ? `${CHAT_ICON}<span class="sr-only">채팅 </span>` : ''}${extra.includes('arcade') ? ARCADE_SVG : ''}${extra.includes('trash') ? TRASH_ICON : ''}${esc(name)}${extra.includes('private') ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}`;
+  const label = (name, extra) => `${/\btype-(folder|aggregate|docs)\b/.test(extra) ? `<span class="board-icon" aria-hidden="true">${boardTypeInfo(/\btype-(\w+)/.exec(extra)[1]).icon}</span><span class="sr-only">${boardTypeInfo(/\btype-(\w+)/.exec(extra)[1]).label} 게시판 </span>` : ''}${/\bplain\b/.test(extra) ? NORMAL_ICON : ''}${extra.includes('chat') ? `${CHAT_ICON}<span class="sr-only">채팅 </span>` : ''}${extra.includes('arcade') ? ARCADE_SVG : ''}${extra.includes('trash') ? TRASH_ICON : ''}${esc(name)}${extra.includes('private') ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}`;
   const countHtml = (count, extra) => `<span class="count"${extra.includes('chat') && count !== '' ? ` title="채팅방 ${count}개"` : ''}>${count ?? ''}</span>`;
   const link = (slug, name, count, extra, attrs = '', inner = null) => `<a href="${boardHref(slug)}" class="${slug === activeBoard ? 'active' : ''}"${slug === activeBoard ? ' aria-current="page"' : ''}${attrs}>
         <span>${inner ?? label(name, extra)}</span>${countHtml(count, extra)}
@@ -313,7 +316,9 @@ function renderSidebar(stats, activeBoard) {
     const type = b.type ?? DEFAULT_BOARD_TYPE;
     const count = !stats ? '' : collected ? (coll?.[b.slug] ?? '') : chat ? rooms[b.slug] ?? 0
       : type === 'folder' || type === 'docs' ? '' : type === 'aggregate' ? aggregateBoards(b.slug).reduce((n, x) => n + (Number(counts[x]) || 0), 0) : counts[b.slug] ?? 0;
-    const extra = [`depth-${b.depth}`, type !== DEFAULT_BOARD_TYPE ? `type-${type}` : '', b.isPrivate ? 'private' : '', chat ? 'chat' : '', b.slug === ARCADE_BOARD && !chat ? 'arcade' : '', b.slug === TRASH_BOARD ? 'trash' : ''].join(' ').replace(/\s+/g, ' ').trim();
+    const extra = [`depth-${b.depth}`, type !== DEFAULT_BOARD_TYPE ? `type-${type}` : '', b.isPrivate ? 'private' : '', chat ? 'chat' : '', b.slug === ARCADE_BOARD && !chat ? 'arcade' : '', b.slug === TRASH_BOARD ? 'trash' : '',
+      // 일반 게시판도 이름 앞에 아이콘 📝 (2026-12-13 사용자 요청)
+      type === DEFAULT_BOARD_TYPE && !chat && b.slug !== ARCADE_BOARD && b.slug !== TRASH_BOARD ? 'plain' : ''].join(' ').replace(/\s+/g, ' ').trim();
     return { count, extra };
   };
   // 휴대폰 창 안 목록: 맨 위에 상위 게시판, 그 아래 하위 전체(3단계까지 모두 펼침)
@@ -436,7 +441,8 @@ const NOTICE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v
 function postThumb(post, notice) {
   const url = typeof post.thumbUrl === 'string' && THUMB_URL_RE.test(post.thumbUrl) ? post.thumbUrl : '';
   const icon = `<span class="thumb-icon">${notice ? NOTICE_ICON : DOC_ICON}</span>`;
-  if (!url) return `<div class="post-thumb no-image" aria-hidden="true">${icon}</div>`;
+  // 주소만 있는 글은 링크 미리 보기의 대표 사진으로 채운다 (fillLinkThumbs)
+  if (!url) return `<div class="post-thumb no-image" aria-hidden="true"${post.linkUrl ? ` data-preview="${esc(post.linkUrl)}"` : ''}>${icon}</div>`;
   return `<div class="post-thumb" aria-hidden="true">${icon}<img src="${esc(url)}" alt="" loading="lazy" decoding="async" width="160" height="120" referrerpolicy="no-referrer"></div>`;
 }
 
@@ -492,6 +498,38 @@ function postRow(post, { showBoard, notice = false }) {
       </div>
       ${postThumb(post, notice)}
     </li>`;
+}
+
+// 주소만 있는 글의 썸네일 = 링크 미리 보기의 대표 사진 (기획 1-6, R0029·서버 함수 link-preview)
+function fillLinkThumbs(root) {
+  for (const box of root.querySelectorAll('.post-thumb[data-preview]')) {
+    loadPreview(box.dataset.preview).then((p) => {
+      if (!p?.image || !box.isConnected) return;
+      const img = document.createElement('img');
+      Object.assign(img, { src: p.image, alt: '', loading: 'lazy', decoding: 'async', width: 160, height: 120, referrerPolicy: 'no-referrer' });
+      img.addEventListener('error', () => { box.classList.add('no-image'); img.remove(); }, { once: true });
+      box.classList.remove('no-image');
+      box.append(img);
+    });
+  }
+}
+
+// 링크 카드(글 보기·인스타형 목록)에 대표 사진·제목·설명을 더한다
+function fillLinkCard(card) {
+  if (!card) return;
+  loadPreview(card.getAttribute('href')).then((p) => {
+    if (!p || !card.isConnected) return;
+    fillPreview(card, p, { textBox: card.querySelector('.link-card-info') ?? card, cls: 'link-card' });
+    if (p.siteName) { const site = card.querySelector('.link-card-site'); if (site) site.textContent = `🔗 ${p.siteName}`; }
+  });
+}
+function linkCardHtml(link, extraClass = '') {
+  return `<a class="link-card${extraClass}" href="${esc(link)}" target="_blank" rel="noopener noreferrer nofollow">
+        <span class="link-card-site">🔗 ${esc(linkSiteName(link))}</span>
+        <span class="link-card-info"></span>
+        <span class="link-card-url">${esc(link)}</span>
+        <span class="link-card-go">새 창으로 열기 ↗</span>
+      </a>`;
 }
 
 // 썸네일을 받지 못하면(지워진 사진 등) 아이콘 자리로 바꾼다
@@ -609,6 +647,7 @@ async function renderList(slug, params, isCurrent, { home = false } = {}) {
     ${pagination(board, result.page, result.totalPages, q)}`;
 
   watchThumbs(view);
+  fillLinkThumbs(view);
   bindLinkPosts(view.querySelector('.post-list'));
   view.querySelector('#search-form').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -648,7 +687,7 @@ function feedCard(post) {
       <span class="feed-date">${formatListDate(post.created_at)}</span>
       ${post.hidden ? '<span class="hidden-mark" title="비공개 글" aria-label="비공개 글">🔒</span>' : ''}
     </header>
-    ${pieces.lead ? `<p class="feed-text">${esc(pieces.lead)}</p>` : ''}
+    ${pieces.lead && !post.linkUrl ? `<p class="feed-text">${esc(pieces.lead)}</p>` : ''}
     <div class="feed-media"></div>
     <div class="feed-body">
       <div class="feed-meta">
@@ -664,6 +703,10 @@ function feedCard(post) {
       if (item.kind === 'image' && item.node.tagName === 'A') { item.node.href = postHref; item.node.removeAttribute('target'); item.node.removeAttribute('rel'); }
     }
     mediaSlot.appendChild(buildCarousel(pieces.items).el);
+  } else if (post.linkUrl) {
+    // 주소만 있는 글: 링크 카드 + 미리 보기 (2026-12-13, 기획 1-6)
+    mediaSlot.innerHTML = linkCardHtml(post.linkUrl, ' feed-link-card');
+    fillLinkCard(mediaSlot.querySelector('.link-card'));
   } else mediaSlot.remove();
   return card;
 }
@@ -692,6 +735,7 @@ async function renderFeed(board, params, isCurrent) {
   const moreBtn = view.querySelector('#feed-more');
   bindLinkPosts(view);
   watchThumbs(view);
+  fillLinkThumbs(view);
   const add = (result) => {
     if (!result.posts.length && page === 1) feed.innerHTML = '<p class="post-empty empty">아직 글이 없어요. 첫 글을 남겨 보세요!</p>';
     for (const p of result.posts) feed.appendChild(feedCard(p));
@@ -1269,11 +1313,8 @@ async function renderPost(id, isCurrent) {
     if (yt) postBody.replaceChildren(youtubeBlock(yt));
     else if (link) {
       postBody.classList.add('link-only');
-      postBody.innerHTML = `<a class="link-card" href="${esc(link)}" target="_blank" rel="noopener noreferrer nofollow">
-        <span class="link-card-site">🔗 ${esc(linkSiteName(link))}</span>
-        <span class="link-card-url">${esc(link)}</span>
-        <span class="link-card-go">새 창으로 열기 ↗</span>
-      </a>`;
+      postBody.innerHTML = linkCardHtml(link);
+      fillLinkCard(postBody.querySelector('.link-card'));
     }
   }
   // 글 보기는 넘기기 칸 없이 예전처럼 본문 그대로 (2026-12-13 사용자 요청. 넘기기 칸은 인스타형 목록에만)

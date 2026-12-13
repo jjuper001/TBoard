@@ -7,6 +7,7 @@ import { cleanImagePath, firstImage } from './sanitize.js';
 import { BOARD_MAX_DEPTH, boardTree, hiddenByAncestor } from './board-tree.js';
 import { cleanDocsPath, cleanDocDeletePath } from './docs-board.js';
 import { safeLinkUrl } from './link-post.js';
+import { setPreviewLoader } from './link-preview.js';
 import {
   CHAT_BUCKET, CHAT_LIMITS, ROOM_STATES, cleanChatFilePath, cleanFileName, isReactionEmoji, roomState, splitReply, validateChatMessage, validateReplyMessage,
 } from './chat-rich.js';
@@ -493,6 +494,7 @@ export const ROUTINE_MD_FUNCTION = 'ttt001md-api';
 export const ROUTINES = ['MD', 'CHAT'];
 // NIM 봇 방(채팅방 bot_kind = 'nim')에서 답을 받는 Edge Function (R0022, TDba D0015, 2026-12-09 작업 로그 69장)
 export const NIM_FUNCTION = 'nim-chat';
+export const LINK_PREVIEW_FUNCTION = 'link-preview';
 export const isNimRoom = (room) => room?.bot_kind === 'nim';
 // 고른 NIM 모델 이름 모양 (함수 nim-chat의 MODEL_RE와 같음. 실제로 쓸 수 있는지는 함수가 NVIDIA 목록으로 확인)
 export const cleanNimModel = (v) => (typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._/-]{2,127}$/.test(v.trim()) ? v.trim() : '');
@@ -503,6 +505,14 @@ export function claudeSessionUrl(raw) {
 }
 
 export function createApi(client, { now = () => new Date() } = {}) {
+  // 링크 미리 보기: 서버 함수 link-preview가 사이트를 읽고 DB(R0029)에 기억한다 (기획 1-6, 사용자 결정 2026-12-13)
+  if (typeof client?.functions?.invoke === 'function') {
+    setPreviewLoader(async (urls) => {
+      const { data, error } = await client.functions.invoke(LINK_PREVIEW_FUNCTION, { body: { urls } });
+      if (error) throw error;
+      return data?.previews && typeof data.previews === 'object' ? data.previews : {};
+    });
+  }
   let cachedUser; // undefined = 아직 모름, null = 로그아웃
   // DB에 게시판 종류 칸(tboard_boards.kind, R0003)이 있는지. true면 채팅형 게시판 방식, 그 밖(false·모름)이면 예전 "채팅" 메뉴 방식
   // (R0003 적용 전 DB에서도 화면이 깨지지 않게 한다. 모름일 때 예전 방식이 안전하다: R0003 뒤 DB에서도 예전 호출이 그대로 동작한다)
