@@ -83,7 +83,7 @@ export const BOARD_TYPES = [
   { value: 'normal', label: '일반', icon: '📝', hint: '글을 쓰고 댓글·채팅을 달아요 (지금까지의 게시판)' },
   { value: 'folder', label: '폴더', icon: '📁', hint: '글은 쓸 수 없고 하위 게시판을 모아 두는 곳이에요' },
   { value: 'aggregate', label: '종합', icon: '🗂️', hint: '하위 게시판(3단계 아래까지)의 글을 모아 보여 줘요. 글은 쓸 수 없어요' },
-  { value: 'docs', label: '문서', icon: '📄', hint: 'Docs 아래 폴더의 파일을 글 목록처럼 보여 줘요. 글은 쓸 수 없어요' },
+  { value: 'docs', label: '문서', icon: '📄', hint: 'Docs 아래 폴더의 파일과 글을 날짜순으로 같이 보여 줘요. 글도 쓸 수 있어요' },
 ];
 // 게시판 글 목록 순서 (R0027, 2026-12-13): 관리자가 게시판마다 고른다. 칸이 없는 DB에서는 모두 글 번호 최신순
 export const POST_SORTS = [
@@ -109,7 +109,8 @@ export function aggregateBoards(slug) {
   const out = [];
   const walk = (parent) => {
     for (const b of BOARDS.filter((x) => x.parent === parent)) {
-      if (b.slug !== TRASH_BOARD && (b.type ?? DEFAULT_BOARD_TYPE) === 'normal') out.push(b.slug);
+      // 문서 게시판의 글도 모은다 (R0030, 2026-12-13)
+      if (b.slug !== TRASH_BOARD && ['normal', 'docs'].includes(b.type ?? DEFAULT_BOARD_TYPE)) out.push(b.slug);
       walk(b.slug);
     }
   };
@@ -302,9 +303,10 @@ export function isChatBoard(slug) {
   return BOARDS.some((b) => b.slug === slug && b.kind === 'chat');
 }
 
-// 글을 쓸 수 있는 게시판 (채팅형 게시판·휴지통·일반이 아닌 게시판(폴더·종합·문서, R0012)은 뺀다)
+// 글을 쓸 수 있는 게시판 (채팅형 게시판·휴지통·폴더·종합 게시판은 뺀다). 문서 게시판도 글을 받는다 (R0030, 2026-12-13 사용자 요청)
+export const POST_BOARD_TYPES = ['normal', 'docs'];
 export function postBoards() {
-  return BOARDS.filter((b) => b.kind !== 'chat' && b.slug !== TRASH_BOARD && (b.type ?? DEFAULT_BOARD_TYPE) === 'normal');
+  return BOARDS.filter((b) => b.kind !== 'chat' && b.slug !== TRASH_BOARD && POST_BOARD_TYPES.includes(b.type ?? DEFAULT_BOARD_TYPE));
 }
 
 // 이 사람이 글을 쓸 수 있는 게시판 (공지사항은 관리자만)
@@ -345,7 +347,7 @@ export function normalizeEmail(value) {
 export function requireBoard(slug) {
   if (isChatBoard(slug)) throw new Error('채팅 게시판에는 글을 쓸 수 없어요. 다른 게시판을 골라 주세요.');
   if (slug === TRASH_BOARD) throw new Error('휴지통에는 글을 쓸 수 없어요.');
-  if (boardTypeOf(slug) !== DEFAULT_BOARD_TYPE) throw new Error(`${boardTypeInfo(boardTypeOf(slug)).label} 게시판에는 글을 쓸 수 없어요. 일반 게시판을 골라 주세요.`);
+  if (!POST_BOARD_TYPES.includes(boardTypeOf(slug))) throw new Error(`${boardTypeInfo(boardTypeOf(slug)).label} 게시판에는 글을 쓸 수 없어요. 일반·문서 게시판을 골라 주세요.`);
   if (!BOARDS.some((b) => b.slug === slug)) throw new Error('게시판을 선택해 주세요.');
   return slug;
 }

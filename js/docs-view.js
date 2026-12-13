@@ -1,6 +1,6 @@
 // 문서 게시판 화면 (게시판 종류 "문서", 설계 docs/12.board-types/design.md 3-3)
 // 목록: #/board/<주소> — Docs/<docs_path>의 파일을 글 목록과 같은 카드로
-//   수정일(마지막 커밋 날짜) 최신순 하나로 고정, 정렬 단추 없음. 카드마다 수정일(예 12/04) (2026-12-04 작업 로그 44장, 정렬 단추는 2026-12-05 사용자 지시로 없앰 — 작업 로그 49장)
+//   생성일(처음 올린 커밋 날짜, 2026-12-13 사용자 요청 — 예전에는 수정일) 최신순 하나로 고정, 정렬 단추 없음. 카드마다 수정일(예 12/04) (2026-12-04 작업 로그 44장, 정렬 단추는 2026-12-05 사용자 지시로 없앰 — 작업 로그 49장)
 //   목록을 먼저 그리고(저장해 둔 수정일로), 모자란 수정일을 받아 온 뒤 다시 정렬한다. 못 받으면 그 문서는 아래에 이름순 + 짧은 안내
 // 보기: #/board/<주소>?file=<파일 이름> — 마크다운(정화)·텍스트(pre)·PDF(Blob iframe)·이미지(img)
 // HTML 문서는 화면 안에서 보지 않는다: 목록에서 누르면 처음부터 원래 주소(이 사이트의 Docs/…, 상대 주소)를 새 창으로 연다
@@ -11,7 +11,9 @@
 // 삭제 요청 (DB 변경 R0013, 작업 로그 45장): 카드의 🗑 삭제 요청 단추는 2026-12-05 사용자 지시로 지웠다 (작업 로그 49장).
 //   이미 DB에 걸려 있는 대기 요청은 관리자에게만 "삭제 예정" + ↩ 취소로 남아 있다. 일반 회원·비회원에게는 표시가 없다.
 //   R0013 전 DB(함수 없음)에서는 안내 없이 그리지 않는다 (api.docDeleteRequests().ready)
-// 글쓰기·댓글·채팅은 없다. 내용은 DB가 아니라 파일 (규칙·주소는 js/docs-board.js, 저장소는 js/config.js의 DOCS_SOURCE)
+// 글쓰기 (2026-12-13 사용자 요청 "문서 게시판에도 글쓰기", DB R0030): 목록 위 글쓰기 단추(writeHref), 그 게시판의 글을 파일과 섞어
+//   문서 생성일(처음 올린 커밋)·글 작성일 최신순으로 보인다. 글 줄은 일반 목록과 같은 모양(postRow). 문서 내용은 DB가 아니라 파일
+//   (규칙·주소는 js/docs-board.js, 저장소는 js/config.js의 DOCS_SOURCE)
 import createDOMPurify from '../vendor/purify-3.5.0.js';
 import {
   DOC_KINDS, DocsError, cleanDocsPath, createDocsSanitizer, docKind, docTitle, docsRawUrl, docsFullPath, formatSize,
@@ -59,19 +61,25 @@ function docDeleteActions(del, docPath, name) {
 
 // 문서 게시판 그리기 → 그 게시판 주소 (메뉴에서 강조)
 // api: 대기 중인 삭제 요청을 읽고 취소하는 화면의 api (없으면 삭제 표시 없이 그린다)
-export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn = globalThis.fetch, force = false, api = null }) {
+// writeHref: 글쓰기 단추 주소(쓸 수 없으면 null), postRow: 글 한 줄 HTML, afterRows: 목록을 그린 뒤 부르는 것(썸네일·주소 글 등)
+export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn = globalThis.fetch, force = false, api = null, writeHref = null, postRow = null, afterRows = null }) {
   closeDocFullscreen({ fromRoute: true });
   if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
   const file = params.get('file');
   if (file) return renderDocFile({ view, board, name: file, isCurrent, fetchFn });
-  const again = (opts = {}) => renderDocsBoard({ view, board, params, isCurrent, fetchFn, api, ...opts });
+  const again = (opts = {}) => renderDocsBoard({ view, board, params, isCurrent, fetchFn, api, writeHref, postRow, afterRows, ...opts });
   let path;
   try { path = cleanDocsPath(board.docsPath ?? ''); } catch (err) { path = null; view.innerHTML = `<div class="empty"><p>${esc(err.message)}</p></div>`; return board.slug; }
   const head = (extra = '') => `
     <div class="board-head">
       <h1 class="board-title"><span class="board-icon" aria-hidden="true">📄</span>${esc(board.name)}${extra}</h1>
+      ${writeHref ? `<div class="search"><a class="btn btn-primary list-write" href="${esc(writeHref)}">글쓰기</a></div>` : ''}
     </div>`;
   view.innerHTML = `${head()}<ul class="post-list docs-list" aria-busy="true"><li class="post-empty empty">문서 목록을 불러오는 중…</li></ul>`;
+  // 이 게시판의 글 (R0030 뒤에만 있다. 못 읽으면 문서만)
+  const postsP = postRow && api?.listPosts
+    ? api.listPosts({ board: board.slug, page: 1, pageSize: 100 }).then((r) => r?.posts ?? [], () => [])
+    : Promise.resolve([]);
   let list;
   try {
     list = await listDocs(path, { fetch: fetchFn, force });
@@ -82,11 +90,13 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
     return board.slug;
   }
   if (!isCurrent()) return board.slug;
+  const posts = await postsP;
+  if (!isCurrent()) return board.slug;
   const seq = ++listSeq;
   const current = () => isCurrent() && seq === listSeq;
-  const state = { dates: cachedDocDates(path, list.files).dates, loading: false, note: '', del: { ready: false, map: new Map() }, delNote: '', busy: false };
+  const state = { dates: cachedDocDates(path, list.files, { created: true }).dates, loading: false, note: '', del: { ready: false, map: new Map() }, delNote: '', busy: false };
   const delPath = (name) => { try { return docDeletePath(path, name); } catch { return null; } };
-  view.innerHTML = `${head(`<span class="board-total">${list.files.length}개의 문서</span>`)}
+  view.innerHTML = `${head(`<span class="board-total">${posts.length ? `문서 ${list.files.length}개 · 글 ${posts.length}개` : `${list.files.length}개의 문서`}</span>`)}
     ${list.note ? `<p class="docs-note" role="status">${esc(list.note)} <button class="btn btn-small" type="button" id="docs-retry">↻ 다시 시도</button></p>` : ''}
     ${list.files.length ? `<div class="docs-sort"><span class="docs-sort-status" id="docs-dates-status" aria-live="polite"></span></div>` : ''}
     <div id="docs-dates-note"></div>
@@ -94,7 +104,7 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
     <ul class="post-list docs-list" aria-label="${esc(board.name)} 문서 목록"></ul>`;
   const ul = view.querySelector('.docs-list');
   const draw = () => {
-    const rows = sortDocs(list.files, state.dates).map((f) => {
+    const docHtml = (f) => {
       const kind = DOC_KINDS[f.kind];
       const date = state.dates[f.name];
       const actions = docDeleteActions(state.del, delPath(f.name), f.name);
@@ -107,14 +117,23 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
           ${docLink(board, path, f)}
           ${docExt(f.name) ? `<span class="doc-ext">${esc(docExt(f.name))}</span>` : ''}
         </div>
-        <div class="post-card-meta">${date ? `<span class="meta-date" title="${esc(formatDocDateFull(date))} 수정">${esc(formatDocDate(date))}</span>` : ''}<span class="meta-author">${esc(kind.label)}</span><span class="meta-size">${esc(formatSize(f.size))}</span><span class="meta-name">${esc(f.name)}</span></div>
+        <div class="post-card-meta">${date ? `<span class="meta-date" title="${esc(formatDocDateFull(date))} 처음 올림">${esc(formatDocDate(date))}</span>` : ''}<span class="meta-author">${esc(kind.label)}</span><span class="meta-size">${esc(formatSize(f.size))}</span><span class="meta-name">${esc(f.name)}</span></div>
       </div>
       ${actions}
     </li>`;
-    }).join('');
+    };
+    // 문서(생성일)와 글(작성일)을 새것부터 섞고, 날짜를 모르는 문서는 맨 아래 이름순 (sortDocs와 같은 규칙)
+    const sortedDocs = sortDocs(list.files, state.dates);
+    const at = (v) => { const n = Date.parse(v ?? ''); return Number.isNaN(n) ? null : n; };
+    const dated = [
+      ...sortedDocs.filter((f) => at(state.dates[f.name]) != null).map((f) => ({ t: at(state.dates[f.name]), html: () => docHtml(f) })),
+      ...posts.map((p) => ({ t: at(p.created_at) ?? 0, html: () => postRow(p) })),
+    ].sort((a, b) => b.t - a.t);
+    const rows = [...dated, ...sortedDocs.filter((f) => at(state.dates[f.name]) == null).map((f) => ({ html: () => docHtml(f) }))].map((r) => r.html()).join('');
     ul.innerHTML = rows || '<li class="post-empty empty">이 폴더에는 아직 파일이 없어요.</li>';
+    if (posts.length) afterRows?.(ul);
     const status = view.querySelector('#docs-dates-status');
-    if (status) status.textContent = state.loading ? '수정일 확인 중…' : '';
+    if (status) status.textContent = state.loading ? '생성일 확인 중…' : '';
     const noteBox = view.querySelector('#docs-dates-note');
     noteBox.innerHTML = state.note
       ? `<p class="docs-note docs-dates-note" role="status">${esc(state.note)} <button class="btn btn-small" type="button" id="docs-dates-retry">↻ 다시 시도</button></p>`
@@ -156,16 +175,16 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
   });
   // 모자란 수정일 받기 (저장해 둔 것은 묻지 않음). 실패해도 목록은 그대로
   const loadDates = async () => {
-    if (!list.files.length || cachedDocDates(path, list.files).need.length === 0) { state.note = ''; draw(); return; }
+    if (!list.files.length || cachedDocDates(path, list.files, { created: true }).need.length === 0) { state.note = ''; draw(); return; }
     state.loading = true;
     state.note = '';
     draw();
     let result;
-    try { result = await fetchDocDates(path, list.files, { fetch: fetchFn }); } catch (err) { result = { dates: state.dates, missing: [], error: err }; }
+    try { result = await fetchDocDates(path, list.files, { fetch: fetchFn, created: true }); } catch (err) { result = { dates: state.dates, missing: [], error: err }; }
     if (!current()) return;
     state.loading = false;
     state.dates = { ...state.dates, ...result.dates };
-    state.note = docDatesNote(result);
+    state.note = docDatesNote(result, '생성일');
     draw();
   };
   view.querySelector('#docs-retry')?.addEventListener('click', () => again({ force: true }));

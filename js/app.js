@@ -577,9 +577,17 @@ async function renderList(slug, params, isCurrent, { home = false } = {}) {
   const typed = BOARDS.find((b) => b.slug === slug);
   const boardType = typed?.type ?? DEFAULT_BOARD_TYPE;
   if (typed && boardType === 'folder') return renderFolder(typed, isCurrent);
+  // 문서 게시판: 파일과 글을 문서 생성일·글 작성일 순으로 섞는다 (2026-12-13 사용자 요청, R0030). 글 줄은 일반 목록과 같은 모양
   if (typed && boardType === 'docs') {
     // api: 이미 걸린 삭제 요청의 "삭제 예정"·↩ 취소를 관리자에게만 (R0013, 작업 로그 45·49장. 🗑 삭제 요청 단추는 없음)
-    const shown = await renderDocsBoard({ view, board: typed, params, isCurrent, api });
+    const docsUser = await api.currentUser();
+    if (!isCurrent()) return slug;
+    const writeHref = docsUser && writableBoards({ isAdmin: currentIsAdmin }).some((b) => b.slug === slug) ? `#/write?board=${encodeURIComponent(slug)}` : null;
+    const shown = await renderDocsBoard({
+      view, board: typed, params, isCurrent, api, writeHref,
+      postRow: (p) => postRow(p, { showBoard: false }),
+      afterRows: (root) => { watchThumbs(root); fillLinkThumbs(root); bindLinkPosts(root); },
+    });
     // 문서 목록 아래 채팅(Claude Chat, 작업 로그 51장)은 없앴다 (2026-12-12 사용자 지시 "문서 게시판에 채팅 댓글 없애줘", 작업 로그 71장)
     if (isCurrent() && !params.get('file')) document.title = `${typed.name} - J-Board`;
     return shown;
@@ -626,7 +634,7 @@ async function renderList(slug, params, isCurrent, { home = false } = {}) {
   const rows = [
     ...result.notices.map((p) => postRow(p, { showBoard, notice: true })),
     ...result.posts.map((p) => postRow(p, { showBoard })),
-    ...(docRows ?? []).map((r) => (r.kind === 'doc' ? docRow(r.item) : postRow(r.item, { showBoard }))),
+    ...(docRows ?? []).map((r) => (r.kind === 'doc' ? docRow(r.item, { showBoard }) : postRow(r.item, { showBoard }))),
   ].join('');
 
   view.innerHTML = `
@@ -778,8 +786,9 @@ async function loadAggregateDocs(boards, q = '') {
     try {
       const path = cleanDocsPath(b.docsPath ?? '');
       const list = await listDocs(path);
-      let dates = cachedDocDates(path, list.files).dates;
-      if (cachedDocDates(path, list.files).need.length) dates = { ...dates, ...(await fetchDocDates(path, list.files)).dates };
+      // 문서 날짜 = 생성일(처음 올린 커밋), 글은 작성일 (2026-12-13 사용자 요청 "문서 생성일자, 글작성일자 기준으로 정렬")
+      let dates = cachedDocDates(path, list.files, { created: true }).dates;
+      if (cachedDocDates(path, list.files, { created: true }).need.length) dates = { ...dates, ...(await fetchDocDates(path, list.files, { created: true })).dates };
       return list.files
         .filter((f) => !word || f.name.toLowerCase().includes(word) || docTitle(f.name).toLowerCase().includes(word))
         .map((f) => ({ board: b, path, file: f, date: dates[f.name] ?? null }));
@@ -788,13 +797,13 @@ async function loadAggregateDocs(boards, q = '') {
   return lists.flat();
 }
 // 종합 목록의 문서 한 줄 (글 줄과 같은 모양, 앞에 문서 게시판 이름)
-function docRow({ board, path, file, date }) {
+function docRow({ board, path, file, date }, { showBoard = true } = {}) {
   const kind = DOC_KINDS[file.kind] ?? DOC_KINDS.other ?? { icon: '📄', label: '문서' };
   return `
     <li class="post-card doc-card agg-doc" data-board="${esc(board.slug)}" data-file="${esc(file.name)}">
       <div class="post-card-body">
         <div class="post-card-title">
-          <span class="board-label">${esc(board.name)}</span>
+          ${showBoard ? `<span class="board-label">${esc(board.name)}</span>` : ''}
           <span class="doc-kind" title="${esc(kind.label)}" aria-hidden="true">${kind.icon}</span>
           ${docLink(board, path, file)}
           ${docExt(file.name) ? `<span class="doc-ext">${esc(docExt(file.name))}</span>` : ''}
@@ -2585,7 +2594,8 @@ async function renderAdmin(params, isCurrent) {
         <fieldset class="kind-choice board-type-choice" id="${prefix}-types">
           <legend>게시판 종류</legend>
           ${BOARD_TYPES.map((t) => {
-            const off = t.value !== DEFAULT_BOARD_TYPE && t.value !== current && Boolean(lockReason);
+            // 글이 있는 게시판도 문서로는 바꿀 수 있다 (문서 게시판도 글을 받음, R0030)
+            const off = !['normal', 'docs'].includes(t.value) && t.value !== current && Boolean(lockReason);
             return `<label class="kind-option${off ? ' disabled' : ''}"><input type="radio" name="type" value="${t.value}"${t.value === current ? ' checked' : ''}${off ? ' disabled' : ''}>
               <span><strong><span class="board-icon" aria-hidden="true">${t.icon}</span> ${esc(t.label)}</strong><small>${esc(t.hint)}</small></span></label>`;
           }).join('')}
@@ -2675,7 +2685,7 @@ async function renderAdmin(params, isCurrent) {
           ${b.kind === 'chat' ? '' : typePicker('be', {
             current: b.type ?? DEFAULT_BOARD_TYPE, docsPath: b.docsPath ?? '',
             fixedSlug: FIXED_NORMAL_BOARDS.includes(b.slug),
-            lockReason: countOf(b) > 0 && (b.type ?? DEFAULT_BOARD_TYPE) === DEFAULT_BOARD_TYPE ? `글이 ${countOf(b)}개 있어 일반으로만 둘 수 있어요. 글을 다른 게시판으로 옮기거나 지운 뒤 바꿀 수 있어요.` : '',
+            lockReason: countOf(b) > 0 && ['normal', 'docs'].includes(b.type ?? DEFAULT_BOARD_TYPE) ? `글이 ${countOf(b)}개 있어 일반·문서로만 둘 수 있어요. 폴더·종합으로 바꾸려면 글을 다른 게시판으로 옮기거나 지워 주세요.` : '',
           })}
           ${parentPicker}
           ${api.postSortReady() && (b.type ?? DEFAULT_BOARD_TYPE) === DEFAULT_BOARD_TYPE && b.kind !== 'chat' && !isCollectionBoard(b.slug) ? `<div class="field">

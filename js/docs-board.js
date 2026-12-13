@@ -15,6 +15,7 @@ export const DOCS_DATE_CONCURRENCY = 3; // 수정일을 한꺼번에 묻는 최�
 // 목록 저장 키. 2026-12-04 목록에 sha를 담기 시작해 키를 바꿨다 (예전 저장 목록에는 sha가 없어 수정일 저장과 맞출 수 없음)
 const LIST_KEY = 'jb-docs-list2:';
 const DATES_KEY = 'jb-docs-dates:';
+const CREATED_KEY = 'jb-docs-created:'; // 문서 생성일(처음 올린 커밋)은 바뀌지 않으므로 sha와 상관없이 기억한다
 const FILE_KEY = 'jb-docs-file:';
 
 // 경로 한 조각: 비어 있지 않고 '.'으로 시작하지 않으며 '/'·'\'·제어 문자가 없다 (DB 제약 tboard_boards_docs_path_check와 같은 규칙)
@@ -209,17 +210,23 @@ export function docsCommitsUrl(path, name, src = DOCS_SOURCE) {
   return `https://api.github.com/repos/${encodeURIComponent(src.owner)}/${encodeURIComponent(src.repo)}/commits?path=${encodeURIComponent(docsFullPath(path, name, src))}&sha=${encodeURIComponent(src.branch)}&per_page=1`;
 }
 const validDate = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
+// GitHub Link 머리글에서 마지막 쪽 주소 (api.github.com 주소만)
+export function lastPageUrl(link) {
+  const m = /<(https:\/\/api\.github\.com\/[^>]+)>;\s*rel="last"/.exec(String(link ?? ''));
+  return m ? m[1] : null;
+}
 
 // 이 기기에 저장해 둔 수정일 중 지금 목록과 sha가 같은 것만 → { dates: { 파일 이름: ISO 날짜 }, need: [다시 물을 파일] }
 // sha가 없는 파일(예전 응답 등)은 저장한 날짜를 믿지 않고 다시 묻는다
-export function cachedDocDates(path, files, { storage = globalThis.localStorage, src = DOCS_SOURCE } = {}) {
+// created: true면 수정일 대신 생성일(처음 올린 커밋 날짜, 2026-12-13 사용자 요청 "문서 생성일자 기준 정렬") — sha가 바뀌어도 그대로 쓴다
+export function cachedDocDates(path, files, { storage = globalThis.localStorage, src = DOCS_SOURCE, created = false } = {}) {
   const clean = cleanDocsPath(path);
-  const saved = readJson(storage, cacheKey(DATES_KEY, clean, src))?.files ?? {};
+  const saved = readJson(storage, cacheKey(created ? CREATED_KEY : DATES_KEY, clean, src))?.files ?? {};
   const dates = {};
   const need = [];
   for (const f of files ?? []) {
     const c = saved[f.name];
-    if (f.sha && c && c.sha === f.sha && validDate(c.date)) dates[f.name] = c.date;
+    if (c && validDate(c.date) && (created || (f.sha && c.sha === f.sha))) dates[f.name] = c.date;
     else need.push(f);
   }
   return { dates, need };
@@ -230,11 +237,13 @@ export function cachedDocDates(path, files, { storage = globalThis.localStorage,
 // - 한꺼번에 concurrency개까지만 묻는다
 // - 호출 한도에 걸리면 남은 파일은 묻지 않고 멈춘다 (나머지는 날짜 없음). 네트워크·그 밖 오류는 그 파일만 날짜 없음
 // - 절대 throw하지 않는다: 날짜를 못 가져와도 목록은 그대로 보여야 한다
-export async function fetchDocDates(path, files, { fetch: fetchFn = globalThis.fetch, storage = globalThis.localStorage, concurrency = DOCS_DATE_CONCURRENCY, src = DOCS_SOURCE } = {}) {
+// created: true면 생성일 — 커밋 목록의 마지막 쪽(Link rel="last")을 한 번 더 물어 가장 오래된 커밋 날짜를 쓴다 (파일마다 1~2번)
+export async function fetchDocDates(path, files, { fetch: fetchFn = globalThis.fetch, storage = globalThis.localStorage, concurrency = DOCS_DATE_CONCURRENCY, src = DOCS_SOURCE, created = false } = {}) {
   let clean;
   try { clean = cleanDocsPath(path); } catch (err) { return { dates: {}, missing: (files ?? []).map((f) => f.name), error: new DocsError(err.message, { kind: 'badpath' }), calls: 0 }; }
   const list = files ?? [];
-  const { dates, need } = cachedDocDates(clean, list, { storage, src });
+  const label = created ? '생성일' : '수정일';
+  const { dates, need } = cachedDocDates(clean, list, { storage, src, created });
   const fresh = {}; // 이번에 받은 { 이름: { sha, date } }
   let error = null;
   let stopped = false;
@@ -248,17 +257,20 @@ export async function fetchDocDates(path, files, { fetch: fetchFn = globalThis.f
       calls += 1;
       try {
         res = await fetchFn(docsCommitsUrl(clean, f.name, src), { headers: { Accept: 'application/vnd.github+json' } });
+        // 생성일: 첫 쪽이 최신 커밋이므로 마지막 쪽(가장 오래된 커밋)을 한 번 더 묻는다 (커밋이 하나뿐이면 Link가 없어 그대로)
+        const last = created && res.ok ? lastPageUrl(res.headers?.get?.('link')) : null;
+        if (last) { calls += 1; res = await fetchFn(last, { headers: { Accept: 'application/vnd.github+json' } }); }
       } catch {
-        error ??= new DocsError('수정일을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.', { kind: 'network' });
+        error ??= new DocsError(`${label}을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.`, { kind: 'network' });
         continue;
       }
       if (!res.ok) {
         const err = docsErrorFromResponse(res, clean);
         if (err.kind === 'ratelimit') {
           stopped = true; // 남은 파일은 묻지 않는다 (어차피 모두 거절됨)
-          error = new DocsError(`수정일 조회 한도(이 인터넷 주소에서 시간당 60번)를 넘었어요.${err.resetAt ? ` ${hhmm(err.resetAt)}쯤 다시 시도해 주세요.` : ' 잠시 뒤 다시 시도해 주세요.'}`, { kind: 'ratelimit', resetAt: err.resetAt, status: err.status });
+          error = new DocsError(`${label} 조회 한도(이 인터넷 주소에서 시간당 60번)를 넘었어요.${err.resetAt ? ` ${hhmm(err.resetAt)}쯤 다시 시도해 주세요.` : ' 잠시 뒤 다시 시도해 주세요.'}`, { kind: 'ratelimit', resetAt: err.resetAt, status: err.status });
         } else if (!error || error.kind !== 'ratelimit') {
-          error = new DocsError(`수정일을 불러오지 못했어요 (응답 ${res.status}).`, { kind: 'http', status: res.status });
+          error = new DocsError(`${label}을 불러오지 못했어요 (응답 ${res.status}).`, { kind: 'http', status: res.status });
         }
         continue;
       }
@@ -268,19 +280,19 @@ export async function fetchDocDates(path, files, { fetch: fetchFn = globalThis.f
       const date = c?.committer?.date ?? c?.author?.date ?? null;
       if (validDate(date)) {
         dates[f.name] = date;
-        if (f.sha) fresh[f.name] = { sha: f.sha, date };
+        if (f.sha || created) fresh[f.name] = { sha: f.sha ?? null, date };
       }
     }
   };
   const n = Math.max(1, Math.min(Number(concurrency) || 1, queue.length || 1));
   await Promise.all(Array.from({ length: n }, worker));
   // 저장: 지금 목록에 있는 파일만 남긴다 (지운 파일의 날짜는 버림)
-  const key = cacheKey(DATES_KEY, clean, src);
+  const key = cacheKey(created ? CREATED_KEY : DATES_KEY, clean, src);
   const saved = readJson(storage, key)?.files ?? {};
   const keep = {};
   for (const f of list) {
     if (fresh[f.name]) keep[f.name] = fresh[f.name];
-    else if (f.sha && saved[f.name]?.sha === f.sha && validDate(saved[f.name]?.date)) keep[f.name] = saved[f.name];
+    else if (validDate(saved[f.name]?.date) && (created || (f.sha && saved[f.name]?.sha === f.sha))) keep[f.name] = saved[f.name];
   }
   if (need.length || Object.keys(saved).length !== Object.keys(keep).length) writeJson(storage, key, { files: keep });
   const missing = list.filter((f) => !dates[f.name]).map((f) => f.name);
@@ -288,10 +300,10 @@ export async function fetchDocDates(path, files, { fetch: fetchFn = globalThis.f
 }
 
 // 날짜를 못 가져온 문서가 있을 때 목록 위에 보일 짧은 안내 (없으면 '')
-export function docDatesNote({ missing = [], error = null } = {}) {
+export function docDatesNote({ missing = [], error = null } = {}, label = '수정일') {
   if (!missing.length) return '';
-  const head = error?.message ?? '일부 문서의 수정일을 알 수 없어요.';
-  return `${head} 수정일이 없는 문서 ${missing.length}개는 목록 아래에 이름순으로 두었어요.`;
+  const head = error?.message ?? `일부 문서의 ${label}을 알 수 없어요.`;
+  return `${head} ${label}이 없는 문서 ${missing.length}개는 목록 아래에 이름순으로 두었어요.`;
 }
 
 // 정렬은 수정일 최신순 하나로 고정한다 (정렬 단추 없음, 사용자 지시 2026-12-05, 작업 로그 49장)
