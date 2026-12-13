@@ -1,0 +1,1094 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Github 오픈소스 Req</title>
+<style>
+:root{
+  --bg:#f7f7f5; --surface:#ffffff; --text:#1f1e1b; --muted:#6b6860; --line:#e4e2dc;
+  --accent:#c96442; --accent-soft:#f6e6df; --bar:#e8b9a6; --chip:#efede8;
+  --add-bg:#eaf1fb; --add-line:#3b6fb6; --add-text:#2a5594;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1a1916; --surface:#23221f; --text:#ecebe6; --muted:#a3a097; --line:#36342f;
+    --accent:#e0896a; --accent-soft:#3a2a23; --bar:#7a4a38; --chip:#2e2d29;
+  --add-bg:#1d2a3d; --add-line:#6fa0e0; --add-text:#9fc2f0;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1a1916; --surface:#23221f; --text:#ecebe6; --muted:#a3a097; --line:#36342f;
+  --accent:#e0896a; --accent-soft:#3a2a23; --bar:#7a4a38; --chip:#2e2d29;
+  --add-bg:#1d2a3d; --add-line:#6fa0e0; --add-text:#9fc2f0;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;line-height:1.5}
+.wrap{max-width:1200px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:28px;margin:0 0 6px;letter-spacing:-.02em}
+.sub{color:var(--muted);font-size:14px;margin:0 0 4px}
+.note{background:var(--accent-soft);border-radius:10px;padding:12px 14px;font-size:14px;margin:18px 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stat b{display:block;font-size:22px}
+.stat span{color:var(--muted);font-size:13px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 12px}
+input[type=search]{flex:1 1 240px;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);
+  background:var(--surface);color:var(--text);font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{border:1px solid var(--line);background:var(--chip);color:var(--text);border-radius:999px;
+  padding:6px 12px;font-size:13px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.count{color:var(--muted);font-size:13px;margin-bottom:8px}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;background:var(--chip);white-space:nowrap;cursor:pointer;user-select:none}
+th.sorted::after{content:" ▾"} th.sorted.asc::after{content:" ▴"}
+tr:last-child td{border-bottom:none}
+td.rank{font-weight:700;color:var(--accent);width:56px;text-align:right}
+.d-rk{font-size:12px;line-height:1.3;margin-top:2px;white-space:nowrap}
+td.name{min-width:190px}
+td.name a{color:var(--text);font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+td.name a:hover{color:var(--accent);text-decoration:underline}
+.owner{color:var(--muted);font-weight:400}
+.type{display:inline-block;background:var(--chip);border-radius:6px;padding:2px 8px;font-size:12px;white-space:nowrap}
+td.stars{white-space:nowrap;text-align:right;width:130px}
+.barw{height:4px;background:var(--chip);border-radius:2px;margin-top:4px}
+.bar{height:4px;background:var(--bar);border-radius:2px}
+.theme{margin-left:auto;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:10px;padding:8px 12px;cursor:pointer;font-size:13px}
+.more{display:inline-block;margin-top:6px;border:1px solid var(--accent);background:transparent;color:var(--accent);
+  border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer;font-weight:600}
+.more[aria-expanded=true]{background:var(--accent);color:#fff}
+tr.detail td{padding:0;background:var(--accent-soft)}
+.detail-box{padding:4px 20px 8px;animation:open .28s ease-out}
+@keyframes open{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.dbar{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.dbar.bottom{border-bottom:none;border-top:1px solid var(--line);justify-content:flex-end}
+.dbar b{font-size:16px}
+.fold{margin-left:auto;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:8px;
+  padding:6px 12px;font-size:13px;cursor:pointer}
+.fold:hover{border-color:var(--accent);color:var(--accent)}
+.memo{margin:22px 0 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.memo-hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.memo-hd b{font-size:15px;color:var(--accent)}
+.memo-st{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap}
+.memo-st.err{color:#c4453a;font-weight:600}
+.memo textarea{display:block;width:100%;min-height:120px;resize:vertical;padding:10px 12px;border-radius:8px;
+  border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:14px;line-height:1.6}
+.memo textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.memo textarea:disabled{opacity:.6}
+.memo-foot{margin-top:6px;font-size:12px;color:var(--muted)}
+.memo-ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:10px;font-size:14px}
+.memo-ask[hidden]{display:none}
+.memo-ask label{display:inline-flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}
+.memo-ask input{width:16px;height:16px;accent-color:var(--accent);margin:0}
+.memo-askst{font-size:12px;color:var(--muted)}
+.memo-askst.on{color:var(--accent);font-weight:600}
+.memo-reply{margin-top:12px;border-left:4px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0;padding:10px 14px}
+.memo-reply-hd{display:flex;gap:8px;align-items:baseline;margin-bottom:4px}
+.memo-reply-hd b{font-size:14px}
+.memo-reply-at{font-size:12px;color:var(--muted)}
+.memo-reply-tx{white-space:pre-wrap;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.memo-q-box{border:2px solid var(--add-line);background:var(--add-bg);border-radius:8px;padding:8px 12px;margin:0 0 12px}
+.memo-q-box .memo-reply-hd b{color:var(--add-text)}
+.memo-q-tx{white-space:pre-wrap;font-size:14px;line-height:1.6;font-style:italic;color:var(--add-text);overflow-wrap:anywhere}
+.memo-old{margin-top:10px;font-size:13px;color:var(--muted)}
+.memo-old summary{cursor:pointer}
+.memo-old-tx{white-space:pre-wrap;margin-top:6px;line-height:1.6;overflow-wrap:anywhere}
+.dc{font-size:14px;line-height:1.65}
+.dc h3{font-size:15px;margin:20px 0 8px;color:var(--accent)}
+.dc h4{font-size:14px;margin:14px 0 6px}
+.dc p{margin:6px 0}
+.dc ul,.dc ol{margin:6px 0;padding-left:20px}
+.dc li{margin:3px 0}
+.dc code{background:var(--chip);border-radius:4px;padding:1px 5px;font-size:13px;overflow-wrap:anywhere}
+.dc pre{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.dc .lead{font-size:15px;background:var(--surface);border-left:4px solid var(--accent);padding:10px 14px;border-radius:0 8px 8px 0}
+.dc .meta{color:var(--muted);font-size:13px}
+.dc .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:8px;margin:8px 0}
+.dc .card{min-width:0;overflow-wrap:anywhere;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.dc .card b{display:block;margin-bottom:2px}
+.dc .card span{color:var(--muted);font-size:13px}
+.dc .pair{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:8px 0}
+.dc .pair div{background:var(--surface);padding:8px 12px;font-size:13px}
+.dc .pair .hd{background:var(--chip);font-weight:600;color:var(--muted)}
+.dc .badge{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;margin-left:4px;vertical-align:1px}
+.dc .b-ok{background:#e3f1e7;color:#2f6e42}
+.dc .b-no{background:#f8e1df;color:#a8382f}
+.dc .b-lim{background:#f8eed8;color:#8a6116}
+.dc .b-top{background:var(--accent);color:#fff;margin-left:0}
+.dc .b-ko{background:var(--chip);color:var(--text)}
+.dc a.card.link{text-decoration:none;color:var(--text);transition:border-color .15s}
+.dc a.card.link:hover{border-color:var(--accent)}
+.dc a.card.link b{line-height:1.45}
+.web .local-only{display:none}
+.dc .warn{margin-top:8px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+@media (max-width:960px){
+  table,thead,tbody,tr,td{display:block;width:100%}
+  thead{display:none}
+  table{border:none;background:transparent}
+  tr{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:10px 12px;display:grid;grid-template-columns:40px 1fr;column-gap:8px}
+  td{border:none;padding:2px 0}
+  td.rank{grid-row:1 / span 6;text-align:left;width:auto}
+  td.name{min-width:0}
+  tr.detail{display:block;padding:0;overflow:hidden}
+  tr.detail td{display:block}
+  .detail-box{padding:4px 14px 8px}
+  .dc .pair div{padding:8px 10px;font-size:12.5px}
+  td.stars{text-align:left;width:auto}
+  td[data-l]::before{content:attr(data-l) " · ";color:var(--muted);font-size:12px}
+  .d-star{display:inline;margin-left:6px}
+}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin:0 0 20px;scrollbar-width:thin}
+.tab{flex:none;border:none;background:transparent;color:var(--muted);padding:10px 14px;font-size:14px;cursor:pointer;
+  border-bottom:3px solid transparent;margin-bottom:-1px;font-weight:600}
+.tab:hover{color:var(--text)}
+.tab[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent)}
+.latest{display:inline-block;background:var(--accent);color:#fff;border-radius:999px;padding:0 7px;font-size:11px;margin-left:4px;vertical-align:1px}
+.d-up{color:#2f8f4e;font-weight:700}
+.d-down{color:#c4453a;font-weight:700}
+.d-new{color:var(--accent);font-weight:700}
+.d-same,.d-base{color:var(--muted)}
+.d-star{font-size:12px;color:var(--muted);line-height:1.3}
+.dropped{margin-top:28px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px 18px 12px}
+.dropped h2{font-size:16px;margin:14px 0 8px}
+.dropped li{margin:4px 0;font-size:14px}
+.dropped a{color:var(--text);font-weight:600}
+.menu{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 22px;padding-bottom:12px;border-bottom:2px solid var(--line)}
+.menu .mi{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:8px 16px;font-size:14px;font-weight:700;cursor:pointer}
+.menu .mi:hover{border-color:var(--accent);color:var(--accent)}
+.menu .mi[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.menu .theme2{margin-left:auto}
+.page[hidden],.sp[hidden]{display:none}
+.mm-item{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px}
+.mm-hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:6px}
+.mm-hd b{font-size:15px}
+.mm-go{border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer;font-weight:600;margin-left:auto}
+.mm-tag{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--chip)}
+.mm-tag.wait{background:var(--accent);color:#fff}
+.mm-tx{white-space:pre-wrap;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+.page .memo{margin-top:28px}
+/* 메모 답변으로 추가한 내용: 파란 박스 + 파란 제목표 + 기울인 질문 */
+.added{border:2px solid var(--add-line);background:var(--add-bg);border-radius:12px;padding:2px 16px 14px;margin:16px 0}
+.added-tag{display:inline-block;background:var(--add-line);color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;margin:12px 0 2px}
+.dc .added h4{color:var(--add-text);font-size:16px;margin:8px 0 6px}
+.dc .added .q{font-style:italic;color:var(--add-text);margin:4px 0 10px}
+.dc .added .meta{color:var(--add-text)}
+.add-legend{display:inline-block;border:2px solid var(--add-line);background:var(--add-bg);color:var(--add-text);border-radius:8px;padding:2px 10px;font-size:12px;font-style:italic}
+.kgsvg{display:block;width:100%;height:auto;max-width:720px;margin:8px auto}
+.kgsvg .nd{fill:var(--surface);stroke:var(--add-line);stroke-width:1.5}
+.kgsvg text{fill:var(--text);font-size:13px;font-weight:600;font-family:inherit}
+.kgsvg .el{fill:var(--add-text);font-size:11px;font-weight:400;font-style:italic}
+.kgsvg line{stroke:var(--muted);stroke-width:1.5}
+.kgsvg .ah{fill:var(--muted)}
+.page h2{font-size:22px;margin:0 0 6px;letter-spacing:-.02em}
+.page .dc h3{font-size:17px;margin:28px 0 8px}
+.page .dc .stack{display:grid;gap:0;margin:10px 0}
+.page .dc .stack div{background:var(--surface);border:1px solid var(--line);padding:10px 14px;font-size:14px;margin-left:var(--ind,0)}
+.page .dc .stack div:first-child{border-radius:10px 10px 0 0}
+.page .dc .stack div:last-child{border-radius:0 0 10px 10px}
+.page .dc .stack b{color:var(--accent)}
+
+/* ═══ 모바일 최적화 (추가분) ═══ */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,.chip,.tab,.mi,.more,.fold,.theme,.mm-go,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.sortsel{display:none}
+.no-memo .memo,.no-memo #view-memos,.no-memo .mi[data-v="memos"]{display:none !important}
+.svgscroll{max-width:100%}
+/* 정렬 선택칸(모바일에서만 보임): 표 머리글이 숨겨지는 좁은 화면에서 정렬을 터치로 */
+@media (max-width:960px){
+  .sortsel{display:block;flex:1 1 150px;min-width:0;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);
+    background:var(--surface);color:var(--text);font:inherit;font-size:16px}
+  #theme{display:none}
+  .wrap{padding:16px 12px 48px}
+  h1{font-size:24px}
+  .page h2{font-size:21px}
+  .sub{font-size:15px}
+  .note{font-size:16px;padding:12px 14px}
+  .stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+  .stat span{font-size:14px}
+  .controls{gap:8px}
+  input[type=search]{flex:1 1 100%;min-height:44px;font-size:16px;padding:10px 12px}
+  .count{font-size:14px}
+  /* 표 → 카드: 순위 | 이름 / 종류 + 별 / 기능 / 작업 */
+  table{font-size:16px}
+  tr:not(.detail){grid-template-columns:minmax(40px,max-content) minmax(0,1fr) auto;column-gap:10px;padding:12px}
+  tr:not(.detail) > td{min-width:0;padding:3px 0;overflow-wrap:anywhere}
+  tr:not(.detail) > td.rank{grid-column:1;grid-row:1 / span 4;font-size:18px;text-align:left;white-space:normal}
+  tr:not(.detail) > td.name{grid-column:2 / 4;grid-row:1;font-size:17px}
+  tr:not(.detail) > td[data-l="종류"]{grid-column:2;grid-row:2;align-self:center}
+  tr:not(.detail) > td.stars{grid-column:3;grid-row:2;text-align:right;justify-self:end;min-width:96px;white-space:nowrap}
+  tr:not(.detail) > td[data-l="기능"]{grid-column:2 / 4;grid-row:3}
+  tr:not(.detail) > td[data-l="작업"]{grid-column:2 / 4;grid-row:4;color:var(--muted)}
+  td[data-l="종류"]::before,td.stars::before{content:none}
+  td[data-l]::before{font-size:14px}
+  td.name a{display:inline-block;padding:4px 0}
+  .type{white-space:normal;font-size:14px;padding:3px 10px}
+  .d-rk{font-size:13px}
+  .d-star{font-size:13px}
+  .barw{min-width:96px}
+  /* 터치 대상 44px 이상 */
+  .chip{min-height:44px;padding:8px 14px;font-size:15px}
+  .chips{gap:8px}
+  .more{min-height:44px;padding:8px 16px;font-size:15px;margin-top:8px}
+  .fold{min-height:44px;padding:8px 16px;font-size:15px}
+  .theme{min-height:44px;padding:8px 14px;font-size:15px}
+  .menu{gap:8px}
+  .menu .mi{min-height:44px;padding:8px 14px;font-size:16px}
+  .tab{min-height:44px;padding:10px 14px;font-size:16px}
+  .mm-go{min-height:44px;padding:8px 14px;font-size:14px}
+  .dbar{flex-wrap:wrap;gap:6px 10px}
+  .dbar b{min-width:0;overflow-wrap:anywhere}
+  .memo-ask label{min-height:44px}
+  .memo-ask input{width:24px;height:24px}
+  .memo textarea{font-size:16px;min-height:140px}
+  .memo-st{font-size:13px;white-space:normal}
+  .memo-foot,.memo-askst,.memo-old{font-size:13px}
+  /* 상세 보기·본문: 글자 16px, 표·코드·그림이 넘치지 않게 */
+  .dc{font-size:16px}
+  .dc h3{font-size:17px}
+  .dc h4{font-size:16px}
+  .dc code{font-size:14.5px}
+  .dc pre{font-size:14px;max-width:100%;overflow-x:auto}
+  #view-ai .dc pre{white-space:pre;overflow-wrap:normal}
+  .dc .lead{font-size:16px}
+  .dc .meta{font-size:14px}
+  .dc .card span{font-size:14.5px}
+  .dc .badge{font-size:13px}
+  .dc .pair div{min-width:0;overflow-wrap:anywhere;font-size:14.5px;padding:8px 10px}
+  .dc .grid{grid-template-columns:minmax(0,1fr)}
+  .detail-box{padding:4px 12px 8px}
+  .dropped{padding:4px 14px 12px}
+  .dropped li{font-size:16px}
+  .added{padding:2px 12px 12px}
+  .add-legend{font-size:13px}
+  .page .dc .stack div{font-size:15px}
+  .svgscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .svgscroll .kgsvg{min-width:620px;max-width:none}
+  .mm-tx,.memo-reply-tx,.memo-q-tx{font-size:15px}
+}
+@media (max-width:420px){
+  .stats{grid-template-columns:1fr 1fr}
+  .stat{padding:10px 12px}
+}
+/* 터치 화면(폭이 넓어도): 눌러야 하는 곳 44px 이상 */
+@media (pointer:coarse){
+  .chip,.more,.fold,.theme,.menu .mi,.tab,.mm-go{min-height:44px}
+}
+
+.req-name{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:1px 8px;font-size:12px;font-weight:600;margin-bottom:3px}
+.round{margin-top:32px}
+.round h2{font-size:20px;margin:0 0 4px}
+.done{font-size:13px;color:#2f6e42;background:#e3f1e7;border-radius:999px;padding:2px 10px;margin-left:6px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Github 오픈소스 Req</h1>
+  <p class="sub">궁금한 오픈소스를 게시판에 올리면 Top 100과 같은 형식으로 정리해 이 한 파일에 계속 추가합니다 (최신 요청이 위)</p>
+  <div class="note"><b>어떻게 만들었나요?</b> Tech 게시판의 "Github 오픈소스 Req" 글에 적힌 이름을 GitHub에서 찾아 저장소를 정하고, README를 읽어 정리했어요. 별·포크는 정리한 날의 GitHub 값이고, <b>추정</b>이라고 적힌 곳은 README에서 직접 확인하지 못한 내용이에요. 이름만으로 저장소가 갈릴 수 있는 항목은 표에 근거를 적었어요.</div>
+  <div class="stats">
+    <div class="stat"><b>1</b><span>요청 묶음</span></div>
+    <div class="stat"><b>10</b><span>정리한 오픈소스</span></div>
+    <div class="stat"><b>2026-12-13</b><span>마지막 추가</span></div>
+  </div>
+  <div class="controls">
+    <input type="search" id="q" placeholder="이름, 기능, 작업으로 검색 (예: 브라우저, MCP, 문서)">
+    <button class="theme" id="theme" type="button">테마 전환</button>
+  </div>
+  <div class="count" id="count"></div>
+<section class="round" data-date="2026-12-13">
+  <h2>2026-12-13 요청 <span class="done">✅ 정리 완료 · 10개</span></h2>
+  <p class="sub">게시글: Tech 게시판 › "Github 오픈소스 Req" (글 번호 239) · 별·포크는 2026-12-13 GitHub 값</p>
+  <table><thead><tr><th>#</th><th>이름</th><th>종류</th><th>기능 요약</th><th>할 수 있는 작업</th><th>⭐ 별</th></tr></thead>
+  <tbody>
+<tr data-k="obra/superpowers">
+  <td class="rank">1</td>
+  <td class="name"><span class="req-name">요청: Superpowers</span><br><a href="https://github.com/obra/superpowers" target="_blank" rel="noopener"><span class="owner">obra/</span>superpowers</a><br><button class="more" type="button" data-n="obra/superpowers" aria-expanded="false">▼ 자세히 보기</button></td>
+  <td data-l="종류"><span class="type">플러그인 · 스킬 모음</span></td>
+  <td data-l="기능">코딩 에이전트가 질문 → 설계 → 계획 → 테스트 먼저 → 리뷰 순서로 일하게 만드는 개발 방법론</td>
+  <td data-l="작업">설계 정리, 작업 계획 쪼개기, 하위 에이전트 병렬 작업, TDD, 코드 리뷰</td>
+  <td class="stars" data-l="별">⭐ 337,090<div class="barw"><div class="bar" style="width:100.0%"></div></div></td>
+</tr>
+<tr data-k="cheaper-inference/OmniRoute">
+  <td class="rank">2</td>
+  <td class="name"><span class="req-name">요청: OmniRoute</span><br><a href="https://github.com/cheaper-inference/OmniRoute" target="_blank" rel="noopener"><span class="owner">cheaper-inference/</span>OmniRoute</a><div class="d-rk">Top 100 정리본 재사용(숫자는 오늘 값으로 갱신)</div><br><button class="more" type="button" data-n="cheaper-inference/OmniRoute" aria-expanded="false">▼ 자세히 보기</button></td>
+  <td data-l="종류"><span class="type">프록시 · 게이트웨이</span></td>
+  <td data-l="기능">하나의 주소로 수백 개 AI 모델에 연결하고 한쪽이 막히면 자동으로 다른 쪽으로 넘겨 주는 AI 중계소</td>
+  <td data-l="작업">여러 AI 한 주소로 사용, 한도 초과 시 자동 전환, 무료 모델 활용, 키·사용량 관리</td>
+  <td class="stars" data-l="별">⭐ 93,821<div class="barw"><div class="bar" style="width:27.8%"></div></div></td>
+</tr>
+<tr data-k="Graphify-Labs/graphify">
+  <td class="rank">3</td>
+  <td class="name"><span class="req-name">요청: Graphify</span><br><a href="https://github.com/Graphify-Labs/graphify" target="_blank" rel="noopener"><span class="owner">Graphify-Labs/</span>graphify</a><div class="d-rk">Top 100 정리본 재사용(숫자는 오늘 값으로 갱신)</div><br><button class="more" type="button" data-n="Graphify-Labs/graphify" aria-expanded="false">▼ 자세히 보기</button></td>
+  <td data-l="종류"><span class="type">스킬 · 지식그래프</span></td>
+  <td data-l="기능">코드·문서·PDF를 &quot;무엇이 무엇과 연결되는지&quot; 지도로 만들어 두고 Claude가 그 지도를 보고 답하게 하는 도구</td>
+  <td data-l="작업">폴더 분석, 그래프 화면·보고서 생성, 연결 관계 질의</td>
+  <td class="stars" data-l="별">⭐ 160,442<div class="barw"><div class="bar" style="width:47.6%"></div></div></td>
+</tr>
+<tr data-k="ChromeDevTools/chrome-devtools-mcp">
+  <td class="rank">4</td>
+  <td class="name"><span class="req-name">요청: Chrome DevTools MPC</span><br><a href="https://github.com/ChromeDevTools/chrome-devtools-mcp" target="_blank" rel="noopener"><span class="owner">ChromeDevTools/</span>chrome-devtools-mcp</a><div class="d-rk">&quot;MPC&quot;는 MCP 오타로 보고 정리</div><br><button class="more" type="button" data-n="ChromeDevTools/chrome-devtools-mcp" aria-expanded="false">▼ 자세히 보기</button></td>
+  <td data-l="종류"><span class="type">MCP 서버 · 명령줄 도구</span></td>
+  <td data-l="기능">에이전트가 실제 Chrome을 조종하고 DevTools로 성능·네트워크·콘솔을 점검하게 해 주는 Chrome 팀 공식 서버</td>
+  <td data-l="작업">성능 트레이스 분석, 네트워크·콘솔 확인, 스크린샷, 브라우저 자동화</td>
+  <td class="stars" data-l="별">⭐ 63,544<div class="barw"><div class="bar" style="width:18.9%"></div></div></td>
+</tr>
+<tr data-k="microsoft/markitdown">
+  <td class="rank">5</td>
+  <td class="name"><span class="req-name">요청: MarkitDown</span><br><a href="https://github.com/microsoft/markitdown" target="_blank" rel="noopener"><span class="owner">microsoft/</span>markitdown</a><br><button class="more" type="button" data-n="microsoft/markitdown" aria-expanded="false">▼ 자세히 보기</button></td>
+  <td data-l="종류"><span class="type">프로그램 · 파이썬 도구</span></td>
+  <td data-l="기능">PDF·워드·엑셀·파워포인트·이미지·오디오 등을 AI가 읽기 좋은 마크다운으로 바꿔 주는 Microsoft 도구</td>
+  <td data-l="작업">문서 → 마크다운 변환, 명령줄·파이썬 사용, OCR 플러그인</td>
+  <td class="stars" data-l="별">⭐ 201,368<div class="barw"><div class="bar" style="width:59.7%"></div></div></td>
+</tr>
+<tr data-k="vercel-labs/agent-browser">
+  <td class="rank">6</td>
+  <td class="name"><span class="req-name">요청: agent-browser</span><br><a href="https://github.com/vercel-labs/agent-browser" target="_blank" rel="noopener"><span class="owner">vercel-labs/</span>agent-browser</a><br><button class="more" type="button" data-n="vercel-labs/agent-browser" aria-expanded="false">▼ 자세히 보기</button></td>
+  <td data-l="종류"><span class="type">프로그램 · 명령줄 도구</span></td>
+  <td data-l="기능">AI 에이전트가 터미널 명령으로 웹 브라우저를 조종하게 해 주는 Vercel의 빠른 도구(Rust)</td>
+  <td data-l="작업">열기·클릭·입력·스크린샷, 페이지를 짧은 텍스트로 읽기, 세션·로그인 관리, MCP 모드</td>
+  <td class="stars" data-l="별">⭐ 56,203<div class="barw"><div class="bar" style="width:16.7%"></div></div></td>
+</tr>
+<tr data-k="vercel-labs/skills">
+  <td class="rank">7</td>
+  <td class="name"><span class="req-name">요청: find-skills</span><br><a href="https://github.com/vercel-labs/skills" target="_blank" rel="noopener"><span class="owner">vercel-labs/</span>skills</a><div class="d-rk">find-skills는 이 저장소의 skills/find-skills 폴더로 확인</div><br><button class="more" type="button" data-n="vercel-labs/skills" aria-expanded="false">▼ 자세히 보기</button></td>
+  <td data-l="종류"><span class="type">프로그램 · 스킬 설치 도구</span></td>
+  <td data-l="기능">에이전트 스킬을 검색·설치·관리하는 npx skills 도구. find-skills는 그 안에서 스킬을 찾아 주는 스킬</td>
+  <td data-l="작업">스킬 검색·설치·업데이트·삭제, 스킬 템플릿 만들기, 잠금 파일로 복원</td>
+  <td class="stars" data-l="별">⭐ 43,480<div class="barw"><div class="bar" style="width:12.9%"></div></div></td>
+</tr>
+<tr data-k="gsd-build/get-shit-done">
+  <td class="rank">8</td>
+  <td class="name"><span class="req-name">요청: GSD</span><br><a href="https://github.com/gsd-build/get-shit-done" target="_blank" rel="noopener"><span class="owner">gsd-build/</span>get-shit-done</a><div class="d-rk">저장소 보관(archived)됨. 새 저장소 open-gsd/gsd-core 별 12,236</div><br><button class="more" type="button" data-n="gsd-build/get-shit-done" aria-expanded="false">▼ 자세히 보기</button></td>
+  <td data-l="종류"><span class="type">스킬 · 커맨드 묶음 (보관됨)</span></td>
+  <td data-l="기능">토론 → 계획 → 실행 → 검증 → 배포 단계로 나눠 AI 개발을 진행시키는 도구. 지금은 open-gsd/gsd-core로 이전</td>
+  <td data-l="작업">새 프로젝트·기존 코드 적용, 단계별 병렬 실행, 검증·PR 생성</td>
+  <td class="stars" data-l="별">⭐ 64,043<div class="barw"><div class="bar" style="width:19.0%"></div></div></td>
+</tr>
+<tr data-k="Leonxlnx/taste-skill">
+  <td class="rank">9</td>
+  <td class="name"><span class="req-name">요청: Taste</span><br><a href="https://github.com/Leonxlnx/taste-skill" target="_blank" rel="noopener"><span class="owner">Leonxlnx/</span>taste-skill</a><div class="d-rk">&quot;Taste&quot;를 이 저장소로 판단(다른 저장소면 알려 주세요)</div><br><button class="more" type="button" data-n="Leonxlnx/taste-skill" aria-expanded="false">▼ 자세히 보기</button></td>
+  <td data-l="종류"><span class="type">단일 스킬 · 웹 디자인</span></td>
+  <td data-l="기능">에이전트가 회사 웹사이트를 만들 때 흔한 템플릿 대신 업종에 맞는 색·글꼴·레이아웃·실제 사진으로 만들게 하는 디자인 스킬</td>
+  <td data-l="작업">웹사이트 새로 만들기·다시 디자인, 여러 화면 폭 자동 검사</td>
+  <td class="stars" data-l="별">⭐ 128,862<div class="barw"><div class="bar" style="width:38.2%"></div></div></td>
+</tr>
+<tr data-k="anthropics/skills">
+  <td class="rank">10</td>
+  <td class="name"><span class="req-name">요청: mcp-builder</span><br><a href="https://github.com/anthropics/skills" target="_blank" rel="noopener"><span class="owner">anthropics/</span>skills</a><div class="d-rk">저장소 전체 숫자. 스킬은 skills/mcp-builder 폴더</div><br><button class="more" type="button" data-n="anthropics/skills" aria-expanded="false">▼ 자세히 보기</button></td>
+  <td data-l="종류"><span class="type">단일 스킬 · MCP 서버 제작</span></td>
+  <td data-l="기능">AI가 외부 서비스를 쓰게 해 주는 MCP 서버를 조사 → 구현 → 테스트 → 평가 순서로 만들게 안내하는 Anthropic 공식 스킬</td>
+  <td data-l="작업">MCP 서버 설계, TypeScript·Python 구현, 평가 질문 10개 만들기</td>
+  <td class="stars" data-l="별">⭐ 207,623<div class="barw"><div class="bar" style="width:61.6%"></div></div></td>
+</tr>
+  </tbody></table>
+</section>
+</div>
+<template data-repo="obra/superpowers">
+  <p class="meta">플러그인 · 스킬 모음 · ⭐ 337,090 · 포크 30,093 · MIT 무료 · 만든 날 2025-10-09 · 마지막 업데이트 2026-12-12 · README 기준 정리 (2026-12-13)</p>
+  <p class="lead">코딩 에이전트가 바로 코드부터 짜지 않고 <b>질문 → 설계 확인 → 작업 계획 → 테스트 먼저 → 리뷰</b> 순서로 일하게 만드는 "스킬 묶음 + 개발 방법론".</p>
+
+  <h3>먼저 알아 둘 용어</h3>
+  <div class="grid">
+    <div class="card"><b>스킬(Skill)</b><span>업무 방법을 적어 둔 폴더(<code>SKILL.md</code>). 상황에 맞으면 에이전트가 자동으로 불러 씀</span></div>
+    <div class="card"><b>서브에이전트</b><span>일을 나눠 맡는 보조 에이전트. 작업마다 새로 띄워 결과를 검토함</span></div>
+    <div class="card"><b>TDD(테스트 먼저)</b><span>실패하는 테스트를 먼저 쓰고, 통과하도록 최소한의 코드를 쓰는 방식</span></div>
+    <div class="card"><b>git worktree</b><span>같은 저장소에서 작업 폴더를 따로 만들어 서로 안 섞이게 하는 기능</span></div>
+  </div>
+
+  <h3>이걸로 할 수 있는 일</h3>
+  <ul>
+    <li><b>brainstorming</b>: 만들기 전에 "무엇을 왜 만드는지"를 질문으로 끌어내 설계를 읽기 쉬운 조각으로 보여 주고 승인받음</li>
+    <li><b>writing-plans</b>: 파일 경로와 확인 방법이 적힌 작은 작업들로 쪼갬</li>
+    <li><b>subagent-driven-development</b>: 작업마다 새 하위 에이전트가 일하고 검토를 거침 (README: 몇 시간 자율 작업도 흔하다고 함)</li>
+    <li><b>test-driven-development</b>, <b>systematic-debugging</b>, <b>requesting-code-review</b>, <b>finishing-a-development-branch</b> 등 20개 안팎의 스킬</li>
+    <li>스킬은 자동으로 발동하므로 따로 호출하지 않아도 됨 (README)</li>
+  </ul>
+  <pre>/plugin install superpowers@claude-plugins-official</pre>
+
+  <h3>준비물</h3>
+  <div class="grid">
+    <div class="card"><b>코딩 에이전트</b><span>Claude Code, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, OpenCode 등 (README에 하나씩 설치법이 있음)</span></div>
+    <div class="card"><b>git 저장소</b><span>작업 폴더(worktree)와 브랜치를 만들어 쓰는 흐름</span></div>
+    <div class="card"><b>비용</b><span>플러그인은 MIT 무료. 에이전트를 여러 번 띄우므로 AI 사용량은 늘어남</span></div>
+  </div>
+
+  <h3>설치 방법</h3>
+  <h4>Claude Code (공식 마켓)</h4>
+  <pre>/plugin install superpowers@claude-plugins-official</pre>
+  <h4>Superpowers 자체 마켓</h4>
+  <pre>/plugin marketplace add obra/superpowers-marketplace
+/plugin install superpowers@superpowers-marketplace</pre>
+  <p>다른 도구는 방식이 다름: Codex는 <code>/plugins</code>에서 검색, Cursor는 <code>/add-plugin superpowers</code>, Gemini CLI는 <code>gemini extensions install https://github.com/obra/superpowers</code>. 쓰는 도구마다 따로 설치해야 함(README).</p>
+
+  <h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+  <div class="grid">
+    <div class="card"><b>💻 PC 터미널 · 데스크톱 앱 <span class="badge b-ok">✅ 가능</span></b><span>가장 기본적인 방법</span></div>
+    <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-lim">⚠️ 제한적(추정)</span></b><span>PC에 설치한 플러그인은 따라가지 않음. 저장소 설정이나 세션 시작 설정이 필요할 수 있음</span></div>
+    <div class="card"><b>📱 모바일 · Remote Control <span class="badge b-ok">✅ 가능(추정)</span></b><span>PC에서 돌아가는 세션을 폰으로 조종</span></div>
+  </div>
+
+  <h3>장점 / 주의할 점</h3>
+  <div class="pair">
+    <div class="hd">장점</div><div class="hd">주의할 점</div>
+    <div>설계·계획·검증을 빼먹지 않게 강제하는 절차가 갖춰짐</div><div>"필수 워크플로"라 간단한 작업에도 절차가 길어질 수 있음</div>
+    <div>여러 에이전트 도구에서 같은 방법론 사용</div><div>하위 에이전트를 많이 띄워 사용량·시간이 늘 수 있음</div>
+    <div>MIT 무료, 공식 마켓 등록</div><div>효과는 README 설명이며 직접 측정한 것이 아님. 기업용 유료 지원은 별도</div>
+  </div>
+
+  <h3>나에게 쓸모 있는가? ★★★★☆</h3>
+  <ul>
+    <li>코딩을 에이전트에게 자주 맡긴다면 가장 먼저 시험해 볼 만한 방법론. 작은 저장소에서 한 기능만 시켜 보세요</li>
+    <li>코딩을 안 하면 쓸 일이 거의 없음</li>
+  </ul>
+  <p>관련: GSD(단계를 나눠 진행), taste-skill(디자인 품질)</p>
+
+  <h3>🌐 사이트</h3>
+  <h4>공식</h4>
+  <div class="grid">
+    <a class="card link" href="https://github.com/obra/superpowers" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>원본, README</span></a>
+    <a class="card link" href="https://claude.com/plugins/superpowers" target="_blank" rel="noopener"><b>Claude 플러그인 페이지</b><span>공식 마켓 등록</span></a>
+    <a class="card link" href="https://primeradiant.com/superpowers/" target="_blank" rel="noopener"><b>릴리스 소식 신청</b><span>새 버전 알림</span></a>
+  </div>
+
+</template>
+<template data-repo="cheaper-inference/OmniRoute">
+  <p class="meta">프록시 · 게이트웨이 · ⭐ 93,821 · 포크 14,873 · MIT 무료 · 만든 날 2026-02-13 · 마지막 업데이트 2026-12-13 · README 기준 정리 (2026-12-13)</p>
+  <p class="lead">Claude Code 같은 도구와 여러 AI 회사 사이에 끼어서, <b>하나의 주소로 수백 개 모델에 연결하고 한쪽이 막히면 자동으로 다른 쪽으로 넘겨 주는 내 PC용 "AI 중계소"</b>.</p>
+
+  <h3>먼저 알아 둘 용어</h3>
+  <div class="grid">
+    <div class="card"><b>프록시/게이트웨이</b><span>내 도구와 AI 서비스 사이에서 요청을 대신 전달하는 중계 프로그램</span></div>
+    <div class="card"><b>프로바이더</b><span>AI 모델을 제공하는 회사·서비스 (OpenAI, Anthropic, Google 등)</span></div>
+    <div class="card"><b>폴백(fallback)</b><span>한 곳이 한도 초과·장애일 때 다른 곳으로 자동 전환하는 것</span></div>
+    <div class="card"><b>콤보(combo)</b><span>여러 모델을 묶고 쓰는 순서를 정해 둔 나만의 조합</span></div>
+  </div>
+
+  <h3>이걸로 할 수 있는 일</h3>
+  <ul>
+    <li><b>한 주소로 여러 AI 쓰기</b>: Claude Code, Codex, Cursor, Cline이 같은 주소(<code>http://localhost:20128/v1</code>)로 접속</li>
+    <li><b>자동 전환</b>: 한도 초과·오류 시 다음 후보로 넘어감</li>
+    <li><b>무료 모델 활용</b>: README는 프로바이더 394개 중 140개 이상이 무료 제공이 있다고 설명 (자체 집계 추정치)</li>
+    <li><b>경로 전략 22가지</b>: 비용 우선, 번갈아 쓰기 등</li>
+    <li><b>토큰 줄이기</b>: 15~95% 절감을 주장 (README 주장, 검증 안 함)</li>
+    <li><b>대시보드·키 관리</b>: 사용 한도를 정한 API 키 생성</li>
+  </ul>
+  <pre>omniroute run claude --model openai/gpt-5.4</pre>
+
+  <h3>준비물</h3>
+  <div class="grid">
+    <div class="card"><b>Node.js 22.22.2 이상 23 미만 또는 24 이상 27 미만</b><span>npm 설치 방식에 필요</span></div>
+    <div class="card"><b>Docker</b><span>Docker 설치 방식에만 필요</span></div>
+    <div class="card"><b>프로바이더 계정·API 키</b><span>최소 1개 연결 필요</span></div>
+    <div class="card"><b>Claude Code</b><span>연결 대상</span></div>
+  </div>
+
+  <h3>설치 방법</h3>
+  <h4>A. npm</h4>
+  <pre>npm install -g omniroute
+omniroute</pre>
+  <h4>B. Docker</h4>
+  <pre>docker run -d -p 20128:20128 -v omniroute-data:/app/data cheaperinference/omniroute:latest</pre>
+  <p>그 외: 화면 없이 <code>omniroute serve --headless</code>, 트레이 <code>omniroute serve --tray</code>, 안드로이드 Termux, 데스크톱 앱(README).</p>
+
+  <h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+  <div class="grid">
+    <div class="card"><b>💻 PC 터미널 · 데스크톱 앱 <span class="badge b-ok">✅ 가능(설정 필요)</span></b><span>PC에서 OmniRoute를 먼저 실행하고 Claude Code를 연결. Windows 지원(README)</span></div>
+    <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-no">❌ 보통 불가(추정)</span></b><span>내 PC의 localhost 주소에 닿아야 함</span></div>
+    <div class="card"><b>📱 모바일 · Remote Control <span class="badge b-ok">✅ 가능(추정)</span></b><span>PC에서 도는 세션이라 동작할 것으로 보임</span></div>
+    <div class="card"><b>📱 모바일 직접 설치 <span class="badge b-lim">⚠️ 제한적</span></b><span>안드로이드 Termux 방법이 README에 있음</span></div>
+    <div class="card"><b>💬 일반 Claude 채팅 <span class="badge b-no">❌ 해당 없음</span></b><span></span></div>
+  </div>
+
+  <h3>장점 / 주의할 점</h3>
+  <div class="pair">
+    <div class="hd">장점</div><div class="hd">주의할 점</div>
+    <div>한 번 연결로 여러 도구가 공유</div><div>기능이 매우 많아 처음엔 복잡</div>
+    <div>무료 포함 후보가 많고 자동 전환</div><div>숫자는 README 자체 주장. 저장소 설명(375개)과 본문(394개)이 서로 다름</div>
+    <div>MIT 무료, 업데이트 활발</div><div>무료 모델은 품질·개인정보 취급이 서비스마다 다름. 회사 자료 전송 주의</div>
+    <div>Windows·macOS·Linux·Docker 지원</div><div>구독 중계가 약관에 맞는지 미확인</div>
+  </div>
+
+  <h3>나에게 쓸모 있는가? ★★☆☆☆</h3>
+  <ul>
+    <li>비개발자에게는 설정이 복잡하고, 회사 PC에서 외부 모델 연결은 보안 규정 확인이 먼저</li>
+    <li>여러 AI 서비스를 쓰며 한도 때문에 끊기는 불편이 크면 시험해 볼 만함</li>
+  </ul>
+  <p>관련: 같은 종류의 9router, claude-code-router, CLIProxyAPI, new-api</p>
+
+  <h3>🌐 사이트</h3>
+  <h4>공식</h4>
+  <div class="grid">
+    <a class="card link" href="https://github.com/cheaper-inference/OmniRoute" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>원본, README</span></a>
+    <a class="card link" href="https://omniroute.online" target="_blank" rel="noopener"><b>omniroute.online</b><span>공식 홈페이지</span></a>
+    <a class="card link" href="https://www.npmjs.com/package/omniroute" target="_blank" rel="noopener"><b>npm: omniroute</b><span>설치 패키지</span></a>
+    <a class="card link" href="https://hub.docker.com/r/cheaperinference/omniroute" target="_blank" rel="noopener"><b>Docker Hub</b><span>Docker 이미지</span></a>
+  </div>
+  <h4>같이 보면 좋은 참고 사이트</h4>
+  <div class="grid">
+    <a class="card link" href="https://discord.gg/U47eFqAXCn" target="_blank" rel="noopener"><b>Discord</b><span>README에 적힌 커뮤니티</span></a>
+  </div>
+
+</template>
+<template data-repo="Graphify-Labs/graphify">
+  <p class="meta">스킬 · 지식그래프 · ⭐ 160,442 · 포크 15,473 · Apache-2.0 무료(유료 호스팅 별도) · 만든 날 2026-04-03 · 마지막 업데이트 2026-12-12 · README 기준 정리 (2026-12-13)</p>
+  <p class="lead">코드·문서·PDF·이미지를 <b>"무엇이 무엇과 연결되는지" 지도(지식그래프)로 만들어 두고</b>, Claude가 파일을 뒤지는 대신 그 지도를 보고 답하게 하는 도구.</p>
+
+  <h3>먼저 알아 둘 용어</h3>
+  <div class="grid">
+    <div class="card"><b>지식그래프</b><span>항목(파일·함수·개념)을 점, 관계를 선으로 이은 지도</span></div>
+    <div class="card"><b>MCP 서버</b><span>Claude에게 외부 도구·데이터를 붙여 주는 연결 장치</span></div>
+    <div class="card"><b>uv / pipx</b><span>파이썬 프로그램을 설치하는 도구</span></div>
+  </div>
+
+  <h3>이걸로 할 수 있는 일</h3>
+  <ul>
+    <li>폴더를 분석해 <b>그래프 화면, 요약 보고서, 데이터 파일</b>을 만듦</li>
+    <li>"A와 B는 어떻게 이어지나?", "이 부분 설명해 줘" 같은 질의</li>
+    <li>코드는 AI 없이 내 PC에서 분석(약 40개 언어, README). 문서·PDF·이미지는 AI 모델이 읽음</li>
+    <li>연결선마다 "소스에 직접 있음 / 추정" 표시</li>
+  </ul>
+  <pre>/graphify .</pre>
+
+  <h3>준비물</h3>
+  <div class="grid">
+    <div class="card"><b>Python 3.11.5~3.14</b><span>파이썬 3.11.5~3.14 (README)</span></div>
+    <div class="card"><b>uv</b><span>파이썬 도구 설치기</span></div>
+    <div class="card"><b>Claude Code</b><span><code>/graphify</code> 실행</span></div>
+  </div>
+
+  <h3>설치 방법</h3>
+  <pre>uv tool install graphifyy
+graphify install</pre>
+  <p>패키지 이름은 <code>graphifyy</code>(y 두 개). 비슷한 이름의 다른 패키지는 공식이 아니라고 README가 경고함.</p>
+
+  <h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+  <div class="grid">
+    <div class="card"><b>💻 PC 터미널 · 데스크톱 앱 <span class="badge b-ok">✅ 가능</span></b><span>Windows 지원 명시</span></div>
+    <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-lim">⚠️ 제한적(추정)</span></b><span>PC 설치 도구는 따라가지 않음</span></div>
+    <div class="card"><b>📱 모바일 · Remote Control <span class="badge b-ok">✅ 가능(추정)</span></b><span>PC에서 실행</span></div>
+    <div class="card"><b>💬 일반 Claude 채팅 <span class="badge b-no">❌ 추정</span></b><span>로컬 설치 도구</span></div>
+  </div>
+
+  <h3>장점 / 주의할 점</h3>
+  <div class="pair">
+    <div class="hd">장점</div><div class="hd">주의할 점</div>
+    <div>코드 분석이 내 PC 안에서 이루어짐(README)</div><div>문서·PDF·이미지는 AI 모델로 전송되어 비용·정보 전송 발생</div>
+    <div>20개 넘는 AI 도구 지원</div><div>질문 기록이 로그 파일에 남음(끄는 방법 있음)</div>
+    <div>큰 프로젝트 파악 시간 단축 가능</div><div>성능 비교는 제작사 자체 측정, README 상당 부분이 유료 서비스 홍보</div>
+  </div>
+
+  <h3>나에게 쓸모 있는가? ★★★☆☆</h3>
+  <ul>
+    <li>코드가 많은 프로젝트가 없으면 효과가 작음. 설정이 개발자 눈높이</li>
+    <li>문서 폴더 하나에 돌려 보고 GRAPH_REPORT.md만 읽어 보기를 추천</li>
+  </ul>
+  <p>관련: Understand-Anything(코드를 지식그래프로), archify(다이어그램)</p>
+
+  <h3>🌐 사이트</h3>
+  <h4>공식</h4>
+  <div class="grid">
+    <a class="card link" href="https://github.com/Graphify-Labs/graphify" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>원본, README</span></a>
+    <a class="card link" href="https://graphify.com" target="_blank" rel="noopener"><b>graphify.com</b><span>공식 사이트</span></a>
+    <a class="card link" href="https://docs.graphify.com" target="_blank" rel="noopener"><b>docs.graphify.com</b><span>문서</span></a>
+  </div>
+
+</template>
+<template data-repo="ChromeDevTools/chrome-devtools-mcp">
+  <p class="meta">MCP 서버 · 명령줄 도구 · ⭐ 63,544 · 포크 5,040 · Apache-2.0 무료 · 만든 날 2025-09-11 · 마지막 업데이트 2026-12-11 · README 기준 정리 (2026-12-13)</p>
+  <p class="lead">코딩 에이전트가 <b>실제 Chrome 브라우저를 직접 조종하고 DevTools(개발자 도구)로 점검</b>하게 해 주는 Google Chrome 팀의 공식 MCP 서버(명령줄 도구도 포함).</p>
+
+  <h3>먼저 알아 둘 용어</h3>
+  <div class="grid">
+    <div class="card"><b>MCP 서버</b><span>AI에게 외부 도구·데이터를 붙여 주는 연결 장치</span></div>
+    <div class="card"><b>DevTools</b><span>Chrome의 개발자 도구(F12). 네트워크, 콘솔, 성능 기록을 볼 수 있음</span></div>
+    <div class="card"><b>성능 트레이스</b><span>페이지가 로딩되는 동안의 시간 기록. 어디서 느린지 분석하는 자료</span></div>
+    <div class="card"><b>Puppeteer</b><span>브라우저를 코드로 조작하는 도구. 이 서버가 내부에서 사용함</span></div>
+  </div>
+
+  <h3>이걸로 할 수 있는 일</h3>
+  <ul>
+    <li><b>성능 분석</b>: 트레이스를 기록하고 개선할 점을 뽑음. 예시 요청: "https://developers.chrome.com 성능을 확인해 줘"</li>
+    <li><b>디버깅</b>: 네트워크 요청 분석, 스크린샷, 콘솔 메시지(소스맵 적용 스택 트레이스) 확인</li>
+    <li><b>자동화</b>: Puppeteer로 클릭·입력을 하고 결과를 자동으로 기다림</li>
+    <li>MCP 없이 쓰는 <code>chrome-devtools</code> 명령줄 도구도 제공</li>
+  </ul>
+  <pre>Check the performance of https://developers.chrome.com</pre>
+
+  <h3>준비물</h3>
+  <div class="grid">
+    <div class="card"><b>Node.js (LTS)와 npm</b><span>npx로 실행</span></div>
+    <div class="card"><b>Chrome 최신 안정 버전</b><span>공식 지원은 Google Chrome과 Chrome for Testing뿐. 다른 크로미움 계열은 보장 안 됨</span></div>
+    <div class="card"><b>MCP를 지원하는 에이전트</b><span>Claude Code, Cursor, VS Code, Antigravity 등</span></div>
+    <div class="card"><b>비용</b><span>Apache-2.0 무료</span></div>
+  </div>
+
+  <h3>설치 방법</h3>
+  <p>MCP 설정에 아래를 추가. 브라우저는 도구를 처음 쓸 때 자동으로 실행됨.</p>
+  <pre>{
+  "mcpServers": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": ["-y", "chrome-devtools-mcp@latest"]
+    }
+  }
+}</pre>
+  <p>명령줄 도구: <code>npm i chrome-devtools-mcp@latest -g</code> 후 <code>chrome-devtools navigate_page 1 --url "https://developer.chrome.com"</code> (README). Claude Code·Cursor 등 도구별 설정은 저장소의 Client Configurations Guide 참고.</p>
+
+  <h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+  <div class="grid">
+    <div class="card"><b>💻 PC 터미널 · 데스크톱 앱 <span class="badge b-ok">✅ 가능</span></b><span>Chrome이 설치된 PC에서 가장 자연스러움</span></div>
+    <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-lim">⚠️ 제한적(추정)</span></b><span>세션 안에 Chrome이 있어야 하고 MCP 설정이 필요. 이 환경 같은 곳은 Chromium을 따로 쓰는 방식이 될 수 있음</span></div>
+    <div class="card"><b>📱 모바일 · Remote Control <span class="badge b-ok">✅ 가능(추정)</span></b><span>PC에서 실행</span></div>
+  </div>
+
+  <h3>장점 / 주의할 점</h3>
+  <div class="pair">
+    <div class="hd">장점</div><div class="hd">주의할 점</div>
+    <div>Chrome 팀 공식 도구, 성능·네트워크·콘솔을 한 번에</div><div><b>브라우저 안의 내용이 AI에 그대로 노출됨</b>. 로그인된 개인 정보가 있으면 위험(README 경고)</div>
+    <div>Puppeteer 기반이라 자동 대기가 안정적</div><div>사용 통계가 <b>기본으로 수집</b>됨(<code>--no-usage-statistics</code>로 끔). 성능 도구는 CrUX API로 주소를 보낼 수 있음(<code>--no-performance-crux</code>로 끔)</div>
+    <div>MCP와 CLI 둘 다 제공</div><div>npm 업데이트 확인을 주기적으로 함(환경 변수로 끔)</div>
+  </div>
+
+  <h3>나에게 쓸모 있는가? ★★★★☆</h3>
+  <ul>
+    <li>웹 화면을 만들거나 점검하는 일이 있으면 매우 유용. 에이전트가 직접 화면을 보고 고칠 수 있음</li>
+    <li>평소 쓰는 Chrome에 연결하기보다 테스트용 프로필을 쓰는 것이 안전</li>
+  </ul>
+  <p>관련: agent-browser(터미널에서 브라우저 조종)</p>
+
+  <h3>🌐 사이트</h3>
+  <h4>공식</h4>
+  <div class="grid">
+    <a class="card link" href="https://github.com/ChromeDevTools/chrome-devtools-mcp" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>원본, README</span></a>
+    <a class="card link" href="https://developer.chrome.com/docs/devtools/agents" target="_blank" rel="noopener"><b>Chrome 개발자 문서</b><span>DevTools for agents</span></a>
+    <a class="card link" href="https://www.npmjs.com/package/chrome-devtools-mcp" target="_blank" rel="noopener"><b>npm: chrome-devtools-mcp</b><span>설치 패키지</span></a>
+  </div>
+
+</template>
+<template data-repo="microsoft/markitdown">
+  <p class="meta">프로그램 · 파이썬 도구 · ⭐ 201,368 · 포크 15,417 · MIT 무료 · 만든 날 2024-11-13 · 마지막 업데이트 2026-12-03 · README 기준 정리 (2026-12-13)</p>
+  <p class="lead">PDF, 워드, 엑셀, 파워포인트 같은 파일을 <b>AI가 읽기 좋은 마크다운 텍스트로 바꿔 주는</b> Microsoft의 파이썬 도구.</p>
+
+  <h3>먼저 알아 둘 용어</h3>
+  <div class="grid">
+    <div class="card"><b>마크다운(Markdown)</b><span>제목·목록·표를 간단한 기호로 표시하는 텍스트 형식. AI가 잘 읽고 토큰도 적게 씀</span></div>
+    <div class="card"><b>MCP 서버</b><span>AI에게 도구를 붙여 주는 연결 장치. 이 프로젝트에는 <code>markitdown-mcp</code>가 따로 있음</span></div>
+    <div class="card"><b>OCR</b><span>이미지 속 글자를 텍스트로 읽는 기술</span></div>
+    <div class="card"><b>가상환경(venv)</b><span>파이썬 프로그램을 다른 것과 섞이지 않게 설치하는 방식</span></div>
+  </div>
+
+  <h3>이걸로 할 수 있는 일</h3>
+  <ul>
+    <li>PDF, PowerPoint, Word, Excel, 이미지(EXIF·설명 생성), 오디오(음성 받아쓰기), HTML, CSV·JSON·XML, ZIP, YouTube 주소, EPub 등을 마크다운으로 변환</li>
+    <li>명령줄: <code>markitdown 파일.pdf -o 문서.md</code>, 파이썬 코드에서도 사용</li>
+    <li>플러그인: <code>markitdown-ocr</code>로 문서 속 이미지의 글자도 AI 비전으로 추출</li>
+    <li>이미지 설명·음성 받아쓰기는 외부 웹 서비스를 씀 (README)</li>
+  </ul>
+  <pre>markitdown path-to-file.pdf -o document.md</pre>
+
+  <h3>준비물</h3>
+  <div class="grid">
+    <div class="card"><b>Python 3.10~3.14</b><span>가상환경 사용 권장(venv, uv, conda)</span></div>
+    <div class="card"><b>비용</b><span>MIT 무료. 이미지 설명·OCR·음성 변환은 외부 AI/서비스 사용량이 따로 들 수 있음</span></div>
+  </div>
+
+  <h3>설치 방법</h3>
+  <pre>python -m venv .venv
+source .venv/bin/activate        # 윈도는 .venv\Scripts\activate
+pip install 'markitdown[all]'</pre>
+  <p>필요한 형식만 설치하려면 <code>pip install 'markitdown[pdf, docx, pptx]'</code>. 소스에서 설치도 가능(<code>git clone</code> 후 <code>pip install -e 'packages/markitdown[all]'</code>).</p>
+
+  <h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+  <div class="grid">
+    <div class="card"><b>💻 PC 터미널 <span class="badge b-ok">✅ 가능</span></b><span>파이썬만 있으면 됨</span></div>
+    <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-ok">✅ 가능(추정)</span></b><span>세션 안에서 pip로 설치하면 됨. 인터넷 허용 범위에 따라 다름</span></div>
+    <div class="card"><b>📱 모바일 · Remote Control <span class="badge b-ok">✅ 가능(추정)</span></b><span>PC에서 실행</span></div>
+  </div>
+
+  <h3>장점 / 주의할 점</h3>
+  <div class="pair">
+    <div class="hd">장점</div><div class="hd">주의할 점</div>
+    <div>문서 파일 대부분을 한 도구로 변환</div><div><b>실행한 프로세스의 권한으로 파일·주소에 접근</b>하므로 믿을 수 없는 입력은 걸러서 써야 함(README 경고)</div>
+    <div>AI에 넣기 전 전처리에 적합하고 토큰 절약</div><div>복잡한 표·레이아웃은 변환 품질이 파일마다 다를 수 있음(일반적 한계, 직접 검증 안 함)</div>
+    <div>Microsoft 제작, MIT 무료, 플러그인 확장</div><div>이미지·음성 기능은 외부 서비스 필요</div>
+  </div>
+
+  <h3>나에게 쓸모 있는가? ★★★★☆</h3>
+  <ul>
+    <li>PDF·오피스 문서를 AI에게 읽히는 일이 많으면 거의 필수에 가까운 도구</li>
+    <li>먼저 문서 하나를 변환해 결과가 읽을 만한지 확인해 보세요</li>
+  </ul>
+  <p>관련: 이 요청 목록의 Graphify(문서를 지식그래프로)와 같이 쓰면 문서 → 마크다운 → 지식그래프 순서로 이어짐</p>
+
+  <h3>🌐 사이트</h3>
+  <h4>공식</h4>
+  <div class="grid">
+    <a class="card link" href="https://github.com/microsoft/markitdown" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>원본, README</span></a>
+    <a class="card link" href="https://pypi.org/project/markitdown/" target="_blank" rel="noopener"><b>PyPI: markitdown</b><span>설치 패키지</span></a>
+  </div>
+
+</template>
+<template data-repo="vercel-labs/agent-browser">
+  <p class="meta">프로그램 · 명령줄 도구 · ⭐ 56,203 · 포크 3,922 · Apache-2.0 무료 · 만든 날 2026-01-11 · 마지막 업데이트 2026-12-12 · README 기준 정리 (2026-12-13)</p>
+  <p class="lead">AI 에이전트가 <b>터미널 명령 한 줄씩으로 웹 브라우저를 조종</b>하게 해 주는 Vercel의 빠른 명령줄 도구(Rust 제작). 페이지를 "요소 번호가 붙은 짧은 텍스트"로 보여 줍니다.</p>
+
+  <h3>먼저 알아 둘 용어</h3>
+  <div class="grid">
+    <div class="card"><b>접근성 트리 스냅샷</b><span>화면을 이미지 대신 "링크, 버튼" 같은 구조 텍스트로 읽는 방식. 요소마다 <code>@e1</code> 같은 번호(ref)가 붙음</span></div>
+    <div class="card"><b>CDP</b><span>Chrome DevTools Protocol. 브라우저를 외부에서 조종하는 통로</span></div>
+    <div class="card"><b>Chrome for Testing</b><span>자동화용으로 따로 배포되는 Chrome</span></div>
+    <div class="card"><b>데몬</b><span>첫 명령 때 백그라운드에서 켜져 브라우저를 계속 쥐고 있는 프로그램</span></div>
+  </div>
+
+  <h3>이걸로 할 수 있는 일</h3>
+  <ul>
+    <li>열기·읽기·클릭·입력·스크롤·드래그·업로드·스크린샷·PDF 저장·녹화</li>
+    <li>쿠키·저장소·네트워크 확인, 콘솔·오류 보기, 성능 추적</li>
+    <li>세션을 나눠 여러 브라우저를 동시에 사용, 로그인 정보 보관(auth vault)</li>
+    <li>에이전트용 스킬 내장: <code>agent-browser skills get core</code>, MCP 서버 모드: <code>agent-browser mcp</code></li>
+  </ul>
+  <pre>agent-browser open example.com
+agent-browser snapshot -i       # 조작 가능한 요소와 번호
+agent-browser click @e1
+agent-browser get url
+agent-browser close</pre>
+
+  <h3>준비물</h3>
+  <div class="grid">
+    <div class="card"><b>Node.js/npm 또는 Homebrew</b><span>설치용 (<code>npx agent-browser</code>로 설치 없이 실행도 가능)</span></div>
+    <div class="card"><b>Chrome for Testing</b><span><code>agent-browser install</code>로 처음 한 번 내려받음</span></div>
+    <div class="card"><b>비용</b><span>Apache-2.0 무료</span></div>
+  </div>
+
+  <h3>설치 방법</h3>
+  <pre>npm install -g agent-browser
+agent-browser install           # 처음 한 번 브라우저 받기
+# 리눅스: agent-browser install --with-deps</pre>
+  <p>Homebrew: <code>brew install agent-browser</code>. 에이전트에 스킬로 붙이려면 <code>npx skills add vercel-labs/agent-browser</code>. macOS, 리눅스, 윈도우(x64) 실행 파일 제공(README).</p>
+
+  <h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+  <div class="grid">
+    <div class="card"><b>💻 PC 터미널 · 데스크톱 앱 <span class="badge b-ok">✅ 가능</span></b><span>Windows·macOS·Linux 지원</span></div>
+    <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-ok">✅ 가능(추정)</span></b><span>세션 안에 설치하고 헤드리스 브라우저를 받으면 동작할 것으로 보임. 다운로드 허용 호스트에 따라 다름</span></div>
+    <div class="card"><b>📱 모바일 · Remote Control <span class="badge b-ok">✅ 가능(추정)</span></b><span>PC에서 실행</span></div>
+  </div>
+
+  <h3>장점 / 주의할 점</h3>
+  <div class="pair">
+    <div class="hd">장점</div><div class="hd">주의할 점</div>
+    <div>스냅샷이 짧아 AI가 읽는 비용(토큰)이 적음</div><div>페이지가 바뀌면 번호(ref)가 달라져 <b>다시 스냅샷</b>을 떠야 함</div>
+    <div>설치 없이 <code>npx</code>로도 실행, 에이전트용 스킬 내장</div><div>동의 배너 등이 가리면 클릭이 실패함(성공으로 거짓 보고하지 않음)</div>
+    <div>실행 파일이 빠르고 세션 분리·보안 설정(도메인 허용 목록 등) 제공</div><div>브라우저가 로그인 정보를 다루므로 권한 정책을 확인하고 쓸 것</div>
+  </div>
+
+  <h3>나에게 쓸모 있는가? ★★★★☆</h3>
+  <ul>
+    <li>에이전트에게 웹사이트 확인·조작·화면 캡처를 시키는 일이 있으면 좋음. Chrome DevTools MCP보다 가볍게 시작하기 쉬움</li>
+    <li>먼저 <code>npx agent-browser open example.com</code>으로 시험</li>
+  </ul>
+  <p>관련: chrome-devtools-mcp(DevTools 분석 중심), vercel-labs/skills</p>
+
+  <h3>🌐 사이트</h3>
+  <h4>공식</h4>
+  <div class="grid">
+    <a class="card link" href="https://github.com/vercel-labs/agent-browser" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>원본, README</span></a>
+    <a class="card link" href="https://agent-browser.dev" target="_blank" rel="noopener"><b>agent-browser.dev</b><span>문서</span></a>
+    <a class="card link" href="https://skills.sh/vercel-labs/agent-browser" target="_blank" rel="noopener"><b>skills.sh</b><span>스킬 등록 페이지</span></a>
+  </div>
+
+</template>
+<template data-repo="vercel-labs/skills">
+  <p class="meta">프로그램 · 스킬 설치 도구 · ⭐ 43,480 · 포크 3,895 · MIT 무료 · 만든 날 2026-01-14 · 마지막 업데이트 2026-12-11 · README 기준 정리 (2026-12-13)</p>
+  <div class="warn">"find-skills"는 <b>vercel-labs/skills 저장소 안의 스킬 이름</b>(<code>skills/find-skills</code>)으로 확인했습니다. 같은 이름의 다른 저장소가 있을 수 있어, 아래는 이 저장소 기준입니다.</div>
+  <p class="lead">에이전트 스킬을 <b>검색하고 설치·관리하는 명령줄 도구(<code>npx skills</code>)</b>. <b>find-skills</b>는 "이런 일 하는 스킬 있어?"라고 물으면 스킬을 찾아 설치까지 도와 주는 스킬입니다.</p>
+
+  <h3>먼저 알아 둘 용어</h3>
+  <div class="grid">
+    <div class="card"><b>에이전트 스킬</b><span>에이전트에게 특정 작업 방법을 가르치는 재사용 지침(<code>SKILL.md</code>)</span></div>
+    <div class="card"><b>skills.sh</b><span>스킬을 찾아볼 수 있는 공개 사이트(디렉터리)</span></div>
+    <div class="card"><b>skills-lock.json</b><span>프로젝트에 설치한 스킬 목록 기록. 다른 PC·CI에서 복원할 때 사용</span></div>
+    <div class="card"><b>find-skills 스킬</b><span>"X 하는 스킬 찾아줘" 같은 요청이 오면 발동해서 스킬 검색·설치를 안내</span></div>
+  </div>
+
+  <h3>이걸로 할 수 있는 일</h3>
+  <ul>
+    <li><code>npx skills find [검색어]</code>: 스킬 검색</li>
+    <li><code>npx skills add 소유자/저장소</code>: 설치 (프로젝트 단위, <code>-g</code>면 모든 프로젝트)</li>
+    <li><code>list</code>, <code>check</code>, <code>update</code>, <code>remove</code>, <code>init</code>(스킬 템플릿 만들기), <code>use</code>(설치 없이 한 번 사용), <code>sync</code>(npm 패키지에 든 스킬 연결)</li>
+    <li>OpenCode, Claude Code, Codex, Cursor 등 약 80개 에이전트를 지원(README: "75 more")</li>
+  </ul>
+  <pre>npx skills find
+npx skills add vercel-labs/agent-skills --skill web-design-guidelines -a claude-code</pre>
+
+  <h3>준비물</h3>
+  <div class="grid">
+    <div class="card"><b>Node.js 22.20 이상</b><span>npx 실행용</span></div>
+    <div class="card"><b>비용</b><span>MIT 무료 (설치하는 스킬은 각자의 라이선스)</span></div>
+  </div>
+
+  <h3>설치 방법</h3>
+  <p>따로 설치할 필요 없이 <code>npx</code>로 실행합니다.</p>
+  <pre>npx skills add vercel-labs/agent-skills</pre>
+  <p>어떤 스킬을 어떤 에이전트에 넣을지 물어봅니다. find-skills 스킬을 에이전트에 넣으려면 같은 방식으로 이 저장소에서 <code>find-skills</code>를 골라 설치(정확한 옵션은 <code>npx skills --help</code>와 README 확인).</p>
+
+  <h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+  <div class="grid">
+    <div class="card"><b>💻 PC 터미널 · 데스크톱 앱 <span class="badge b-ok">✅ 가능</span></b><span>Node.js 22.20 이상</span></div>
+    <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-lim">⚠️ 제한적(추정)</span></b><span>세션 안에서 실행은 가능해 보이나, 설치한 스킬이 다음 세션에 남으려면 저장소에 커밋해야 함</span></div>
+    <div class="card"><b>📱 모바일 · Remote Control <span class="badge b-ok">✅ 가능(추정)</span></b><span>PC에서 실행</span></div>
+  </div>
+
+  <h3>장점 / 주의할 점</h3>
+  <div class="pair">
+    <div class="hd">장점</div><div class="hd">주의할 점</div>
+    <div>스킬 설치·갱신·삭제를 한 도구로, 잠금 파일로 팀 공유</div><div><b>남이 만든 스킬은 에이전트에게 주는 지시문</b>입니다. 설치 전에 내용을 읽어 보세요</div>
+    <div>여러 에이전트에 같은 방식으로 설치</div><div>검색 결과의 품질·안전은 도구가 보증하지 않음</div>
+    <div>find-skills로 대화 중에 바로 스킬 탐색</div><div>스킬이 많아지면 에이전트가 읽는 목록(컨텍스트)이 늘어남</div>
+  </div>
+
+  <h3>나에게 쓸모 있는가? ★★★★☆</h3>
+  <ul>
+    <li>스킬을 자주 설치하고 관리한다면 필수 도구. 이 요청 목록의 superpowers, taste-skill도 이 도구로 설치할 수 있음</li>
+    <li>설치 전에 항상 <code>SKILL.md</code>를 읽어 보는 습관을 권장</li>
+  </ul>
+  <p>관련: agent-browser(스킬로도 설치 가능), anthropics/skills</p>
+
+  <h3>🌐 사이트</h3>
+  <h4>공식</h4>
+  <div class="grid">
+    <a class="card link" href="https://github.com/vercel-labs/skills" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>원본, README</span></a>
+    <a class="card link" href="https://skills.sh" target="_blank" rel="noopener"><b>skills.sh</b><span>스킬 디렉터리</span></a>
+    <a class="card link" href="https://github.com/vercel-labs/skills/tree/main/skills/find-skills" target="_blank" rel="noopener"><b>find-skills 스킬 폴더</b><span>SKILL.md 원문</span></a>
+  </div>
+
+</template>
+<template data-repo="gsd-build/get-shit-done">
+  <p class="meta">스킬 · 커맨드 묶음 (보관됨) · ⭐ 64,043 · 포크 5,450 · MIT 무료 · 만든 날 2025-12-14 · 마지막 업데이트 2026-05-31 · README 기준 정리 (2026-12-13)</p>
+  <div class="warn">이 저장소는 <b>보관(archived)</b>되었고 README는 "GSD Core로 이전했다"는 안내뿐이다. 아래 기능 설명은 새 저장소 <a href="https://github.com/open-gsd/gsd-core" target="_blank" rel="noopener">open-gsd/gsd-core</a>의 README를 읽고 정리했으며, 두 저장소가 같은 내용인지는 확인하지 못했다.</div>
+  <p class="lead">AI가 대화가 길어지면 품질이 떨어지는 문제를 줄이려고 <b>토론 → 계획 → 실행 → 검증 → 배포</b> 단계로 나눠 개발을 진행시키는 방식(스펙 주도 개발)의 도구.</p>
+
+  <h3>먼저 알아 둘 용어</h3>
+  <div class="grid">
+    <div class="card"><b>컨텍스트 부패</b><span>대화가 길어지면 AI가 앞 내용을 놓쳐 품질이 떨어지는 현상</span></div>
+    <div class="card"><b>스펙 주도 개발</b><span>무엇을 만들지(명세)를 먼저 정하고 그에 맞춰 만드는 방식</span></div>
+    <div class="card"><b>서브에이전트</b><span>일을 나눠 맡는 보조 Claude. 깨끗한 새 상태로 일함</span></div>
+    <div class="card"><b>archived(보관)</b><span>더 이상 수정하지 않고 읽기만 가능하게 둔 저장소</span></div>
+  </div>
+
+  <h3>이걸로 할 수 있는 일</h3>
+  <ul>
+    <li><code>/gsd-new-project</code>로 새 프로젝트, <code>/gsd-onboard</code>로 기존 코드에 적용</li>
+    <li>한 단계마다 토론 → 계획 → 실행(병렬) → 검증 → 배포(PR 생성)를 반복</li>
+    <li>무거운 작업은 서브에이전트가 맡고 메인 대화는 가볍게 유지</li>
+  </ul>
+
+  <h3>준비물</h3>
+  <div class="grid">
+    <div class="card"><b>Node.js</b><span><code>npx</code> 설치 도구 실행(버전 미명시)</span></div>
+    <div class="card"><b>Claude Code 등</b><span>실행 대상</span></div>
+  </div>
+
+  <h3>설치 방법</h3>
+  <p>새 저장소(GSD Core) README 기준. 이 저장소의 설치 안내는 확인하지 못함.</p>
+  <pre>npx @opengsd/gsd-core@latest</pre>
+  <p>설치 중 사용할 도구와 설치 범위를 묻는다. </p>
+
+  <h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+  <div class="grid">
+    <div class="card"><b>💻 PC 터미널 · 데스크톱 앱 <span class="badge b-ok">✅ 가능(GSD Core 기준)</span></b><span>Claude Code, Codex, Cursor 등 지원(README)</span></div>
+    <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-lim">⚠️ 미확인</span></b><span>저장소에 설정을 넣는 방식은 추정</span></div>
+    <div class="card"><b>📱 모바일 · Remote Control <span class="badge b-ok">✅ 가능(추정)</span></b><span>PC에서 실행</span></div>
+    <div class="card"><b>💬 일반 Claude 채팅 <span class="badge b-no">❌ 추정</span></b><span>로컬 설치형</span></div>
+  </div>
+
+  <h3>장점 / 주의할 점</h3>
+  <div class="pair">
+    <div class="hd">장점</div><div class="hd">주의할 점</div>
+    <div>큰 작업을 단계로 나눠 품질 저하를 줄이는 구조</div><div><b>이 저장소는 보관되어 새 기능·수정이 없음</b>. 새 저장소 확인 필요</div>
+    <div>여러 AI 도구 지원, 무료(MIT)</div><div>별 수는 옛 저장소 기준</div>
+    <div>검증·배포까지 흐름 포함</div><div>개발자용 워크플로, 두 저장소의 관계는 미확인</div>
+  </div>
+
+  <h3>나에게 쓸모 있는가? ★★☆☆☆</h3>
+  <ul>
+    <li>개발 작업 관리용이라 비개발자에게는 거리가 멀고 원본은 보관 상태</li>
+    <li>"큰 일은 토론→계획→실행→검증으로 나눠 시킨다"는 아이디어만 참고해도 좋음</li>
+  </ul>
+  <p>관련: gstack, ponytail</p>
+
+  <h3>🌐 사이트</h3>
+  <h4>공식</h4>
+  <div class="grid">
+    <a class="card link" href="https://github.com/gsd-build/get-shit-done" target="_blank" rel="noopener"><b>GitHub 저장소(보관됨)</b><span>이전 안내문만 있음</span></a>
+    <a class="card link" href="https://github.com/open-gsd/gsd-core" target="_blank" rel="noopener"><b>open-gsd/gsd-core</b><span>현재 개발이 이어지는 새 저장소</span></a>
+  </div>
+
+</template>
+<template data-repo="Leonxlnx/taste-skill">
+  <p class="meta">단일 스킬 · 웹 디자인 · ⭐ 128,862 · 포크 8,742 · MIT 무료 · 만든 날 2026-02-19 · 마지막 업데이트 2026-12-13 · README 기준 정리 (2026-12-13)</p>
+  <div class="warn">게시글의 "Taste"를 <b>Leonxlnx/taste-skill</b>로 판단했습니다(이름이 정확히 같고 가장 유명한 저장소). 다른 저장소를 뜻했다면 알려 주세요.</div>
+  <p class="lead">코딩 에이전트가 회사 웹사이트를 만들 때 <b>흔한 템플릿 같은 랜딩 페이지 대신, 디자인 기준(팔레트·글꼴·레이아웃·실제 사진)을 정해 놓고 만들게 하는 디자인 스킬</b>.</p>
+
+  <h3>먼저 알아 둘 용어</h3>
+  <div class="grid">
+    <div class="card"><b>랜딩 페이지</b><span>서비스·회사를 소개하는 웹 첫 화면</span></div>
+    <div class="card"><b>히어로(hero)</b><span>페이지 맨 위 큰 대표 영역</span></div>
+    <div class="card"><b>헤드리스 Chrome</b><span>화면 없이 도는 Chrome. 만든 페이지를 여러 화면 크기로 검사하는 데 씀</span></div>
+    <div class="card"><b>design-taste-frontend</b><span>이 저장소에 남은 단일 스킬 이름(설치 이름)</span></div>
+  </div>
+
+  <h3>이걸로 할 수 있는 일</h3>
+  <ul>
+    <li>"회사 사이트를 만들어 줘/다시 디자인해 줘"라고 시키면 스킬이 불러와져 <b>업종에 맞는 색·글꼴 조합과 히어로 레이아웃</b>을 정함(README)</li>
+    <li>실제 사진(공개 자료 출처를 표기), 실제 제품 화면 같은 UI 카드, 다이어그램을 넣음</li>
+    <li>만든 뒤 실제 브라우저로 5가지 화면 폭(1440~390px)에서 검사하고 통과해야 넘김</li>
+    <li>기존 사이트도 먼저 브라우저로 점검한 뒤 고침</li>
+  </ul>
+  <pre>npx skills add https://github.com/Leonxlnx/taste-skill --skill "design-taste-frontend"</pre>
+
+  <h3>준비물</h3>
+  <div class="grid">
+    <div class="card"><b>Node.js 22 이상</b><span>스킬의 스크립트 실행용</span></div>
+    <div class="card"><b>Chrome, Edge 또는 Chromium</b><span>페이지 검사용. 위치가 특이하면 <code>CHROME_PATH</code> 지정</span></div>
+    <div class="card"><b>ffmpeg (선택)</b><span>WebP 사진 변환용</span></div>
+    <div class="card"><b>비용</b><span>MIT 무료. README: 설치 시 추가 설치 없음, API 키 필요 없음</span></div>
+  </div>
+
+  <h3>설치 방법</h3>
+  <h4>A. skills 도구</h4>
+  <pre>npx skills add https://github.com/Leonxlnx/taste-skill --skill "design-taste-frontend"</pre>
+  <h4>B. Claude Code 플러그인</h4>
+  <pre>/plugin marketplace add Leonxlnx/taste-skill
+/plugin install taste-skill@taste-skill</pre>
+  <p>Codex는 <code>codex plugin marketplace add Leonxlnx/taste-skill</code> 후 <code>codex plugin add taste-skill@taste-skill</code>. 다른 스킬(minimalist-ui 등)은 별도 저장소로 이동함(README의 Moved skills).</p>
+
+  <h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+  <div class="grid">
+    <div class="card"><b>💻 PC 터미널 · 데스크톱 앱 <span class="badge b-ok">✅ 가능</span></b><span>Node와 Chrome 필요</span></div>
+    <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-lim">⚠️ 제한적(추정)</span></b><span>Chromium을 쓸 수 있으면 검사까지 가능해 보이나 설치가 세션에 남지 않을 수 있음</span></div>
+    <div class="card"><b>📱 모바일 · Remote Control <span class="badge b-ok">✅ 가능(추정)</span></b><span>PC에서 실행</span></div>
+  </div>
+
+  <h3>장점 / 주의할 점</h3>
+  <div class="pair">
+    <div class="hd">장점</div><div class="hd">주의할 점</div>
+    <div>디자인 기준과 검사 도구가 한 묶음, 키·추가 설치 불필요</div><div>결과 품질 주장("figma.com 수준")은 제작자 설명이며 직접 확인하지 않음</div>
+    <div>실제 사진 출처를 남기는 방식</div><div>README에 후원사 소개가 있음. 공식 코인·토큰은 없다고 명시(사칭 주의)</div>
+    <div>Claude Code, Codex 모두 지원</div><div>웹사이트용이라 앱·문서 디자인에는 맞지 않음. 버전(2.5.1)이 자주 바뀜</div>
+  </div>
+
+  <h3>나에게 쓸모 있는가? ★★★☆☆</h3>
+  <ul>
+    <li>회사·서비스 소개 사이트를 AI로 만들 일이 있으면 시험해 볼 만함</li>
+    <li>웹 디자인을 하지 않으면 필요 없음</li>
+  </ul>
+  <p>관련: ui-ux-pro-max-skill, vercel-labs/skills(설치 도구)</p>
+
+  <h3>🌐 사이트</h3>
+  <h4>공식</h4>
+  <div class="grid">
+    <a class="card link" href="https://github.com/Leonxlnx/taste-skill" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>원본, README</span></a>
+    <a class="card link" href="https://tasteskill.dev" target="_blank" rel="noopener"><b>tasteskill.dev</b><span>공식 사이트</span></a>
+  </div>
+
+</template>
+<template data-repo="anthropics/skills">
+  <p class="meta">단일 스킬 · MCP 서버 제작 · ⭐ 207,623 · 포크 24,317 · 폴더는 Apache-2.0 (저장소 전체는 표시 없음) · 만든 날 2025-09-22 · 마지막 업데이트 2026-12-04 · README 기준 정리 (2026-12-13)</p>
+  <div class="warn">요청한 "mcp-builder"는 <b>anthropics/skills 저장소 안의 스킬</b>(<code>skills/mcp-builder</code>)입니다. 별·포크·라이선스는 저장소 전체 기준이고, 설명은 <code>mcp-builder/SKILL.md</code>를 읽고 정리했습니다.</div>
+  <p class="lead">AI가 외부 서비스를 도구로 쓸 수 있게 해 주는 <b>MCP 서버를 좋은 품질로 만드는 방법을 단계별로 안내하는 Anthropic 공식 스킬</b>.</p>
+
+  <h3>먼저 알아 둘 용어</h3>
+  <div class="grid">
+    <div class="card"><b>MCP</b><span>Model Context Protocol. AI가 외부 도구·데이터를 쓰는 표준 방식</span></div>
+    <div class="card"><b>MCP 서버</b><span>도구를 AI에게 제공하는 프로그램(예: GitHub 이슈 만들기 도구)</span></div>
+    <div class="card"><b>전송 방식</b><span>원격 서버는 Streamable HTTP, 내 PC 서버는 stdio를 권장(스킬 설명)</span></div>
+    <div class="card"><b>평가(Evaluation)</b><span>AI가 만든 서버로 현실적인 질문 10개를 풀 수 있는지 시험하는 단계</span></div>
+  </div>
+
+  <h3>이걸로 할 수 있는 일</h3>
+  <ul>
+    <li><b>1단계 조사·계획</b>: MCP 설계 원칙(도구 이름 짓기, 컨텍스트 절약, 알기 쉬운 오류 메시지)과 공식 문서를 읽고 구현 계획</li>
+    <li><b>2단계 구현</b>: TypeScript(권장, SDK v2) 또는 Python으로 프로젝트·도구 구현</li>
+    <li><b>3단계 검토·테스트</b>: 코드 품질 확인, 빌드와 테스트</li>
+    <li><b>4단계 평가 만들기</b>: 서버가 실제로 쓸 만한지 확인하는 질문 10개</li>
+  </ul>
+  <pre>"GitHub 이슈를 읽고 쓰는 MCP 서버를 만들어 줘" (mcp-builder 스킬이 발동)</pre>
+
+  <h3>준비물</h3>
+  <div class="grid">
+    <div class="card"><b>스킬을 쓸 수 있는 에이전트</b><span>Claude Code, Claude.ai 등 Anthropic 스킬 지원 환경</span></div>
+    <div class="card"><b>Node.js 또는 Python</b><span>만들 서버의 언어에 따라</span></div>
+    <div class="card"><b>비용</b><span>스킬은 무료(이 폴더는 Apache-2.0, <code>LICENSE.txt</code>). 저장소 전체의 라이선스 표시는 폴더마다 다를 수 있음</span></div>
+  </div>
+
+  <h3>설치 방법</h3>
+  <pre>npx skills add https://github.com/anthropics/skills --skill mcp-builder</pre>
+  <p>Claude Code에서는 플러그인 마켓으로도 설치 가능한 것으로 알려져 있으나 이 README는 확인하지 않음. 정확한 방법은 저장소 README 참고.</p>
+
+  <h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+  <div class="grid">
+    <div class="card"><b>💻 PC 터미널 · 데스크톱 앱 <span class="badge b-ok">✅ 가능</span></b><span>코드를 만드는 작업이라 개발 환경 필요</span></div>
+    <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-ok">✅ 가능(추정)</span></b><span>저장소 안에 스킬을 넣어 두면 세션에서 사용 가능</span></div>
+    <div class="card"><b>💬 일반 Claude 채팅 <span class="badge b-lim">⚠️ 미확인</span></b><span>스킬 기능이 켜진 계정이면 가능할 수 있음</span></div>
+  </div>
+
+  <h3>장점 / 주의할 점</h3>
+  <div class="pair">
+    <div class="hd">장점</div><div class="hd">주의할 점</div>
+    <div>Anthropic 공식 스킬, 설계 원칙과 평가까지 한 흐름</div><div>MCP 서버를 <b>직접 만들 때만</b> 필요. 만들어진 서버를 쓰기만 하면 필요 없음</div>
+    <div>TypeScript/Python 가이드 제공</div><div>SDK 버전(v1/v2)에 따라 코드가 달라짐. 스킬은 v2를 권장</div>
+    <div>사용 흐름이 단계별로 명확</div><div>만든 서버가 외부 서비스 키와 권한을 다루므로 보안 점검 필요</div>
+  </div>
+
+  <h3>나에게 쓸모 있는가? ★★★☆☆</h3>
+  <ul>
+    <li>내 서비스나 사내 시스템을 AI 도구로 연결하고 싶을 때 유용</li>
+    <li>MCP를 쓰기만 한다면 건너뛰어도 됨</li>
+  </ul>
+  <p>관련: chrome-devtools-mcp, agent-browser(MCP 모드 있음)</p>
+
+  <h3>🌐 사이트</h3>
+  <h4>공식</h4>
+  <div class="grid">
+    <a class="card link" href="https://github.com/anthropics/skills" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>Anthropic 스킬 모음</span></a>
+    <a class="card link" href="https://github.com/anthropics/skills/tree/main/skills/mcp-builder" target="_blank" rel="noopener"><b>mcp-builder 폴더</b><span>SKILL.md 원문</span></a>
+    <a class="card link" href="https://modelcontextprotocol.io" target="_blank" rel="noopener"><b>modelcontextprotocol.io</b><span>MCP 공식 문서</span></a>
+  </div>
+
+</template>
+<script>
+(function(){
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const T = {}; document.querySelectorAll("template[data-repo]").forEach(t => T[t.dataset.repo] = t.innerHTML);
+  const root = document.documentElement, store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+  const th = store.get("req-theme"); if (th) root.dataset.theme = th;
+  document.getElementById("theme").addEventListener("click", () => {
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = dark ? "light" : "dark"; store.set("req-theme", root.dataset.theme);
+  });
+  document.addEventListener("click", e => {
+    const b = e.target.closest(".more, .fold"); if (!b) return;
+    const key = b.dataset.n, tr = b.closest("tr"), row = tr.dataset.k ? tr : document.querySelector('tr[data-k="' + CSS.escape(key) + '"]');
+    const open = row.nextElementSibling && row.nextElementSibling.classList.contains("detail");
+    if (open) { row.nextElementSibling.remove(); row.querySelector(".more").setAttribute("aria-expanded","false"); row.querySelector(".more").textContent = "▼ 자세히 보기"; return; }
+    const d = document.createElement("tr"); d.className = "detail";
+    d.innerHTML = '<td colspan="6"><div class="detail-box"><div class="dbar"><b>' + esc(key) + '</b><button class="fold" type="button" data-n="' + esc(key) + '">▲ 접기</button></div><div class="dc">' + T[key] + '</div></div></td>';
+    row.after(d); row.querySelector(".more").setAttribute("aria-expanded","true"); row.querySelector(".more").textContent = "▲ 접기";
+  });
+  const q = document.getElementById("q"), cnt = document.getElementById("count");
+  function filt(){
+    const t = q.value.trim().toLowerCase(); let n = 0;
+    document.querySelectorAll("tr[data-k]").forEach(r => {
+      const show = !t || r.textContent.toLowerCase().includes(t); r.hidden = !show; if (show) n++;
+      const d = r.nextElementSibling; if (d && d.classList.contains("detail")) d.hidden = !show;
+    });
+    cnt.textContent = n + "개 표시";
+  }
+  q.addEventListener("input", filt); filt();
+})();
+</script>
+</body>
+</html>
