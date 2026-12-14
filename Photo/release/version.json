@@ -1,6 +1,6 @@
 {
-  "versionCode": 116,
-  "versionName": "0.1.16",
+  "versionCode": 117,
+  "versionName": "0.1.17",
   "apkUrl": "J-Photo.apk",
-  "notes": "되돌리기 오류 수정(Download 등 못 돌아가는 사진 안내)"
+  "notes": "월 폴더로 정리, Download 사진은 Pictures/Download로 되돌리기"
 }
