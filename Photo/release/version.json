@@ -1,6 +1,6 @@
 {
-  "versionCode": 115,
-  "versionName": "0.1.15",
+  "versionCode": 116,
+  "versionName": "0.1.16",
   "apkUrl": "J-Photo.apk",
-  "notes": "정리 범위를 2026년 4분기로 제한"
+  "notes": "되돌리기 오류 수정(Download 등 못 돌아가는 사진 안내)"
 }
