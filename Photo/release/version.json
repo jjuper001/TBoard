@@ -1,6 +1,6 @@
 {
-  "versionCode": 120,
-  "versionName": "0.1.20",
+  "versionCode": 121,
+  "versionName": "0.1.21",
   "apkUrl": "J-Photo.apk",
-  "notes": "이동 기록을 실제 위치와 맞춰 되돌리기 다시 가능하게"
+  "notes": "새 버전 확인 실패 메시지 오류 수정"
 }
