@@ -1,6 +1,6 @@
 {
-  "versionCode": 105,
-  "versionName": "0.1.5",
+  "versionCode": 106,
+  "versionName": "0.1.6",
   "apkUrl": "J-Photo.apk",
-  "notes": "아이콘 크기 조정"
+  "notes": "버튼 없이 시작할 때 자동 업데이트"
 }
