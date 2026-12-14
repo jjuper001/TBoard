@@ -1,6 +1,6 @@
 {
-  "versionCode": 121,
-  "versionName": "0.1.21",
+  "versionCode": 122,
+  "versionName": "0.1.22",
   "apkUrl": "J-Photo.apk",
-  "notes": "새 버전 확인 실패 메시지 오류 수정"
+  "notes": "빈 폴더 정리(모든 파일 접근 허용 필요)"
 }
