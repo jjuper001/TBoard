@@ -1,6 +1,6 @@
 {
-  "versionCode": 117,
-  "versionName": "0.1.17",
+  "versionCode": 118,
+  "versionName": "0.1.18",
   "apkUrl": "J-Photo.apk",
-  "notes": "월 폴더로 정리, Download 사진은 Pictures/Download로 되돌리기"
+  "notes": "이벤트 탭: 월 폴더에서 여러 날 골라 이벤트 폴더 만들기"
 }
