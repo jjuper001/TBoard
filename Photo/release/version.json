@@ -1,6 +1,6 @@
 {
-  "versionCode": 107,
-  "versionName": "0.1.7",
+  "versionCode": 108,
+  "versionName": "0.1.8",
   "apkUrl": "J-Photo.apk",
-  "notes": "자동 설치 확인용"
+  "notes": "앱이 돌아올 때도 새 버전 확인, 확인 상태 표시"
 }
