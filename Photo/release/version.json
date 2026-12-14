@@ -1,6 +1,6 @@
 {
-  "versionCode": 118,
-  "versionName": "0.1.18",
+  "versionCode": 119,
+  "versionName": "0.1.19",
   "apkUrl": "J-Photo.apk",
-  "notes": "이벤트 탭: 월 폴더에서 여러 날 골라 이벤트 폴더 만들기"
+  "notes": "전체 이동 오류 수정, 실패 이유 표시"
 }
