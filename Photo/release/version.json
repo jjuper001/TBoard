@@ -1,6 +1,6 @@
 {
-  "versionCode": 122,
-  "versionName": "0.1.22",
+  "versionCode": 123,
+  "versionName": "0.1.23",
   "apkUrl": "J-Photo.apk",
-  "notes": "빈 폴더 정리(모든 파일 접근 허용 필요)"
+  "notes": "1-C: 달력 화면, 이벤트 후보 추천, 폴더 이름 자동 작성"
 }
