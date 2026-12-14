@@ -1,6 +1,6 @@
 {
-  "versionCode": 112,
-  "versionName": "0.1.12",
+  "versionCode": 113,
+  "versionName": "0.1.13",
   "apkUrl": "J-Photo.apk",
-  "notes": "설치 창이 겹치는 문제 수정, 다시 설치하기 버튼"
+  "notes": "설치 창 겹침 수정 확인용"
 }
