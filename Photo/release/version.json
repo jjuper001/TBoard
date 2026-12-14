@@ -1,6 +1,6 @@
 {
-  "versionCode": 114,
-  "versionName": "0.1.14",
+  "versionCode": 115,
+  "versionName": "0.1.15",
   "apkUrl": "J-Photo.apk",
-  "notes": "전체 이동, 폴더 합치기, 미디어 관리 허용"
+  "notes": "정리 범위를 2026년 4분기로 제한"
 }
