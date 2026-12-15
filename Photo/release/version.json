@@ -1,6 +1,6 @@
 {
-  "versionCode": 127,
-  "versionName": "0.1.27",
+  "versionCode": 128,
+  "versionName": "0.1.28",
   "apkUrl": "J-Photo.apk",
-  "notes": "달력: 그날 사진 전체를 아래로 스크롤해 보기"
+  "notes": "달력 사진 격자 핀치로 한 줄 사진 수 조절"
 }
