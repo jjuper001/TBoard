@@ -1,6 +1,6 @@
 {
-  "versionCode": 132,
-  "versionName": "0.1.32",
+  "versionCode": 133,
+  "versionName": "0.1.33",
   "apkUrl": "J-Photo.apk",
-  "notes": "블로그 탭: 이벤트 폴더 글 초안·사진 순서·메모·경로 미리보기"
+  "notes": "달력: 사진 한 번 누르면 아래에 메타 정보 전부 표시"
 }
