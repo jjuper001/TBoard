@@ -1,6 +1,6 @@
 {
-  "versionCode": 133,
-  "versionName": "0.1.33",
+  "versionCode": 134,
+  "versionName": "0.1.34",
   "apkUrl": "J-Photo.apk",
-  "notes": "달력: 사진 한 번 누르면 아래에 메타 정보 전부 표시"
+  "notes": "사진 정보: 경로·이름·해상도·위치정보 먼저, 더보기에 전부"
 }
