@@ -1,6 +1,6 @@
 {
-  "versionCode": 128,
-  "versionName": "0.1.28",
+  "versionCode": 129,
+  "versionName": "0.1.29",
   "apkUrl": "J-Photo.apk",
-  "notes": "달력 사진 격자 핀치로 한 줄 사진 수 조절"
+  "notes": "비슷한 사진 탭: 묶음·베스트 컷 추천·1.중복 이동"
 }
