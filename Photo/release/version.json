@@ -1,6 +1,6 @@
 {
-  "versionCode": 135,
-  "versionName": "0.1.35",
+  "versionCode": 136,
+  "versionName": "0.1.36",
   "apkUrl": "J-Photo.apk",
-  "notes": "사진 정보에 종류(인물·풍경·물건·스크린샷·그림)와 누구 추가"
+  "notes": "분석은 달력에서 날짜별로: 이 날짜 사진 분석 버튼"
 }
