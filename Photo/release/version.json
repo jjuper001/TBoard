@@ -1,6 +1,6 @@
 {
-  "versionCode": 137,
-  "versionName": "0.1.37",
+  "versionCode": 138,
+  "versionName": "0.1.38",
   "apkUrl": "J-Photo.apk",
-  "notes": "인물 탭: 새 얼굴만 모아 이름 붙이는 화면"
+  "notes": "인물 별명·대표 얼굴·누구 표시(외 N명)"
 }
