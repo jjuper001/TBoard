@@ -1,6 +1,6 @@
 {
-  "versionCode": 131,
-  "versionName": "0.1.31",
+  "versionCode": 132,
+  "versionName": "0.1.32",
   "apkUrl": "J-Photo.apk",
-  "notes": "기타·인물·검색 탭, 베스트 컷 눈 뜸 반영 (ML Kit·SFace), APK는 arm64만"
+  "notes": "블로그 탭: 이벤트 폴더 글 초안·사진 순서·메모·경로 미리보기"
 }
