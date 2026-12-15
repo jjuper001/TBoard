@@ -1,6 +1,6 @@
 {
-  "versionCode": 125,
-  "versionName": "0.1.25",
+  "versionCode": 126,
+  "versionName": "0.1.26",
   "apkUrl": "J-Photo.apk",
-  "notes": "달력을 접지 않고, 더블클릭(시작일·종료일)·길게 눌러 끌기로 기간 선택"
+  "notes": "달력: 이벤트로 본 날 같은 색 표시, 날마다 제목 미리 작성"
 }
