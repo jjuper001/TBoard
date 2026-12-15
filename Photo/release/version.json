@@ -1,6 +1,6 @@
 {
-  "versionCode": 136,
-  "versionName": "0.1.36",
+  "versionCode": 137,
+  "versionName": "0.1.37",
   "apkUrl": "J-Photo.apk",
-  "notes": "분석은 달력에서 날짜별로: 이 날짜 사진 분석 버튼"
+  "notes": "인물 탭: 새 얼굴만 모아 이름 붙이는 화면"
 }
