@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TPhoto 기획서 보강안</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="사진 정리 안드로이드 앱 TPhoto의 기획서 보강안. 앱스토어·구글 플레이 상위 앱 조사를 근거로 꼭 지킬 원칙, 대중적 인기 기능과의 조합, 사용자 흐름, 화면별 UI·UX 목업과 설명을 담은 한국어 기획 문서. 갤러리 정리 앱 기획, 와이어프레임.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+img{max-width:100%}[hidden]{display:none!important}
+body{margin:0}
+/* 배치: 읽는 문서(좁은 단) + 폰 목업 가로 스크롤러. 초록 = 정리 완료·원칙, 파랑 = 추천·신규, 주황 = 주의·보류 */
+:root{
+  --bg:#f6f7f5; --surface:#ffffff; --ink:#1d2421; --muted:#5d6762; --line:#dde2de;
+  --ok:#1f8a52; --ok-soft:#e1f3e8; --pick:#2f6fdb; --pick-soft:#e3ecfb; --warn:#b4570b; --warn-soft:#fbeadb;
+  --phone:#eef1ee; --font:'Noto Sans KR',system-ui,-apple-system,'Malgun Gothic',sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141916; --surface:#1d2421; --ink:#eaf0ec; --muted:#a2aea7; --line:#303a35;
+  --ok:#4cc585; --ok-soft:#183626; --pick:#6c9cf0; --pick-soft:#1a2a47; --warn:#e8a05c; --warn-soft:#3a2915; --phone:#252d29; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141916; --surface:#1d2421; --ink:#eaf0ec; --muted:#a2aea7; --line:#303a35;
+  --ok:#4cc585; --ok-soft:#183626; --pick:#6c9cf0; --pick-soft:#1a2a47; --warn:#e8a05c; --warn-soft:#3a2915; --phone:#252d29; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.7;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:860px;margin:0 auto}
+header{padding-block:40px 24px;border-bottom:2px solid var(--ink)}
+.tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.08em;padding:2px 10px;border:1px solid var(--ink);border-radius:99px;margin-right:6px}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.2;margin:14px 0 8px;font-weight:900;text-wrap:balance}
+header p{margin:0;color:var(--muted);max-width:62ch}
+h2{font-size:22px;margin:48px 0 6px;font-weight:900;text-wrap:balance}
+h2 small{font-size:12px;font-weight:500;color:var(--muted);margin-left:8px}
+.lead{color:var(--muted);margin:0 0 18px;max-width:64ch}
+h3{font-size:16px;margin:0 0 4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+.card p{margin:0;color:var(--muted);font-size:14px}
+.card .ev{display:block;margin-top:6px;font-size:12px;color:var(--muted);border-top:1px dashed var(--line);padding-top:6px}
+.must{border-left:4px solid var(--ok)}
+.must.add{border-left-color:var(--pick)}
+.stat{font-size:28px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:99px;margin-right:4px;vertical-align:1px;white-space:nowrap}
+.c-ok{background:var(--ok-soft);color:var(--ok)}.c-pick{background:var(--pick-soft);color:var(--pick)}.c-warn{background:var(--warn-soft);color:var(--warn)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:680px;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;letter-spacing:.04em;color:var(--muted);background:var(--bg)}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar-n{display:inline-block;height:6px;border-radius:3px;background:var(--pick);vertical-align:middle;margin-left:6px}
+tr:last-child td{border-bottom:0}
+.flow{display:flex;flex-wrap:wrap;gap:8px;counter-reset:s;padding:0;list-style:none;margin:0}
+.flow li{flex:1 1 150px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;counter-increment:s;font-size:14px}
+.flow li::before{content:counter(s);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;font-weight:700;margin-right:6px}
+.flow li.nw{border-color:var(--pick)}
+.flow b{display:block;margin-top:6px}.flow span{color:var(--muted)}
+.screens{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 2px 14px;margin:0 -2px}
+.scr{flex:0 0 min(300px,86vw);scroll-snap-align:start;min-width:0}
+.phone{background:var(--phone);border:1px solid var(--line);border-radius:26px;padding:12px;height:450px;display:flex;flex-direction:column;gap:8px;overflow:hidden;font-size:11.5px;line-height:1.4}
+.bar{display:flex;justify-content:space-between;font-weight:700;font-size:12px}
+.pill{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:7px 9px}
+.pill.hl{border-color:var(--pick);background:var(--pick-soft)}
+.pill.wn{border-color:var(--warn);background:var(--warn-soft)}
+.row{display:flex;gap:6px;align-items:center}.row>*{min-width:0}
+.sp{flex:1}
+.ph{background:var(--line);border-radius:5px;aspect-ratio:1}
+.ph.sel{outline:2.5px solid var(--pick);outline-offset:-2.5px;background:var(--pick-soft)}
+.ph.dim{opacity:.45}
+.ph.tall{aspect-ratio:3/4;border-radius:12px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+.g2{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.cal i{font-style:normal;border-radius:5px;padding:3px 0;background:var(--surface);border:1px solid var(--line);font-size:10px}
+.cal i.ok{background:var(--ok-soft);border-color:var(--ok);color:var(--ok);font-weight:700}
+.cal i.today{outline:2px solid var(--ink)}
+.btn{background:var(--ink);color:var(--bg);text-align:center;border-radius:99px;padding:8px;font-weight:700}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--ink)}
+.big{font-size:22px;font-weight:900;line-height:1.1}
+.prog{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;background:var(--ok)}
+.new{position:relative}.new::after{content:"신규";position:absolute;top:-9px;right:10px;background:var(--pick);color:var(--surface);font-size:10px;font-weight:700;padding:1px 9px;border-radius:99px}
+.cap{margin:10px 2px 0;font-size:13px;color:var(--muted)}.cap b{color:var(--ink)}
+.cap ul{margin:6px 0 0;padding-left:18px}
+.todo{background:var(--warn-soft);border:1px solid var(--warn);color:var(--ink);border-radius:10px;padding:12px 14px;font-size:14px}
+ol.q{padding-left:20px;margin:0}ol.q li{margin-bottom:6px}
+.src{font-size:13px;color:var(--muted)}.src a{color:var(--pick)}
+footer{margin-top:48px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:14px}
+footer a{color:var(--pick)}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="tag">v1.0</span><span class="tag">조사 반영</span><span class="tag">TServiceDesigner</span>
+  <h1>TPhoto 기획서 보강안</h1>
+  <p>사진 정리 안드로이드 앱. 기존 기획서(2026-12-14)의 방향은 그대로 두고, TResearch의 상위 앱 조사(2026-12-16)를 근거로 꼭 지켜야 할 것과 대중적으로 인기 있는 기능을 조합했다.</p>
+</header>
+
+<h2>한 줄 정의</h2>
+<p class="lead">"갤러리를 열면 정리할 것이 이미 제안돼 있고, 한 번 승인하면 실제 폴더가 정리되며, 언제든 되돌릴 수 있는 앱."</p>
+
+<h2>시장에서 보인 것 <small>TResearch 1차 조사</small></h2>
+<div class="grid">
+  <div class="card"><div class="stat">5 / 100</div><p>앱스토어 한국 사진·비디오 무료 상위 100 중 정리·보관 앱은 Google 포토(16위)와 육아 앨범 3개, FlipYear 정도. 나머지는 카메라·보정·영상·인화다. 정리는 차트가 아니라 검색으로 찾아 쓰는 틈새다.</p></div>
+  <div class="card"><div class="stat">0개</div><p>실제 파일을 날짜·이벤트 폴더로 옮기는 앱은 확인되지 않았다. 대부분 가상 앨범이거나 삭제 중심이다. 우리의 가장 큰 차별점이자 가장 큰 위험이다.</p></div>
+  <div class="card"><div class="stat">1·2·3위</div><p>리뷰 불만 순서: 구독·결제, 오류·튕김(중간에 나가면 정리가 날아감), 삭제·분실 불안.</p></div>
+  <div class="card"><div class="stat">50만+</div><p>정리 전용 앱(Slidebox·Sponge·PhotoMap)의 설치 규모. 대중 시장은 기본 갤러리, 클라우드, 클리너가 쥐고 있다. 그래서 클리너의 언어(확보 용량)와 갤러리의 습관(탭 구조)을 빌린다.</p></div>
+</div>
+
+<h2>꼭 지켜야 할 것</h2>
+<p class="lead">초록은 기존 기획서의 확정 원칙이고, 파랑은 조사에서 나온 불만을 막기 위해 새로 더한 원칙이다.</p>
+<div class="grid">
+  <div class="card must"><h3>사진은 폰 밖으로 나가지 않는다</h3><p>얼굴·유사도·장소 분석은 모두 기기 안에서 한다. 서버로 가는 것은 블로그용으로 직접 고른 사진뿐이다.</p><span class="ev">정리 앱 38개 중 23개가 강조하는 기대사항</span></div>
+  <div class="card must"><h3>삭제하지 않는다</h3><p>완전히 같은 사진은 휴지통(복구 가능), 비슷한 사진은 1.중복 폴더로 간다. 영구 삭제는 따로 눌러야 한다.</p><span class="ev">불만 3위 '삭제·분실 불안' 대응</span></div>
+  <div class="card must"><h3>미리 보여 주고, 승인 후 옮긴다</h3><p>정리 계획을 먼저 보여 주고 묶음 단위로 한 번에 승인받는다.</p></div>
+  <div class="card must"><h3>한 번에 되돌린다</h3><p>모든 이동을 기록해 원래 위치로 되돌린다. 되돌릴 수 있는 범위를 화면에 적는다.</p><span class="ev">정리 앱 22/38이 내세우는 기능</span></div>
+  <div class="card must add"><h3>중간에 나가도 진행이 남는다</h3><p>정리 계획, 이름 붙인 이벤트, 고른 베스트 컷을 단계마다 저장한다. 다시 열면 "이어서 정리"로 시작한다.</p><span class="ev">Slidebox 리뷰: "중간에 나가면 1~2개만 정리된다"</span></div>
+  <div class="card must add"><h3>처음엔 테스트 이동을 보여 준다</h3><p>첫 정리 전에 사진 몇 장을 옮겼다가 되돌리는 시연을 한다. 실제 파일을 옮기는 앱은 시장에 사례가 없어 불안이 크다.</p></div>
+  <div class="card must add"><h3>자동 분류는 사람이 고칠 수 있다</h3><p>이벤트는 합치고 나누고, 얼굴 묶음은 빼고 합친다. 대형 서비스도 오분류한다.</p><span class="ev">삼성 스토리·Google 포토 얼굴 그룹 오분류 사례</span></div>
+  <div class="card must add"><h3>권한은 필요한 순간에 설명한다</h3><p>사진 전체 읽기, 미디어 관리, 위치, 캘린더 권한을 처음에 한꺼번에 요구하지 않고, 쓰는 화면에서 한 줄 이유와 함께 묻는다.</p></div>
+</div>
+
+<h2>대중 기능과 조합하기 <small>앱스토어 정리 앱 38개 설명 기준</small></h2>
+<p class="lead">'등장 앱 수'는 설명에 적힌 기능만 센 하한선이다. 순위 차이보다 우리에게 아예 없는 기능을 찾는 데 쓴다.</p>
+<div class="scroll"><table>
+<thead><tr><th>기능</th><th>등장 앱 수</th><th>현재 기획서</th><th>결정 제안</th></tr></thead>
+<tbody>
+<tr><td><b>앨범 만들기·이동 분류</b></td><td class="n">27<span class="bar-n" style="width:54px"></span></td><td>R2·R3 (실제 폴더 이동)</td><td><span class="chip c-ok">유지</span>핵심 차별점</td></tr>
+<tr><td><b>비밀(잠금) 폴더</b></td><td class="n">24<span class="bar-n" style="width:48px"></span></td><td>없음</td><td><span class="chip c-warn">질문</span>정리된 폴더가 남의 눈에 보이는 문제. 아래 질문 3</td></tr>
+<tr><td><b>자동 추억·스토리</b></td><td class="n">24<span class="bar-n" style="width:48px"></span></td><td>R3 이벤트, R14 이야기</td><td><span class="chip c-pick">보강</span>정리된 이벤트를 '추억 카드'로 홈에 노출. 영상은 범위 밖</td></tr>
+<tr><td><b>기기 안 처리 강조</b></td><td class="n">23<span class="bar-n" style="width:46px"></span></td><td>원칙</td><td><span class="chip c-ok">유지</span>권한 안내 첫 문장으로 쓴다</td></tr>
+<tr><td><b>중복·비슷한 사진</b></td><td class="n">22<span class="bar-n" style="width:44px"></span></td><td>R5·R11</td><td><span class="chip c-ok">유지</span></td></tr>
+<tr><td><b>휴지통·되돌리기</b></td><td class="n">22<span class="bar-n" style="width:44px"></span></td><td>R11, 이동 기록</td><td><span class="chip c-ok">유지</span>되돌리기 범위 표시 추가</td></tr>
+<tr><td><b>확보 용량 표시</b></td><td class="n">21<span class="bar-n" style="width:42px"></span></td><td>없음</td><td><span class="chip c-pick">추가</span>홈 카드와 결과 화면에 "약 180MB 확보"</td></tr>
+<tr><td><b>스크린샷·영수증 분류</b></td><td class="n">18<span class="bar-n" style="width:36px"></span></td><td>R4 기타</td><td><span class="chip c-ok">유지</span>홈 카드로 노출</td></tr>
+<tr><td><b>장소·지도</b></td><td class="n">18<span class="bar-n" style="width:36px"></span></td><td>R9·R13, 지도 화면</td><td><span class="chip c-ok">유지</span></td></tr>
+<tr><td><b>가족·공유 앨범</b></td><td class="n">16<span class="bar-n" style="width:32px"></span></td><td>없음 (R12 블로그와 겹침)</td><td><span class="chip c-warn">질문</span>블로그 공개 범위(가족만 보기)로 대신할지. 질문 4</td></tr>
+<tr><td><b>간단 편집</b></td><td class="n">16<span class="bar-n" style="width:32px"></span></td><td>없음</td><td><span class="chip c-warn">제외</span>정리 앱의 범위 밖. 기본 갤러리로 넘긴다</td></tr>
+<tr><td><b>자동 백업·클라우드</b></td><td class="n">14<span class="bar-n" style="width:28px"></span></td><td>없음</td><td><span class="chip c-warn">제외</span>기기 안 원칙과 충돌</td></tr>
+<tr><td><b>베스트샷 추천</b></td><td class="n">10<span class="bar-n" style="width:20px"></span></td><td>R6 (이유 표시는 우리만)</td><td><span class="chip c-ok">유지</span></td></tr>
+<tr><td><b>검색</b></td><td class="n">10<span class="bar-n" style="width:20px"></span></td><td>R10 인물·장소</td><td><span class="chip c-pick">보강</span>사물 검색("음식", "바다") 추가. R4의 이미지 분류를 재활용</td></tr>
+<tr><td><b>스와이프 빠른 정리</b></td><td class="n">10<span class="bar-n" style="width:20px"></span></td><td>없음</td><td><span class="chip c-pick">추가</span>베스트 컷의 보조 모드. 삭제가 아니라 1.중복 이동</td></tr>
+<tr><td><b>얼굴·인물 그룹</b></td><td class="n">6<span class="bar-n" style="width:12px"></span></td><td>R8</td><td><span class="chip c-ok">유지</span>합치기·빼기 필수</td></tr>
+<tr><td><b>동영상 정리</b></td><td class="n">대부분</td><td>미정 (확인할 질문 3)</td><td><span class="chip c-warn">질문</span>질문 2</td></tr>
+</tbody></table></div>
+
+<h2>우리만 가진 것 <small>확인한 앱 중 없음</small></h2>
+<div class="grid">
+  <div class="card"><h3>실제 폴더 정리</h3><p><code>Pictures/2025/202502/20250216 마라톤/</code> 처럼 PC·다른 갤러리에서도 그대로 보이는 폴더.</p></div>
+  <div class="card"><h3>카메라 + 카카오톡 합치기</h3><p>같은 날 받은 카톡 사진이 같은 날짜 폴더에 들어간다.</p></div>
+  <div class="card"><h3>폴더 이름 자동 작성</h3><p>캘린더 일정, 지역, 간판 글자로 "20261003 제주여행"을 미리 채운다.</p></div>
+  <div class="card"><h3>베스트 컷의 이유</h3><p>"눈 뜸, 초점 좋음"처럼 왜 추천했는지 적는다.</p></div>
+  <div class="card"><h3>블로그와 이야기</h3><p>정리한 여행을 J-Board 글, 이동 경로 지도, 클로드 이야기로 잇는다.</p></div>
+</div>
+
+<h2>사용자 흐름</h2>
+<p class="lead">처음 켠 사람이 5분 안에 첫 정리를 끝내는 것이 목표다. 파란 테두리는 조사 후 더한 단계다.</p>
+<ol class="flow">
+  <li><b>첫 안내</b><span>"사진은 폰 밖으로 나가지 않아요". 사진 읽기 권한만 먼저</span></li>
+  <li><b>스캔</b><span>카메라·카카오톡 사진을 읽는다. 진행률 표시</span></li>
+  <li class="nw"><b>테스트 이동</b><span>3장을 옮겼다가 되돌리는 시연. 이때 미디어 관리 권한을 묻는다</span></li>
+  <li><b>홈: 정리 제안</b><span>중복, 비슷한 사진, 기타 사진, 이벤트 후보를 카드로</span></li>
+  <li><b>확인·수정</b><span>이벤트 이름 확정, 베스트 컷 고르기. 단계마다 자동 저장</span></li>
+  <li><b>승인·결과</b><span>폴더별 사진 수를 보고 승인. 확보 용량과 되돌리기 안내</span></li>
+</ol>
+
+<h2>화면별 UI·UX <small>옆으로 밀어서 보기</small></h2>
+<p class="lead">회색 칸은 사진 자리다. 파랑은 추천·선택, 초록은 정리 완료, 주황은 주의다. 하단 탭은 홈 · 달력 · 검색 · 인물 네 개로 둔다(기본 갤러리와 같은 탭 습관).</p>
+<div class="screens">
+
+  <div class="scr"><div class="phone new">
+    <div class="bar"><span>TPhoto</span><span>⚙</span></div>
+    <div class="pill"><div class="row"><div class="big sp">62% 정리됨</div><span>1,284장</span></div><div class="prog"><i style="width:62%"></i></div></div>
+    <div class="pill hl"><b>어제 하던 정리 이어서</b><div class="row"><span class="sp">제주여행 베스트 컷 3/17</span><span class="chip c-pick">계속</span></div></div>
+    <div class="pill"><b>완전히 같은 사진 41장</b><div class="row"><span class="sp">휴지통으로 · 약 180MB 확보</span><span class="chip c-pick">보기</span></div></div>
+    <div class="pill"><b>기타 사진 63장</b><div class="row"><span class="sp">스크린샷·영수증·상품</span><span class="chip c-pick">보기</span></div></div>
+    <div class="pill"><b>이벤트 후보 3개</b><div class="row"><span class="sp">10/3~10/5 제주 외</span><span class="chip c-pick">이름 정하기</span></div></div>
+    <div class="pill"><b>추억 · 1년 전 오늘</b><div class="g4"><div class="ph"></div><div class="ph"></div><div class="ph"></div><div class="ph"></div></div></div>
+  </div><div class="cap"><b>1. 홈 (신규)</b>
+    <ul><li>열자마자 할 일이 카드로 보인다. 카드 하나가 한 가지 일이다.</li><li>맨 위는 "어제 하던 정리 이어서". 중간에 나가도 진행이 남는다.</li><li>대표 숫자는 정리된 비율, 카드마다 확보 용량.</li><li>정리된 이벤트는 추억 카드로 다시 보여 준다.</li></ul></div></div>
+
+  <div class="scr"><div class="phone new">
+    <div class="bar"><span>처음 한 번만</span><span>1/1</span></div>
+    <div class="pill"><b>옮겨도 안전한지 먼저 확인해요</b><br>사진 3장을 테스트 폴더로 옮겼다가 다시 돌려놓습니다.</div>
+    <div class="g4"><div class="ph sel"></div><div class="ph sel"></div><div class="ph sel"></div><div class="ph dim"></div></div>
+    <div class="pill"><div class="row"><span class="chip c-ok">완료</span><span class="sp">3장 옮김 → Pictures/TPhoto-테스트</span></div></div>
+    <div class="pill"><div class="row"><span class="chip c-ok">완료</span><span class="sp">3장 원래 자리로 되돌림</span></div></div>
+    <div class="pill wn">이동하려면 '미디어 관리' 권한이 필요해요. 허용하지 않으면 묶음마다 확인 창이 떠요.</div>
+    <div class="sp"></div><div class="btn">권한 허용하고 시작</div>
+  </div><div class="cap"><b>2. 테스트 이동 (신규)</b>
+    <ul><li>실제 파일을 옮기는 앱이 시장에 없어서, 안전하다는 것을 말 대신 보여 준다.</li><li>권한을 이 순간에 묻는다. 거절해도 확인 창 방식으로 쓸 수 있다고 알린다.</li></ul></div></div>
+
+  <div class="scr"><div class="phone">
+    <div class="bar"><span>‹ 2026년 10월</span><span>›</span></div>
+    <div class="cal"><i>일</i><i>월</i><i>화</i><i>수</i><i>목</i><i>금</i><i>토</i>
+      <i class="ok">1<br>8/8</i><i class="ok">2<br>5/5</i><i class="ok">3<br>40/40</i><i>4<br>2/9</i><i>5<br>0/3</i><i>6<br>–</i><i>7<br>0/12</i>
+      <i>8<br>0/4</i><i class="today">9<br>1/6</i><i>10<br>–</i><i>11<br>0/2</i><i>12<br>–</i><i>13<br>0/7</i><i>14<br>–</i></div>
+    <div class="pill"><div class="row"><b class="sp">20261003 제주여행</b><span>✎</span></div>3일 · 사진 118장 · 이름: 캘린더 일정</div>
+    <div class="row"><span class="chip c-pick">합치기</span><span class="chip c-pick">나누기</span><span class="chip c-warn">날짜 폴더로</span></div>
+    <div class="g4"><div class="ph"></div><div class="ph"></div><div class="ph"></div><div class="ph"></div><div class="ph"></div><div class="ph"></div><div class="ph"></div><div class="ph"></div></div>
+  </div><div class="cap"><b>3. 달력</b>
+    <ul><li>칸에 '정리됨/전체'. 다 정리된 날은 초록.</li><li>날짜를 두 번 눌러 시작·종료를 정하면 폴더 하나로 묶는다.</li><li>이름 아래에 이름을 어디서 가져왔는지 적는다.</li><li>자동 이벤트를 합치고 나누는 버튼을 바로 아래 둔다(오분류 대응).</li></ul></div></div>
+
+  <div class="scr"><div class="phone">
+    <div class="bar"><span>‹ 정리 계획</span><span>자동 저장됨</span></div>
+    <div class="pill"><div class="row"><span>☑</span><b class="sp">20261003 제주여행</b><span>118</span></div><div class="row"><span class="sp">　└ 1.중복</span><span>22</span></div><div class="row"><span class="sp">　└ 2.기타</span><span>6</span></div></div>
+    <div class="pill"><div class="row"><span>☑</span><b class="sp">20261009</b><span>6</span></div></div>
+    <div class="pill"><div class="row"><span>☑</span><b class="sp">2026/공통</b><span>240</span></div></div>
+    <div class="pill"><div class="row"><span>☐</span><b class="sp">20260815 (이번엔 제외)</b><span>31</span></div></div>
+    <div class="pill wn">같은 사진 41장은 휴지통으로 가고 30일 안에 되살릴 수 있어요. 옮긴 사진은 '되돌리기'로 언제든 원래 자리로 돌아가요.</div>
+    <div class="sp"></div><div class="btn">승인하고 옮기기</div>
+  </div><div class="cap"><b>4. 정리 계획</b>
+    <ul><li>옮기기 전에 모든 결과를 목록으로 확인하고, 체크를 풀어 뺀다.</li><li>되돌릴 수 있는 범위(휴지통 30일, 이동은 언제든)를 승인 버튼 바로 위에 적는다.</li><li>옮기는 도중 앱이 꺼져도 남은 묶음부터 이어 간다.</li></ul></div></div>
+
+  <div class="scr"><div class="phone">
+    <div class="bar"><span>‹ 정리 완료</span><span></span></div>
+    <div class="pill"><div class="big">392장 정리</div>폴더 4개로 옮김</div>
+    <div class="pill"><div class="big">약 180MB</div>확보 (휴지통 비우면)</div>
+    <div class="pill"><div class="row"><span class="chip c-ok">62% → 81%</span><span class="sp">갤러리 정리됨</span></div></div>
+    <div class="pill hl"><b>제주여행을 블로그에 올릴까요?</b><br>사진 고르기 · 이야기 스타일 고르기</div>
+    <div class="sp"></div><div class="btn ghost">이번 정리 되돌리기</div><div class="btn">홈으로</div>
+  </div><div class="cap"><b>5. 정리 결과 (신규)</b>
+    <ul><li>클리너 앱처럼 효과를 숫자로 보여 준다. 확보 용량은 휴지통을 비워야 생긴다고 정확히 적는다.</li><li>되돌리기를 결과 화면에 바로 둔다.</li><li>이벤트를 정리했으면 블로그 올리기로 잇는다.</li></ul></div></div>
+
+  <div class="scr"><div class="phone">
+    <div class="bar"><span>‹ 베스트 컷 3/17</span><span>묶음 | 한 장씩</span></div>
+    <div class="g2">
+      <div><div class="ph sel"></div><div style="color:var(--pick);font-weight:700">추천 · 눈 뜸, 초점 좋음</div></div>
+      <div><div class="ph sel"></div><div style="color:var(--pick);font-weight:700">추천 · 표정 좋음</div></div>
+      <div><div class="ph dim"></div><div>눈 감음</div></div>
+      <div><div class="ph dim"></div><div>흔들림</div></div>
+    </div>
+    <div class="pill">나머지 2장은 <b>1.중복</b> 폴더로 이동해요. 삭제되지 않아요.</div>
+    <div class="sp"></div><div class="btn">이 묶음 확정</div>
+  </div><div class="cap"><b>6. 베스트 컷 (묶음 보기)</b>
+    <ul><li>추천 1~2장이 미리 선택돼 있고 이유를 쓴다.</li><li>길게 누르면 크게 본다.</li><li>위쪽 전환으로 '한 장씩' 스와이프 모드로 바꾼다.</li></ul></div></div>
+
+  <div class="scr"><div class="phone new">
+    <div class="bar"><span>‹ 한 장씩 정리 12/48</span><span>↶ 되돌리기</span></div>
+    <div class="ph tall"></div>
+    <div class="row"><span class="sp" style="color:var(--warn);font-weight:700">← 1.중복으로</span><span style="color:var(--ok);font-weight:700">남기기 →</span></div>
+    <div class="row"><span class="chip c-pick">흔들림 감지</span><span class="chip c-pick">비슷한 사진 4장 중 1장</span></div>
+  </div><div class="cap"><b>7. 한 장씩 정리 (신규, 스와이프)</b>
+    <ul><li>정리 전용 앱의 핵심 UX를 빌리되, 왼쪽은 삭제가 아니라 1.중복 폴더로 이동이다.</li><li>방금 넘긴 것은 위쪽 되돌리기로 바로 취소한다.</li><li>사진마다 앱이 본 점(흔들림 등)을 칩으로 보여 준다.</li></ul></div></div>
+
+  <div class="scr"><div class="phone">
+    <div class="bar"><span>검색</span><span>목록 | 지도</span></div>
+    <div class="pill row"><span class="chip c-pick">민준 ✕</span><span class="chip c-pick">제주 ✕</span><span class="chip c-pick">바다 ✕</span></div>
+    <div class="row"><span class="chip c-ok">사람</span><span class="chip c-ok">장소</span><span class="chip c-ok">사물(신규)</span><span class="sp"></span><span>2026</span></div>
+    <div class="pill"><b>20261003 제주여행</b> · 14장</div>
+    <div class="g4"><div class="ph"></div><div class="ph"></div><div class="ph"></div><div class="ph"></div></div>
+    <div class="pill"><b>20261004 제주여행</b> · 5장</div>
+    <div class="g4"><div class="ph"></div><div class="ph"></div><div class="ph"></div><div class="ph"></div></div>
+  </div><div class="cap"><b>8. 검색</b>
+    <ul><li>이름, 장소, 사물을 입력하면 칩이 되고, 여러 칩은 모두 해당하는 사진만 보여 준다.</li><li>사물("바다", "음식")은 기타 사진 분류에 쓰는 이미지 분류를 재활용한다.</li><li>목록과 지도를 바꿔도 칩과 기간은 유지한다.</li></ul></div></div>
+
+  <div class="scr"><div class="phone">
+    <div class="bar"><span>인물</span><span>묶음 12개</span></div>
+    <div class="pill wn"><b>이름 없는 묶음 4개</b> · 한 번만 이름을 붙이면 모든 사진에 태그돼요</div>
+    <div class="g4"><div class="ph" style="border-radius:50%"></div><div class="ph" style="border-radius:50%"></div><div class="ph" style="border-radius:50%"></div><div class="ph" style="border-radius:50%"></div></div>
+    <div class="pill"><div class="row"><b class="sp">민준</b><span>412장</span></div></div>
+    <div class="pill"><div class="row"><b class="sp">엄마</b><span>186장</span></div></div>
+    <div class="pill hl">"민준"과 이 묶음이 같은 사람인가요? <span class="chip c-pick">합치기</span><span class="chip c-warn">아니요</span></div>
+  </div><div class="cap"><b>9. 인물</b>
+    <ul><li>이름 없는 묶음을 맨 위에 올린다.</li><li>앱이 헷갈리는 묶음은 먼저 물어본다(합치기·아니요).</li><li>잘못 섞인 얼굴은 묶음 안에서 x로 뺀다.</li></ul></div></div>
+
+</div>
+
+<h2>단계 보강안 <small>기존 순서 유지</small></h2>
+<div class="scroll"><table>
+<thead><tr><th>단계</th><th>기존</th><th>보강 (조사 근거)</th></tr></thead>
+<tbody>
+<tr><td>0 뼈대</td><td>권한, 스캔, DB, 내 폰 설치</td><td>권한 안내 화면, <b>사진 수천 장에서 스캔 속도 측정</b> (느림·오류 불만 대응)</td></tr>
+<tr><td>1 날짜·이벤트·장소</td><td>폴더 계획, 승인, 이동, 되돌리기</td><td><b>홈 화면</b>, <b>테스트 이동</b>, <b>진행 자동 저장·이어서 하기</b>, 정리 결과 화면(정리 비율), 이벤트 합치기·나누기</td></tr>
+<tr><td>2 비슷한 사진·베스트 컷</td><td>중복 휴지통, 점수 추천, 기타 사진</td><td><b>확보 용량 표시</b>, <b>한 장씩 스와이프 모드</b></td></tr>
+<tr><td>3 인물·검색</td><td>얼굴 묶음, 인물·장소 검색</td><td><b>사물 검색</b>, 헷갈리는 얼굴 묶음 먼저 묻기</td></tr>
+<tr><td>4 블로그</td><td>J-Board 올리기·지도·이야기</td><td>정리 결과 화면에서 블로그로 잇기, 추억 카드</td></tr>
+<tr><td>5~6</td><td>Windows, Play 출시</td><td>Play 출시 때 요금을 명확히 (구독·결제 불만 1위)</td></tr>
+</tbody></table></div>
+
+<h2>정해 주실 것</h2>
+<ol class="q">
+  <li><b>홈을 첫 화면으로:</b> 하단 탭을 홈 · 달력 · 검색 · 인물로 두고 홈(정리 제안)을 첫 화면으로 할까요?</li>
+  <li><b>동영상:</b> 시장 앱 대부분이 동영상도 정리합니다. 동영상도 같은 날짜·이벤트 폴더로 옮길까요?</li>
+  <li><b>비밀 폴더:</b> 정리 앱 38개 중 24개가 잠금 폴더를 내세웁니다. 실제 폴더로 옮기면 다른 갤러리에도 보이는데, 숨길 폴더가 필요할까요?</li>
+  <li><b>가족 공유:</b> 육아·가족 앨범이 상위권입니다. 블로그를 '가족만 보기'로 두는 것으로 대신할까요?</li>
+  <li><b>대표 메시지:</b> 홈의 큰 숫자를 '정리된 비율'로 하고 확보 용량은 카드에 두는 안이 좋을까요?</li>
+</ol>
+
+<h2>조사 한계</h2>
+<div class="todo">구글 플레이는 순위표를 공개하지 않아 top 100 순위 대신 평점 수 순 후보 303개를 썼다. 플레이 리뷰, 삼성 갤러리·톡서랍·MYBOX 세부, 앱 화면 캡처는 아직 확인하지 못했다(TResearch 2차 과제). 위 화면 구조 중 다른 앱에서 빌린 습관은 설명 기반이다.</div>
+<p class="src">근거: <a href="https://github.com/jjuper001/TTT001/blob/claude/TResearch/docs/research/tphoto-top-apps.md">TResearch 조사 문서 (2026-12-16)</a> · <a href="https://github.com/jjuper001/TTT001/blob/claude/TPhoto/docs/TPhoto-기획서.md">기존 기획서</a></p>
+
+<footer>TServiceDesigner · v1.0 · 2026-12-16</footer>
+</div>
+</body>
+</html>
