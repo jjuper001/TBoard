@@ -183,7 +183,8 @@ function renderAuthNav(user) {
     const adminLink = user.isAdmin
       ? `<a class="tag-admin admin-link${name === 'admin' ? ' active' : ''}" id="admin-link" href="#/admin" title="관리자 화면으로"${name === 'admin' ? ' aria-current="page"' : ''}><span aria-hidden="true">⚙️</span>관리자</a>`
       : '';
-    nav.innerHTML = `<span class="user-name">${esc(user.name)}님${adminLink}</span><span class="sep">|</span>
+    // 이름을 누르면 회원 정보(#/account) 화면으로 간다 (2026-12-16 사용자 요청)
+    nav.innerHTML = `<span class="user-name"><a class="me-link${name === 'account' ? ' active' : ''}" id="me-link" href="#/account" title="회원 정보 보기"${name === 'account' ? ' aria-current="page"' : ''}>${esc(user.name)}님</a>${adminLink}</span><span class="sep">|</span>
        <button type="button" id="btn-logout">로그아웃</button>`;
   } else if (guest) {
     nav.innerHTML = `<span class="user-name">${guestMark(true)}${esc(guest)}님</span><span class="sep">|</span>
@@ -2183,6 +2184,75 @@ async function renderSignup(params, isCurrent) {
   return 'all';
 }
 
+// 회원 정보 (2026-12-16 사용자 요청): 상단 이름을 누르면 온다. 이메일·닉네임을 보이고, "비밀번호"를 누르면 변경 칸이 열린다. 회원만
+async function renderAccount(isCurrent) {
+  const user = await api.currentUser();
+  if (!isCurrent()) return 'all';
+  if (!user) {
+    location.replace(memberLoginHref('#/account'));
+    return 'all';
+  }
+  view.innerHTML = `
+    <div class="auth-card account-card">
+      <h2 class="write-title">회원 정보</h2>
+      <dl class="account-info">
+        <dt>이메일(아이디)</dt><dd id="acc-email">${esc(user.email ?? '')}</dd>
+        <dt>닉네임</dt><dd id="acc-name">${esc(user.name)}${user.isAdmin ? ' <span class="tag-admin">관리자</span>' : ''}</dd>
+        <dt>비밀번호</dt><dd><button type="button" class="btn" id="acc-pw-open" aria-expanded="false" aria-controls="pw-form">비밀번호 변경</button></dd>
+      </dl>
+      <form class="form-grid" id="pw-form" novalidate hidden>
+        <div class="field">
+          <label for="pw-old">기존 비밀번호</label>
+          <input class="input" id="pw-old" type="password" maxlength="${LIMITS.passwordMax}" autocomplete="current-password" required>
+        </div>
+        <div class="field">
+          <label for="pw-new1">신규 비밀번호</label>
+          <input class="input" id="pw-new1" type="password" maxlength="${LIMITS.passwordMax}" autocomplete="new-password" required>
+        </div>
+        <div class="field">
+          <label for="pw-new2">신규 비밀번호 확인</label>
+          <input class="input" id="pw-new2" type="password" maxlength="${LIMITS.passwordMax}" autocomplete="new-password" required>
+        </div>
+        <p class="hint">새 비밀번호는 ${LIMITS.passwordMin}~${LIMITS.passwordMax}자예요.</p>
+        <p class="error" id="pw-error" role="alert"></p>
+        <p class="ok" id="pw-ok" role="status"></p>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">비밀번호 바꾸기</button>
+          <button class="btn" type="button" id="pw-cancel">취소</button>
+        </div>
+      </form>
+    </div>`;
+  const form = view.querySelector('#pw-form');
+  const openBtn = view.querySelector('#acc-pw-open');
+  const errEl = view.querySelector('#pw-error');
+  const okEl = view.querySelector('#pw-ok');
+  const setOpen = (on) => {
+    form.hidden = !on;
+    openBtn.setAttribute('aria-expanded', String(on));
+    if (on) view.querySelector('#pw-old').focus();
+  };
+  openBtn.addEventListener('click', () => { okEl.textContent = ''; setOpen(form.hidden); });
+  view.querySelector('#pw-cancel').addEventListener('click', () => { form.reset(); errEl.textContent = ''; setOpen(false); });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errEl.textContent = '';
+    okEl.textContent = '';
+    const val = (id) => view.querySelector(id).value;
+    try {
+      await withBusy(form.querySelector('[type="submit"]'), () => api.changePassword({
+        oldPassword: val('#pw-old'), newPassword: val('#pw-new1'), confirmPassword: val('#pw-new2'),
+      }));
+      form.reset();
+      setOpen(false);
+      okEl.textContent = '비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 쓰세요.';
+      toast('비밀번호를 바꿨어요.');
+    } catch (err) {
+      errEl.textContent = err.message;
+    }
+  });
+  return 'all';
+}
+
 async function renderLogin(params, isCurrent) {
   const next = safeNext(params.get('next'));
   if (await api.currentUser()) {
@@ -3014,6 +3084,7 @@ async function render() {
     else if (name === 'edit') active = await renderForm({ editId: arg }, isCurrent);
     else if (name === 'login') active = await renderLogin(params, isCurrent);
     else if (name === 'signup') active = await renderSignup(params, isCurrent);
+    else if (name === 'account') active = await renderAccount(isCurrent);
     else if (name === 'room') active = await renderChatRoom(arg, isCurrent);
     else if (name === 'chat') active = await renderChatList(isCurrent); // 예전 방식(R0003 전)의 방 목록
     else if (name === 'admin') active = await renderAdmin(params, isCurrent);

@@ -715,3 +715,13 @@ body[data-screen="home"] .layout { grid-template-columns: minmax(0, 420px); just
   body[data-screen="home"] .menu a { border-radius: 0; padding: 10px 16px; }
   body[data-screen="home"] .chat-menu { border: 1px solid var(--line); border-radius: var(--radius); margin-top: 10px; }
 }
+
+/* 회원 정보·비밀번호 변경 (2026-12-16) */
+.auth-nav .user-name .me-link { font-weight: 700; text-decoration: none; }
+.auth-nav .user-name .me-link:hover { text-decoration: underline; }
+.account-info { display: grid; grid-template-columns: max-content 1fr; gap: 10px 16px; align-items: center; margin: 0 0 16px; }
+.account-info dt { color: var(--muted, #667); font-size: 13px; }
+.account-info dd { margin: 0; word-break: break-all; }
+#pw-form .hint { margin: 0; font-size: 13px; color: var(--muted, #667); }
+#pw-form .ok, .account-card .ok { color: var(--brand, #2474c4); font-size: 13px; margin: 0; min-height: 1.5em; }
+#pw-form[hidden] { display: none; }

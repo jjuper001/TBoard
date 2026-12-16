@@ -439,6 +439,7 @@ export function translateError(error) {
     [/invalid login credentials/i, '이메일 또는 비밀번호가 맞지 않습니다.'],
     [/email not confirmed/i, '이메일 인증이 아직 안 됐어요. 메일함을 확인해 주세요.'],
     [/password should be at least|weak password/i, `비밀번호는 ${LIMITS.passwordMin}자 이상으로 입력해 주세요.`],
+    [/different from the old password|same_password/i, '새 비밀번호가 기존 비밀번호와 같아요. 다른 비밀번호로 정해 주세요.'],
     [/email address .* is invalid|invalid email|unable to validate email/i, '사용할 수 없는 이메일 주소입니다.'],
     [/rate limit|too many requests|for security purposes/i, '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.'],
     [/row-level security|permission denied/i, '권한이 없습니다. 다시 로그인해 주세요.'],
@@ -768,6 +769,26 @@ export function createApi(client, { now = () => new Date() } = {}) {
       );
       cachedUser = await loadProfile(data.user);
       return cachedUser;
+    },
+
+    // 비밀번호 바꾸기 (회원만, 2026-12-16 사용자 요청): 기존 비밀번호를 지금 로그인 방식으로 다시 확인한 뒤 새 비밀번호로 바꾼다.
+    // 새 비밀번호 길이 규칙은 회원가입과 같다(requirePassword). DB 변경 없음 (Supabase Auth updateUser)
+    async changePassword({ oldPassword, newPassword, confirmPassword } = {}) {
+      const user = await this.currentUser();
+      if (!user?.email) throw new Error('회원으로 로그인해야 비밀번호를 바꿀 수 있어요.');
+      const oldPw = String(oldPassword ?? '');
+      if (!oldPw) throw new Error('기존 비밀번호를 입력해 주세요.');
+      const newPw = requirePassword(newPassword);
+      if (newPw !== String(confirmPassword ?? '')) throw new Error('새 비밀번호 두 칸이 서로 달라요.');
+      if (newPw === oldPw) throw new Error('새 비밀번호가 기존 비밀번호와 같아요. 다른 비밀번호로 정해 주세요.');
+      // 기존 비밀번호 확인: 같은 이메일로 다시 로그인해 본다 (같은 회원이라 화면은 다시 그려지지 않는다)
+      const check = await client.auth.signInWithPassword({ email: user.email, password: oldPw });
+      if (check.error) {
+        if (/invalid login credentials/i.test(String(check.error.message ?? ''))) throw new Error('기존 비밀번호가 맞지 않아요.');
+        throw translateError(check.error);
+      }
+      unwrap(await client.auth.updateUser({ password: newPw }));
+      return true;
     },
 
     async logout() {
