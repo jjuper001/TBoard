@@ -725,3 +725,6 @@ body[data-screen="home"] .layout { grid-template-columns: minmax(0, 420px); just
 #pw-form .hint { margin: 0; font-size: 13px; color: var(--muted, #667); }
 #pw-form .ok, .account-card .ok { color: var(--brand, #2474c4); font-size: 13px; margin: 0; min-height: 1.5em; }
 #pw-form[hidden] { display: none; }
+
+/* 로그인하지 않은 사람(비로그인·비회원): 메인 그림과 오락실 메뉴 하나만 (2026-12-17). 회원 수 칸·그 밖 메뉴는 그리지도 않는다 */
+body[data-anon] .cafe-info { display: none; }

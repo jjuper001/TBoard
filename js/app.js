@@ -281,6 +281,18 @@ function openMenuPop(slug) {
 }
 
 function renderSidebar(stats, activeBoard) {
+  // 로그인하지 않은 사람에게는 오락실 메뉴 하나만 그린다 (2026-12-17 사용자 요청, 작업 로그 106장). 오락실 게시판(R0006)이 없으면 예전 "오락실" 메뉴(game/ 링크)가 그 하나다
+  if (document.body.hasAttribute('data-anon')) {
+    const arcade = BOARDS.find((b) => b.slug === ARCADE_BOARD);
+    document.getElementById('board-menu')?.replaceChildren();
+    if (arcade) {
+      document.getElementById('board-menu').innerHTML = `<li class="arcade" data-slug="${esc(arcade.slug)}"><a href="${boardHref(arcade.slug)}" class="${activeBoard === arcade.slug ? 'active' : ''}"><span>${ARCADE_SVG}${esc(arcade.name)}</span></a></li>`;
+    }
+    document.getElementById('cafe-stats')?.replaceChildren();
+    menuActive = activeBoard;
+    syncExtraMenu(activeBoard);
+    return;
+  }
   const counts = stats?.boards ?? {};
   const rooms = stats?.rooms ?? {};
   const phone = isPhoneMenu();
@@ -416,12 +428,18 @@ function renderSidebar(stats, activeBoard) {
     <div><dt>전체글</dt><dd>${num(stats?.posts)}</dd></div>
     <div><dt>댓글</dt><dd>${num(stats?.comments)}</dd></div>`;
 
+  syncExtraMenu(activeBoard);
+}
+
+// 왼쪽 예전 메뉴 상자(💬 채팅·오락실): 로그인하지 않은 사람에게는 채팅을 숨기고 오락실만 둔다
+function syncExtraMenu(activeBoard) {
   // 메뉴 쪽 "글쓰기" 단추는 없앴다 (2026-12-03 사용자 지시). 글쓰기는 게시판마다 검색 단추 옆의 글쓰기 단추로 들어간다 (renderList의 .list-write)
   // 예전 "💬 채팅" 메뉴는 DB에 게시판 종류(R0003)가 없을 때만 보인다 (그 뒤에는 채팅형 게시판이 게시판 목록에 있다)
   // 모아 보기 방식(R0010 뒤)에도 숨긴다 (채팅 게시판이 채팅 모음이다)
   const legacyChat = document.getElementById('chat-menu-item');
   const chatInBoards = Boolean(api?.chatBoardsReady() || api?.collectionsReady());
-  if (legacyChat) legacyChat.hidden = chatInBoards;
+  const anon = document.body.hasAttribute('data-anon');
+  if (legacyChat) legacyChat.hidden = chatInBoards || anon;
   document.getElementById('chat-link')?.classList.toggle('active', activeBoard === 'chat' && !chatInBoards);
   // 예전 "오락실" 메뉴(game/ 링크)는 오락실 게시판(R0006)이 없을 때만 보인다 (그 뒤에는 오락실 게시판이 게시판 목록에 있다)
   const legacyArcade = document.getElementById('arcade-menu-item');
@@ -1166,6 +1184,11 @@ async function renderPost(id, isCurrent) {
   const [post, user] = await Promise.all([api.getPost(id, { countView }), api.currentUser()]);
   try { sessionStorage.setItem(seenKey, '1'); } catch { /* 무시 */ }
   if (!isCurrent()) return post.board;
+  // 로그인하지 않은 사람은 오락실 글만 본다 (2026-12-17)
+  if (!user && !window.__tttAllowAnon && post.board !== ARCADE_BOARD && post.post_type !== 'arcade') {
+    location.replace(memberLoginHref(location.hash || '#/'));
+    return post.board;
+  }
   // 채팅 글(제목 = 방 이름, 본문 없음): 글 화면 전체가 채팅방이다
   if (post.post_type === 'chat') return renderChatPost(post, user, isCurrent);
   const guest = user ? '' : guestName();
@@ -3073,6 +3096,19 @@ async function render() {
   document.body.classList.remove('menu-hide');
   // 화면 전환 중 표시 (이전 화면이 남아 있으면 잠깐 흐리게)
   view.setAttribute('aria-busy', 'true');
+  // 로그인하지 않은 사람(비로그인·비회원 이름만 정한 사람)은 메인 그림 외에는 아무것도 못 본다 (2026-12-17 사용자 요청, 작업 로그 106장)
+  // body[data-anon]이 있으면 CSS가 게시판 메뉴·"게시판 보기"를 숨긴다. 로그인·회원가입 화면만 열려 있고, 다른 주소는 회원 로그인으로 보낸다
+  const me = await api.currentUser().catch(() => null);
+  if (!isCurrent()) return;
+  // window.__tttAllowAnon: 화면 시험이 비로그인 막기를 끄는 스위치 (window.__tttChatAutoFit처럼 시험 전용)
+  const gate = !me && !window.__tttAllowAnon;
+  document.body.toggleAttribute('data-anon', gate);
+  if (gate && !home && name !== 'login' && name !== 'signup' && name !== 'post' && !(name === 'board' && arg === ARCADE_BOARD && hasArcadeBoard())) {
+    view.removeAttribute('aria-busy');
+    location.replace(memberLoginHref(location.hash || '#/'));
+    return;
+  }
+
   renderSidebar(lastStats, name === 'board' ? arg ?? 'all' : name === 'chat' || name === 'admin' ? name : name === 'room' ? '' : 'all');
   const statsPromise = loadStats().then((s) => (lastStats = s)).catch(() => lastStats);
   const userPromise = api.currentUser().catch(() => null);
@@ -3088,7 +3124,7 @@ async function render() {
     else if (name === 'room') active = await renderChatRoom(arg, isCurrent);
     else if (name === 'chat') active = await renderChatList(isCurrent); // 예전 방식(R0003 전)의 방 목록
     else if (name === 'admin') active = await renderAdmin(params, isCurrent);
-    else if (home && !params.get('q') && !params.get('page')) active = renderHome();
+    else if (home && (!me || (!params.get('q') && !params.get('page')))) active = renderHome();
     else active = await renderList(name === 'board' ? arg ?? 'all' : 'all', params, isCurrent, { home });
   } catch (err) {
     if (isCurrent()) {
