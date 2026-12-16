@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>TBoard 캘린더게시판 조사 v1.0</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <style>
+  :root{--bg:#fff;--fg:#1f2328;--mut:#59636e;--bd:#d1d9e0;--hd:#f6f8fa;--ac:#0969da}
+  @media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--mut:#9198a1;--bd:#3d444d;--hd:#161b22;--ac:#58a6ff}}
+  body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.65;max-width:980px;margin:0 auto;padding:16px}
+  a{color:var(--ac)}h1,h2,h3{line-height:1.3}h2{border-bottom:1px solid var(--bd);padding-bottom:.3em;margin-top:2em}
+  table{display:block;overflow-x:auto;border-collapse:collapse;margin:1em 0}
+  th,td{border:1px solid var(--bd);padding:6px 10px;vertical-align:top;font-size:.93em}th{background:var(--hd)}
+  blockquote{border-left:4px solid var(--bd);margin:1em 0;padding:0 1em;color:var(--mut)}
+  .shots{display:flex;overflow-x:auto;gap:8px;margin:.5em 0 1em}.shots img{height:360px;border:1px solid var(--bd);border-radius:8px}
+  code{background:var(--hd);padding:1px 5px;border-radius:4px}
+  </style>
+</head>
+<body>
+<h1 id="tboard-캘린더형-게시판-조사-네이버-캘린더-중심">TBoard 캘린더형
+게시판 조사 (네이버 캘린더 중심)</h1>
+<ul>
+<li><strong>조사일:</strong> 2026-12-17 (요청: PM 세션, 사용자 요청
+2026-12-17 01:30 KST) · <strong>버전:</strong> v1.0 ·
+<strong>작성:</strong> TResearch</li>
+<li><strong>대상:</strong> J-Board(TBoard)에 추가할 '캘린더형 게시판'.
+별도 앱이 아니라 게시판 종류 하나. 핵심은 <strong>날짜별 일정
+등록</strong>과 <strong>반복 일정</strong>.</li>
+</ul>
+<blockquote>
+<p><strong>⚠ 이 문서의 한계 (먼저 읽어 주세요)</strong> 이 조사 환경은
+허용된 주소만 열립니다. <strong>네이버 고객센터(help.naver.com)·네이버
+카페·밴드·네이버 캘린더 웹은 막혀서 직접 읽지 못했습니다.</strong>
+그래서 네이버 캘린더 항목 중 <strong>앱스토어 공식 설명, 앱 스토어
+스크린샷, 검색 결과 요약</strong>으로 확인한 것만 '사실'로 적고,
+나머지는 <strong>'미확인'</strong> 으로 표시했습니다. 막힌 주소와 풀리면
+채울 항목은 맨 끝 "9. 막힌 주소와 보강 계획"에 있습니다. 같은 기능이
+있는 삼성·구글·애플은 공식 도움말·스토어로 비교했습니다. 표기:
+<strong>[사실]</strong> 공식 설명·도움말·스크린샷에서 확인 /
+<strong>[검색]</strong> 검색 결과 요약에서만 확인(원문 미열람) /
+<strong>[의견]</strong> TResearch 판단 / <strong>미확인</strong></p>
+</blockquote>
+<h2 id="1-한눈에-보는-결론-의견">1. 한눈에 보는 결론 (의견)</h2>
+<ol type="1">
+<li><strong>게시판에 넣는 캘린더의 뼈대는 "월 보기 + 날짜를 누르면 그날
+목록 + 일정 글 한 건"</strong> 이다. 네이버 캘린더도 월 보기에서 날짜를
+누르면 아래에 그날의 일정 목록이 같이 보이는 구조다 [사실,
+스크린샷].</li>
+<li><strong>반복 일정은 구글 캘린더 방식(주기 + 종료, 수정·삭제 때 "이
+일정만 / 이 일정 및 향후 / 모든 일정")이 가장 정리되어 있다</strong>
+[사실, 구글 도움말]. 네이버는 "반복 + 종료(없음/날짜/횟수) + 음력 매년
+반복"까지는 확인했고 [검색], 수정·삭제 선택지의 정확한 문구는
+미확인이다.</li>
+<li><strong>반복 일정을 '일정 한 줄을 미리 수백 개 만들어 두는 방식'으로
+저장하지 말 것을 권한다.</strong> 구글은 반복 일정 최대 730개 제한을
+둔다 [사실]. 규칙(주기·종료·예외)으로 저장하고 화면에서 펼치는 방식이
+안전하다 [의견].</li>
+<li><strong>음력 반복(생일·제사)</strong> 은 한국 사용자에게 큰 요소다.
+네이버·삼성·타임트리 모두 지원한다 [사실/검색]. 구글 캘린더는 한국 음력
+반복이 약하다 [미확인, 이번 조사에서 직접 확인 못 함].</li>
+<li><strong>여러 회원이 쓰는 일정판(밴드·타임트리)은 "일정마다 댓글/대화
++ 참석 표시"가 핵심 차별점</strong> 이다 [사실]. 네이버 카페의 일정
+게시판은 <strong>미확인</strong>.</li>
+</ol>
+<h2 id="2-네이버-캘린더-가장-자세히">2. 네이버 캘린더 (가장 자세히)</h2>
+<h3 id="2-1-앱-기본-정보-사실-앱스토어-한국-2026-12-17">2-1. 앱 기본
+정보 [사실, 앱스토어 한국 2026-12-17]</h3>
+<table>
+<thead>
+<tr class="header">
+<th>항목</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>앱</td>
+<td><a href="https://apps.apple.com/kr/app/id592346243">네이버 캘린더 -
+Naver Calendar (iOS)</a>, 버전 4.7.13, 무료</td>
+</tr>
+<tr class="even">
+<td>평점</td>
+<td><strong>2.86 / 5 (평점 7,047개)</strong> — 같은 조건의 구글 캘린더
+4.59(6,055개), 타임트리 4.82(88,613개)보다 낮음</td>
+</tr>
+<tr class="odd">
+<td>지원</td>
+<td>iPhone·iPad·Apple Watch, PC 웹과 동기화, 다크 모드</td>
+</tr>
+<tr class="even">
+<td>안드로이드</td>
+<td><a
+href="https://play.google.com/store/apps/details?id=com.nhn.android.calendar&amp;hl=ko&amp;gl=KR">플레이
+상품 페이지</a> 열림. 설치 수·리뷰는 '미확인' (설치 수 추출이 부정확하고
+리뷰는 공개 방법 없음)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="2-2-기능-전체-목록-앱스토어-공식-설명-기준-사실">2-2. 기능 전체
+목록 (앱스토어 공식 설명 기준) [사실]</h3>
+<table>
+<thead>
+<tr class="header">
+<th>분류</th>
+<th>확인된 기능 (공식 설명의 문구)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>기록 종류</td>
+<td><strong>일정, 기념일, 할 일, 습관, 다이어리</strong> 5종을 한 앱에서
+관리</td>
+</tr>
+<tr class="even">
+<td>보기 방식</td>
+<td><strong>월 뷰, 듀얼 뷰(월+일 목록), 목록 뷰, 타임 뷰.</strong> 하루
+단위는 목록 뷰·타임 뷰로 고정 가능. 위로 밀면 달력과 상세 일정을 함께
+봄</td>
+</tr>
+<tr class="odd">
+<td>빠른 등록</td>
+<td>월 뷰·듀얼 뷰에서 <strong>날짜를 길게 눌러</strong> 일정·할
+일·습관·다이어리 등록. 음성 인식으로 일정 등록. 스크린샷에는
+"<strong>AI로 간편하게 일정 등록</strong>"(문장 입력 → 카드로 확인 후
+'등록하기') 화면이 있음</td>
+</tr>
+<tr class="even">
+<td>음력·기념일</td>
+<td>한 번 등록하면 <strong>음력 일정도 제 날짜에 알림</strong>. 기념일은
+<strong>D-day</strong> 로 표시, 반복되는 기념일 등록</td>
+</tr>
+<tr class="odd">
+<td>색·범주</td>
+<td>일정/기념일에 <strong>색상 지정</strong>, <strong>700여 종
+스티커</strong>, 일러스트 테마</td>
+</tr>
+<tr class="even">
+<td>할 일</td>
+<td>빠른 등록, <strong>기한별·그룹별 관리</strong>, 체크리스트</td>
+</tr>
+<tr class="odd">
+<td>습관</td>
+<td>루틴 관리(스크린샷: 매일 반복, 달력에 달성 표시)</td>
+</tr>
+<tr class="even">
+<td>알림</td>
+<td>알림, 스마트 브리핑, 날씨 정보(목록 뷰·타임 뷰, 위치 권한 사용)</td>
+</tr>
+<tr class="odd">
+<td>공유</td>
+<td><strong>공유 캘린더</strong>: 친구·연인·가족·회사 등 구성원과 공유해
+함께 관리. 일정에 <strong>참석자 추가</strong>(연락처 권한 사용)</td>
+</tr>
+<tr class="even">
+<td>첨부</td>
+<td>사진·파일 첨부, 시간표 저장, 촬영한 사진을 일정에 추천</td>
+</tr>
+<tr class="odd">
+<td>기타</td>
+<td><strong>시간표 기능</strong>, <strong>시간대 변경</strong>(해외
+일정), 단말 기본 캘린더 일정 가져오기,
+위젯(오늘·달력·목록·시간표·D-day·잠금 화면), 암호 잠금(Face ID)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="2-3-일정-등록-항목-사실미확인">2-3. 일정 등록 항목
+[사실+미확인]</h3>
+<table>
+<thead>
+<tr class="header">
+<th>항목</th>
+<th>상태</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>제목</td>
+<td>확인(일반 기능)</td>
+<td>스크린샷의 일정 카드</td>
+</tr>
+<tr class="even">
+<td>날짜·시간·종일</td>
+<td>확인</td>
+<td>스크린샷 "오후 1:00 - 오후 2:30" 표시</td>
+</tr>
+<tr class="odd">
+<td>기간(여러 날)</td>
+<td>확인</td>
+<td>월 뷰에서 여러 날에 걸친 일정이 가로 막대로 이어짐(스크린샷)</td>
+</tr>
+<tr class="even">
+<td>시간대</td>
+<td>확인</td>
+<td>공식 설명 14번</td>
+</tr>
+<tr class="odd">
+<td>색상/캘린더(범주)</td>
+<td>확인</td>
+<td>공식 설명 6번, 스크린샷의 '내 캘린더' 선택</td>
+</tr>
+<tr class="even">
+<td>참석자</td>
+<td>확인</td>
+<td>공식 설명 권한 항목</td>
+</tr>
+<tr class="odd">
+<td>첨부(사진·파일)</td>
+<td>확인</td>
+<td>공식 설명 권한 항목</td>
+</tr>
+<tr class="even">
+<td>장소·지도, 메모, 알림 시각 목록, 공개 범위</td>
+<td><strong>미확인</strong></td>
+<td>도움말 접근 불가</td>
+</tr>
+<tr class="odd">
+<td>반복</td>
+<td>일부 확인</td>
+<td>아래 2-4</td>
+</tr>
+</tbody>
+</table>
+<h3 id="2-4-반복-일정-네이버-검색--원문-미열람-검증-필요">2-4. 반복 일정
+(네이버) [검색] — 원문 미열람, 검증 필요</h3>
+<table>
+<thead>
+<tr class="header">
+<th>항목</th>
+<th>확인된 내용</th>
+<th>상태</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>반복 주기</td>
+<td>반복 설정에서 주기를 고른다</td>
+<td>확인(검색). 매일·매주·매월·매년 세부 목록은
+<strong>미확인</strong></td>
+</tr>
+<tr class="even">
+<td>종료 조건</td>
+<td><strong>없음(무한 반복), 종료 날짜, 횟수</strong>. 기존에는 날짜
+종료만 있었고 <strong>2022년에 '횟수' 기준 반복이 추가</strong>됨. 근거:
+<a
+href="https://www.mobiinside.co.kr/2022/07/15/naver-calender/">모비인사이드
+기사(2022-07-15)</a> 검색 요약. 기사는 열지 못함</td>
+<td>검색</td>
+</tr>
+<tr class="odd">
+<td>음력 반복</td>
+<td>음력 날짜를 고른 뒤 반복을 <strong>매년</strong>으로 설정하면 "매년
+음력 ○월 ○일, 무한반복"으로 표시</td>
+<td>검색</td>
+</tr>
+<tr class="even">
+<td>매월 N번째 요일</td>
+<td><strong>미확인</strong> (검색에서 확인 안 됨)</td>
+<td>미확인</td>
+</tr>
+<tr class="odd">
+<td>예외 날짜(건너뛰기)</td>
+<td><strong>미확인</strong></td>
+<td>미확인</td>
+</tr>
+<tr class="even">
+<td>수정할 때 선택지</td>
+<td><strong>미확인</strong></td>
+<td>미확인</td>
+</tr>
+<tr class="odd">
+<td>삭제할 때 선택지</td>
+<td>"이 일정만"과 "전체 반복 일정 삭제"를 고른다는 안내가 있음. "이후
+일정" 선택지 여부는 <strong>미확인</strong></td>
+<td>검색</td>
+</tr>
+</tbody>
+</table>
+<h3 id="2-5-공유-캘린더권한-검색미확인">2-5. 공유 캘린더·권한
+[검색+미확인]</h3>
+<ul>
+<li>공유 캘린더 권한은 <strong>캘린더를 만든 사람(공유 캘린더 마스터)이
+정한 권한</strong>에 따른다는 안내가 있다 [검색, 블로그 요약]. 권한
+이름(보기/수정 등)과 각 권한이 할 수 있는 일은
+<strong>미확인</strong>.</li>
+<li>할 일을 공유 캘린더 구성원과 함께 쓸 수 있는지:
+<strong>미확인</strong>.</li>
+</ul>
+<h3 id="2-6-보기uiux-스크린샷으로-확인-사실">2-6. 보기·UI·UX
+(스크린샷으로 확인) [사실]</h3>
+<div class="shots"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/01/85/d9/0185d9a3-28a0-8ab9-f5d1-c8fb9da363c9/01_-_iPhone_6.5_.png/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/d9/1d/b3/d91db308-dbc9-b7a5-6101-5d3d38058ecf/02_-_iPhone_6.5_.png/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/d8/dc/52/d8dc5276-91cd-acb4-9907-9ac6c8f52a17/02_-_iPhone_6.5_.png/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/51/b5/b6/51b5b681-e948-9a47-bb1f-e41750384510/03_-_iPhone_6.5_.png/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/ff/fe/cc/fffeccfd-a712-4f70-446b-ab9956f11d7d/06_-_iPhone_6.5_.png/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/3e/88/d6/3e88d6f0-f458-b937-7dd4-8d4287b3394a/04_-_iPhone_6.5_.png/392x696bb.jpg" alt="스크린샷"></div>
+
+<blockquote>
+<p>위 이미지는 앱스토어 홍보용 화면이라 실제 앱과 다를 수 있다. 화면 속
+날짜(2026.6.)는 홍보용 예시.</p>
+</blockquote>
+<table>
+<thead>
+<tr class="header">
+<th>확인 항목</th>
+<th>스크린샷에서 본 것</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>첫 화면</td>
+<td>월 달력. 일정은 날짜 칸 안에 <strong>색 막대/작은 글씨</strong>로
+표시, 여러 날 일정은 막대가 이어짐. 오늘은 검은 원. 좌상단 메뉴(☰),
+우상단 검색(돋보기), <strong>우하단 + 단추</strong></td>
+</tr>
+<tr class="even">
+<td>월 보기에 일정이 많을 때</td>
+<td>칸 안에 작은 글씨로 여러 줄이 들어감. 가득 차면 어떻게 줄이는지(+N개
+등)는 <strong>미확인</strong></td>
+</tr>
+<tr class="odd">
+<td>듀얼 뷰</td>
+<td>위쪽 작은 월 달력, 아래쪽 선택한 날의 일정 목록(종일/시간 일정, 시각
+표시, 장소 보조 문구)</td>
+</tr>
+<tr class="even">
+<td>일정 등록 흐름</td>
+<td>① <strong>날짜 길게 누르기</strong> 또는 + 단추 ② (AI 등록) 문장
+입력 → <strong>확인 카드(시간·제목·캘린더)</strong> → '다시
+하기/등록하기'. 일반 등록 화면의 단계 수는 <strong>미확인</strong></td>
+</tr>
+<tr class="odd">
+<td>할 일</td>
+<td>월·그룹 탭, 체크박스 목록, 완료는 아래 '완료' 구역으로 이동, 별표
+표시</td>
+</tr>
+<tr class="even">
+<td>빈 상태·삭제·되돌리기</td>
+<td>스크린샷에 없음 → <strong>미확인</strong></td>
+</tr>
+<tr class="odd">
+<td>결제 유도</td>
+<td>무료 앱, 스토어 설명에 결제 언급 없음</td>
+</tr>
+</tbody>
+</table>
+<h3
+id="2-7-사용자-불만-앱스토어-한국-최근-리뷰-250건-2026-12-17-집계-사실-키워드-집계">2-7.
+사용자 불만 (앱스토어 한국 최근 리뷰 250건, 2026-12-17 집계) [사실,
+키워드 집계]</h3>
+<table>
+<thead>
+<tr class="header">
+<th>키워드</th>
+<th>포함 건수</th>
+<th>의미(의견)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>위젯</td>
+<td>129</td>
+<td>위젯 날짜·삭제 반영 지연 불만이 집중</td>
+</tr>
+<tr class="even">
+<td>오류·버그·튕김</td>
+<td>60</td>
+<td>안정성</td>
+</tr>
+<tr class="odd">
+<td>삭제·사라짐</td>
+<td>36</td>
+<td><strong>동기화 뒤 과거 일정이 안 보임</strong>(동기화 기간 설정, 앱
+설명에도 안내)</td>
+</tr>
+<tr class="even">
+<td>동기화·연동</td>
+<td>12</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>반복</td>
+<td>7</td>
+<td>반복 일정 개선 요청 소수</td>
+</tr>
+<tr class="even">
+<td>음력</td>
+<td>2</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>평균 별점 2.80(최근 250건). <strong>"일정이 사라졌다"는
+불안</strong>이 가장 큰 신뢰 문제 → 게시판에서도 삭제 확인·복구가 중요
+[의견].</li>
+</ul>
+<h2 id="3-비교-캘린더-앱">3. 비교 캘린더 앱</h2>
+<h3 id="3-1-개요-앱스토어-한국-2026-12-17-사실">3-1. 개요 (앱스토어 한국
+2026-12-17) [사실]</h3>
+<table>
+<thead>
+<tr class="header">
+<th>앱</th>
+<th>평점(수)</th>
+<th>특징(공식 설명)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="https://apps.apple.com/kr/app/id909319292">구글
+캘린더</a></td>
+<td>4.59 (6,055)</td>
+<td>월·주·일 전환, 여러 캘린더, <strong>일정/할 일</strong>, 공유
+캘린더에서 <strong>확인·추가·수정</strong>, 색상 지정, Gmail 일정 자동
+추가</td>
+</tr>
+<tr class="even">
+<td><a href="https://apps.apple.com/kr/app/id1108185179">애플
+캘린더</a></td>
+<td>4.73 (26,684)</td>
+<td>목록/일/주/월, 초대, <strong>공유
+캘린더</strong>(확인·추가·알림·변경), 공휴일·생일·구독 캘린더, 미리 알림
+연동</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://apps.apple.com/kr/app/id952578473">타임트리</a></td>
+<td>4.82 (88,613)</td>
+<td><strong>공유 캘린더 전문</strong>, 일정 변경 알림, <strong>일정별
+댓글(대화)</strong>, 공유 앨범, ToDo·메모, <strong>음력 반복
+일정</strong>, 용도별 여러 캘린더</td>
+</tr>
+<tr class="even">
+<td>삼성 캘린더</td>
+<td>앱스토어 없음(갤럭시 전용). 평점 미확인</td>
+<td>아래 3-3</td>
+</tr>
+<tr class="odd">
+<td>카카오톡 톡캘린더</td>
+<td>별도 앱 없음(카카오톡 내)</td>
+<td>아래 3-4</td>
+</tr>
+<tr class="even">
+<td>네이버 밴드</td>
+<td>4.55 (60,105)</td>
+<td>모임 앱 안의 그룹 캘린더. 5장</td>
+</tr>
+<tr class="odd">
+<td>심플 캘린더·minical 등</td>
+<td>4.7~ (5.8만~6.2만)</td>
+<td>단순 달력+위젯 계열(상세 미조사)</td>
+</tr>
+</tbody>
+</table>
+<h3
+id="3-2-구글-캘린더--반복공유의-기준-사실-반복-도움말-공유-도움말">3-2.
+구글 캘린더 — 반복·공유의 기준 [사실, <a
+href="https://support.google.com/calendar/answer/37115?hl=ko">반복
+도움말</a>, <a
+href="https://support.google.com/calendar/answer/37082?hl=ko">공유
+도움말</a>]</h3>
+<div class="shots"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/d7/6d/1a/d76d1a2c-e0f3-1440-ffce-865999d35651/APP_IPHONE_65-0.png/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/7d/e1/cd/7de1cd85-48e9-62d9-c98f-54d0210ad353/APP_IPHONE_65-1.png/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/2c/b9/72/2cb972d1-3e24-6593-87ae-5cb89c464853/APP_IPHONE_65-2.png/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/48/24/4a/48244ae5-6d49-2c55-e998-cb8bfa4494bf/APP_IPHONE_65-3.png/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/37/9b/1a/379b1adc-463b-40e0-1c71-3595e3aa1a3a/APP_IPHONE_65-4.png/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/b2/91/5c/b2915ca9-68d9-db47-c7bb-995925054c48/APP_IPHONE_65-5.png/392x696bb.jpg" alt="스크린샷"></div>
+
+<ul>
+<li><strong>반복 만들기:</strong> 일정 만들기 → '반복 안함' 옆 화살표 →
+<strong>주기와 종료 날짜</strong> 선택 → 저장. 반복 일정은 <strong>최대
+730개</strong> 제한.</li>
+<li><strong>반복 일정 수정 때 선택지(3개):</strong> <strong>이
+일정</strong>(이것만) / <strong>이 일정 및 향후 일정</strong>(과거는
+그대로, 두 번째 이후 일정을 고칠 때만 나옴) / <strong>모든
+일정</strong>(과거·향후 전부).</li>
+<li><strong>공유 권한 5단계:</strong> 한가함/바쁨만 보기 → 일정 세부정보
+보기 → <strong>일정 변경</strong> → 변경 후 일정 세부정보 확인 →
+<strong>변경 및 공유 관리</strong>. 공유 대상은 이메일로 초대, 링크 공개
+가능.</li>
+<li>구글 캘린더 웹 도움말에서 "매월 ○일 / ○번째 ○요일" 선택은 다른
+블로그 요약에서 확인(직접 열람 못 함) [검색].</li>
+</ul>
+<h3 id="3-3-삼성-캘린더-사실-삼성-멤버스-공식-담당자-글-3편-7편">3-3.
+삼성 캘린더 [사실, 삼성 멤버스 공식 담당자 글 <a
+href="https://community.samsung.com/kr/conversations/s/%EC%83%88%EC%BA%98%EC%86%8C-3%ED%8E%B8-%ED%95%9C%EA%B2%B0-%EA%B0%84%ED%8E%B8%ED%95%B4%EC%A7%84-%EC%9D%BC%EC%A0%95-%ED%8E%B8%EC%A7%91-2/r1_14210062">3편</a>,
+<a
+href="https://community.samsung.com/kr/conversations/s/%EC%83%88%EC%BA%98%EC%86%8C-7%ED%8E%B8-%EC%B4%88%EB%8C%80-%EB%B0%8F-%EB%B6%80%EA%B0%80-%EA%B8%B0%EB%8A%A5-%EC%95%8C%EC%95%84%EB%B3%B4%EA%B8%B0/r1_15168451">7편</a>]</h3>
+<ul>
+<li><strong>반복:</strong> 매일·매주·매월·매년. <strong>매월 반복은 특정
+날짜나 요일을 달력에서 바로 골라</strong> 설정(2021-12 개선). 일정 등록
+메뉴: 장소(지도 검색), 일정 저장소(회사·개인·가족 등), <strong>알림 최대
+5개</strong>, 반복, 메모, 초대, 첨부(사진·삼성 노트).</li>
+<li><strong>음력:</strong> 일정 날짜를 양력↔︎음력으로 바꿔 입력하고
+음력에서도 반복 가능 [검색, 삼성 멤버스 글 제목·요약].</li>
+<li><strong>한계(사용자 요청):</strong> "N번째 주 X요일"(달력 줄 기준)
+반복, "매월 첫 번째 평일/마지막 평일" 같은 옵션 요청 글이 있음 [검색] →
+<strong>'N번째 요일'은 '그 달 N번째로 오는 요일' 기준</strong>.</li>
+<li><strong>공유:</strong> 구글 계정 캘린더 기준. 공유 일정 공개 설정
+3가지: 기본 공개 상태 / 공개 / 비공개(한가함·바쁨만). <strong>'초대'는
+구글 계정 캘린더만 지원</strong>.</li>
+<li>월 보기에서 날짜를 누르면 <strong>일정 팝업(목록 또는
+타임라인)</strong>, 타임라인에서 <strong>드래그로 시간 변경</strong>.
+삭제한 일정 복원 기능이 있음(새캘소 5편 제목 [사실], 내용 미열람).</li>
+</ul>
+<h3 id="3-4-카카오톡-톡캘린더-검색-cskakaocom-요약원문은-막힘">3-4.
+카카오톡 톡캘린더 [검색, cs.kakao.com 요약(원문은 막힘)]</h3>
+<ul>
+<li>개인 일정은 기본적으로 <strong>본인만</strong> 보임. <strong>참석자
+초대</strong>: 친구·채팅방을 고르면 그 사람들의 톡캘린더에도 일정이
+등록되고 <strong>알림 메시지</strong>가 감.</li>
+<li><strong>일시를 바꾸면 참석 응답이 초기화</strong>됨(초대자가 있는
+일정).</li>
+<li><strong>태그</strong>(알림 없음)와 <strong>초대</strong>(알림
+있음)를 구분. iCal 주소를 만들어 공유하면 주소를 가진 사람이 내 일정을
+볼 수 있음.</li>
+<li>반복 일정 설정법: <strong>미확인</strong>.</li>
+</ul>
+<h3 id="3-5-타임트리--공유-일정판에-가장-가까움-사실-스크린샷설명">3-5.
+타임트리 — 공유 일정판에 가장 가까움 [사실, 스크린샷+설명]</h3>
+<div class="shots"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/a1/e9/1c/a1e91c2f-e5e9-ba63-a8eb-f9ffa7615598/2601__U97d3_U56fd_U8a9eASO_TimeTree_1p.png/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/8d/d7/35/8dd735b2-888f-23c5-1090-7576c818deba/2601__U97d3_U56fd_U8a9eASO_TimeTree_2p.png/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/e6/dc/31/e6dc31b2-241b-dc83-ce9d-804e2040db01/2601__U97d3_U56fd_U8a9eASO_TimeTree_3p.png/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/c0/cb/f2/c0cbf25d-8b8d-c9f8-ef51-d9f8229513f6/2601__U97d3_U56fd_U8a9eASO_TimeTree_5p.png/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/1f/80/83/1f8083f7-04d8-5e48-d480-b7b6905159e3/2601__U97d3_U56fd_U8a9eASO_TimeTree_6p.png/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/6c/ec/9d/6cec9d06-300c-abba-388e-5627a616cc61/2601__U97d3_U56fd_U8a9eASO_TimeTree_7p.png/392x696bb.jpg" alt="스크린샷"></div>
+
+<ul>
+<li><strong>하단 4탭: 일정 / 리스트 / 알림 / 더보기</strong>, 우하단
+<strong>+</strong> 단추. 캘린더를 여러 개 만들어(가족·업무·개인) 위쪽
+탭으로 전환.</li>
+<li><strong>일정 상세 화면:</strong> 제목, 시작·종료, 소속 캘린더,
+<strong>라벨(색)</strong>, <strong>리마인더(5분 전, 10분 전)</strong>,
+그 아래 **일정별 대화(댓글)**와 지도 첨부.</li>
+<li><strong>알림:</strong> 누가 일정을 등록·변경하거나 댓글·사진을
+올리면 푸시. 잠금 화면 알림 예: "아빠가 일정을 등록했습니다 / 가족
+캘린더: …".</li>
+<li>날짜 미정 할 일은 <strong>ToDo·메모</strong>로 분리. 음력
+반복(생일·제사). 반복 일정의 수정·삭제 선택지는
+<strong>미확인</strong>.</li>
+</ul>
+<h3 id="3-6-애플-캘린더-사실">3-6. 애플 캘린더 [사실]</h3>
+<div class="shots"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/53/8f/7f/538f7fee-89c6-5ae5-d560-57c0b4f90e86/7328d3c5-3f25-4492-bd9d-7d5b0d3aeba9_Calendar_App_Store_Screenshot_-_iPhone_5-5.001.jpeg/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/a4/ed/26/a4ed269d-9775-6777-1049-8545cda13264/0ffcbe68-bd25-4686-a562-2bf88ce9884e_Calendar_App_Store_Screenshot_-_iPhone_5-5.003.jpeg/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/0a/89/b3/0a89b32e-516b-c482-1353-497a263958bd/8457c5c1-609b-4be1-9ae7-7d12c62b105a_Calendar_App_Store_Screenshot_-_iPhone_5-5.002.jpeg/392x696bb.jpg" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/cc/99/90/cc9990b6-d952-c61d-6be0-87370c967491/fb2ba58e-9f7f-4472-beeb-e90eba08a04f_Calendar_App_Store_Screenshot_-_iPhone_5-5.004.jpeg/392x696bb.jpg" alt="스크린샷"></div>
+
+<ul>
+<li>공유 캘린더 구성원은 <strong>이벤트 확인·추가·알림·변경</strong>
+가능. 초대에 <strong>응답</strong>(수락 등)하는 흐름이 있음. 캘린더별
+색상. 구독 캘린더(스포츠 팀, TV 프로그램).</li>
+<li>반복 일정 세부 설정: <strong>미확인</strong>(앱스토어 설명에
+없음).</li>
+</ul>
+<h2 id="4-게시판커뮤니티에-붙은-캘린더-사례">4. 게시판·커뮤니티에 붙은
+캘린더 사례</h2>
+<table>
+<thead>
+<tr class="header">
+<th>사례</th>
+<th>확인된 것</th>
+<th>근거</th>
+<th>미확인</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>네이버 밴드 일정</strong></td>
+<td>홈에서 일정을 빠르게 확인·<strong>생성</strong>. <strong>그룹
+캘린더에 등록하면 모든 멤버가 공유</strong>. 생일·기념일 기록. 일정만
+등록하면 다가오는 일정을 <strong>미리 알려 줌</strong>. 일정 화면: 월
+달력 + 날짜 아래에 일정 카드(시간·장소·<strong>참석 N명</strong>). 일정
+문자/이메일 알림, <strong>알림 발송 권한은 리더의 밴드 설정을
+따름</strong>. 그룹 투표·할 일(To-Do)·댓글·리액션이 같은 앱에 있음</td>
+<td><a href="https://apps.apple.com/kr/app/id542613198">앱스토어
+설명</a>, 스크린샷(아래), 검색 요약</td>
+<td>반복 일정 지원, 누가 일정을 만들 수 있는지(리더/공동리더/멤버), 참석
+응답 방식(참석·불참 등)</td>
+</tr>
+<tr class="even">
+<td><strong>네이버 카페</strong></td>
+<td>앱 설명에 게시글 <strong>투표 첨부</strong>, <strong>공지</strong>
+권한, 게시판 즐겨찾기가 있음. <strong>'일정' 게시판/달력 기능은 앱스토어
+설명에 없음</strong></td>
+<td><a href="https://apps.apple.com/kr/app/id420615104">앱스토어
+설명</a></td>
+<td>카페 일정 게시판 존재 여부, 권한, 댓글·참석</td>
+</tr>
+<tr class="odd">
+<td><strong>타임트리 그룹</strong></td>
+<td>같은 캘린더 구성원이 모두 일정 등록·변경, 일정별 대화, 변경
+알림</td>
+<td>스토어 설명</td>
+<td>구성원별 권한 세분화</td>
+</tr>
+<tr class="even">
+<td><strong>톡캘린더 채팅방 일정</strong></td>
+<td>채팅방에서 등록하면 방 멤버를 한꺼번에 초대</td>
+<td>검색 요약</td>
+<td>방 멤버의 수정 권한</td>
+</tr>
+<tr class="odd">
+<td><strong>구글 공유 캘린더</strong></td>
+<td>권한 5단계(보기만 ~ 변경 및 공유 관리)</td>
+<td><a
+href="https://support.google.com/calendar/answer/37082?hl=ko">도움말</a></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<div class="shots"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/01/27/e9/0127e9bd-85f3-75dc-d233-29d94367f742/_U005biOS_U005dKR_iphone_5_5_01.png/392x696bb.png" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/2a/58/f5/2a58f573-b550-8916-f6da-d16613811e65/_U005biOS_U005dKR_iphone_5_5_02.png/392x696bb.png" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/51/b3/ee/51b3eef0-3601-7d16-be40-f59d4e0d29c4/_U005biOS_U005dKR_iphone_5_5_03.png/392x696bb.png" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/b6/27/11/b62711fa-b0f2-c79d-f0b3-a1cb5e47b087/_U005biOS_U005dKR_iphone_5_5_04.png/392x696bb.png" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/fe/23/9e/fe239e2e-3dc9-746a-2375-1b8e96a5c2e9/_U005biOS_U005dKR_iphone_5_5_05.png/392x696bb.png" alt="스크린샷"><img loading="lazy" referrerpolicy="no-referrer" src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/21/b9/43/21b943f5-6714-c71d-b63f-58e572d102f7/_U005biOS_U005dKR_iphone_5_5_06.png/392x696bb.png" alt="스크린샷"></div>
+
+<blockquote>
+<p>밴드 스크린샷(홍보용): <strong>하단 탭
+홈·새소식·일정·채팅·더보기</strong>, 일정 탭은 월 달력 + 선택일의 일정
+카드("참석 28명", 장소, 시각) + 우하단 + 단추.</p>
+</blockquote>
+<h2 id="5-반복-일정-방식-비교">5. 반복 일정 방식 비교</h2>
+<table>
+<thead>
+<tr class="header">
+<th>항목</th>
+<th>구글</th>
+<th>삼성</th>
+<th>네이버</th>
+<th>타임트리</th>
+<th>애플</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>기본 주기(일·주·월·년)</td>
+<td>확인</td>
+<td><strong>확인</strong></td>
+<td>확인(검색, 세부 미확인)</td>
+<td>확인(음력 포함)</td>
+<td>미확인</td>
+</tr>
+<tr class="even">
+<td>요일 지정(매주)</td>
+<td>미확인(지원은 알려져 있으나 직접 열람 못 함)</td>
+<td>미확인</td>
+<td><strong>미확인</strong></td>
+<td>미확인</td>
+<td>미확인</td>
+</tr>
+<tr class="odd">
+<td>매월 N번째 요일</td>
+<td>확인[검색]</td>
+<td><strong>확인</strong>('그 달 N번째 요일')</td>
+<td><strong>미확인</strong></td>
+<td>미확인</td>
+<td>미확인</td>
+</tr>
+<tr class="even">
+<td>음력 반복</td>
+<td>미확인</td>
+<td><strong>확인</strong></td>
+<td><strong>확인</strong>(매년)[검색]</td>
+<td><strong>확인</strong></td>
+<td>미확인</td>
+</tr>
+<tr class="odd">
+<td>종료: 없음/날짜/횟수</td>
+<td>날짜(+없음)</td>
+<td>미확인</td>
+<td><strong>없음·날짜·횟수</strong>[검색]</td>
+<td>미확인</td>
+<td>미확인</td>
+</tr>
+<tr class="even">
+<td>수정 선택지</td>
+<td><strong>이 일정/이후/모두</strong></td>
+<td>미확인</td>
+<td><strong>미확인</strong></td>
+<td>미확인</td>
+<td>미확인</td>
+</tr>
+<tr class="odd">
+<td>삭제 선택지</td>
+<td>수정과 같음</td>
+<td>미확인</td>
+<td>이 일정만/전체[검색]</td>
+<td>미확인</td>
+<td>미확인</td>
+</tr>
+<tr class="even">
+<td>개수 제한</td>
+<td><strong>730개</strong></td>
+<td>미확인</td>
+<td>미확인</td>
+<td>미확인</td>
+<td>미확인</td>
+</tr>
+</tbody>
+</table>
+<h2 id="6-공유-캘린더-방식-비교">6. 공유 캘린더 방식 비교</h2>
+<table>
+<thead>
+<tr class="header">
+<th>앱</th>
+<th>방식</th>
+<th>권한</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>구글</td>
+<td>이메일 초대·링크 공개·구독 요청</td>
+<td>5단계 [사실]</td>
+</tr>
+<tr class="even">
+<td>삼성</td>
+<td>구글 계정 캘린더로 공유(초대는 구글 계정만)</td>
+<td>공개/비공개(한가함·바쁨)[사실]</td>
+</tr>
+<tr class="odd">
+<td>네이버</td>
+<td>공유 캘린더 + 일정 참석자</td>
+<td>마스터가 정한 권한[검색], 이름 <strong>미확인</strong></td>
+</tr>
+<tr class="even">
+<td>타임트리</td>
+<td>그룹(캘린더)별 구성원</td>
+<td>구성원 모두 등록·변경 가능으로 보임[의견], 세분화
+<strong>미확인</strong></td>
+</tr>
+<tr class="odd">
+<td>톡캘린더</td>
+<td>참석자 초대 + 알림, iCal 주소 공유</td>
+<td>개인 일정은 본인만[검색]</td>
+</tr>
+<tr class="even">
+<td>밴드</td>
+<td>그룹 캘린더, 모임 전체 공유</td>
+<td>알림 권한은 리더 설정[검색], 등록 권한 <strong>미확인</strong></td>
+</tr>
+</tbody>
+</table>
+<h2
+id="7-캘린더형-게시판--넣을-것--있으면-좋은-것--빼도-되는-것-의견">7.
+캘린더형 게시판 — 넣을 것 / 있으면 좋은 것 / 빼도 되는 것 (의견)</h2>
+<table>
+<thead>
+<tr class="header">
+<th>구분</th>
+<th>기능</th>
+<th>이유·근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>꼭 넣을 것</strong></td>
+<td>월 보기 + 날짜 선택 시 그날 목록</td>
+<td>네이버 듀얼 뷰, 삼성 팝업, 밴드 일정 탭이 같은 구조 [사실]</td>
+</tr>
+<tr class="even">
+<td>꼭</td>
+<td>일정 등록: 제목·날짜·시작/종료
+시간·<strong>종일</strong>·<strong>여러 날 기간</strong>·장소·메모</td>
+<td>네이버·삼성·구글 공통</td>
+</tr>
+<tr class="odd">
+<td>꼭</td>
+<td><strong>반복: 매일·매주(요일 선택)·매월(날짜 / N번째
+요일)·매년</strong></td>
+<td>사용자 핵심 요구. 구글·삼성 확인</td>
+</tr>
+<tr class="even">
+<td>꼭</td>
+<td><strong>반복 종료: 없음 / 종료일 / 횟수</strong></td>
+<td>네이버[검색]·구글</td>
+</tr>
+<tr class="odd">
+<td>꼭</td>
+<td><strong>반복 수정·삭제 때 "이 일정만 / 이후 모두 /
+전체"</strong></td>
+<td>구글 공식 선택지. 오삭제 방지</td>
+</tr>
+<tr class="even">
+<td>꼭</td>
+<td>삭제 확인 창</td>
+<td>네이버 리뷰의 '일정 사라짐' 불안</td>
+</tr>
+<tr class="odd">
+<td>꼭</td>
+<td>일정별 댓글</td>
+<td>밴드·타임트리 방식, TBoard의 댓글 재사용 가능</td>
+</tr>
+<tr class="even">
+<td>꼭</td>
+<td>작성 권한 구분(누가 일정을 만들·고칠 수 있는지)</td>
+<td>여러 회원이 쓰는 판 필수</td>
+</tr>
+<tr class="odd">
+<td>있으면 좋은 것</td>
+<td><strong>음력 날짜·음력 매년 반복</strong></td>
+<td>네이버·삼성·타임트리 지원, 한국 사용자 요구</td>
+</tr>
+<tr class="even">
+<td>좋음</td>
+<td>공휴일·기념일(D-day) 표시</td>
+<td>네이버 기능</td>
+</tr>
+<tr class="odd">
+<td>좋음</td>
+<td>색상/범주</td>
+<td>네이버·구글·삼성</td>
+</tr>
+<tr class="even">
+<td>좋음</td>
+<td>참석 표시(참석/불참/미정)</td>
+<td>밴드 '참석 N명', 톡캘린더 응답</td>
+</tr>
+<tr class="odd">
+<td>좋음</td>
+<td>반복 일정의 <strong>예외 날짜 건너뛰기</strong></td>
+<td>네이버는 미확인, 구글은 '이 일정만 삭제'로 해결</td>
+</tr>
+<tr class="even">
+<td>좋음</td>
+<td>일정 알림(푸시·메일)</td>
+<td>앱이 아니라 웹이라 제약 큼</td>
+</tr>
+<tr class="odd">
+<td>좋음</td>
+<td>주·일·목록 보기, 검색</td>
+<td>네이버 뷰 4종</td>
+</tr>
+<tr class="even">
+<td>좋음</td>
+<td>일정 첨부파일·사진</td>
+<td>네이버·삼성</td>
+</tr>
+<tr class="odd">
+<td><strong>빼도 되는 것(1차)</strong></td>
+<td>습관·다이어리·스티커·테마</td>
+<td>네이버만의 개인용 기능</td>
+</tr>
+<tr class="even">
+<td>빼도 됨</td>
+<td>날씨, AI·음성 등록, Apple Watch·위젯</td>
+<td>웹 게시판 범위 밖</td>
+</tr>
+<tr class="odd">
+<td>빼도 됨</td>
+<td>외부 캘린더 연동·구독, 시간대 변경, 시간표</td>
+<td>규모가 크고 우선순위 낮음</td>
+</tr>
+<tr class="even">
+<td>빼도 됨</td>
+<td>할 일</td>
+<td>날짜 일정 게시판과 성격이 다름(필요하면 별도 게시판)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="8-uiux-장점--기획서에-반영할-점">8. UI·UX 장점 → 기획서에 반영할
+점</h2>
+<table>
+<thead>
+<tr class="header">
+<th>앱</th>
+<th>장점</th>
+<th>구분</th>
+<th>우리 서비스 적용</th>
+<th>주의할 점</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>네이버</td>
+<td>월 달력 위 + 날짜 일정 목록 아래(듀얼 뷰)</td>
+<td>사실(스크린샷)</td>
+<td>모바일은 위 달력·아래 목록</td>
+<td>일정이 많은 날 칸 표시 방식 미확인, 직접 설계 필요</td>
+</tr>
+<tr class="even">
+<td>네이버</td>
+<td><strong>날짜를 길게 눌러 등록</strong></td>
+<td>사실(설명)</td>
+<td>웹은 날짜 칸 클릭 → 새 일정(날짜 채워짐)</td>
+<td>모바일 웹은 롱프레스 충돌 가능</td>
+</tr>
+<tr class="odd">
+<td>네이버</td>
+<td>여러 날 일정이 칸을 가로 막대로 이어짐</td>
+<td>사실</td>
+<td>기간 일정 표시</td>
+<td>구현 난이도 높음. 1차는 첫날 표시 가능(의견)</td>
+</tr>
+<tr class="even">
+<td>네이버</td>
+<td>기념일 D-day, 음력 알림</td>
+<td>사실</td>
+<td>기념일/음력 옵션</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>구글</td>
+<td>반복 수정·삭제 3 선택지</td>
+<td>사실</td>
+<td>같은 문구 채택</td>
+<td>저장 구조가 예외·분기(시리즈 분리)를 지원해야 함</td>
+</tr>
+<tr class="even">
+<td>구글</td>
+<td>권한 5단계</td>
+<td>사실</td>
+<td>보기/등록/수정/관리 정도로 단순화</td>
+<td>너무 많으면 어려움(의견)</td>
+</tr>
+<tr class="odd">
+<td>삼성</td>
+<td>매월 반복에서 달력으로 날짜 선택, 타임라인 드래그</td>
+<td>사실</td>
+<td>반복 설정에 미리 보기 달력</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>타임트리</td>
+<td>일정마다 대화, 변경 알림</td>
+<td>사실</td>
+<td>일정 글에 댓글, 변경 이력</td>
+<td>알림은 TBoard 기존 알림과 연동 필요</td>
+</tr>
+<tr class="odd">
+<td>밴드</td>
+<td>참석 N명 표시, 하단 '일정' 탭</td>
+<td>사실(스크린샷)</td>
+<td>일정 카드에 참석 수</td>
+<td>홍보 이미지</td>
+</tr>
+<tr class="even">
+<td>톡캘린더</td>
+<td>일시 바뀌면 참석 응답 초기화</td>
+<td>검색</td>
+<td>같은 규칙</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="9-막힌-주소와-보강-계획">9. 막힌 주소와 보강 계획</h2>
+<table>
+<thead>
+<tr class="header">
+<th>주소</th>
+<th>못 한 것</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>help.naver.com, m.help.naver.com</td>
+<td>네이버 캘린더 고객센터: 반복 항목 전체, 수정·삭제 선택지, 공유 권한
+이름, 알림 옵션</td>
+</tr>
+<tr class="even">
+<td>calendar.naver.com</td>
+<td>PC 웹 화면</td>
+</tr>
+<tr class="odd">
+<td><a href="http://www.mobiinside.co.kr">www.mobiinside.co.kr</a></td>
+<td>네이버 반복 일정 개편 기사 전문</td>
+</tr>
+<tr class="even">
+<td><a href="http://www.make2t.kr">www.make2t.kr</a>, sungu4rd.com,
+bluecvs.com</td>
+<td>네이버 캘린더 사용법·음력·반복 블로그</td>
+</tr>
+<tr class="odd">
+<td>cafe.naver.com, section.cafe.naver.com</td>
+<td>카페 일정 게시판</td>
+</tr>
+<tr class="even">
+<td>band.us</td>
+<td>밴드 도움말(반복 일정·권한)</td>
+</tr>
+<tr class="odd">
+<td>cs.kakao.com</td>
+<td>톡캘린더 도움말 원문</td>
+</tr>
+<tr class="even">
+<td><a href="http://www.timetreeapp.com">www.timetreeapp.com</a>,
+help.worksmobile.com, navercorp.com, namu.wiki, blog.naver.com</td>
+<td>기타</td>
+</tr>
+</tbody>
+</table>
+<p>허용되면 이 문서를 v1.1로 보강한다.</p>
+<h2 id="10-근거-링크-조사일-2026-12-17">10. 근거 링크 (조사일
+2026-12-17)</h2>
+<ul>
+<li><a href="https://apps.apple.com/kr/app/id592346243">네이버 캘린더
+앱스토어</a>, <a
+href="https://apps.apple.com/kr/app/id542613198">밴드</a>, <a
+href="https://apps.apple.com/kr/app/id420615104">네이버 카페</a>, <a
+href="https://apps.apple.com/kr/app/id952578473">타임트리</a>, <a
+href="https://apps.apple.com/kr/app/id909319292">구글 캘린더</a>, <a
+href="https://apps.apple.com/kr/app/id1108185179">애플 캘린더</a></li>
+<li><a
+href="https://support.google.com/calendar/answer/37115?hl=ko">구글 반복
+일정 도움말</a>, <a
+href="https://support.google.com/calendar/answer/37082?hl=ko">구글 공유
+도움말</a></li>
+<li>삼성 멤버스 공식 글(위 3-3), 웹 검색 요약(네이버 반복·음력·공유,
+톡캘린더, 삼성 사용자 요청)</li>
+<li>앱스토어 이미지는 홍보용이라 실제와 다를 수 있음. 리뷰 집계는
+앱스토어 한국 RSS 최근 250건.</li>
+</ul>
+</body>
+</html>
