@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>TBoard 네이버캘린더가져오기 조사 v1.0</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <style>
+  :root{--bg:#fff;--fg:#1f2328;--mut:#59636e;--bd:#d1d9e0;--hd:#f6f8fa;--ac:#0969da}
+  @media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--mut:#9198a1;--bd:#3d444d;--hd:#161b22;--ac:#58a6ff}}
+  body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.65;max-width:980px;margin:0 auto;padding:16px}
+  a{color:var(--ac)}h1,h2,h3{line-height:1.3}h2{border-bottom:1px solid var(--bd);padding-bottom:.3em;margin-top:2em}
+  table{display:block;overflow-x:auto;border-collapse:collapse;margin:1em 0}
+  th,td{border:1px solid var(--bd);padding:6px 10px;vertical-align:top;font-size:.93em}th{background:var(--hd)}
+  blockquote{border-left:4px solid var(--bd);margin:1em 0;padding:0 1em;color:var(--mut)}
+  .shots{display:flex;overflow-x:auto;gap:8px;margin:.5em 0 1em}.shots img{height:360px;border:1px solid var(--bd);border-radius:8px}
+  code{background:var(--hd);padding:1px 5px;border-radius:4px}
+  </style>
+</head>
+<body>
+<h1 id="tboard-캘린더게시판--네이버-캘린더-일정-가져오기-조사">TBoard
+캘린더게시판 — 네이버 캘린더 일정 가져오기 조사</h1>
+<ul>
+<li><strong>조사일:</strong> 2026-12-17 · <strong>버전:</strong> v1.0 ·
+<strong>작성:</strong> TResearch · <strong>요청:</strong> PM 세션(사용자
+요청 2026-12-17 01:50 KST: "네이버 캘린더의 일정을 가지고 올 수 있는
+방법이 있는지 확인")</li>
+<li><strong>목적:</strong> J-Board 캘린더형 게시판(기획서 v1.0)에
+사용자가 쓰는 네이버 캘린더 일정을 가져올 수 있는지 확인.</li>
+</ul>
+<blockquote>
+<p><strong>⚠ 한계:</strong> 네이버
+고객센터·개발자센터(developers.naver.com, help.naver.com)는 막혀 원문을
+못 읽었습니다. 아래 네이버 관련 내용은 <strong>웹 검색 결과
+요약([검색])</strong> 과 개인 블로그·나무위키 요약에 근거하며 네이버
+공식 확인이 아닙니다. 구글 캘린더 도움말은 직접 읽었습니다 [사실]. 확인
+못 한 것은 '미확인'. <strong>[의견]</strong> 은 TResearch 판단.</p>
+</blockquote>
+<h2 id="1-결론-요약-의견">1. 결론 요약 (의견)</h2>
+<table>
+<thead>
+<tr class="header">
+<th>순위</th>
+<th>방법</th>
+<th>한 줄 평가</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>추천 ①</strong></td>
+<td><strong>네이버 PC 웹에서 ICS 파일 내보내기 → J-Board에서 파일 올려
+가져오기</strong></td>
+<td>가능(검색 확인). 서버·비밀번호 없이 브라우저에서 파일을 읽어
+일정으로 저장 가능(의견). <strong>한 번 가져오기</strong></td>
+</tr>
+<tr class="even">
+<td>후순위</td>
+<td>CalDAV(<code>caldav.calendar.naver.com</code>)로 계속 동기화</td>
+<td>네이버가 CalDAV를 제공(검색). 하지만 <strong>서버가 필요할 가능성이
+높고 사용자의 네이버 비밀번호(앱 비밀번호)를 맡겨야 함</strong> →
+비추천(의견)</td>
+</tr>
+<tr class="odd">
+<td>사용 불가</td>
+<td>네이버 개발자센터 캘린더 API로 일정 읽기</td>
+<td>공개 API는 <strong>일정 추가(createSchedule)만 확인</strong>, 조회
+불가로 보임(검색, 비공식)</td>
+</tr>
+<tr class="even">
+<td>간접</td>
+<td>네이버→구글 자동 구독</td>
+<td><strong>불가</strong>(네이버가 구독 주소를 제공하지 않음). 파일로 한
+번 옮기기만 가능</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-방법별-확인-결과">2. 방법별 확인 결과</h2>
+<h3 id="2-1-공식-icsical-내보내기구독-주소--검색-비공식">2-1. 공식
+ICS(iCal) 내보내기·구독 주소 — [검색, 비공식]</h3>
+<table>
+<thead>
+<tr class="header">
+<th>항목</th>
+<th>결과</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>PC 웹에서 ICS 내보내기</td>
+<td><strong>가능</strong> — 환경설정 '일정설정' 안의
+<strong>'가져오기/내보내기(백업)'</strong>, 전체 또는 기간(최근 한
+달·지정 기간) 선택 후 <code>.ics</code> 받기. 블로그 글은 오래된 것이라
+메뉴 이름이 달라졌을 수 있음</td>
+<td><a
+href="https://namu.wiki/w/%EB%84%A4%EC%9D%B4%EB%B2%84%20%EC%BA%98%EB%A6%B0%EB%8D%94">나무위키
+네이버 캘린더</a>, <a
+href="https://ics.filecheck.jp/articles/ko/naver-calendar-sync">ICS
+동기화 안내글</a></td>
+</tr>
+<tr class="even">
+<td><strong>구독용 iCal 주소(URL) 제공</strong></td>
+<td><strong>불가</strong> — "구독형으로는 내보낼 수 없고 .ics 파일
+내보내기만 된다"</td>
+<td>같은 글들. 네이버 공식 확인은 <strong>미확인</strong></td>
+</tr>
+<tr class="odd">
+<td>ICS 가져오기</td>
+<td>가능(파일 업로드)</td>
+<td>같은 글들</td>
+</tr>
+<tr class="even">
+<td>앱(모바일)에서 내보내기</td>
+<td><strong>미확인</strong></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>파일 안의 반복(RRULE)·<strong>음력 반복</strong>이 어떻게
+담기는지</td>
+<td><strong>미확인</strong>. 검색에서 사례를 못 찾음. 음력은 RRULE
+하나로 표현이 어려워 연도별 양력 날짜로 풀려 나올 수도 있다고 추정(의견,
+근거 없음)</td>
+<td>직접 파일 확인 필요</td>
+</tr>
+</tbody>
+</table>
+<h3 id="2-2-caldav--검색-개인-블로그앱-안내">2-2. CalDAV — [검색, 개인
+블로그·앱 안내]</h3>
+<table>
+<thead>
+<tr class="header">
+<th>항목</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CalDAV 제공</td>
+<td><strong>제공</strong>. 서버 <code>caldav.calendar.naver.com</code>,
+사용자 이름 = 네이버 ID. 아이폰 설정→캘린더→계정 추가→기타→CalDAV
+계정으로 연동 (<a
+href="https://small.dalgu.app/ko/scheduler/guide/naver-calendar-sync-iphone">안내
+1</a>, <a
+href="https://trilliwon.com/ko/apps/daily/tutorials/naver-calendar/">안내
+2</a>)</td>
+</tr>
+<tr class="even">
+<td>비밀번호</td>
+<td><strong>2단계 인증을 쓰면 '애플리케이션 비밀번호'를 만들어
+입력</strong>. 안내 글마다 설명이 달라 <strong>네이버 공식 확인은
+미확인</strong></td>
+</tr>
+<tr class="odd">
+<td>방향</td>
+<td>애플 캘린더 등과 양방향 동기화(안내 글 기준)</td>
+</tr>
+<tr class="even">
+<td><strong>웹(브라우저 JS)에서 직접 접속(CORS)</strong></td>
+<td><strong>미확인</strong>. 일반적으로 CalDAV 서버는 브라우저의 다른
+사이트 접속(CORS)을 허용하지 않는 경우가 많고,
+<code>PROPFIND</code>·<code>REPORT</code> 같은 특수 요청을 쓰므로
+<strong>웹 게시판은 서버(예: 함수)가 대신 접속해야 할 가능성이
+높다</strong>(의견, 직접 시험 못 함)</td>
+</tr>
+<tr class="odd">
+<td>보안</td>
+<td>사용자의 네이버 ID·앱 비밀번호를 J-Board 서버가 보관·사용해야 함 →
+개인정보·책임 부담이 큼(의견)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="2-3-네이버-개발자센터-캘린더-api--검색-비공식">2-3. 네이버
+개발자센터 캘린더 API — [검색, 비공식]</h3>
+<table>
+<thead>
+<tr class="header">
+<th>항목</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>제공</td>
+<td><strong>일정 생성</strong>
+<code>https://openapi.naver.com/calendar/createSchedule.json</code>(POST).
+외부 서비스가 네이버 캘린더에 일정을 <strong>등록</strong>하는 용도.
+네이버 공식 가이드 저장소의 <a
+href="https://github.com/naver/naver-openapi-guide/blob/master/ko/apilist.md">API
+목록</a>과 <a
+href="https://github.com/naver/naver-openapi-guide/blob/master/ko/login/calendar-api/calendar-api.md">캘린더
+API 문서</a> 제목만 검색에서 확인(본문 미열람)</td>
+</tr>
+<tr class="even">
+<td>일정 <strong>읽기(조회)</strong></td>
+<td>검색에서 <strong>찾지 못함</strong> → 없다고 보이나
+<strong>미확인</strong>. 한 개인 프로젝트 기록은 "createSchedule
+하나뿐(수정·삭제 없음)"</td>
+</tr>
+<tr class="odd">
+<td>로그인·심사</td>
+<td>네이버 로그인(OAuth 2.0) 접근 토큰 필요. 앱 검수 세부는
+<strong>미확인</strong></td>
+</tr>
+<tr class="even">
+<td>현재 제공 여부</td>
+<td><strong>미확인</strong>(공식 페이지 못 읽음)</td>
+</tr>
+<tr class="odd">
+<td>의견</td>
+<td>읽기가 안 되면 '가져오기' 용도로는 쓸 수 없다. 반대로 'J-Board 일정
+→ 네이버 캘린더 보내기'는 이론상 가능하나 이번 요청 밖</td>
+</tr>
+</tbody>
+</table>
+<h3 id="2-4-간접-방법">2-4. 간접 방법</h3>
+<table>
+<thead>
+<tr class="header">
+<th>방법</th>
+<th>결과</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>네이버 → 구글 캘린더 자동 동기화</td>
+<td><strong>불가</strong>. 네이버는 구독 주소를 주지 않아 구글에서 구독
+못 함. <strong>ICS 파일로 내보내 구글에 가져오면 가져온 시점의
+복사본</strong>(이후 변경 따라오지 않음)</td>
+<td><a
+href="https://ics.filecheck.jp/articles/ko/naver-calendar-sync">동기화
+안내글</a>, <a
+href="https://planb-calendar.co.kr/blog/naver-google-calendar-sync.html">PlanB
+블로그</a> [검색]</td>
+</tr>
+<tr class="even">
+<td>구글 → 네이버</td>
+<td><strong>가능</strong>. 구글의 비공개 iCal 주소를 네이버 캘린더
+'URL로 구독하기'에 붙임(읽기 전용, 단방향)</td>
+<td><a href="https://blogger.pe.kr/700/">블로그</a> [검색]</td>
+</tr>
+<tr class="odd">
+<td>구글 캘린더 가져오기 방식</td>
+<td>설정 → 가져오기 및 내보내기에서 <strong>.ics 또는 .csv 파일
+선택</strong>. 가져온 일정은 두 계정 간 동기화되지 않음.
+<strong>참석자·회의 데이터는 가져오지 못함</strong>. CSV로 가져오면 반복
+일정이 <strong>개별 일정 여러 개</strong>로 보일 수 있음</td>
+<td><a
+href="https://support.google.com/calendar/answer/37118?hl=ko">구글
+도움말</a> [사실]</td>
+</tr>
+<tr class="even">
+<td>폰 기본 캘린더 경유</td>
+<td>네이버 캘린더 앱은 단말 기본 캘린더 일정을 <strong>가져오는</strong>
+기능이 있다(앱스토어 설명 [사실]). 반대(네이버 일정을 기본 캘린더로
+내보냄)·CalDAV로 기기 캘린더에 올린 뒤 웹이 읽는 방식은 <strong>웹
+게시판에서 접근할 수 없음</strong>(의견)</td>
+<td><a
+href="https://apps.apple.com/kr/app/id592346243">앱스토어</a></td>
+</tr>
+<tr class="odd">
+<td>구글 일정을 J-Board로</td>
+<td>구글 캘린더 공개/비공개 iCal 주소는 있지만 J-Board가 읽으려면 서버
+필요(CORS 미확인, 의견)</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-결론-표-pm-요청-형식">3. 결론 표 (PM 요청 형식)</h2>
+<table>
+<thead>
+<tr class="header">
+<th>방법</th>
+<th>한 번 가져오기 / 계속 동기화</th>
+<th>사용자 손이 가는 정도</th>
+<th>J-Board에 필요한 것</th>
+<th>반복·음력</th>
+<th>추천</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>ICS 파일 올려 가져오기</strong></td>
+<td><strong>한 번</strong>(필요하면 다시 올림)</td>
+<td>중간: 네이버 PC 웹에서 내보내기 → 파일 선택 → 미리보기 →
+가져오기</td>
+<td>브라우저에서 ICS를 읽는 코드. <strong>서버·DB 추가 없음</strong>.
+일정 표에 넣는 기존 저장 경로 사용</td>
+<td>반복(RRULE)은 ICS 표준이라 읽을 수 있음(의견). <strong>네이버가 음력
+반복을 어떻게 담는지 미확인</strong> → 실제 파일로 시험 필요</td>
+<td><strong>★ 추천</strong></td>
+</tr>
+<tr class="even">
+<td>CalDAV 계속 동기화</td>
+<td>계속</td>
+<td>낮음(한 번 설정) 하지만 <strong>앱 비밀번호 발급·입력</strong>
+필요</td>
+<td>서버 함수(프록시) + 네이버 ID·앱 비밀번호 보관 + 주기 동기화 + 충돌
+처리</td>
+<td>서버가 받은 ICS로 같음</td>
+<td>비추천(보안·복잡도)</td>
+</tr>
+<tr class="odd">
+<td>네이버 개발자 API(읽기)</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td><strong>불가로 보임(미확인)</strong></td>
+</tr>
+<tr class="even">
+<td>네이버→구글→J-Board</td>
+<td>한 번</td>
+<td>높음(2단계)</td>
+<td>구글 쪽 추가 작업</td>
+<td>ICS와 같음</td>
+<td>불필요(직접 ICS가 더 단순)</td>
+</tr>
+<tr class="odd">
+<td>구글→J-Board(iCal 주소)</td>
+<td>계속 가능</td>
+<td>낮음</td>
+<td>서버(CORS 미확인)</td>
+<td>구글 음력 처리 약함(미확인)</td>
+<td>네이버 사용자라 해당 없음</td>
+</tr>
+</tbody>
+</table>
+<p><strong>캘린더 게시판 DB 최소 변경 방향(일정=글, 일정 표 1개, RRULE
+저장)과 맞는가: 맞는다 (의견).</strong> ICS의
+<code>VEVENT</code>(제목·시작·끝·장소·메모)와
+<code>RRULE</code>·<code>EXDATE</code>가 그대로 '일정 표 + RRULE 칸 +
+예외 날짜'에 대응된다. 가져온 일정이 반복이면 <strong>풀어서 개별
+일정으로 넣지 말고 RRULE 그대로 저장</strong>하는 것이 기획서 방향과
+일치한다. 음력 반복은 RRULE로 표현이 안 될 수 있어 <strong>기획에서
+'음력 반복'을 어떻게 저장할지 따로 정해야 한다</strong>(의견).</p>
+<h2 id="4-미확인과-다음-단계">4. 미확인과 다음 단계</h2>
+<table>
+<thead>
+<tr class="header">
+<th>미확인</th>
+<th>확인 방법</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>네이버 ICS 내보내기의 정확한 메뉴·기간 한도·지원
+범위(반복·음력·참석자·알림·공유 캘린더)</td>
+<td><strong>사용자가 PC 웹에서 내보낸 <code>.ics</code> 파일 한 개를
+받아 구조를 분석</strong>(가장 확실). 개인 일정이 담겨 있으므로 일부만
+남기거나 시험용 일정으로 내보내기를 권한다</td>
+</tr>
+<tr class="even">
+<td>네이버 앱에서의 내보내기</td>
+<td>네이버 도움말 허용 시 확인</td>
+</tr>
+<tr class="odd">
+<td>네이버 개발자센터 캘린더 API의 읽기 여부·현재 제공</td>
+<td>developers.naver.com 허용 시 확인</td>
+</tr>
+<tr class="even">
+<td>CalDAV 브라우저 직접 접속(CORS)</td>
+<td>실제 호출 시험 필요(개발 단계)</td>
+</tr>
+<tr class="odd">
+<td>네이버 공식 CalDAV 안내(앱 비밀번호 필요 조건)</td>
+<td>help.naver.com 허용 시 확인</td>
+</tr>
+<tr class="even">
+<td>막힌 주소</td>
+<td>help.naver.com, m.help.naver.com, developers.naver.com,
+calendar.naver.com, namu.wiki 등 (이번에도 검색 요약으로만 확인)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-근거-링크-조사일-2026-12-17">5. 근거 링크 (조사일
+2026-12-17)</h2>
+<ul>
+<li><a
+href="https://namu.wiki/w/%EB%84%A4%EC%9D%B4%EB%B2%84%20%EC%BA%98%EB%A6%B0%EB%8D%94">나무위키
+네이버 캘린더</a>, <a
+href="https://ics.filecheck.jp/articles/ko/naver-calendar-sync">ICS/CalDAV
+동기화 안내글</a>, <a
+href="https://planb-calendar.co.kr/blog/naver-google-calendar-sync.html">네이버·구글
+캘린더 연동 글</a>, <a href="https://blogger.pe.kr/700/">구글→네이버
+구독 글</a> [검색]</li>
+<li>CalDAV 안내: <a
+href="https://small.dalgu.app/ko/scheduler/guide/naver-calendar-sync-iphone">아이폰
+CalDAV 설정 글</a>, <a
+href="https://trilliwon.com/ko/apps/daily/tutorials/naver-calendar/">데일리
+앱 안내</a> [검색]</li>
+<li>네이버 캘린더 Open API: <a
+href="https://github.com/naver/naver-openapi-guide/blob/master/ko/apilist.md">naver-openapi-guide
+목록</a> [검색, 제목만]</li>
+<li>구글 <a
+href="https://support.google.com/calendar/answer/37118?hl=ko">일정
+가져오기 도움말</a> [사실]</li>
+<li><a href="https://apps.apple.com/kr/app/id592346243">네이버 캘린더
+앱스토어</a> [사실]</li>
+</ul>
+</body>
+</html>
