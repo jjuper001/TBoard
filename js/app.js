@@ -3030,7 +3030,10 @@ async function render() {
   }
   if (!isCurrent()) return;
   view.removeAttribute('aria-busy');
-  renderAuthNav(await userPromise);
+  const navUser = await userPromise;
+  // 회원 로그인 상태면 움직이는 메인 그림(GIF), 비회원·비로그인은 정지 그림 (CSS `body[data-member]`, 2026-12-16 사용자 요청)
+  if (navUser) document.body.dataset.member = '1'; else delete document.body.dataset.member;
+  renderAuthNav(navUser);
   renderSidebar(await statsPromise, active);
   if (isCurrent()) window.scrollTo(0, 0);
 }

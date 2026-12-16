@@ -552,7 +552,9 @@ html.doc-fs-on, html.doc-fs-on body { overflow: hidden; }
    3장 화면 가득(상자 없이) · 4장 메인 그림·하늘 탑 영역 · 1장 주소만 있는 글 · 2장 사진 넘기기 칸 · 5장 인스타형 목록 */
 
 /* ── 4장: 탑 영역 = 메인 그림의 하늘 (모든 화면). 첫 화면(body[data-screen=home])은 그림이 화면 가득 ── */
-.cafe-header { position: relative; background: var(--sky) url("../img/beach_soft.gif") center top / cover no-repeat; color: #fff; }
+.cafe-header { position: relative; background: var(--sky) url("../img/main.jpg") center top / cover no-repeat; color: #fff; }
+/* 회원 로그인 상태에서만 움직이는 그림(GIF). 비회원·비로그인은 정지 그림이라 GIF를 받지 않는다 (2026-12-16 사용자 요청, 작업 로그 103장) */
+body[data-member] .cafe-header { background-image: url("../img/beach_soft.gif"); }
 .cafe-header .topbar { background: transparent; border-bottom: 0; }
 .cafe-header .topbar-home { color: #fff; text-shadow: 0 1px 3px rgba(20, 50, 90, .35); }
 .cafe-header .auth-nav a, .cafe-header .auth-nav button, .cafe-header .auth-nav .user-name { color: #fff; text-shadow: 0 1px 3px rgba(20, 50, 90, .4); }
@@ -594,7 +596,8 @@ body[data-screen="home"] .hero-down:hover { background: #fff; }
 @media (max-width: 760px) {
   body[data-screen="room"] .cafe-header, body[data-screen="room"] .menu, body[data-screen="room"] .chat-menu, body[data-screen="room"] .footer { display: none; }
   body[data-screen="room"] .content { padding: 0 10px; min-height: 100vh; min-height: 100dvh; }
-  body[data-screen="room"] .content > .post-board, body[data-screen="room"] .chat-post > .post-board { display: flex; align-items: center; height: 44px; position: sticky; top: 0; z-index: 5; margin: 0 -10px; padding: 0 12px; background: var(--sky) url("../img/beach_soft.gif") center top / cover no-repeat; color: #fff; text-shadow: 0 1px 3px rgba(20, 50, 90, .4); }
+  body[data-screen="room"] .content > .post-board, body[data-screen="room"] .chat-post > .post-board { display: flex; align-items: center; height: 44px; position: sticky; top: 0; z-index: 5; margin: 0 -10px; padding: 0 12px; background: var(--sky) url("../img/main.jpg") center top / cover no-repeat; color: #fff; text-shadow: 0 1px 3px rgba(20, 50, 90, .4); }
+  body[data-member][data-screen="room"] .content > .post-board, body[data-member][data-screen="room"] .chat-post > .post-board { background-image: url("../img/beach_soft.gif"); }
   body[data-screen="room"] #chat-panel, body[data-screen="room"] .chat-post-room { display: flex; flex-direction: column; height: calc(100vh - 44px); height: calc(100dvh - 44px); }
   body[data-screen="room"] .chat-post-room > .post-title { display: none; }
   body[data-screen="room"] .chat-panel .chat-box, body[data-screen="room"] .chat-panel .chat-box.rich { flex: 1 1 auto; height: auto !important; min-height: 0; border-radius: 0; margin-left: -10px; margin-right: -10px; border-left: 0; border-right: 0; background: var(--brand-soft); }
