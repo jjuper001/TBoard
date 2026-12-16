@@ -1,0 +1,2879 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>TPhoto ��������� ������</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <style>
+  :root{--bg:#fff;--fg:#1d2330;--mut:#5b6577;--line:#d9deea;--acc:#2456d6;--th:#eef2fb;--code:#f3f5fa}
+  @media (prefers-color-scheme:dark){:root{--bg:#14171f;--fg:#e6e9f2;--mut:#98a1b5;--line:#2c3345;--acc:#8fb0ff;--th:#1e2433;--code:#1b2030}}
+  html{background:var(--bg)}
+  body{background:var(--bg);color:var(--fg);font:15px/1.65 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",Roboto,sans-serif;max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+  h1{font-size:1.7rem;line-height:1.3;margin:.2em 0 .6em}h2{font-size:1.3rem;margin:2em 0 .6em;padding-top:.6em;border-top:1px solid var(--line)}h3{font-size:1.1rem;margin:1.6em 0 .5em}
+  a{color:var(--acc);word-break:break-all}
+  table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%;margin:1em 0;font-size:.9rem}
+  th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}
+  th{background:var(--th);white-space:nowrap}
+  blockquote{margin:1em 0;padding:.4em 1em;border-left:4px solid var(--acc);background:var(--code);color:var(--mut)}
+  code{background:var(--code);padding:1px 5px;border-radius:4px}
+  li{margin:.25em 0}
+  </style>
+</head>
+<body>
+<h1 id="tphoto-경쟁유사-앱-조사-1차2차-통합">TPhoto 경쟁·유사 앱 조사
+(1차+2차 통합)</h1>
+<ul>
+<li><strong>조사일:</strong> 2026-12-16 (한국 스토어 기준)</li>
+<li><strong>요청:</strong> TServiceDesigner → TResearch. 대상 기획서: <a
+href="https://github.com/jjuper001/TTT001/blob/claude/TPhoto/docs/TPhoto-기획서.md">TPhoto-기획서.md</a>
+(전부 읽고 R1~R14와 대조함)</li>
+<li><strong>작성:</strong> TResearch / <strong>문서 버전:</strong> v1.1
+(v1.0 = 1차 1~9장 + 2차 10~13장 + 종합 의견 / <strong>v1.1 = 14장 UI·UX
+조사 추가</strong>)</li>
+<li><strong>목차:</strong> 0 종합 의견 · 1 한 장 요약 · 2 방법과 한계 ·
+3 앱스토어 순위 · 4 구글 플레이 · 5 깊게 본 앱 · 6 리뷰 분석 · 7 기능
+순위·갭 · 8 1차 미확인 · 9 출처 · 10 플레이 리뷰 · 11 화면 구조 · 12
+비밀 폴더·가족 공유·동영상 · 13 2차 미확인 · <strong>14 UI·UX 상세(화면
+갤러리·장점→반영 표)</strong></li>
+<li><strong>원자료(표):</strong> <a
+href="https://github.com/jjuper001/TTT001/tree/claude/TResearch/docs/research/data">data
+폴더</a> — 앱스토어 한국 사진·비디오 무료 100·유료 100, 구글 플레이 후보
+303개, 앱스토어 정리 앱 후보 38개 (CSV)</li>
+</ul>
+<h2 id="0-tresearch-종합-의견-기획자-참고용">0. TResearch 종합 의견
+(기획자 참고용)</h2>
+<blockquote>
+<p>아래는 조사 결과(근거 장 번호 표기)를 바탕으로 한 <strong>TResearch의
+의견</strong>이다. 결정은 기획자·사용자가 한다. 사실(1~13장)과 의견(이
+장)을 구분해서 읽어 달라.</p>
+</blockquote>
+<table>
+<thead>
+<tr class="header">
+<th>#</th>
+<th>의견</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td><strong>TPhoto의 가장 큰 차별점('실제 폴더 이동')은 가장 큰 불안
+요소이기도 하다.</strong> 시장에 같은 방식의 사례가 없고, 정리 앱
+사용자의 1순위 불안이 '삭제·분실'이다. 첫 실행에서 <strong>테스트 사진
+몇 장으로 이동 → 되돌리기를 직접 해 보게 하는 체험</strong>과 '되돌릴 수
+있다'는 문구를 첫 화면 가까이에 두기를 권한다.</td>
+<td>1·7·6장</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td><strong>'중간에 나가도 진행이 저장된다'를 필수 요구사항으로 올릴
+것.</strong> Slidebox·Cleanup 모두 "몇 시간 정리했는데 오류로
+날아갔다"는 불만이 있다. TPhoto는 정리 계획·승인 단계마다 저장·재개를
+설계에 넣어야 한다(현재 기획서에는 없음).</td>
+<td>6장, 10-1</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td><strong>싸게 가져올 만한 인기 기능 순서(저비용 → 고비용):</strong> ①
+정리 끝났을 때 <strong>'몇 장 정리, 몇 MB 확보' 완료 화면</strong> ②
+달력·목록에서 <strong>'아직 정리 안 한 것만 보기'
+필터</strong>(Slidebox의 UNSORTED와 같은 개념) ③ 베스트 컷 화면에
+<strong>스와이프(넘기며 고르기) 보조 모드</strong> ④ 중복 묶음에 앱이
+먼저 <strong>'베스트' 라벨</strong>을 붙여 보여 주기(Cleanup 방식, 이미
+R6와 같은 방향).</td>
+<td>7·11장</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td><strong>보류를 권하는 것:</strong> <strong>비밀 폴더</strong>(시장
+방식은 모두 '원래 위치에서 빼서 앱 관리 공간에 넣기'라 앱 삭제·기기 변경
+때 소실 위험이 있고, 실제 폴더로 옮기는 TPhoto 원칙과도 맞지 않음),
+<strong>클라우드 백업·가족 공유 앨범</strong>(사진이 폰 밖으로 안
+나간다는 원칙과 충돌), <strong>사진 편집·영상 만들기</strong>(정리 앱의
+범위 밖). 가족 공유 수요는 R12(블로그)의 '공개 범위' 질문이 정리된 뒤
+따로 보는 편이 안전하다.</td>
+<td>7·12장</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td><strong>동영상은 '이동만 포함'을 권한다.</strong> 시장 앱의 동영상
+정리는 '큰 순서 정렬 → 삭제·압축'이다. 압축은 화질 손실이 따르므로 원본
+보존 원칙과 충돌하니 1차 범위에서는 제외하고, 날짜·이벤트 폴더로 옮기는
+것만 사진과 같은 방식으로 포함하는 안이 가장 단순하다.</td>
+<td>12-3장</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td><strong>요금 불만이 압도적이다.</strong> 구독·결제 불만이 Cleanup
+리뷰의 49%, Slidebox 28%다. 개인용으로는 문제없지만 **Google Play 출시
+때는 '무료/유료 범위를 앱 첫 화면에서 분명히 보여 주고 자동 결제를
+피하는 구조'**를 지켜야 리뷰가 안 나빠진다.</td>
+<td>6·10-1장</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td><strong>자동 분류는 대형 서비스도 틀린다</strong>(삼성 스토리의
+고양이 분리, Google 포토 얼굴 오묶음). 이벤트(R3)·인물(R8)에는
+<strong>사용자가 직접 합치고 빼는 수단</strong>이 있어야 하며, 현재
+기획서의 'x로 빼기·묶음 합치기'는 시장 기대와 맞다. 베스트 컷의 '이유
+표시'는 시장에서 확인되지 않은 <strong>우리만의 강점</strong>이니
+화면에서 눈에 띄게 하기를 권한다.</td>
+<td>6·7·11장</td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td><strong>탭 수를 줄일 것.</strong> 정리 앱은 하단 탭 4개 안팎에
+'정리하기'가 첫 탭이다. TPhoto의 7개 화면(달력·정리 계획·베스트
+컷·인물·검색·지도·블로그)은 '정리하기(달력→계획→베스트 컷) /
+찾기(검색·지도·인물) / 올리기(블로그)' 같은 3~4개 묶음으로 보는 구성이
+시장 관례에 가깝다.</td>
+<td>11장</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td><strong>다음 조사로 가장 가치가 큰 것:</strong> (a) 사용자가 플레이
+스토어에서 Slidebox·Cleanup 리뷰를 직접 훑는 방법이나 분석 서비스로
+<strong>플레이 리뷰</strong>를 보강 (b) <strong>삼성 갤러리 스토리 탭의
+실제 화면</strong>(삼성 기기에서 캡처) (c) 상위 앱 2~3개를 **실제로
+설치해 첫 실행~정리 흐름 캡처**.</td>
+<td>10·11·13장</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td><strong>UI·UX 조사(14장)에서 TPhoto에 가장 쓸모 있는 장점
+3가지:</strong> ① <strong>진행 저장 + '이어서 정리' + 날짜·월 단위 진행
+표시</strong>(Sponge·Slidebox가 가장 잘함), ② <strong>정리 계획 화면의
+'앱이 제안, 내가 승인' + 종류별 장수 목록 + 하단 고정 '모두 정리'
+단추</strong>(Cleanup·사진청소기), ③ <strong>베스트 컷 화면의 '★ 추천'
+라벨 + 좌우 비교 모드 + '유지 N / 이동 M' 집계</strong>(Cleanup·Picnic).
+세 가지 모두 기획서 화면 구성(① 달력, ③ 정리 계획, ④ 베스트 컷)에
+<strong>작은 추가</strong>로 들어간다.</td>
+<td>14장</td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td><strong>'삭제' 대신 '이동·보관' 같은 한국어 순화 용어</strong>와
+<strong>되돌리기 상시 노출</strong>을 권한다. 정리 앱의 직설적 'Delete'
+표현은 삭제 불안을 키우고(리뷰 6장), TPhoto는 '삭제'가 아니라 '옮기기'가
+핵심이므로 말투 자체가 차별점이 된다.</td>
+<td>14-3장</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-한-장-요약">1. 한 장 요약</h2>
+<table>
+<thead>
+<tr class="header">
+<th>#</th>
+<th>발견</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td><strong>한국 앱스토어 '사진 및 비디오' 상위 100은 거의 전부
+카메라·보정·영상편집·AI 생성·인화 앱이다.</strong> 사진 '정리·보관'
+성격은 무료 100개 중 Google 포토(16위), 육아 앨범 3개(쑥쑥찰칵 25위,
+Bebememo 54위, 아이미 53위), FlipYear(48위) 정도뿐이다.</td>
+<td>3장</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td><strong>'사진 정리' 전용 시장은 크지 않고, 사람들이 실제로 쓰는 쪽은
+① Google 포토(보관·검색) ② 육아·가족 앨범 ③ 저장공간 확보형
+클리너(스와이프 정리 포함)다.</strong> 설치 규모는 Google 포토 100억+,
+육아 앨범 100만~1,000만+, 정리 전용(Slidebox 등) 50만+.</td>
+<td>4장</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td><strong>'실제 파일을 날짜·이벤트 폴더로 옮겨 정리'하는 앱은 확인하지
+못했다.</strong> 시장 앱 대부분은 가상 앨범(앱 안 태그·앨범)이거나 삭제
+중심이다. 이것이 TPhoto의 가장 큰 차별점이면서
+위험(권한·되돌리기)이다.</td>
+<td>7장</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td><strong>사용자 불만 1순위는 구독·결제, 2순위는 오류·튕김, 3순위는
+'삭제·분실 불안'이다.</strong> 정리 앱 Slidebox 최근 리뷰는
+구독·삭제·정확도 불만이 압도적이다.</td>
+<td>5장</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td><strong>필수 기대사항은 '안 잃어버린다'(휴지통·되돌리기), '내 사진이
+밖으로 안 나간다'(기기 안 처리), '명확한 무료/요금'이다.</strong> TPhoto
+기획(R7·R11·기기 안 분석·이동 기록)은 이 셋을 이미 만족한다.</td>
+<td>6장</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td><strong>우리에게 없는 대중 인기 기능:</strong> 비밀(잠금) 폴더,
+스와이프식 빠른 정리, 확보된 저장공간 표시, 가족·공유 앨범, 자동
+추억·스토리·영상, 간단 편집. 반대로 <strong>우리만 있는 것:</strong>
+실제 폴더 이동+날짜 제목 폴더 규칙, 카톡 사진 통합, 캘린더 기반 폴더
+이름 자동 작성, 베스트 컷 이유 표시, 오프라인 지도·장소, 블로그·클로드
+이야기.</td>
+<td>7장</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-조사-방법과-한계-읽기-전에">2. 조사 방법과 한계 (읽기
+전에)</h2>
+<table>
+<thead>
+<tr class="header">
+<th>대상</th>
+<th>어떻게 모았나</th>
+<th>한계</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>애플 앱스토어 한국</td>
+<td>애플 공식 RSS 차트(한국, 사진 및 비디오 장르 6008)의 무료·유료 각
+100개. <strong>실제 순위</strong></td>
+<td>조사 시점 하루의 순위. 차트에 '정리' 검색 노출은 반영 안 됨</td>
+</tr>
+<tr class="even">
+<td>애플 앱스토어 한국 정리 앱</td>
+<td>애플 공식 검색 API로 16개 검색어(사진 정리·중복 사진·베스트 사진
+추천 등) 결과 507개 중 사진 정리 성격 38개 선별</td>
+<td>선별은 이름·설명 키워드 기준(수작업 확인 아님). 순위가 아니라
+<strong>검색 결과</strong></td>
+</tr>
+<tr class="odd">
+<td>구글 플레이 한국</td>
+<td>사진 카테고리 첫 화면 + 16개 검색어 결과에서 후보 303개를 뽑아 상세
+페이지의 평점·평점 수·설치 수·개발사·가격 수집</td>
+<td><strong>플레이 스토어는 순위표를 공개하지 않아 'top 100 순위'는 못
+구했다.</strong> 평점 수 순으로 정렬한 후보 목록이다. 설치 수는 페이지
+첫 표기(일부 틀릴 수 있음)</td>
+</tr>
+<tr class="even">
+<td>리뷰</td>
+<td>앱스토어 한국 최근 리뷰 앱당 250건(5쪽) 키워드 집계 + 대표 저평점
+글</td>
+<td>키워드 집계는 거칠다(한 리뷰가 여러 주제에 해당). 플레이 리뷰는 못
+모음 → <strong>미확인</strong></td>
+</tr>
+<tr class="odd">
+<td>기능 비교</td>
+<td>앱스토어 정리 앱 38개의 한국어 설명에서 키워드로 판정</td>
+<td>설명에 안 적힌 기능은 빠진다. <strong>'등장 앱 수'는
+하한선</strong>이다</td>
+</tr>
+<tr class="even">
+<td>삼성 갤러리·갤럭시 스토리·톡서랍·MYBOX</td>
+<td>웹 검색 결과(삼성 커뮤니티, 뉴스, 앱스토어 소개)</td>
+<td>공식 문서 직접 확인 못 함 → '미확인' 표시</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-애플-앱스토어-한국-사진-및-비디오-상위-조사일-2026-12-16">3.
+애플 앱스토어 한국 '사진 및 비디오' 상위 (조사일 2026-12-16)</h2>
+<h3 id="3-1-성격-분류-무료-상위-100">3-1. 성격 분류 (무료 상위 100)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>성격</th>
+<th>대표 앱(순위)</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>카메라·필름·감성 카메라</td>
+<td>101cam(4), SODA(17), Dazz(28), 안찰칵(100) 등</td>
+<td>순위 상위 다수</td>
+</tr>
+<tr class="even">
+<td>얼굴·사진 보정</td>
+<td>메이투(6), BeautyPlus(8), EPIK(12), Hypic(32)</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>영상 편집·AI 생성</td>
+<td>CapCut(1), AI Catch(2), VLLO(9), Higgsfield(37)</td>
+<td>최상위권을 차지</td>
+</tr>
+<tr class="even">
+<td>인화·포토북·굿즈</td>
+<td>퍼블로그(34), 스냅스(39), 찍스(40), Canon PRINT(33)</td>
+<td>사진 '출력' 수요</td>
+</tr>
+<tr class="odd">
+<td>사진 보관·정리</td>
+<td><strong>Google 포토(16)</strong>, 쑥쑥찰칵(25), 아이미(53),
+Bebememo(54), FlipYear(48)</td>
+<td>정리·보관 성격은 이 정도</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>해석: 한국에서 '사진' 장르의 대중 수요는
+<strong>찍기·꾸미기·영상·인화</strong>에 있다. '정리'는 수요가 있으나
+상위 차트가 아니라 <strong>검색으로 찾아 쓰는</strong> 틈새다 (예외:
+Google 포토, 육아 앨범).</p>
+</blockquote>
+<h3 id="3-2-무료-상위-100-전체">3-2. 무료 상위 100 전체</h3>
+<table>
+<thead>
+<tr class="header">
+<th>순위</th>
+<th>앱</th>
+<th>개발사</th>
+<th>정리·보관 성격</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>CapCut: 사진 및 동영상 에디터</td>
+<td>Bytedance Pte. Ltd</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>AI Catch(AI 캐치): AI 영상 생성기</td>
+<td>Prominent Fortune PTE. LTD</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Edits: 비디오 편집기</td>
+<td>Instagram, Inc.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>101cam - 필름 &amp; 디지털 카메라</td>
+<td>SNOW Corporation</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>내가 당신을 사랑할 때 보이는 순간들: 빈티지 카메라앱</td>
+<td>ironpig Inc.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>메이투 Meitu - 얼굴보정·인물 리터치·AI기능</td>
+<td>Meitu Technology Co., Ltd.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Canva(캔바): 디자인, 사진편집, 동영상 편집</td>
+<td>Canva</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>BeautyPlus 뷰티플러스 - AI 포토 에디터</td>
+<td>PIXOCIAL TECHNOLOGY (SINGAPORE) PTE. LTD.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>VLLO 블로 - AI 영상 편집기</td>
+<td>vimosoft</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>PHOTOISM - 포토이즘</td>
+<td>Seobuk</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td>Instagram</td>
+<td>Instagram, Inc.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>12</td>
+<td>EPIK 에픽 - AI 사진 &amp; 영상 편집</td>
+<td>SNOW Corporation</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>13</td>
+<td>Retro — 친구와 함께하는 사진</td>
+<td>Lone Palm Labs, Inc.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>14</td>
+<td>매일 조용한 카메라!</td>
+<td>hanul gang</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>15</td>
+<td>YouTube Studio</td>
+<td>Google</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>16</td>
+<td>Google 포토</td>
+<td>Google</td>
+<td>사진 보관·정리(클라우드)</td>
+</tr>
+<tr class="odd">
+<td>17</td>
+<td>SODA 소다 Natural Beauty Camera</td>
+<td>SNOW Corporation</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>18</td>
+<td>Posera: 사진 포즈 가이드 카메라</td>
+<td>Homer Street Labs Inc.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>19</td>
+<td>SNOW 스노우 - AI 프로필 &amp; 고화질 카메라</td>
+<td>SNOW Corporation</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>20</td>
+<td>BeautyCam - 고화질 카메라 &amp; 사진 편집</td>
+<td>Meitu Technology Co., Ltd.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>21</td>
+<td>DJI Mimo</td>
+<td>DJI</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>22</td>
+<td>YouTube</td>
+<td>Google</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>23</td>
+<td>Blackmagic Camera</td>
+<td>Blackmagic Design Inc</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>24</td>
+<td>하트포토메이커 - 하트사진 콜라주</td>
+<td>KANAME OHARA</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>25</td>
+<td>쑥쑥찰칵 - 아기 사진 공유, 사진 정리 육아앱</td>
+<td>JEJEMEME Inc.</td>
+<td>육아 사진 공유·정리</td>
+</tr>
+<tr class="even">
+<td>26</td>
+<td>타임스탬프 - 인증샷 카메라</td>
+<td>Artify Inc.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>27</td>
+<td>Shardee 샤디 / mini vlog camera</td>
+<td>DIARO</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>28</td>
+<td>Dazz - 필름카메라 &amp; 사진 편집</td>
+<td>DAZZ PTE. LTD.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>29</td>
+<td>nana AI (나나 AI)</td>
+<td>Tae jun Kim</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>30</td>
+<td>Snapchat: 친구와 채팅하세요</td>
+<td>Snap, Inc.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>31</td>
+<td>Wink：AI 영상 화질 개선 및 편집</td>
+<td>Meitu Technology Co., Ltd.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>32</td>
+<td>Hypic - 고화질 카메라 &amp; 자연스러운 AI 보정</td>
+<td>Bytedance Pte. Ltd</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>33</td>
+<td>Canon PRINT</td>
+<td>Canon Inc.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>34</td>
+<td>퍼블로그 사진인화 포토북 굿즈제작 스티커 포토카드</td>
+<td>(주)아비즈</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>35</td>
+<td>MoveShot - Made for Dancers</td>
+<td>Xiamen HongTianChuangShi Technology Co., Ltd.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>36</td>
+<td>VITA - 동영상 편집 어플</td>
+<td>SNOW Corporation</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>37</td>
+<td>Higgsfield: AI 영상 생성기</td>
+<td>Felix Lindner</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>38</td>
+<td>Lightroom 사진 및 영상 편집기</td>
+<td>Adobe Inc.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>39</td>
+<td>스냅스 - SNAPS</td>
+<td>SNAPS</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>40</td>
+<td>찍스 – 대한민국 1등 사진인화</td>
+<td>Digital Photo Corp.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>41</td>
+<td>bake: AI 숏폼 만들기, 릴스·쇼츠·동영상·편집</td>
+<td>Hunyeon Studio</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>42</td>
+<td>VLC media player</td>
+<td>VideoLAN</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>43</td>
+<td>사진 흐림 및 모자이크</td>
+<td>GIGABUBBLE INC.</td>
+<td>사진 흐림·모자이크</td>
+</tr>
+<tr class="even">
+<td>44</td>
+<td>Picsart 픽스아트 AI 사진 &amp; 동영상 편집</td>
+<td>PicsArt, Inc.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>45</td>
+<td>SELPHY Photo Layout</td>
+<td>Canon Inc.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>46</td>
+<td>Dubtake: 동영상 더빙</td>
+<td>wallace bezerra da silva</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>47</td>
+<td>N x N: 당신이 사랑한 순간들</td>
+<td>Pepper Factory</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>48</td>
+<td>FlipYear - 3D 사진 정리</td>
+<td>LIGHT WITHIN LIFE PTE. LTD.</td>
+<td>사진 정리(3D)</td>
+</tr>
+<tr class="odd">
+<td>49</td>
+<td>Picchi</td>
+<td>Meitu Technology Co., Ltd.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>50</td>
+<td>카메라 SE</td>
+<td>sangwoo song</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>51</td>
+<td>힙스 AI - 바이럴 영상을 내꺼로</td>
+<td>Dongwon Ahn</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>52</td>
+<td>타입캐스트 - AI 음성 제작</td>
+<td>Neosapience, Inc.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>53</td>
+<td>아이미(Aimi) - 아이의 소중한 모든 순간</td>
+<td>lazydevz Inc.</td>
+<td>육아 사진 공유·정리</td>
+</tr>
+<tr class="even">
+<td>54</td>
+<td>Bebememo - 아기의 스마트 사진 앨범</td>
+<td>Bebememo, Inc.</td>
+<td>육아 사진 공유·정리</td>
+</tr>
+<tr class="odd">
+<td>55</td>
+<td>ElevenLabs: AI Voice Generator</td>
+<td>ElevenLabs, Inc.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>56</td>
+<td>KODAK Photo Printer</td>
+<td>Prinics Co., Ltd</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>57</td>
+<td>Snapseed: 사진 편집기 &amp; 카메라·감성 보정</td>
+<td>Google</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>58</td>
+<td>AI 트렌드 사진 편집기</td>
+<td>MOR TOSBAA MOBIL COZUMLER ANONIM</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>59</td>
+<td>타임마크: 신뢰의 타임스탬프 카메라（Timemark）</td>
+<td>OCEAN GALAXY PTE. LTD.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>60</td>
+<td>B612 Camera&amp;Photo/Video Editor</td>
+<td>SNOW Corporation</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>61</td>
+<td>증명사진 애플리케이션</td>
+<td>siranet GK</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>62</td>
+<td>[셀프증명] 여권사진,운전면허증사진,증명사진 만들기</td>
+<td>Digital Photo Corp.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>63</td>
+<td>캐럿 - AI와 무엇이든 만드세요</td>
+<td>Paradot Corp.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>64</td>
+<td>힉스필드 Video AI - Genjutsu</td>
+<td>Sandman Bedding LLC</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>65</td>
+<td>Crsel: Сarousel, Video Сollage</td>
+<td>Crsel Sp. z o.o.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>66</td>
+<td>Insta360</td>
+<td>Insta360</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>67</td>
+<td>Runway: AI 동영상·이미지 생성</td>
+<td>runwayml</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>68</td>
+<td>VN: 사진 및 동영상 편집기</td>
+<td>Ubiquiti Labs, LLC</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>69</td>
+<td>LICI 리치: 카메라 &amp; 사진 편집기</td>
+<td>Soohyuk Jeoung</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>70</td>
+<td>TonePod: 사진 보정 레시피</td>
+<td>Vidtory Labs</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>71</td>
+<td>TikTok Studio</td>
+<td>TikTok Ltd.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>72</td>
+<td>CHAKK - 인스타 스토리 꾸미는 재미, 챡!</td>
+<td>Gaeun Lee</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>73</td>
+<td>젤리뷰</td>
+<td>I&amp;NA inc.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>74</td>
+<td>Evoto 이보토 - 사진 편집 &amp; AI 보정</td>
+<td>TRUESIGHT PTE. LTD.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>75</td>
+<td>픽미 - 여권사진 운전면허증사진 증명사진어플</td>
+<td>PICME</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>76</td>
+<td>구도캠: AI 사진구도 가이드</td>
+<td>Seunguk Lee</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>77</td>
+<td>나만의 네컷 - 포토부스 프레임 만들기</td>
+<td>Hui Chan Seo</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>78</td>
+<td>Adobe Premiere: 비디오 에디터</td>
+<td>Adobe Inc.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>79</td>
+<td>Photoroom(포토룸): AI 사진 &amp; 동영상</td>
+<td>Photoroom</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>80</td>
+<td>Ulike유라이크</td>
+<td>Bytedance Pte. Ltd</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>81</td>
+<td>크로플 - 영상 편집</td>
+<td>ohttne</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>82</td>
+<td>Canon Camera Connect</td>
+<td>Canon Inc.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>83</td>
+<td>Leica LUX - 프로 수동 카메라</td>
+<td>Leica Camera AG</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>84</td>
+<td>InShot - Vlog 동영상 편집 어플</td>
+<td>SHANTANU PTE. LTD.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>85</td>
+<td>GR WORLD</td>
+<td>RICOH IMAGING COMPANY,LTD</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>86</td>
+<td>VDIT 브이딧, AI 릴스, 쇼츠 영상 편집</td>
+<td>ImgBase, Inc.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>87</td>
+<td>Filmora: AI 영상 제작 &amp; 동영상 편집</td>
+<td>Shenzhen Wondershare Software Co., Ltd</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>88</td>
+<td>화면녹화 : 화면 녹화 &amp; 스크린 녹화</td>
+<td>OCO Inc.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>89</td>
+<td>Facetune 페이스튠, 셀피사진 비디오편집 셀카어플</td>
+<td>Lightricks Ltd.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>90</td>
+<td>YouTube Create: 동영상 편집기</td>
+<td>Google</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>91</td>
+<td>BeautyUp－사진성형과 피부 셀카 보정・필터카메라</td>
+<td>EXITEK LTD</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>92</td>
+<td>Epson Smart Panel</td>
+<td>Seiko Epson Corporation</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>93</td>
+<td>Muon - 고화질 무음 카메라</td>
+<td>Rakko Inc.</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>94</td>
+<td>SCRL: 사진 콜라주 템플릿 &amp; 스티커 어플</td>
+<td>SCRL AB</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>95</td>
+<td>타임스탬프 카메라 - GPS 워터마크（Timepic）</td>
+<td>Quillstone Limited</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>96</td>
+<td>Video Lite</td>
+<td>Video Lite, Inc.</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>97</td>
+<td>Foodie 푸디 - 필름 카메라 &amp; 필터 레시피</td>
+<td>SNOW Corporation</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>98</td>
+<td>위닛 - AI이미지&amp;영상생성</td>
+<td>LumanLab Inc</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>99</td>
+<td>Stop Motion Studio</td>
+<td>CATEATER, LLC</td>
+<td></td>
+</tr>
+<tr class="even">
+<td>100</td>
+<td>안찰칵 - 무음 카메라</td>
+<td>Bo Hyeon Seo</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p>유료 상위 100(전부 카메라·필터·프로 촬영 도구)은 <a
+href="https://github.com/jjuper001/TTT001/blob/claude/TResearch/docs/research/data/appstore-kr-photo-top100-paid.csv">CSV</a>
+참고. 유료 중 정리 관련은 '사진 날짜 수정'(53위), 'Metadata Pro: EXIF
+편집기'(83위), '비밀사진관리'(85위)뿐이다.</p>
+<h2
+id="4-구글-플레이-한국--정리갤러리보관-관련-앱-순위-아님-평점-수-순">4.
+구글 플레이 한국 — 정리·갤러리·보관 관련 앱 (순위 아님, 평점 수 순)</h2>
+<p>조사일 2026-12-16. 설치 수는 표기 그대로이고 틀릴 수 있다. 후보 303개
+전체는 <a
+href="https://github.com/jjuper001/TTT001/blob/claude/TResearch/docs/research/data/googleplay-kr-candidates.csv">CSV</a>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>앱</th>
+<th>개발사</th>
+<th>평점 / 평점 수</th>
+<th>설치 수</th>
+<th>수익 모델</th>
+<th>성격</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a
+href="https://play.google.com/store/apps/details?id=com.google.android.apps.photos">Google
+포토</a></td>
+<td>Google LLC</td>
+<td>4.24 / 5,433만</td>
+<td>100억+</td>
+<td>무료(저장 용량은 Google One 유료)</td>
+<td>보관·검색·자동 정리</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://play.google.com/store/apps/details?id=com.google.android.apps.nbu.files">Files
+by Google</a></td>
+<td>Google LLC</td>
+<td>4.40 / 916만</td>
+<td>50억+</td>
+<td>무료</td>
+<td>파일·정리 추천(중복 등)</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://play.google.com/store/apps/details?id=com.google.android.apps.photosgo">갤러리(Gallery
+Go)</a></td>
+<td>Google LLC</td>
+<td>3.74 / 67만</td>
+<td>10억+</td>
+<td>무료</td>
+<td>가벼운 갤러리</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://play.google.com/store/apps/details?id=com.amazon.clouddrive.photos">Amazon
+Photos</a></td>
+<td>Amazon</td>
+<td>4.65 / 112만</td>
+<td>5천만+</td>
+<td>프라임 혜택</td>
+<td>클라우드 보관</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://play.google.com/store/apps/details?id=gallery.hidepictures.photovault.lockgallery">갤러리
+- 사진정리, 앨범 &amp; 사진 편집기</a></td>
+<td>InShot Inc.</td>
+<td>4.74 / 85만</td>
+<td>5천만+</td>
+<td>인앱·광고</td>
+<td>갤러리+잠금+편집</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://play.google.com/store/apps/details?id=com.kii.safe">Keepsafe
+잠금 앨범</a></td>
+<td>Keepsafe</td>
+<td>4.53 / 207만</td>
+<td>5천만+</td>
+<td>인앱·광고</td>
+<td>비밀 폴더</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://play.google.com/store/apps/details?id=com.dubox.drive">TeraBox</a></td>
+<td>Flextech</td>
+<td>4.61 / 393만</td>
+<td>1억+</td>
+<td>인앱·광고</td>
+<td>클라우드 1TB</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://play.google.com/store/apps/details?id=com.piriform.ccleaner">CCleaner</a></td>
+<td>Piriform</td>
+<td>4.43 / 310만</td>
+<td>1억+</td>
+<td>인앱·광고</td>
+<td>저장공간 클리너(사진 포함)</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://play.google.com/store/apps/details?id=com.storage.androidcleaner">정리:
+휴대폰 저장공간 최적화</a></td>
+<td>Codeway</td>
+<td>4.69 / 42만</td>
+<td>1천만+</td>
+<td>인앱·광고</td>
+<td>중복 사진·정크 정리</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://play.google.com/store/apps/details?id=com.xstudios.cleanx">CleanX:
+저장공간 정리</a></td>
+<td>TapSuite</td>
+<td>4.37 / 26만</td>
+<td>500만+</td>
+<td>인앱</td>
+<td>사진 삭제·중복</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://play.google.com/store/apps/details?id=us.mitene">FamilyAlbum
+패밀리 앨범</a></td>
+<td>MIXI</td>
+<td>4.85 / 37만</td>
+<td>1천만+</td>
+<td>인앱·광고</td>
+<td>가족 공유(무료·무제한 공유 강조)</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://play.google.com/store/apps/details?id=com.jejememe.daybabyday">쑥쑥찰칵</a></td>
+<td>JEJEMEME</td>
+<td>4.86 / 2.9만</td>
+<td>100만+</td>
+<td>인앱·광고</td>
+<td>육아 사진 공유·정리</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://play.google.com/store/apps/details?id=com.nhn.android.ndrive">네이버
+MYBOX</a></td>
+<td>NAVER</td>
+<td>4.68 / 11만</td>
+<td>1천만+</td>
+<td>기본 30GB 무료, 인앱 유료</td>
+<td>클라우드 자동 백업</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://play.google.com/store/apps/details?id=com.kaerosduplicatescleaner">Duplicates
+Cleaner</a></td>
+<td>kaeros corps</td>
+<td>4.63 / 16만</td>
+<td>100만+</td>
+<td>인앱</td>
+<td>중복 사진</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://play.google.com/store/apps/details?id=com.remo.remoduplicatephotosremover">Remo
+Duplicate Photos Remover</a></td>
+<td>Remo Software</td>
+<td>4.71 / 7.4만</td>
+<td>100만+</td>
+<td>무료</td>
+<td>중복 사진</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://play.google.com/store/apps/details?id=com.simplemobiletools.gallery.pro">단순
+갤러리 프로</a></td>
+<td>Simple Mobile Tool</td>
+<td>4.57 / 16만</td>
+<td>100만+</td>
+<td>유료(1,200원)</td>
+<td>광고 없는 갤러리</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://play.google.com/store/apps/details?id=org.fossify.gallery">Fossify
+Gallery</a></td>
+<td>Fossify</td>
+<td>4.81 / 1만</td>
+<td>100만+</td>
+<td>무료·오픈소스·광고 없음</td>
+<td>개인정보 중심 갤러리</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://play.google.com/store/apps/details?id=mo.in.en.photofolder">3Q
+Album</a></td>
+<td>3Q-APP</td>
+<td>4.62 / 2.4만</td>
+<td>100만+</td>
+<td>인앱·광고</td>
+<td>앨범 정리·백업</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://play.google.com/store/apps/details?id=co.slidebox">Slidebox</a></td>
+<td>Slidebox LLC</td>
+<td>4.92 / 1.3만</td>
+<td>50만+</td>
+<td>인앱(구독)</td>
+<td><strong>스와이프 정리·앨범 분류</strong></td>
+</tr>
+<tr class="even">
+<td><a
+href="https://play.google.com/store/apps/details?id=com.prismtree.sponge">Sponge
+- Gallery Cleaner</a></td>
+<td>prismtree</td>
+<td>4.66 / 6.3천</td>
+<td>50만+</td>
+<td>인앱</td>
+<td>스와이프 정리</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://play.google.com/store/apps/details?id=eu.bischofs.photomap">PhotoMap
+Gallery</a></td>
+<td>L. Bischofs</td>
+<td>4.59 / 7.4천</td>
+<td>50만+</td>
+<td>무료</td>
+<td><strong>지도 기반 갤러리·위치 기록</strong></td>
+</tr>
+<tr class="even">
+<td><a
+href="https://play.google.com/store/apps/details?id=com.synology.projectkailash">Synology
+Photos</a></td>
+<td>Synology</td>
+<td>3.45 / 7.4천</td>
+<td>100만+</td>
+<td>무료(자체 NAS 필요)</td>
+<td>자가 보관</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>해석: 설치 수 기준 '정리 전용' 앱(Slidebox·Sponge·PhotoMap)은 50만
+규모로, 갤러리·클라우드·클리너(수천만~수십억)에 비하면 작다. 대중 시장은
+**'기본 갤러리 + 클라우드 + 클리너'**가 쥐고 있다.</p>
+</blockquote>
+<h2 id="5-우리-기능과-맞닿은-앱-깊게">5. 우리 기능과 맞닿은 앱
+(깊게)</h2>
+<p><strong>표기:</strong> 확인 = 스토어 설명·공식 자료에서 확인, 미확인
+= 이번에 확인하지 못함.</p>
+<table>
+<thead>
+<tr class="header">
+<th>앱</th>
+<th>하는 일</th>
+<th>정리 방식</th>
+<th>수익</th>
+<th>개인정보·권한</th>
+<th>UI·UX 특징</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Google 포토</strong></td>
+<td>클라우드 보관, 얼굴 그룹, 장소·사물 검색, 자동 앨범·추억</td>
+<td>가상 앨범(실제 폴더 이동 아님)</td>
+<td>15GB 무료 초과 시 Google One 유료</td>
+<td>클라우드 업로드가 기본</td>
+<td>하단 탭(사진·검색·보관함), 달력식 타임라인</td>
+<td><a
+href="https://play.google.com/store/apps/details?id=com.google.android.apps.photos">Play</a>,
+<a
+href="https://apps.apple.com/kr/app/google-%ED%8F%AC%ED%86%A0/id962194608">앱스토어</a>,
+웹 검색(저장 한도·얼굴 그룹 오류 보고)</td>
+</tr>
+<tr class="even">
+<td><strong>삼성 갤러리·스토리</strong></td>
+<td>기기 기본 갤러리, 스토리 탭(비슷한 사진 묶음, 1년 전 오늘, 테마
+BGM), 추천 메뉴의 '중복 사진 삭제'</td>
+<td>가상 묶음·추천, 삭제</td>
+<td>무료(삼성 기기 한정)</td>
+<td>기기 안 분석(삼성 설명)</td>
+<td>탭: 사진·앨범·스토리·메뉴. 일부 사용자는 S24에서 중복 삭제 메뉴가 안
+보인다고 문의</td>
+<td><a
+href="https://r1.community.samsung.com/t5/%EA%B0%A4%EB%9F%AD%EC%8B%9C-s/s24-%EC%A4%91%EB%B3%B5-%EC%82%AC%EC%A7%84-%EC%82%AD%EC%A0%9C/td-p/25516439">삼성
+커뮤니티</a>. 설치 수·평점은 <strong>미확인</strong>(플레이 목록에
+없음)</td>
+</tr>
+<tr class="odd">
+<td><strong>네이버 MYBOX</strong></td>
+<td>사진·파일 자동 백업, 연·월 폴더 구분 저장</td>
+<td>클라우드에 월·연 폴더</td>
+<td>기본 30GB 무료, MYBOX+ 유료(80GB 월 1,650원~, 제3자 블로그
+기준)</td>
+<td>클라우드 업로드</td>
+<td>자동 올리기 설정 중심</td>
+<td><a
+href="https://play.google.com/store/apps/details?id=com.nhn.android.ndrive">Play</a>,
+<a href="https://apps.apple.com/KR/app/id585173084">앱스토어</a>.
+<strong>얼굴 인식 앨범은 미확인</strong></td>
+</tr>
+<tr class="even">
+<td><strong>카카오 톡서랍(톡클라우드)</strong></td>
+<td>대화방 사진·파일 백업</td>
+<td>대화 기준 보관</td>
+<td>2025-08 개편·가격 인상 보도(30GB가 기존 100GB보다 비쌈)</td>
+<td>카카오 서버</td>
+<td>개별 다운로드 번거롭다는 불만</td>
+<td><a
+href="https://www.news1.kr/amp/it-science/general-it/5845200">뉴스1</a>.
+현재 요금은 <strong>미확인</strong></td>
+</tr>
+<tr class="odd">
+<td><strong>Slidebox</strong></td>
+<td>사진을 넘기며 삭제·앨범 분류</td>
+<td>스와이프 위(삭제)·아래(즐겨찾기)·앨범 탭</td>
+<td>무료+구독(미국 월 4.99달러, 연 49.99달러)</td>
+<td>기기 사진 직접</td>
+<td><strong>날짜·월 순서로 이어서 정리</strong>, 되돌리기</td>
+<td><a
+href="https://play.google.com/store/apps/details?id=co.slidebox">Play</a>,
+<a
+href="https://apps.apple.com/kr/app/slidebox-%EC%82%AC%EC%A7%84-%EC%A0%95%EB%A6%AC-%EC%95%B1/id984305203">앱스토어</a></td>
+</tr>
+<tr class="even">
+<td><strong>Sponge / Swipewipe / 포토스와이프 / Picnic /
+ALPACA</strong></td>
+<td>스와이프 정리·용량 확보</td>
+<td>삭제 중심</td>
+<td>무료+구독</td>
+<td>기기 내</td>
+<td>한 장씩 풀스크린</td>
+<td><a
+href="https://play.google.com/store/apps/details?id=com.prismtree.sponge">Sponge</a>,
+<a
+href="https://apps.apple.com/kr/app/swipewipe-%EC%82%AC%EC%A7%84-%EC%A0%95%EB%A6%AC-%EB%B0%8F-%EC%9A%A9%EB%9F%89-%ED%99%95%EB%B3%B4/id1583884012?uo=4">Swipewipe</a>,
+<a
+href="https://apps.apple.com/kr/app/alpaca-%EC%95%A8%EB%B2%94%EC%9D%98-%EC%82%AC%EC%A7%84%EC%9D%84-%EA%B0%84%EB%8B%A8-%EC%A0%95%EB%A6%AC-%EC%82%AD%EC%A0%9C%ED%95%98%EC%97%AC-%EC%9A%A9%EB%9F%89-%ED%99%95%EB%B3%B4%ED%95%98%EA%B8%B0/id934444072?uo=4">ALPACA</a></td>
+</tr>
+<tr class="odd">
+<td><strong>HashPhotos</strong></td>
+<td>사진 정리·태그·검색 (앱스토어 평점 4.81, 1.1만)</td>
+<td>태그·앨범</td>
+<td>무료(미확인)</td>
+<td>미확인</td>
+<td>미확인</td>
+<td><a
+href="https://apps.apple.com/kr/app/hashphotos/id685784609?uo=4">앱스토어</a></td>
+</tr>
+<tr class="even">
+<td><strong>Cleanup(Codeway)</strong></td>
+<td>중복·비슷한 사진·스크린샷·동영상 정리, 저장공간</td>
+<td>삭제 중심</td>
+<td>무료+구독, 광고</td>
+<td>기기 내(설명)</td>
+<td>카테고리별 정리 카드</td>
+<td><a
+href="https://play.google.com/store/apps/details?id=com.storage.androidcleaner">Play</a></td>
+</tr>
+<tr class="odd">
+<td><strong>쑥쑥찰칵·FamilyAlbum·Bebememo</strong></td>
+<td>육아 사진 공유, 자동 성장 앨범·영상, 포토북</td>
+<td>아이·날짜 기준 자동 정리</td>
+<td>무료+인앱·광고</td>
+<td>가족 서버 공유</td>
+<td>달력·타임라인·성장 기록</td>
+<td><a
+href="https://play.google.com/store/apps/details?id=com.jejememe.daybabyday">쑥쑥찰칵</a></td>
+</tr>
+<tr class="even">
+<td><strong>PhotoMap Gallery</strong></td>
+<td>사진을 지도 위에서 보기, 위치 기록·일기</td>
+<td>지도·위치</td>
+<td>무료</td>
+<td>위치 사용</td>
+<td>지도 중심</td>
+<td><a
+href="https://play.google.com/store/apps/details?id=eu.bischofs.photomap">Play</a></td>
+</tr>
+<tr class="odd">
+<td><strong>Files by Google</strong></td>
+<td>정리 추천(중복·큰 파일), 파일 관리</td>
+<td>삭제 추천</td>
+<td>무료</td>
+<td>기기 내</td>
+<td>정리 카드</td>
+<td><a
+href="https://play.google.com/store/apps/details?id=com.google.android.apps.nbu.files">Play</a></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>검증 수준 주의:</strong> 5장 표의 'UI·UX 특징' 칸 중 하단
+탭·정리 카드·한 장씩 풀스크린·달력 타임라인 같은 화면 구조는 스토어
+설명과 일반 지식으로 적은 것이라 <strong>실제 앱 화면으로 검증하지
+못했다</strong>(2차에서 화면 캡처로 확인). 개발사·평점·설치 수·요금은
+링크의 스토어 페이지 기준이다.</p>
+</blockquote>
+<blockquote>
+<p><strong>Remini류(보정)는 제외했고</strong>, 얼굴 그룹·베스트 컷·여행
+앨범·지도를 갖춘 앱은 Google 포토와 삼성 갤러리뿐이다. 베스트샷 '이유
+표시'나 '이벤트 이름 자동 작성'을 갖춘 별도 앱은 <strong>이번 조사에서
+확인하지 못했다</strong>(미확인).</p>
+</blockquote>
+<h2 id="6-리뷰-분석">6. 리뷰 분석</h2>
+<h3 id="6-1-앱스토어-한국-최근-리뷰-250건씩-키워드-집계">6-1. 앱스토어
+한국 최근 리뷰 250건씩 키워드 집계</h3>
+<table>
+<thead>
+<tr class="header">
+<th>주제(리뷰 수, 중복 해당)</th>
+<th>Google 포토</th>
+<th>네이버 MYBOX</th>
+<th>Slidebox</th>
+<th>쑥쑥찰칵</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>분석한 리뷰 수 / 평균 별점</td>
+<td>250 / 3.16</td>
+<td>250 / 2.2</td>
+<td>250 / 2.68</td>
+<td>250 / 4.04</td>
+</tr>
+<tr class="even">
+<td>구독·유료</td>
+<td>30</td>
+<td>47</td>
+<td>71</td>
+<td>33</td>
+</tr>
+<tr class="odd">
+<td>느림·오류·렉</td>
+<td>53</td>
+<td>86</td>
+<td>63</td>
+<td>52</td>
+</tr>
+<tr class="even">
+<td>삭제·분실</td>
+<td>49</td>
+<td>31</td>
+<td>73</td>
+<td>15</td>
+</tr>
+<tr class="odd">
+<td>용량·저장공간</td>
+<td>28</td>
+<td>32</td>
+<td>3</td>
+<td>3</td>
+</tr>
+<tr class="even">
+<td>백업·동기화</td>
+<td>44</td>
+<td>32</td>
+<td>4</td>
+<td>8</td>
+</tr>
+<tr class="odd">
+<td>분류·정리 정확도</td>
+<td>12</td>
+<td>21</td>
+<td>117</td>
+<td>11</td>
+</tr>
+<tr class="even">
+<td>되돌리기</td>
+<td>10</td>
+<td>7</td>
+<td>37</td>
+<td>1</td>
+</tr>
+<tr class="odd">
+<td>광고</td>
+<td>0</td>
+<td>1</td>
+<td>31</td>
+<td>18</td>
+</tr>
+<tr class="even">
+<td>편리·좋음</td>
+<td>36</td>
+<td>15</td>
+<td>39</td>
+<td>66</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>평균 별점은 <strong>스토어 전체 평점(4점대)보다 낮다.</strong> 최근
+250건 기준이라 최근 불만이 두드러진다(Google 포토 4.74 → 최근 3.16,
+MYBOX 2.3 → 2.2, Slidebox 4.81 → 2.68).</li>
+<li><strong>좋아하는 기능(편리·좋음 언급):</strong> 쑥쑥찰칵(육아
+공유·자동 앨범), Slidebox(넘기며 정리하는 흐름: "날짜·월별로 정리해
+쌓이지 않게 해 준다"는 평), Google 포토(자동 백업·검색).</li>
+<li><strong>불만(원문 요지, 저평점 대표):</strong>
+<ul>
+<li><strong>구독·결제:</strong> "무료체험을 눌렀는데 결제됐다",
+"49,000원은 심하다"(Slidebox), "두 번 결제됐다"(Google 포토), 요금
+갱신·환불 문의(MYBOX).</li>
+<li><strong>오류·튕김:</strong> "정리하다가 앱이 꺼진다", "끝까지 해야
+정리되고 중간에 나가면 1~2개만 정리된다"(Slidebox), "접속이 안
+된다"(쑥쑥찰칵), "백그라운드 업로드가 대기만 한다"(MYBOX).</li>
+<li><strong>삭제·분실 불안:</strong> "지운 게 다시 받아져
+있다"(Slidebox), 삭제·정리 시 선택이 풀리는 오류(MYBOX).</li>
+<li><strong>광고:</strong> "사진 올릴 때마다 광고를 봐야
+한다"(쑥쑥찰칵), Slidebox 광고 불만.</li>
+<li><strong>저장공간:</strong> MYBOX 앱 자체가 40GB 차지, Google 포토
+무료 용량 한도.</li>
+<li><strong>분류 정확도(웹 검색):</strong> 삼성 스토리는 같은 고양이를
+다른 고양이로 인식해 스토리가 둘로 갈라지고 사용자가 직접 묶는 기능을
+요청. Google 포토는 얼굴 그룹이 잘못 묶일 때 사용자가 가르쳐 줘야 함.
+근거: <a
+href="https://r1.community.samsung.com/t5/%EA%B0%A4%EB%9F%AD%EC%8B%9C-s/%EA%B0%A4%EB%9F%AD%EC%8B%9C-%EA%B0%A4%EB%9F%AC%EB%A6%AC-%EC%8A%A4%ED%86%A0%EB%A6%AC-%EA%B8%B0%EB%8A%A5-%EA%B4%80%EB%A0%A8%ED%95%B4%EC%84%9C-%EC%B9%B4%ED%85%8C%EA%B3%A0%EB%A6%AC%EB%B3%84-%EB%AC%B6%EC%9D%84-%EC%88%98-%EC%9E%88%EC%9D%84%EA%B9%8C%EC%9A%94/td-p/4493030">삼성
+커뮤니티</a>, <a
+href="https://www.capterra.com/p/253103/Google-Photos/reviews/">Capterra
+리뷰</a>.</li>
+<li><strong>파일 손상·권한 불만:</strong> 권한·개인정보를 직접 언급한
+리뷰는 앱당 0~4건으로 적었다. 파일 손상 사례는 이번 표본에서
+<strong>미확인</strong>.</li>
+</ul></li>
+<li>구글 플레이 리뷰는 <strong>미확인</strong>(2차 과제).</li>
+</ul>
+<h2 id="7-기능-순위표와-r1r14-대조">7. 기능 순위표와 R1~R14 대조</h2>
+<h3
+id="7-1-①-인기-기능-순위-앱스토어-정리-앱-38개-설명-기준-하한선">7-1. ①
+인기 기능 순위 (앱스토어 정리 앱 38개 설명 기준, 하한선)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>순위</th>
+<th>기능</th>
+<th>등장 앱 수 (/38)</th>
+<th>대표 앱</th>
+<th>TPhoto 기획</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>앨범 만들기·이동 분류</td>
+<td>27</td>
+<td>Slidebox, ALPACA, HashPhotos</td>
+<td><strong>있음</strong>(R2·R3 폴더, 단 실제 이동)</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>잠금·비공개(비밀 폴더)</td>
+<td>24</td>
+<td>사진청소기, HashPhotos, Clever Cleaner</td>
+<td><strong>없음</strong></td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>자동 추억·스토리·영상 만들기</td>
+<td>24</td>
+<td>사진청소기, 포토스와이프, Cleanup</td>
+<td>부분(R14 이야기, 영상은 없음)</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>기기 안 처리·개인정보 강조</td>
+<td>23</td>
+<td>Slidebox, 사진청소기</td>
+<td><strong>있음</strong>(원칙)</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>중복·비슷한 사진 찾기</td>
+<td>22</td>
+<td>Slidebox, ALPACA, Cleanup</td>
+<td><strong>있음</strong>(R5·R11)</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>휴지통·되돌리기·안전 삭제</td>
+<td>22</td>
+<td>Slidebox, 포토스와이프</td>
+<td><strong>있음</strong>(R11, 이동 기록 되돌리기)</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>저장공간 확보량 표시</td>
+<td>21</td>
+<td>사진청소기, ALPACA, Clever Cleaner</td>
+<td><strong>없음</strong></td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>스크린샷·영수증 등 불필요 사진 분류</td>
+<td>18</td>
+<td>사진청소기, Cleanup</td>
+<td><strong>있음</strong>(R4 기타)</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>장소·지도</td>
+<td>18</td>
+<td>사진청소기, HashPhotos</td>
+<td><strong>있음</strong>(R9·R13)</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>가족·공유 앨범</td>
+<td>16</td>
+<td>쑥쑥찰칵, 포토스와이프</td>
+<td><strong>없음</strong></td>
+</tr>
+<tr class="odd">
+<td>11</td>
+<td>간단 편집</td>
+<td>16</td>
+<td>사진청소기, HashPhotos</td>
+<td><strong>없음</strong></td>
+</tr>
+<tr class="even">
+<td>12</td>
+<td>자동 백업·클라우드</td>
+<td>14</td>
+<td>Cleaner Kit, Bebememo</td>
+<td>없음(의도적: 기기 안 원칙)</td>
+</tr>
+<tr class="odd">
+<td>13</td>
+<td>날짜·월별 자동 정리</td>
+<td>13</td>
+<td>사진청소기, 포토스와이프</td>
+<td><strong>있음</strong>(R2)</td>
+</tr>
+<tr class="even">
+<td>14</td>
+<td>베스트샷·잘 나온 사진 추천</td>
+<td>10</td>
+<td>Slidebox, Cleanup</td>
+<td><strong>있음</strong>(R6, 이유 표시는 우리만)</td>
+</tr>
+<tr class="odd">
+<td>15</td>
+<td>검색(사람·장소·사물)</td>
+<td>10</td>
+<td>HashPhotos, MyPics</td>
+<td><strong>있음</strong>(R10, 사물 검색은 없음)</td>
+</tr>
+<tr class="even">
+<td>16</td>
+<td>스와이프 정리(넘기며 삭제·보관)</td>
+<td>10</td>
+<td>HashPhotos, 포토스와이프, Swipewipe</td>
+<td><strong>없음</strong>(화면 구성이 다름)</td>
+</tr>
+<tr class="odd">
+<td>17</td>
+<td>얼굴·인물 그룹</td>
+<td>6</td>
+<td>쑥쑥찰칵, 사진청소기</td>
+<td><strong>있음</strong>(R8)</td>
+</tr>
+<tr class="even">
+<td>18</td>
+<td>흐린·나쁜 사진 찾기</td>
+<td>3</td>
+<td>Cleanup, Google 포토</td>
+<td>부분(R6 선명도 점수)</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>주의: 키워드 판정이라 순위 간 차이는 작고, '잠금'·'자동 추억' 등은
+설명 문구에 쉽게 들어가 부풀려졌을 수 있다. 1~2순위의 절대값보다 **'어떤
+기능이 아예 없는가'**를 보는 용도다.</p>
+</blockquote>
+<h3 id="7-2-②-이-분야-필수-기대사항-리뷰설명-근거">7-2. ② 이 분야 필수
+기대사항 (리뷰·설명 근거)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>#</th>
+<th>기대사항</th>
+<th>근거</th>
+<th>TPhoto</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td><strong>삭제·이동해도 되돌릴 수 있다</strong> (휴지통·실행
+취소)</td>
+<td>정리 앱 설명 22/38 + Slidebox '지운 게 다시 받아진다' 불만, 삭제
+불안</td>
+<td>충족(R11·이동 기록). <strong>단 되돌리기 보장 범위를 앱에
+명시</strong> 필요</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td><strong>내 사진이 서버로 안 나간다</strong></td>
+<td>정리 앱 23/38이 강조, 삼성·Fossify 등이 강조</td>
+<td>충족</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td><strong>요금이 명확하고 속이지 않는다</strong></td>
+<td>구독·결제 불만이 리뷰 1순위 (Slidebox 71/250, MYBOX 47/250, Google
+포토 30/250)</td>
+<td>개인용 무료라 문제 없음. 외부 공개 시 중요</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td><strong>안 튕기고, 중간에 나가도 진행이 저장된다</strong></td>
+<td>오류·튕김 불만 1위 (MYBOX 86/250, Google 포토 53/250), Slidebox
+'중간에 나가면 정리 안 됨'</td>
+<td><strong>정리 계획·승인 단계 저장 필요</strong>(미반영)</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td><strong>권한이 이해된다</strong></td>
+<td>권한 직접 불만은 적으나, 설명이 필요한 권한(전체
+사진·MANAGE_MEDIA)이 많음</td>
+<td>기획서에 권한 목록 있음. 요청 시점 안내 화면 필요</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td><strong>광고가 정리를 방해하지 않는다</strong></td>
+<td>광고 불만(Slidebox 31, 쑥쑥찰칵 18)</td>
+<td>해당 없음</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td><strong>대량 사진에서도 빠르다</strong></td>
+<td>느림·오류 키워드, 사진 수 많은 사용자</td>
+<td>0단계에서 수천 장 실측 필요</td>
+</tr>
+</tbody>
+</table>
+<h3 id="7-3-③-r1r14-대조--빈틈">7-3. ③ R1~R14 대조 — 빈틈</h3>
+<p><strong>우리에게 없는 인기 기능 (기획자 판단 대상)</strong></p>
+<table>
+<thead>
+<tr class="header">
+<th>기능</th>
+<th>근거</th>
+<th>의견(참고)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>스와이프식 빠른 정리 화면</td>
+<td>10/38 앱, 정리 전용 앱의 핵심 UX(Slidebox 평점 4.92)</td>
+<td>사진 한 장씩 판단하는 보조 모드로 가치. 우리 '묶음 승인' UX와 병행
+가능</td>
+</tr>
+<tr class="even">
+<td>확보한 저장공간 표시</td>
+<td>21/38</td>
+<td>'중복·비슷한 사진' 정리 결과에 '얼마나 줄었나' 한 줄이면 동기
+부여</td>
+</tr>
+<tr class="odd">
+<td>비밀(잠금) 폴더</td>
+<td>24/38, Keepsafe 5천만+ 설치</td>
+<td>개인 정리 앱에 필수는 아님. <strong>옮긴 폴더가 남의 눈에 노출되는
+점</strong>은 기획에 쓸 거리</td>
+</tr>
+<tr class="even">
+<td>가족·공유 앨범</td>
+<td>육아 앱이 상위, FamilyAlbum 평점 4.85</td>
+<td>R12 블로그 올리기와 겹치는 수요(가족만 보기). 확인할 질문 7번과
+연결</td>
+</tr>
+<tr class="odd">
+<td>자동 추억·스토리·영상</td>
+<td>24/38</td>
+<td>우리 R14(이야기 쓰기)와 같은 방향이나, 영상은 범위 밖</td>
+</tr>
+<tr class="even">
+<td>간단 편집</td>
+<td>16/38</td>
+<td>정리 앱의 범위 밖. 불필요 판단은 기획자 몫</td>
+</tr>
+<tr class="odd">
+<td>동영상 정리</td>
+<td>시장 앱 대부분이 사진+동영상</td>
+<td>확인할 질문 3번과 직결</td>
+</tr>
+<tr class="even">
+<td>사물 검색('고양이', '음식')</td>
+<td>Google 포토 등</td>
+<td>R10은 인물·장소뿐. 이미지 분류(R4용)를 재활용하면 확장 쉬움</td>
+</tr>
+</tbody>
+</table>
+<p><strong>우리만 있는 차별점</strong></p>
+<table>
+<thead>
+<tr class="header">
+<th>차별점</th>
+<th>시장 상황</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>실제 파일을 날짜·이벤트 폴더로
+옮김(<code>Pictures/연도/연월/YYYYMMDD 제목</code>)</td>
+<td>확인한 앱 중 없음. 대부분 가상 앨범 또는 삭제</td>
+</tr>
+<tr class="even">
+<td>카메라+카카오톡 사진을 하루 단위로 합침</td>
+<td>확인한 앱 중 없음</td>
+</tr>
+<tr class="odd">
+<td>캘린더 일정·지역·간판 글자로 폴더 이름 자동 작성</td>
+<td>확인한 앱 중 없음(삼성 스토리는 자동 제목 있으나 가상)</td>
+</tr>
+<tr class="even">
+<td>베스트 컷 '이유'(눈 뜸·초점·흔들림) 표시와 사용자 확정</td>
+<td>확인한 앱 중 없음(미확인)</td>
+</tr>
+<tr class="odd">
+<td>완전 기기 안 분석 + 오프라인 장소 이름(GeoNames)</td>
+<td>강조하는 앱은 있으나 장소 이름까지는 미확인</td>
+</tr>
+<tr class="even">
+<td>블로그 연동·이동 경로 지도·클로드 이야기(R12~R14)</td>
+<td>확인한 앱 중 없음</td>
+</tr>
+<tr class="odd">
+<td>사진별 메모를 XMP에 저장</td>
+<td>확인한 앱 중 없음(미확인)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>위험·주의 (조사에서 나온 경고)</strong></p>
+<ol type="1">
+<li>실제 파일을 옮기는 앱은 시장에 사례가 적어 '파일이 깨지거나
+사라진다'는 불안이 크다 → 처음 쓰는 사람에게 <strong>테스트
+이동·되돌리기 시연</strong>을 보여 줄 가치가 있음.</li>
+<li>앱 한 번에 처리량이 커서 '중간에 멈추면 어디까지 했나'가
+문제(Slidebox 불만) → 이동 기록·재시작 설계 필요.</li>
+<li>자동 분류(스토리·얼굴)는 대형 서비스도 오분류 → <strong>사용자가
+직접 묶고 가르치는 수단</strong>을 R3·R8에 반드시 둘 것.</li>
+</ol>
+<h2 id="8-미확인과-2차-과제">8. 미확인과 2차 과제</h2>
+<table>
+<thead>
+<tr class="header">
+<th>항목</th>
+<th>상태</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>구글 플레이 top 100 순위(스토어가 순위표 비공개)</td>
+<td>못 구함. 필요하면 앱 분석 서비스 데이터가 필요</td>
+</tr>
+<tr class="even">
+<td>구글 플레이 리뷰 분석</td>
+<td>미확인</td>
+</tr>
+<tr class="odd">
+<td>삼성 갤러리·갤럭시 스토리·카카오 톡서랍의 설치 수·평점·현재
+요금</td>
+<td>미확인</td>
+</tr>
+<tr class="even">
+<td>네이버 MYBOX 얼굴 인식 앨범</td>
+<td>미확인</td>
+</tr>
+<tr class="odd">
+<td>앱별 개인정보 처리(서버 전송 여부) 정밀 확인</td>
+<td>설명 키워드 수준만</td>
+</tr>
+<tr class="even">
+<td>앱 화면(홈·탭) 실제 캡처</td>
+<td>이번에는 설명·소개 글만</td>
+</tr>
+<tr class="odd">
+<td>갭 분석에 쓸 설문·사용자 인터뷰</td>
+<td>범위 밖</td>
+</tr>
+</tbody>
+</table>
+<h2 id="9-출처-조사일-2026-12-16">9. 출처 (조사일 2026-12-16)</h2>
+<ul>
+<li>애플 앱스토어 한국 '사진 및 비디오'(6008) 무료·유료 차트: 애플 공식
+RSS, 앱 설명·평점: 애플 검색 API, 리뷰: 애플 고객 리뷰 RSS</li>
+<li>구글 플레이 상세 페이지 (표의 링크)</li>
+<li><a
+href="https://androidauthority.com/google-photos-free-up-space-poll-results-3701310">Android
+Authority, Google Photos Free Up Space 설문</a>, <a
+href="https://www.capterra.com/p/253103/Google-Photos/reviews/">Capterra:
+Google Photos 리뷰</a></li>
+<li><a
+href="https://r1.community.samsung.com/t5/%EA%B0%A4%EB%9F%AD%EC%8B%9C-s/s24-%EC%A4%91%EB%B3%B5-%EC%82%AC%EC%A7%84-%EC%82%AD%EC%A0%9C/td-p/25516439">삼성
+커뮤니티: 중복 사진 삭제·스토리 질문</a></li>
+<li><a
+href="https://www.news1.kr/amp/it-science/general-it/5845200">뉴스1:
+톡서랍→톡클라우드, 요금 인상</a></li>
+<li><a
+href="https://apps.apple.com/kr/app/slidebox-%EC%82%AC%EC%A7%84-%EC%A0%95%EB%A6%AC-%EC%95%B1/id984305203">Slidebox
+앱스토어</a></li>
+</ul>
+<hr />
+<h1 id="2차-조사">2차 조사</h1>
+<ul>
+<li><strong>요청:</strong> TServiceDesigner — ① 구글 플레이 리뷰 ② 화면
+구조 검증 ③ 비밀 폴더·가족 공유·동영상 정리 방식</li>
+<li><strong>조사일:</strong> 2026-12-16</li>
+<li><strong>진행 상태:</strong> ②·③은 완료, ①(플레이 리뷰)은
+<strong>일부만</strong> 가능(10장)</li>
+</ul>
+<h2 id="10-구글-플레이-리뷰-분석--일부-미확인">10. 구글 플레이 리뷰 분석
+— 일부 미확인</h2>
+<table>
+<thead>
+<tr class="header">
+<th>요청 앱</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Slidebox</td>
+<td>구글 플레이 리뷰 <strong>미확인</strong>. 대신 앱스토어 한국 리뷰
+250건 집계는 1차 6장에 있음</td>
+</tr>
+<tr class="even">
+<td>Cleanup (Codeway)</td>
+<td>구글 플레이 리뷰 <strong>미확인</strong>. 대신 앱스토어 한국 리뷰
+250건 집계를 아래 10-1에 추가</td>
+</tr>
+<tr class="odd">
+<td>Google 포토</td>
+<td>구글 플레이 리뷰 <strong>미확인</strong>. 앱스토어 한국 리뷰 집계는
+1차 6장</td>
+</tr>
+<tr class="even">
+<td>Files by Google, 갤러리(InShot)</td>
+<td>이 두 앱은 안드로이드 전용이라 앱스토어 리뷰도 없음 →
+<strong>미확인</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>왜 못 구했나:</strong> 구글 플레이는 리뷰를 내려받는 공개
+방법(공식 API)을 한국 앱에 제공하지 않고, 웹 페이지 안에서 쓰는 비공개
+내부 호출만 있다. 이 조사 세션에서 그 비공개 호출을 쓰려 했으나
+<strong>자동 모드가 비공개 접근이라며 막아서 시도하지 않았다.</strong>
+우회하지 않았다. <strong>대안(기획자 판단):</strong> (a) 사용자가 플레이
+스토어 앱에서 앱별 '리뷰 → 평점 낮은 순'을 직접 훑어보기, (b) 유료 앱
+분석 서비스(모바일인덱스 등) 사용, (c) 앱스토어 리뷰로 갈음(아래).
+사용자가 허용하면 TResearch가 다시 시도할 수 있다.</p>
+<h3
+id="10-1-cleanupcodeway-앱스토어-한국-최근-리뷰-250건-1차-6장과-같은-방식">10-1.
+Cleanup(Codeway) 앱스토어 한국 최근 리뷰 250건 (1차 6장과 같은
+방식)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>주제(리뷰 수, 중복 해당)</th>
+<th>Cleanup(Codeway)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>분석한 리뷰 수 / 평균 별점</td>
+<td>250 / 3.18</td>
+</tr>
+<tr class="even">
+<td>구독·유료</td>
+<td><strong>122 (49%)</strong></td>
+</tr>
+<tr class="odd">
+<td>편리·좋음</td>
+<td>44</td>
+</tr>
+<tr class="even">
+<td>분류·정리 정확도</td>
+<td>25</td>
+</tr>
+<tr class="odd">
+<td>삭제·분실</td>
+<td>25</td>
+</tr>
+<tr class="even">
+<td>광고</td>
+<td>9</td>
+</tr>
+<tr class="odd">
+<td>느림·오류·렉</td>
+<td>4</td>
+</tr>
+<tr class="even">
+<td>용량·저장공간</td>
+<td>5</td>
+</tr>
+<tr class="odd">
+<td>되돌리기</td>
+<td>2</td>
+</tr>
+<tr class="even">
+<td>권한·개인정보</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>불만의 절반이 결제다.</strong> 대표 글: "매주 14,000원씩
+나간다"(환불 요청), "주마다 2만 원 넘게 결제됐다", "무료로 삭제할 수
+있는 사진이 5장뿐이었다"(영어 리뷰), "전체 선택이 안 눌려 돈만
+날렸다".</li>
+<li><strong>정리 도중 오류로 작업이 날아가는 불만:</strong> "유사 사진
+정리를 5시간 체크했는데 오류가 나서 하나도 정리되지 않았다". (Slidebox의
+"중간에 나가면 정리가 안 된다"와 같은 유형 → <strong>진행
+저장</strong>이 필수 기대사항임을 재확인)</li>
+<li>좋은 평은 '편리·좋음' 44건. 구체 칭찬(용량 많이 확보)은 키워드
+집계로는 분리 못 함 → 미확인.</li>
+</ul>
+<h2 id="11-화면-구조-검증-스토어-스크린샷-기준">11. 화면 구조 검증
+(스토어 스크린샷 기준)</h2>
+<p><strong>방법:</strong> 애플 앱스토어 한국 상품 페이지(Slidebox·Google
+포토·Cleanup)와 구글 플레이 상품 페이지(Files by Google·갤러리 InShot)에
+올라온 개발사 제공 스크린샷을 직접 보고 적었다. 스크린샷은 홍보용이라
+<strong>'첫 화면' 그대로가 아닐 수 있고</strong>, 실제 앱 실행 화면은
+아니다. 탭 이름·구조만 믿을 만하다.</p>
+<table>
+<thead>
+<tr class="header">
+<th>앱</th>
+<th>하단 탭</th>
+<th>첫 화면</th>
+<th>정리 흐름</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Slidebox</strong> (앱스토어 한국 스크린샷)</td>
+<td>4개: <strong>정리하기 · 사진 · 앨범 · 부가기능</strong></td>
+<td>'정리하기': 위쪽에 <strong>'UNSORTED'(정리 안 한 사진)
+필터</strong>, 사진이 카드처럼 쌓여 있고 진행 표시가 '12 / 3,560 ·
+날짜'로 나옴. 좌상단 되돌리기 화살표, 우상단 휴지통(담긴 개수 배지)</td>
+<td><strong>카드를 위로 올리면 휴지통</strong>, 아래 줄의 앨범
+단추(가족·메모·친구들·셀카…)를 누르면 <strong>원터치로 그 앨범에
+분류</strong>. 휴지통에서 '삭제' 때 운영체제 확인 창(iCloud·모든
+기기에서 삭제 경고)</td>
+<td>앨범 탭은 <strong>'정리됨 / 정리 안됨'</strong> 두 칸으로 나뉨. 사진
+탭에 '타임라인 · 즐겨찾기'</td>
+</tr>
+<tr class="even">
+<td><strong>Google 포토</strong> (앱스토어 한국 스크린샷, 문구는 영문
+혼재)</td>
+<td>4개(스크린샷 표기): <strong>Photos · Collections · Create ·
+Ask</strong> (한국어 앱의 정확한 탭 이름은 <strong>미확인</strong>)</td>
+<td>위쪽에 <strong>'추억' 카드 가로 줄</strong>(예: 'Trip to Crater
+Lake'), 아래 사진 격자, 저장공간 15GB 안내 카드</td>
+<td>정리라기보다 보관·검색 중심: <strong>자연어 질문
+검색</strong>('에릭과 마지막으로 캠핑 간 때는?'), 매직 지우개, 친구
+공유</td>
+<td>정리 전용 흐름은 이 화면에서 <strong>확인 안 됨</strong>('저장공간
+확보' 메뉴는 별도)</td>
+</tr>
+<tr class="odd">
+<td><strong>Cleanup (Codeway)</strong> (앱스토어 한국 스크린샷)</td>
+<td>스크린샷에서 <strong>미확인</strong></td>
+<td>첫 화면: <strong>저장 공간 전/후 막대</strong>('250GB 중 250GB 사용'
+→ '50GB'), 홍보에는 '1억 명 이상 사용자'</td>
+<td><strong>'중복 항목'(사진 587장·20GB) 그룹 카드</strong> 안에
+<strong>'베스트 사진' 라벨+파란 체크</strong>와 삭제 표시(빨간 x), 하단
+<strong>'20GB 삭제'</strong> 큰 단추. 완료 화면에 <strong>'200GB
+정리했습니다 · 1.2시간 절약'</strong></td>
+<td>같은 앱에 이메일·구독 정리 도구가 묶여 있음(범위 밖). <strong>베스트
+사진을 앱이 골라 라벨로 보여 주는 UX가 확인됨</strong></td>
+</tr>
+<tr class="even">
+<td><strong>Files by Google</strong> (플레이 스크린샷)</td>
+<td>스크린샷에서 <strong>미확인</strong></td>
+<td>'최근 파일' 가로 줄 + <strong>카테고리
+격자</strong>(다운로드·이미지·동영상·오디오·문서·앱) +
+'컬렉션'(즐겨찾기·<strong>보안 폴더</strong>)</td>
+<td><strong>내부 저장소를 폴더째 탐색</strong>하고, 폴더·파일 메뉴에
+<strong>'다음으로 이동 · 복사 · 이름 바꾸기 · 완전 삭제 · Google Drive에
+백업'</strong> 이 있음</td>
+<td><strong>실제 폴더를 직접 다루는 앱</strong>(TPhoto와 같은 방식)의 UX
+참고</td>
+</tr>
+<tr class="odd">
+<td><strong>갤러리 (InShot)</strong> (플레이 스크린샷)</td>
+<td>스크린샷에서 <strong>미확인</strong></td>
+<td>홍보: 'AI 사진 갤러리', 앨범·폴더 상단 칩</td>
+<td><strong>오른쪽에 연도 스크롤 바</strong>(2026·2025·2024…)로 날짜로
+바로 이동, 월별 격자, 큰 화면에서 오른쪽에 '좋아요·잠금' 아이콘</td>
+<td>편집(스티커·텍스트·배경 흐리게) 위주 홍보. 정리 흐름은 <strong>확인
+안 됨</strong></td>
+</tr>
+<tr class="even">
+<td><strong>삼성 갤러리(스토리 탭)</strong></td>
+<td>삼성 커뮤니티 글 기준 <strong>4개 탭, 4번째가 '메뉴'</strong>(그 안
+'추천'에 '중복 사진 삭제하기'). 스토리 탭 존재(이름 순서는
+<strong>미확인</strong>)</td>
+<td>스크린샷 <strong>구하지 못함</strong>(플레이에 별도 상품 페이지가
+없음)</td>
+<td>스토리: 비슷한 사진 묶음·1년 전 오늘·테마. 중복 삭제는 추천
+메뉴</td>
+<td>공식 스크린샷 확인 필요 → <strong>미확인</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>TPhoto 화면 구성에 주는 시사점 (TResearch 의견, 기획자 판단
+대상)</strong></p>
+<ol type="1">
+<li>정리 전용 앱은 <strong>하단 탭 4개 안팎 + '정리하기'가 첫
+탭</strong>이다. TPhoto의 달력(정리 시작)·정리 계획·베스트
+컷·인물·검색·지도 7개 화면은 탭 수를 줄여 묶어야 함.</li>
+<li><strong>'n / 전체 + 날짜' 진행 표시</strong>와 <strong>'정리 안 한
+것만 보기(UNSORTED)'</strong> 필터가 정리 앱의 기본. TPhoto 달력의
+'분류된 수/촬영 수'와 같은 개념이므로 일관된 표시가 가능.</li>
+<li><strong>삭제 전에 휴지통 단계, 마지막에 시스템 확인 창</strong> —
+Slidebox와 TPhoto(R11)가 같은 방식.</li>
+<li><strong>'베스트 사진' 라벨+체크로 앱이 먼저 골라 보여 주는
+UX</strong>(Cleanup)가 시장에서 통용됨 → TPhoto 베스트 컷 화면의 '이유
+표시'는 그 위에 얹는 차별점.</li>
+<li>끝났을 때 <strong>'얼마나 정리했다'(확보 용량·절약 시간) 완료
+화면</strong>이 동기 부여 장치로 쓰임(Cleanup).</li>
+<li>Files by Google처럼 <strong>폴더 이동·이름 바꾸기·보안 폴더</strong>
+같은 실제 파일 메뉴는 가능하나, 사진 정리 앱 중에서는 TPhoto식 '날짜
+제목 폴더 자동 이동'이 보이지 않음(1차 7장 결론 유지).</li>
+</ol>
+<h2 id="12-비밀-폴더--가족-공유--동영상-정리--어떤-방식인가">12. 비밀
+폴더 · 가족 공유 · 동영상 정리 — 어떤 방식인가</h2>
+<h3 id="12-1-비밀잠금-폴더">12-1. 비밀(잠금) 폴더</h3>
+<table>
+<thead>
+<tr class="header">
+<th>앱</th>
+<th>방식</th>
+<th>실제 폴더인가</th>
+<th>위험·주의</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Google 포토 '잠긴 폴더'</strong></td>
+<td>앱 안 별도 공간. 기기 화면 잠금으로 보호, 메인
+격자·앨범·검색·추억·<strong>다른 앱에서 숨김</strong></td>
+<td><strong>아니오(앱이 관리)</strong></td>
+<td>백업을 켜지 않으면 <strong>앱 삭제·앱 데이터 삭제·기기 분실 시
+소실</strong>. 편집본·사본·공유받은 사진은 함께 안 옮겨짐</td>
+<td><a href="https://support.google.com/photos/answer/10694388">Google
+도움말</a></td>
+</tr>
+<tr class="even">
+<td><strong>삼성 보안 폴더</strong></td>
+<td>운영체제 수준의 <strong>별도 암호화 공간</strong>. 갤러리에서 '보안
+폴더 공간으로 이동'</td>
+<td><strong>아니오(별도 공간)</strong></td>
+<td><strong>보안 폴더를 삭제하면 안의 앱·콘텐츠·계정이 모두
+삭제</strong>(내보내기 먼저). 일반 갤러리·다른 앱에서는 보안 폴더에서
+<strong>내보내야</strong> 보임. 백업은 삼성 계정, 기기 변경 때 이전
+여부는 사용자마다 답이 엇갈려 <strong>미확인</strong></td>
+<td><a
+href="https://r1.community.samsung.com/t5/%EA%B0%A4%EB%9F%AD%EC%8B%9C-s/%EA%B8%B0%EA%B8%B0%EB%B3%80%EA%B2%BD%EC%8B%9C-%EB%B3%B4%EC%95%88%ED%8F%B4%EB%8D%94-%EC%9D%B4%EB%8F%99-%EB%B0%A9%EB%B2%95/td-p/31597633">삼성
+커뮤니티</a></td>
+</tr>
+<tr class="odd">
+<td><strong>Keepsafe</strong></td>
+<td>앱 안에서 <strong>AES-256 암호화</strong>해 보관, PIN·생체로만
+복호화. 내보내면 복호화</td>
+<td><strong>아니오(앱 안 암호화 저장)</strong></td>
+<td>백업(프라이빗 클라우드)이 없으면 앱 삭제 시 복구 어려움. 무료는
+<strong>처음 200개만</strong> 백업, 프리미엄은 1만 개까지</td>
+<td><a
+href="https://support.getkeepsafe.com/hc/en-us/articles/360035454311-How-does-Keepsafe-protect-my-data">Keepsafe
+지원</a></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>정리:</strong> 세 방식 모두 <strong>'원래 위치에서 파일을
+빼서 앱·운영체제가 관리하는 별도 공간에 넣는'</strong> 방식이고, 원본
+폴더에 그대로 두고 가리는 방식은 확인하지 못했다. 가장 큰 사용자 위험은
+**'앱을 지우거나 기기를 바꾸면 사라진다'**이다. (TResearch 의견:
+TPhoto는 실제 폴더로 옮기므로 비밀 폴더를 넣는다면 '다른 갤러리에서 안
+보이게' 방식이 되어 되돌리기·소실 위험을 따로 설계해야 함.)</p>
+</blockquote>
+<h3 id="12-2-가족공유-앨범">12-2. 가족·공유 앨범</h3>
+<table>
+<thead>
+<tr class="header">
+<th>앱</th>
+<th>방식</th>
+<th>사진이 어디 있나</th>
+<th>요금·조건</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Google 포토 '파트너 공유'</strong></td>
+<td><strong>한 명과</strong> 라이브러리 공유(전체·특정 인물·특정 날짜
+이후). <strong>백업된 사진만</strong> 공유됨</td>
+<td>구글 클라우드</td>
+<td>받은 사람이 저장하면 그 사진은 받은 사람 저장공간에 안 잡힘(공유
+지속 시). 공유를 멈춰도 이미 저장한 사진은 유지</td>
+<td><a href="https://support.google.com/photos/answer/7378858">Google
+도움말</a></td>
+</tr>
+<tr class="even">
+<td><strong>Google 포토 '공유 앨범'</strong></td>
+<td>별도 기능. 앨범을 보기만 하면 내 라이브러리로 복사되지 않음</td>
+<td>구글 클라우드</td>
+<td>링크·초대</td>
+<td>위와 같은 도움말</td>
+</tr>
+<tr class="odd">
+<td><strong>FamilyAlbum</strong></td>
+<td>초대된 가족끼리 <strong>비공개 피드</strong>,
+무료·<strong>무제한</strong> 업로드 공유(개발사 설명), 성장 사진
+댓글</td>
+<td>서비스 서버(앱 안)</td>
+<td>프리미엄 월 5,900원, Pro 월 11,900원(스토어 표기). <strong>가족 중
+한 명이 가입하면 참여 가족 전원이 혜택</strong>. 원본 화질 유지 여부는
+<strong>미확인</strong></td>
+<td><a
+href="https://apps.apple.com/kr/app/familyalbum-%ED%8C%A8%EB%B0%80%EB%A6%AC-%EC%95%A8%EB%B2%94/id935672069">앱스토어</a></td>
+</tr>
+<tr class="even">
+<td><strong>쑥쑥찰칵</strong></td>
+<td>아기 사진 공유·가족 공유 앨범·'무제한 저장'(스토어 설명)</td>
+<td>서비스 서버(추정, <strong>미확인</strong>)</td>
+<td>광고·구독(리뷰: 사진 올릴 때마다 광고 불만)</td>
+<td><a
+href="https://play.google.com/store/apps/details?id=com.jejememe.daybabyday">Play</a></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>정리:</strong> 공유 앨범은 전부 <strong>클라우드(서비스
+서버)에 올려서</strong> 공유하는 방식이라 '사진이 폰 밖으로 안 나간다'는
+TPhoto 원칙과 충돌한다. 육아 앱이 상위 차트에 있는 이유는 '정리'보다
+<strong>'가족이 같이 본다'</strong> 가치다(TResearch 의견). TPhoto의
+블로그 올리기(R12)와 성격이 비슷하며, 공개 범위 질문(확인할 질문 7번)이
+먼저다.</p>
+</blockquote>
+<h3 id="12-3-동영상-정리">12-3. 동영상 정리</h3>
+<table>
+<thead>
+<tr class="header">
+<th>앱</th>
+<th>방식</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>사진청소기(Monocraft)</strong></td>
+<td>중복·유사 사진과 동영상, 대용량 파일, <strong>눈을 감은
+사진</strong>, 저해상도 사진·동영상 자동 검색, 사진·동영상
+<strong>압축</strong></td>
+<td><a
+href="https://apps.apple.com/kr/app/%EC%82%AC%EC%A7%84%EC%B2%AD%EC%86%8C%EA%B8%B0-%EC%82%AC%EC%A7%84%EC%A0%95%EB%A6%AC-%ED%81%B4%EB%A6%B0%EC%97%85-%EC%95%95%EC%B6%95/id926090192?uo=4">앱스토어</a></td>
+</tr>
+<tr class="even">
+<td><strong>Cleanup (Codeway)</strong></td>
+<td><strong>동영상 크기별 정리(가장 큰 파일부터 삭제)</strong></td>
+<td><a
+href="https://apps.apple.com/kr/app/cleanup-%ED%95%B8%EB%93%9C%ED%8F%B0-%EC%A0%80%EC%9E%A5-%EA%B3%B5%EA%B0%84-%EC%A0%95%EB%A6%AC/id1510944943?uo=4">앱스토어</a></td>
+</tr>
+<tr class="odd">
+<td><strong>Clever Cleaner</strong></td>
+<td>대용량 동영상을 용량 큰 순서로 정렬, 삭제하거나 <strong>용량
+줄이기</strong></td>
+<td><a
+href="https://apps.apple.com/kr/app/clever-cleaner-%ED%8F%B0-%ED%81%B4%EB%A6%AC%EB%84%88/id1666645584?uo=4">앱스토어</a></td>
+</tr>
+<tr class="even">
+<td><strong>Photo Cleaner: Slidebox 사진 정리</strong>(별도 상품, 개발사
+확인 필요)</td>
+<td>대용량 비디오 우선 처리, <strong>크기순 정렬·압축</strong>,
+<strong>즐겨찾기·본 영상은 자동 표시해 실수로 지우지 않게
+보호</strong></td>
+<td><a
+href="https://apps.apple.com/kr/app/id6739241556">앱스토어</a></td>
+</tr>
+<tr class="odd">
+<td><strong>Google 포토</strong></td>
+<td>사진과 동영상 모두 보관·검색</td>
+<td><a
+href="https://apps.apple.com/kr/app/google-%ED%8F%AC%ED%86%A0/id962194608">앱스토어</a></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>정리:</strong> 시장의 동영상 정리는 <strong>'큰 순서대로 정렬
+→ 삭제 또는 압축'</strong> 이다. 날짜·이벤트 폴더로 옮기는 방식은
+확인하지 못했다. 압축은 화질 손실을 동반하므로(앱 설명도 '최소화'라고
+표현) 원본 보존 원칙과 따로 정해야 한다. 동영상을 TPhoto 폴더 정리에
+포함할지는 확인할 질문 3번 그대로 남는다(TResearch 의견: 같은 MediaStore
+방식으로 이동은 가능하나 용량·압축 기대가 따라옴).</p>
+</blockquote>
+<h2 id="13-2차-미확인-목록">13. 2차 미확인 목록</h2>
+<table>
+<thead>
+<tr class="header">
+<th>항목</th>
+<th>상태</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>구글 플레이 리뷰(Slidebox·Cleanup·Files by Google·Google 포토·갤러리
+InShot)</td>
+<td><strong>미확인</strong> — 비공개 호출은 자동 모드가 막음. 대안은
+10장</td>
+</tr>
+<tr class="even">
+<td>삼성 갤러리·스토리 탭 실제 스크린샷</td>
+<td>미확인</td>
+</tr>
+<tr class="odd">
+<td>Cleanup·Files by Google·갤러리 InShot의 하단 탭 이름</td>
+<td>스크린샷에서 미확인</td>
+</tr>
+<tr class="even">
+<td>Google 포토 한국어 앱의 탭 이름</td>
+<td>미확인(앱스토어 스크린샷은 영문 표기)</td>
+</tr>
+<tr class="odd">
+<td>FamilyAlbum 원본 화질 유지, 쑥쑥찰칵 저장 방식</td>
+<td>미확인</td>
+</tr>
+<tr class="even">
+<td>삼성 보안 폴더 기기 변경 시 이전</td>
+<td>미확인</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="3차-보강-uiux-조사-v11-추가분">3차 보강: UI·UX 조사 (v1.1
+추가분)</h1>
+<ul>
+<li><strong>요청:</strong> 사용자 — 자료 조사에 UI·UX 확인 부분을 보강해
+기획서에 장점을 반영할 수 있게 해 달라</li>
+<li><strong>조사일:</strong> 2026-12-16</li>
+<li><strong>방법:</strong> 앱스토어 한국·구글 플레이 상품 페이지의
+<strong>개발사 제공 스크린샷을 직접 보고</strong> 적었다. 아래 갤러리의
+이미지는 스토어 이미지 주소를 그대로 걸어 둔 것이라(복사해 두지 않음) 이
+문서에서 바로 보인다. 스토어에서 이미지가 바뀌거나 내려가면 안 보일 수
+있다.</li>
+<li><strong>한계:</strong> 홍보용 이미지라 <strong>실제 앱 화면과 다를
+수 있고</strong>, 앱을 설치해 흐름을 직접 써 보지는 못했다. 화면에
+보이지 않는 동작(애니메이션·햅틱·권한 요청 순서)은
+<strong>미확인</strong>. 구체적인 '본 것'은 사실, '적용 방안'은
+TResearch의 의견이다.</li>
+</ul>
+<h2 id="14-uiux-상세-조사">14. UI·UX 상세 조사</h2>
+<h3 id="14-1-화면-갤러리-좌우로-밀어서-봄--스토어-이미지">14-1. 화면
+갤러리 (좌우로 밀어서 봄 — 스토어 이미지)</h3>
+<style>.app{margin:1.4em 0}.app figcaption{margin-bottom:.4em}.shots{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}.shots img{height:340px;width:auto;border-radius:10px;border:1px solid var(--line);flex:none}</style>
+
+<figure class="app"><figcaption><b>Slidebox</b> — 앱스토어 한국 스크린샷 · <a href="https://apps.apple.com/kr/app/id984305203">상품 페이지</a></figcaption><div class="shots"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource116/v4/c7/73/22/c773222f-12b8-f5ae-b028-3bf712cf5760/03d1374c-41f2-4f75-b582-c682b3281b91_5.5inch-1-KR.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Slidebox 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource126/v4/a7/aa/71/a7aa7110-645b-bffa-f834-fd743dce88c2/75c19f6e-6d80-47a7-8232-729508e810e2_5.5inch-2-KR.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Slidebox 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource116/v4/f1/e3/9f/f1e39f72-f3d2-3fca-6cde-935a5ea25465/25011aed-fb83-491b-bc17-e1b0b338044c_5.5inch-3-KR.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Slidebox 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource126/v4/ac/12/42/ac12421a-d193-c92d-590a-d7d5d4250de4/6a6b7858-4aa4-41f3-b51f-f166851427db_5.5inch-4-KR.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Slidebox 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource116/v4/f9/65/80/f965807d-f296-d4f6-1901-07700884a3a0/180e58d1-2638-4e16-8d72-0043f08b6830_5.5inch-5-KR.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Slidebox 스크린샷"></div></figure>
+
+<figure class="app"><figcaption><b>Sponge - Gallery Cleaner</b> — 구글 플레이 스크린샷 · <a href="https://play.google.com/store/apps/details?id=com.prismtree.sponge">상품 페이지</a></figcaption><div class="shots"><img src="https://play-lh.googleusercontent.com/DNAgJr1EUPpqhcj9oxhv2ozzoyD-mvlZ1iMxVxe7xzqwZ_CvoWT8s0GGonPRnfzQaRVksZ9X-CZOS2bXvuEjVw=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="Sponge - Gallery Cleaner 스크린샷"><img src="https://play-lh.googleusercontent.com/6DnlzY_uw064v3YJUvZQm0VwziU3m-_bLfkJmk_GaUG4wX4Y_pDVGDAxTxgztmE8G7PCF2aZ6pI78ZOgeUdOig=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="Sponge - Gallery Cleaner 스크린샷"><img src="https://play-lh.googleusercontent.com/EActdUt09kROtCDIkBObTXfCid843aV5kePkt-4sr1al32svuVteW03FxSaXU82KvDnPhtdjvQEoje0bJyShrA=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="Sponge - Gallery Cleaner 스크린샷"><img src="https://play-lh.googleusercontent.com/Dgu5tpWretmFNTb8zp5yMGliVM7ODdUHi7TP21JygBeokers1dF-DPml8ZI8nzbfthgMlSyYxNb00g2rrKnxNg8=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="Sponge - Gallery Cleaner 스크린샷"><img src="https://play-lh.googleusercontent.com/b_5U805qskmLyPqLu_6wIfmo83tVqOqvaGlZ2x8wmc18eeXoQbWc1WSx09dFQn0Wb-SFCw27phZ9SswbaC7Z55Q=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="Sponge - Gallery Cleaner 스크린샷"><img src="https://play-lh.googleusercontent.com/EtAO5zJoHscdXDuhr60LnqgkdD6b4Lpk3SMQk_CboCUV2CcWqXQ95-ZI3XTAARUdn-Ch1FtxbaWfRqEuuHAV=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="Sponge - Gallery Cleaner 스크린샷"></div></figure>
+
+<figure class="app"><figcaption><b>포토스와이프</b> — 앱스토어 한국 스크린샷 · <a href="https://apps.apple.com/kr/app/id1487761617">상품 페이지</a></figcaption><div class="shots"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/0b/69/cd/0b69cd9b-7630-1d1a-cca3-585a916398e7/f76a327d-60c9-4d61-9d50-23da7ea28409_428.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="포토스와이프 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/84/f5/db/84f5dbdb-f8c3-dd07-da9f-f16cfd8718a5/51f9024d-1fee-4308-9df3-3863d34ec63f_427.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="포토스와이프 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/09/83/f9/0983f9d3-0071-0292-a6df-71d666af8705/45aa3b44-1b4c-4c45-8ed6-d9edede54e54_423.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="포토스와이프 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/77/12/fe/7712fea2-63b1-1a8f-0c0d-8c6b02dfd5b9/11e9435d-da20-49f5-ba9f-58e6570b7ead_425.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="포토스와이프 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/19/82/1e/19821e57-0e9e-ed81-58c5-725f21a5ab59/8eec57e7-2f2f-4a66-a47a-313949560713_426.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="포토스와이프 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/1c/c3/53/1cc353b2-1fd4-b91c-a394-42ba93ad3a31/ba3b5b2f-57fd-4024-a9bd-67f1c7cd67ea_424.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="포토스와이프 스크린샷"></div></figure>
+
+<figure class="app"><figcaption><b>ALPACA</b> — 앱스토어 한국 스크린샷 · <a href="https://apps.apple.com/kr/app/id934444072">상품 페이지</a></figcaption><div class="shots"><img src="https://is1-ssl.mzstatic.com/image/thumb/Purple3/v4/3f/a7/78/3fa77824-3a8a-b41f-47c3-d04b2542d99e/mzl.ifkgytrs.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="ALPACA 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/Purple3/v4/14/a1/01/14a101c0-052c-f5bb-3289-b379a7a46680/mzl.ufgnikpf.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="ALPACA 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/Purple1/v4/65/0f/5f/650f5fe3-c5e1-e9ef-5fe9-d2fa13407645/mzl.mpjerayj.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="ALPACA 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/Purple3/v4/1b/c1/26/1bc12637-9cfa-1594-dc83-8c4bfa95ee48/pr_source.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="ALPACA 스크린샷"></div></figure>
+
+<figure class="app"><figcaption><b>Cleanup (Codeway)</b> — 앱스토어 한국 스크린샷 · <a href="https://apps.apple.com/kr/app/id1510944943">상품 페이지</a></figcaption><div class="shots"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/62/44/c3/6244c381-dbaa-520f-168f-f2a8c8daea1c/KO_CL_ST01_ALT14_6_9_SS1.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Cleanup (Codeway) 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/3f/56/df/3f56df00-950f-ee00-d1ac-990c175959cb/KO_CL_ST01_ALT11_6_9_SS2.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Cleanup (Codeway) 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/11/e2/26/11e226ef-c4d6-dab9-1477-d7b101fb745a/KO_CL_ST01_ALT11_6_9_SS3.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Cleanup (Codeway) 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/d7/af/0d/d7af0d9c-bcc9-b695-9d17-d904417ab8f9/KO_CL_ST01_ALT11_6_9_SS4.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Cleanup (Codeway) 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/da/d8/6f/dad86fcc-e4e0-1b85-1de2-2080964364eb/KO_CL_ST01_ALT11_6_9_SS5.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Cleanup (Codeway) 스크린샷"></div></figure>
+
+<figure class="app"><figcaption><b>Clever Cleaner</b> — 앱스토어 한국 스크린샷 · <a href="https://apps.apple.com/kr/app/id1666645584">상품 페이지</a></figcaption><div class="shots"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/9c/07/6f/9c076f03-10e8-6494-dcbc-bc1471ba2ecb/1.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Clever Cleaner 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/db/51/d5/db51d5aa-3c3d-5f4c-f0e7-66e6fe770d71/2.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Clever Cleaner 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/e6/42/17/e64217ad-8b65-3a3e-81ec-805fca28f95f/3.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Clever Cleaner 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/2e/2e/aa/2e2eaa7b-93d1-4635-7c41-7927ea7f313a/4.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Clever Cleaner 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/8c/1a/ac/8c1aac21-4c9c-00e3-5a16-0cd8f7494972/5.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Clever Cleaner 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/b7/e0/06/b7e00682-b4f3-f588-931f-8ad0352a8588/6.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Clever Cleaner 스크린샷"></div></figure>
+
+<figure class="app"><figcaption><b>Picnic</b> — 앱스토어 한국 스크린샷 · <a href="https://apps.apple.com/kr/app/id6450713784">상품 페이지</a></figcaption><div class="shots"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/0b/a8/d3/0ba8d30d-637d-8594-f0f8-b611a16cd1c8/ko_iphone_67_01.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Picnic 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/da/aa/b8/daaab80d-48ca-c4e3-cc92-f96082211307/ko_iphone_67_02.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Picnic 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/44/73/87/4473878e-84c8-aebd-7961-8b28a06e7886/ko_iphone_67_03.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Picnic 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/80/6a/9b/806a9b0e-247a-a3d7-13a4-9f443c389d36/ko_iphone_67_04.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Picnic 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/23/03/b9/2303b9d3-e100-d869-1190-a2040730e5f3/ko_iphone_67_05.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Picnic 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/57/d5/b4/57d5b43b-9b39-b893-010a-abe62a126c10/ko_iphone_67_06.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Picnic 스크린샷"></div></figure>
+
+<figure class="app"><figcaption><b>사진청소기 (Monocraft)</b> — 앱스토어 한국 스크린샷 · <a href="https://apps.apple.com/kr/app/id926090192">상품 페이지</a></figcaption><div class="shots"><img src="https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/e9/d0/e5/e9d0e5dc-29c1-a801-6664-c504618ba222/ac0c63ed-754e-4490-b110-3da9d4727204_5.5_screenshot_1__U0028kr_U0029.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="사진청소기 (Monocraft) 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/b4/ad/a7/b4ada7c2-83ad-09d4-39a6-ba3b9d48d64f/be44ff94-c9b4-49b9-bad7-efe323a6dc5e_5.5_screenshot_2__U0028kr_U0029.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="사진청소기 (Monocraft) 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/56/e4/4f/56e44f6b-2d28-4b5b-0b65-1a0556179317/topbar_ko_APP_IPHONE_55_2.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="사진청소기 (Monocraft) 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/40/4f/c2/404fc20f-f811-2076-50ce-fe8e6412cd4f/deep_ko_APP_IPHONE_55.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="사진청소기 (Monocraft) 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/5c/0f/0e/5c0f0e88-5126-cd23-e707-6144d678abb8/topbar_ko_APP_IPHONE_55_3.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="사진청소기 (Monocraft) 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/11/31/bc/1131bcae-9c44-ffeb-0560-233927a06bdd/v652_filter_ko_APP_IPHONE_55.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="사진청소기 (Monocraft) 스크린샷"></div></figure>
+
+<figure class="app"><figcaption><b>HashPhotos</b> — 앱스토어 한국 스크린샷 · <a href="https://apps.apple.com/kr/app/id685784609">상품 페이지</a></figcaption><div class="shots"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/a3/35/c2/a335c298-8159-fb14-df0d-272610e0f684/ko_iPhone_medium_01.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="HashPhotos 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/78/38/c1/7838c1e3-aed6-9da7-61b8-048c09660829/ko_iPhone_medium_02.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="HashPhotos 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/71/75/3d/71753d58-6644-fd34-e314-3f8817ba4045/ko_iPhone_medium_03.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="HashPhotos 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/ba/e5/b5/bae5b57e-039b-9923-1e5a-d78093d13a46/ko_iPhone_medium_04.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="HashPhotos 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/89/2c/07/892c0786-de18-1f93-0b60-e81db12f66fa/ko_iPhone_medium_05.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="HashPhotos 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/59/a4/2b/59a42b70-d5fd-4d0c-c0c8-7bcc0fd253c0/ko_iPhone_medium_06.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="HashPhotos 스크린샷"></div></figure>
+
+<figure class="app"><figcaption><b>Google 포토</b> — 앱스토어 한국 스크린샷 · <a href="https://apps.apple.com/kr/app/id962194608">상품 페이지</a></figcaption><div class="shots"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/8b/dc/62/8bdc6274-9396-4f0b-0a13-2387c3bb5d74/APP_IPHONE_65-0.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Google 포토 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/17/a0/f3/17a0f3a4-5f7a-1964-4d6c-575457b9e09b/APP_IPHONE_65-1.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Google 포토 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/e3/ad/e4/e3ade404-d6d3-8f7c-9f35-500af02c8322/APP_IPHONE_65-2.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Google 포토 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/86/af/42/86af422e-c37a-146d-8c76-e95a6a36430d/APP_IPHONE_65-3.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Google 포토 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/74/52/63/745263eb-ea9c-13d1-622d-8b2020e4155c/APP_IPHONE_65-4.png/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="Google 포토 스크린샷"></div></figure>
+
+<figure class="app"><figcaption><b>Files by Google</b> — 구글 플레이 스크린샷 · <a href="https://play.google.com/store/apps/details?id=com.google.android.apps.nbu.files">상품 페이지</a></figcaption><div class="shots"><img src="https://play-lh.googleusercontent.com/mLGoTycelSmHUQ2Cu5bFQzXtPPCf9Kvmh5QqbxLTTbxr8ycSLdqh2tTmT7vIjN72GC8wrp_1OnzIopNW7pN4nrc=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="Files by Google 스크린샷"><img src="https://play-lh.googleusercontent.com/y5pORfhx6fwHc1b-l4rQ5iD4FUODmo_R_95sxG3nYH9eXPZ4kMnU20OcVeBD4QRCJGH6EuJu7LhCiOme0-d_=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="Files by Google 스크린샷"><img src="https://play-lh.googleusercontent.com/6uyn4_87lUpfGySP3PbrBNAtpXjPEuYhItc2HVC78DoOwWUoaEe7oUfCkWXFw3tKb3Wb-UROOa1xVq0dAE0jLSI=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="Files by Google 스크린샷"><img src="https://play-lh.googleusercontent.com/m42dohY7HDLKJdCl9pFeILJP4DDcXwYMfka0vx-jysrGQohnOWncT2AVfDdp1TSGUYoLo3PIeGNy-QD1vwL2fA=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="Files by Google 스크린샷"><img src="https://play-lh.googleusercontent.com/gYPVnfUaYOzeIuFG2wk6IStRPvgbkVnzXIPKNC23qoDZzsuNkYTcNp0sZMTBDgpe1VCKRNY0-CJjNxM5JDl-_Q=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="Files by Google 스크린샷"></div></figure>
+
+<figure class="app"><figcaption><b>갤러리 (InShot)</b> — 구글 플레이 스크린샷 · <a href="https://play.google.com/store/apps/details?id=gallery.hidepictures.photovault.lockgallery">상품 페이지</a></figcaption><div class="shots"><img src="https://play-lh.googleusercontent.com/2Nm_6Lir-Dlrr5fXwwKskyLkMCQ6gNSkvM67rl4vGPhr2uwacmmMWBOGePBwPW82xdWyxucAuwOssc4Rn-NB=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="갤러리 (InShot) 스크린샷"><img src="https://play-lh.googleusercontent.com/3u6cbL6GsePqId43srJTfrsz1WO1bl2HafUczc6kAYjgmeUlZuzASkM1t1tyraCAtb90RxPV3RLomXCzjfmitQ=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="갤러리 (InShot) 스크린샷"><img src="https://play-lh.googleusercontent.com/hDI3KhHQ5JF20fLmfwcxSB-aImH66MTIM5O76raHd_9iAkntKwJzQBdzEL0AZjnxsgA8sNiOkFAH5xCg5SfMQQ=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="갤러리 (InShot) 스크린샷"><img src="https://play-lh.googleusercontent.com/p4foiO4dlZvbl13yDyWLy4TxYH5nK8NY6VDWNtmyGmmN0bKi4xXDOdTjq6-ohhWb9-xvSVHXlM7_XbgD3OSSYg=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="갤러리 (InShot) 스크린샷"></div></figure>
+
+<figure class="app"><figcaption><b>PhotoMap Gallery</b> — 구글 플레이 스크린샷 · <a href="https://play.google.com/store/apps/details?id=eu.bischofs.photomap">상품 페이지</a></figcaption><div class="shots"><img src="https://play-lh.googleusercontent.com/4k61G5CHiHd9va4Gl555w5l1Jvy1iuY5iEmeDb6AhXT2gdSQpt_Wqzx9BhvwnfXRPn1iZ7WUj3QR2jPcJxiX=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="PhotoMap Gallery 스크린샷"><img src="https://play-lh.googleusercontent.com/G9-nDph-yHMnGqEK_671HU5Tuq1IkAT9o3ZiEA5WLKKxhv_JHj5oHPYfGn2E8J4fsFqS8WGP-ROi_4qD56g0gA=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="PhotoMap Gallery 스크린샷"><img src="https://play-lh.googleusercontent.com/5K-i5w3SCbdZaOy0LbjhSuO8eINCRTr4_OArq_sLsXZ9N-DIgMC4-4MuBl-9EZqd_eOqRXlJ5qe-DIbxFwcPGw=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="PhotoMap Gallery 스크린샷"><img src="https://play-lh.googleusercontent.com/8O0u0xTXC7XyzPbRWFtYNUPhydj_lqAvKiafDI-5VfJsdkOGbpfmdJ37uzmGaFCGUtMMF8Jxvbxu-Z7x7eSmXw=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="PhotoMap Gallery 스크린샷"><img src="https://play-lh.googleusercontent.com/3mIB8ob2IGGDtdqqzKhapnIaKNsuK1_XLN6tBxrR39YFp-jXTgF7u30PQzIW_tvSYmCcMSgCjWk4pRRRtLNtDg=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="PhotoMap Gallery 스크린샷"><img src="https://play-lh.googleusercontent.com/Z5Mbza6Y-96JZk-Boo5ec9FPSWguxELVfnDtlDxwMkQnZYK22ALBxobD2cS1f0EPG7KDYj1P26aRCToWN9d2Dg=w360-h640" loading="lazy" referrerpolicy="no-referrer" alt="PhotoMap Gallery 스크린샷"></div></figure>
+
+<figure class="app"><figcaption><b>FamilyAlbum</b> — 앱스토어 한국 스크린샷 · <a href="https://apps.apple.com/kr/app/id935672069">상품 페이지</a></figcaption><div class="shots"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/26/d3/42/26d342c1-bc9d-1188-d869-cbb636a97e15/0_APP_IPHONE_67_0.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="FamilyAlbum 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/bc/8c/58/bc8c586a-e612-a0ce-cfb0-c4e192d957df/1_APP_IPHONE_67_1.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="FamilyAlbum 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/28/fd/e5/28fde591-a8d6-f97e-d168-1bc9a7283c54/2_APP_IPHONE_67_2.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="FamilyAlbum 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/05/21/db/0521dbec-6055-9138-1e6b-3e0320515ec8/3_APP_IPHONE_67_3.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="FamilyAlbum 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/ab/b6/a6/abb6a62e-f5f5-c00b-dfc1-9f4f6a0f4c90/4_APP_IPHONE_67_4.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="FamilyAlbum 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/32/4d/b5/324db543-7ba7-a05f-4a89-6459afe76262/5_APP_IPHONE_67_5.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="FamilyAlbum 스크린샷"></div></figure>
+
+<figure class="app"><figcaption><b>쑥쑥찰칵</b> — 앱스토어 한국 스크린샷 · <a href="https://apps.apple.com/kr/app/id1509183009">상품 페이지</a></figcaption><div class="shots"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/57/5f/6c/575f6c22-c5ab-256f-1151-80b11c49a60e/6d23450a-6ac2-4bf4-9b68-f3655c90f63c__U110b_U1162_U11b8_U1109_U1173_U1110_U1169_U110b_U11651242__U1106_U1166_U110b_U1175_U11ab1_A.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="쑥쑥찰칵 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/de/89/9f/de899fa6-1d33-8c6a-5052-6b5e9da0920c/4306f29a-e5aa-4fec-9cc3-0915f23930c1__U110b_U1162_U11b8_U1109_U1173_U1110_U1169_U110b_U11651242__U1106_U1166_U110b_U1175_U11ab2_A.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="쑥쑥찰칵 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/67/ac/9b/67ac9bac-9d9a-a230-3f4f-ab349987bcde/6a1d1745-1bbd-4b35-8b80-4870b36ea6d4__U110b_U1162_U11b8_U1109_U1173_U1110_U1169_U110b_U11651242__U1109_U1161_U110c_U1175_U11ab_U110c_U1165_U11bc_U1105_U1175_A.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="쑥쑥찰칵 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/c0/c2/d5/c0c2d5a2-844a-fe7d-265a-e5ae024bbeed/3547760d-e0f4-4574-915b-c268ae1abb3e__U110b_U1162_U11b8_U1109_U1173_U1110_U1169_U110b_U11651242__U1100_U1169_U11bc_U110b_U1172_U1107_U1165_U11b7_U110b_U1171_A.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="쑥쑥찰칵 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/59/88/fd/5988fda8-bcd9-eac6-3a05-a7525a6a43c2/3e2a9f3d-8e2c-4a31-aa71-511552019752__U110b_U1162_U11b8_U1109_U1173_U1110_U1169_U110b_U11651242__U110c_U1166_U110c_U1161_U11a8_U1109_U1169_A.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="쑥쑥찰칵 스크린샷"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/20/cf/f4/20cff4b1-7c29-d0b2-e239-7c89b33ca611/ec2609fa-6454-45ff-9fa9-8aab806178af__U110b_U1162_U11b8_U1109_U1173_U1110_U1169_U110b_U11651242__U1109_U116e_U110b_U1172_U1110_U1165_U11b7_A.jpg/392x696bb.jpg" loading="lazy" referrerpolicy="no-referrer" alt="쑥쑥찰칵 스크린샷"></div></figure>
+
+<h3 id="14-2-앱별-uiux-관찰과-장점-사실--장점--기획서-반영-의견">14-2.
+앱별 UI·UX 관찰과 장점 (사실 → 장점 → 기획서 반영 의견)</h3>
+<p><strong>표기:</strong> 〔사실〕 스크린샷에서 직접 본 것 · 〔의견〕
+TResearch의 판단. 대응 화면은 기획서 '화면 구성' 번호(① 달력 ② 폴더 이름
+③ 정리 계획 ④ 베스트 컷 ⑤ 인물 ⑥ 검색 ⑦ 지도 ⑧ 블로그)다.</p>
+<table>
+<thead>
+<tr class="header">
+<th>앱</th>
+<th>〔사실〕 본 화면·흐름</th>
+<th>장점</th>
+<th>〔의견〕 TPhoto 적용</th>
+<th>대응 화면</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Sponge</strong> (구글 플레이)</td>
+<td>'Cleaning Mode' 목록이 <strong>월·앨범·폴더 단위</strong>로 나뉘고
+항목마다 <strong>'27/154' 진행 숫자</strong>와 <strong>'In
+progress'·체크</strong> 표시. 홈에 <strong>'79% done · Start
+cleaning'</strong>. 'Random 50' 모드. 스와이프 좌 삭제·우 유지, 아래
+<strong>삭제·되돌리기·건너뛰기·유지</strong> 단추, 끝에 <strong>'Proceed
+for deletion'(삭제 진행) 확인 단계</strong>. 사진을 앨범 칩에 끌어다
+놓아 분류</td>
+<td><strong>중단해도 어디까지 했는지 보인다.</strong> 끝내는 단위가
+작아(월·폴더) 부담이 적다</td>
+<td>달력 날짜 칸의 '분류된 수/촬영 수'를 <strong>'이어서 정리' 단추와
+연결</strong>하고, 이탈해도 진행 저장(1차 의견 #2)</td>
+<td>①③</td>
+<td>영어 UI 혼재 — 우리는 한국어로</td>
+</tr>
+<tr class="even">
+<td><strong>Slidebox</strong> (앱스토어 한국)</td>
+<td>하단 탭 <strong>정리하기·사진·앨범·부가기능</strong>. 정리하기 위에
+<strong>'UNSORTED'(정리 안 한 것) 필터</strong>, <strong>'12 / 3,560 ·
+날짜' 진행</strong>, 좌상단 <strong>되돌리기</strong>, 우상단
+<strong>휴지통(개수 배지)</strong>. 카드를 위로 올리면 휴지통, 아래
+<strong>앨범 칩(가족·메모·친구들·셀카)</strong> 한 번 누르면 이동. 앨범
+탭은 <strong>'정리됨/정리 안됨'</strong> 두 칸</td>
+<td>한 손 조작, <strong>'안 한 것만 보기'</strong>, 앨범 칩 원터치</td>
+<td><strong>이벤트 후보·폴더를 칩으로 올려 두고 한 번에
+이동</strong>하는 입력 방식. 달력에 '정리 안 한 날만 보기' 필터</td>
+<td>①③</td>
+<td>휴지통 비울 때 시스템 확인창이 한 번 더 뜸(저장공간 확보 문구와
+함께)</td>
+</tr>
+<tr class="odd">
+<td><strong>포토스와이프</strong> (앱스토어)</td>
+<td><strong>월별 목록('2024년 6월 32' 등 사진 수)</strong>, 맨 위에
+<strong>'과거의 오늘'·'최근 추가된 항목'</strong> 고정. 스와이프 시
+<strong>'Delete' 빨강·'Keep' 초록</strong> 글자가 카드에 겹침. 중복
+화면에 하단 빨간 <strong>'8장 삭제'</strong> 단추</td>
+<td>월 단위 진입, <strong>'최근 추가'가 따로 있어 새 사진만 다시
+정리</strong> 가능</td>
+<td>기획서의 '카메라가 새 사진을 계속 저장 → 아직 정리하지 않은 새
+사진만 다시 계획'을 <strong>'최근 추가'(새 사진) 고정 항목</strong>으로
+노출</td>
+<td>①③</td>
+<td>'Delete' 같은 직설적 말은 삭제 불안을 키움. 우리는 '보관 폴더로
+이동'으로 표현</td>
+</tr>
+<tr class="even">
+<td><strong>ALPACA</strong> (앱스토어)</td>
+<td><strong>비슷한 사진을 자동으로 묶은 카드
+목록</strong>(날짜·장소·<strong>'+14장'</strong>). 안에서 <strong>★로
+남길 사진</strong>을 고르고 나머지 <strong>한꺼번에 삭제</strong>. 삭제
+때 운영체제 확인창</td>
+<td>묶음 카드에 <strong>날짜·장소·장수</strong>가 한눈에 보임</td>
+<td>베스트 컷 묶음 목록을 <strong>'날짜 · 장소 · +N장' 카드</strong>로.
+★ 표시 = 앱이 추천한 장</td>
+<td>④</td>
+<td>2014~2015년 스타일 화면(디자인은 참고 가치 낮음), 구조만 참고</td>
+</tr>
+<tr class="odd">
+<td><strong>Cleanup (Codeway)</strong> (앱스토어)</td>
+<td>완료 화면에 <strong>'180GB 정리 완료·앱으로 1.2시간 절약'</strong>,
+정리 전/후 용량 막대. 중복 그룹 카드의 <strong>'★ 베스트 샷' 라벨+파란
+체크</strong>와 빨간 x, 아래 <strong>큰 '20GB 삭제' 단추</strong>. 홍보
+문구 <strong>'AI가 제안, 당신이 승인'</strong></td>
+<td><strong>앱이 먼저 고르고 사람이 승인</strong>한다는 구조를 문구로
+명시, 큰 단일 행동 단추</td>
+<td>③ 정리 계획 화면에 <strong>'앱이 제안했어요 · 확인 후
+옮겨요'</strong> 문구와 하단 <strong>고정 승인 단추</strong>. 완료
+화면에 <strong>'N장을 폴더로 정리했어요'</strong></td>
+<td>③④</td>
+<td>같은 앱에서 구독 유도가 강해 불만 1위(10-1). 완료 화면 뒤 결제 창을
+두지 말 것</td>
+</tr>
+<tr class="even">
+<td><strong>Clever Cleaner</strong> (앱스토어)</td>
+<td>홍보에 <strong>'광고 없음!'</strong>, 월별 카드에 <strong>'정렬됨'
+배지</strong>, 동영상 압축 <strong>전/후 용량 비교</strong> 슬라이더,
+유사 사진에 <strong>'★ 베스트 샷'</strong> 라벨</td>
+<td><strong>'정렬됨' 상태가 카드에 보임</strong></td>
+<td>달력 날짜 칸의 <strong>초록 표시</strong>(기획서)와 같은 개념을
+목록에도 '정리됨' 배지로 통일</td>
+<td>①③</td>
+<td></td>
+</tr>
+<tr class="odd">
+<td><strong>Picnic</strong> (앱스토어)</td>
+<td>스와이프 외에 <strong>'비교하기' 화면</strong>: 두 사진을
+<strong>좌우로 크게</strong>, 아래 <strong>좋아요·별로·하트</strong>와
+<strong>'유지 2 / 보관 3'</strong> 집계, 확인(✓) 단추. <strong>'5년 전
+오늘' 알림</strong>으로 한 장씩 정리 유도. 완료 화면에 <strong>'450GB
+확보'</strong></td>
+<td><strong>비교 화면에서 고르고 집계가 바로 보임</strong>, 알림으로
+습관 유도</td>
+<td>④ 베스트 컷 화면에 <strong>좌우 비교 모드</strong>와 '유지 N / 이동
+M' 집계. 알림은 선택 기능(알림 권한 별도)</td>
+<td>④</td>
+<td>알림은 기획서에 없음. 넣을지 기획자 판단</td>
+</tr>
+<tr class="even">
+<td><strong>사진청소기 (Monocraft)</strong> (앱스토어)</td>
+<td>앨범 관리 홈: <strong>자동 검색 목록(중복 미디어·유사 사진·유사한
+비디오·유사한 순간·큰 항목)에 항목별 용량</strong>, <strong>여유 공간
+막대</strong>, 하단에 <strong>'651장 제외 중복 삭제 · 모두
+정리'</strong> 고정 단추, <strong>필터
+시트(기간·크기·형식·위치)</strong></td>
+<td><strong>'정리할 것의 종류'가 한 목록에 용량과 함께
+정리</strong></td>
+<td>③ 정리 계획 화면을 **'정리할 것 종류 목록(공통·1.중복·2.기타·이벤트)
++ 장수·용량'**으로, 하단 <strong>'모두 정리'</strong> 고정</td>
+<td>③</td>
+<td>필터 항목이 많아 복잡해 보임 → 기본은 숨기고 필요 시 열기</td>
+</tr>
+<tr class="odd">
+<td><strong>HashPhotos</strong> (앱스토어)</td>
+<td><strong>달력식 월·일 구분 격자</strong>(날짜 칸마다 '2월 21일'),
+<strong>태그 칩 검색</strong>(#태그·@날짜·#camera 등 칩), <strong>보안
+앨범 PIN/Face ID</strong>, <strong>지도: 숫자 핀 + 하단 지도/목록
+토글</strong>, 사이드 보관함에 <strong>'분류되지 않음 6'</strong></td>
+<td>검색이 <strong>칩으로 쌓인다</strong>, 지도·목록 토글이 <strong>하단
+고정</strong></td>
+<td>⑥ 검색 칩, ⑦ 지도·목록 전환 위치(기획서는 위쪽 버튼, 시장은 하단이
+흔함). **'분류되지 않음'**을 홈에 숫자로</td>
+<td>⑥⑦</td>
+<td>기능이 많아 첫 화면이 복잡</td>
+</tr>
+<tr class="even">
+<td><strong>Google 포토</strong> (앱스토어 한국)</td>
+<td>첫 화면 <strong>'추억' 카드 가로 줄</strong>, 사진 격자,
+<strong>저장공간 15GB 카드</strong>, <strong>자연어 질문 검색</strong>,
+하단 탭 <strong>Photos·Collections·Create·Ask</strong>(스크린샷
+표기)</td>
+<td>홈 위 '추억' 카드가 <strong>복귀 동기</strong></td>
+<td>⑧ 블로그 올리기의 진입점을 **'이벤트 카드(제주여행 · 사진
+124장)'**로</td>
+<td>⑧</td>
+<td>한국어 앱 탭 이름은 미확인</td>
+</tr>
+<tr class="odd">
+<td><strong>Files by Google</strong> (구글 플레이)</td>
+<td>폴더·파일 <strong>메뉴에 '다음으로 이동·복사·이름 바꾸기·완전
+삭제·Drive에 백업'</strong>, 카테고리 격자, 컬렉션(보안
+폴더·즐겨찾기)</td>
+<td>파일 조작을 <strong>익숙한 메뉴 이름</strong>으로</td>
+<td>② 폴더 이름 연필 아이콘·이동 메뉴를 이 이름들과 맞추면 학습이 필요
+없음</td>
+<td>②③</td>
+<td></td>
+</tr>
+<tr class="even">
+<td><strong>갤러리 (InShot)</strong> (구글 플레이)</td>
+<td>**오른쪽 연도 스크롤 바(2026·2025·2024…)**로 날짜 점프, 월별 격자,
+큰 화면 오른쪽에 좋아요·잠금 아이콘</td>
+<td><strong>오래된 사진으로 한 번에 이동</strong></td>
+<td>① 달력의 <strong>연·월 빠른 이동</strong>(수천 장·수년치)</td>
+<td>①</td>
+<td>편집 중심 앱</td>
+</tr>
+<tr class="odd">
+<td><strong>PhotoMap Gallery</strong> (구글 플레이)</td>
+<td><strong>사이드 메뉴에 달력·일(365)·주·월·연·국가·장소·체류</strong>
+보기, <strong>지도 위 사진 숫자 클러스터</strong>, <strong>사진을 이은
+이동 경로선</strong>, 지도 포함 콜라주</td>
+<td><strong>같은 사진을 시간·장소 축으로 바꿔 보기</strong></td>
+<td>⑦ 지도·⑧ 경로(R13)에 직접 참고. <strong>일/월/연 보기
+전환</strong>과 <strong>경로선+사진 핀</strong></td>
+<td>⑦⑧</td>
+<td>2010년대 스타일 UI</td>
+</tr>
+<tr class="even">
+<td><strong>FamilyAlbum</strong> (앱스토어)</td>
+<td>하단 탭 <strong>앨범·근황·추억·스토어·가족 설정</strong>,
+<strong>월별 자동 정리</strong>(큰 대표 사진), 가족 한정 공유, 1초 영상
+연결</td>
+<td>월별 대표 사진 카드로 <strong>한눈에 월 선택</strong></td>
+<td>① 달력 대안 보기로 <strong>월 카드(대표 사진)</strong></td>
+<td>①</td>
+<td>서버 공유 방식</td>
+</tr>
+<tr class="odd">
+<td><strong>쑥쑥찰칵</strong> (앱스토어)</td>
+<td><strong>공유 범위 선택</strong>('부부·엄마 가족들·아빠 가족들·랜선
+가족들' 아이콘), 사진별 댓글 켜고 끄기, 하단 탭, 상단 '1개월' 선택</td>
+<td><strong>공개 범위를 아이콘 선택으로</strong></td>
+<td>⑧ 블로그 올리기의 <strong>공개 범위</strong> 선택 UI(확인할 질문
+7번)</td>
+<td>⑧</td>
+<td>서버 방식, 우리 원칙과 다름</td>
+</tr>
+</tbody>
+</table>
+<h3 id="14-3-공통-패턴-여러-앱에서-반복해서-본-것">14-3. 공통 패턴 (여러
+앱에서 반복해서 본 것)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>패턴</th>
+<th>본 앱</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>진행 숫자('12 / 3,560'·'27/154'·'79% done')</strong></td>
+<td>Slidebox, Sponge, Picnic(상단 숫자)</td>
+<td>사용자가 끝이 보여야 계속함</td>
+</tr>
+<tr class="even">
+<td><strong>'앱이 제안, 사람이 승인' + 하단 고정 큰 단추</strong></td>
+<td>Cleanup, 사진청소기, 포토스와이프('8장 삭제')</td>
+<td>한 번에 처리하는 구조 — TPhoto 승인 방식과 같음</td>
+</tr>
+<tr class="odd">
+<td><strong>'★ 베스트' 라벨 + 체크 / 비교 화면</strong></td>
+<td>Cleanup, Clever Cleaner, ALPACA, Picnic</td>
+<td>앱 추천은 라벨, 최종은 사람이 선택</td>
+</tr>
+<tr class="even">
+<td><strong>완료 화면에 '얼마나 정리했나'</strong></td>
+<td>Cleanup, Picnic, Clever Cleaner</td>
+<td>동기 부여(확보 용량·절약 시간)</td>
+</tr>
+<tr class="odd">
+<td><strong>'정리됨/정리 안됨' 구분</strong></td>
+<td>Slidebox, Clever Cleaner, Sponge</td>
+<td>'아직 안 한 것만' 보는 흐름</td>
+</tr>
+<tr class="even">
+<td><strong>월·날짜 단위로 끊어서 진입</strong></td>
+<td>포토스와이프, Sponge, FamilyAlbum, PhotoMap</td>
+<td>거대한 갤러리를 작은 일로 쪼갬</td>
+</tr>
+<tr class="odd">
+<td><strong>삭제 직전 시스템 확인창</strong></td>
+<td>Slidebox, ALPACA</td>
+<td>안드로이드의 쓰기 승인 창과 같은 위치 — 우리도 이 창 앞에
+<strong>'무엇이 어디로 가는지' 안내</strong>를 먼저 보이면 놀람이
+적음</td>
+</tr>
+<tr class="even">
+<td><strong>영어·직설적 용어 'Delete'</strong></td>
+<td>포토스와이프, Sponge</td>
+<td>한국어 서비스는 '삭제' 대신 '이동·보관'이 불안이 적음(의견)</td>
+</tr>
+</tbody>
+</table>
+<h3
+id="14-4-tphoto-기획서에-반영할-uiux-장점--우선순위-tresearch-의견">14-4.
+TPhoto 기획서에 반영할 UI·UX 장점 — 우선순위 (TResearch 의견)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>순위</th>
+<th>반영할 점</th>
+<th>근거(앱)</th>
+<th>대응 화면</th>
+<th>비용(의견)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td><strong>진행 저장 + '이어서 정리' 단추 + 날짜/월 단위 진행
+표시</strong>(분류수/촬영수, 정리됨 배지)</td>
+<td>Sponge, Slidebox, Clever Cleaner</td>
+<td>①③</td>
+<td>낮음(기획서에 이미 분류수/촬영수 있음, 저장·재개만 추가)</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td><strong>정리 계획 화면: '앱이 제안 · 내가 승인' 문구 + 종류별
+장수(·용량) 목록 + 하단 고정 '모두 정리' 단추</strong></td>
+<td>Cleanup, 사진청소기</td>
+<td>③</td>
+<td>낮음</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td><strong>완료 화면: 'N장을 M개 폴더로 정리했어요 · 되돌리기' (확보
+용량이 의미 있으면 함께)</strong></td>
+<td>Cleanup, Picnic</td>
+<td>③</td>
+<td>낮음</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td><strong>베스트 컷 화면: '★ 추천' 라벨 + 이유, 좌우 비교 모드, '유지
+N / 이동 M' 집계, 스와이프 보조</strong></td>
+<td>Cleanup, Picnic, 포토스와이프</td>
+<td>④</td>
+<td>중간</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td><strong>'정리 안 한 것만 보기' 필터, '최근 추가(새 사진)' 고정
+항목</strong></td>
+<td>Slidebox, 포토스와이프</td>
+<td>①③</td>
+<td>낮음</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td><strong>달력 연·월 빠른 이동(연도 스크롤 바 또는 월
+카드)</strong></td>
+<td>갤러리(InShot), FamilyAlbum</td>
+<td>①</td>
+<td>중간</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td><strong>검색 칩 + 지도/목록 전환 하단 고정 + 숫자 핀
+클러스터</strong></td>
+<td>HashPhotos, PhotoMap</td>
+<td>⑥⑦</td>
+<td>중간</td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td><strong>경로선 + 사진 핀 지도</strong>(R13)</td>
+<td>PhotoMap Gallery</td>
+<td>⑦⑧</td>
+<td>높음(네이버 지도 SDK)</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td><strong>블로그 올리기 진입을 '이벤트 카드', 공개 범위를 아이콘
+선택으로</strong></td>
+<td>Google 포토, 쑥쑥찰칵</td>
+<td>⑧</td>
+<td>중간</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td><strong>한국어 순화 용어('삭제' 대신 '이동·보관')와 되돌리기 상시
+노출</strong></td>
+<td>포토스와이프(반례), Slidebox</td>
+<td>전체</td>
+<td>낮음</td>
+</tr>
+</tbody>
+</table>
+<h3 id="14-5-uiux-미확인">14-5. UI·UX 미확인</h3>
+<table>
+<thead>
+<tr class="header">
+<th>항목</th>
+<th>상태</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>실제 앱 실행 화면·흐름(스토어 스크린샷은 홍보용)</td>
+<td><strong>미확인</strong> — 2차 과제: 상위 2~3개 앱 설치·캡처</td>
+</tr>
+<tr class="even">
+<td>권한 요청 화면(처음 켰을 때 사진 접근 허용 안내 문구와 순서)</td>
+<td><strong>미확인</strong></td>
+</tr>
+<tr class="odd">
+<td>온보딩(첫 실행 안내)·빈 상태·오류 화면</td>
+<td>스크린샷에 거의 없음 → <strong>미확인</strong></td>
+</tr>
+<tr class="even">
+<td>결제 유도 화면(가격표 위치, 무료 체험 안내 문구)</td>
+<td>스크린샷에서 <strong>미확인</strong>(리뷰로는 불만 확인:
+10-1·6장)</td>
+</tr>
+<tr class="odd">
+<td>삼성 갤러리 스토리 탭의 실제 화면</td>
+<td><strong>미확인</strong></td>
+</tr>
+<tr class="even">
+<td>애니메이션·햅틱·소리</td>
+<td><strong>미확인</strong></td>
+</tr>
+</tbody>
+</table>
+</body>
+</html>
