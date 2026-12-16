@@ -276,6 +276,12 @@ button,.chip,.tab,.mi,.more,.fold,.theme,.mm-go,select{touch-action:manipulation
 @media (pointer:coarse){
   .chip,.more,.fold,.theme,.menu .mi,.tab,.mm-go{min-height:44px}
 }
+/* Claude 순위 메뉴 */
+.rk{width:100%;border-collapse:collapse;margin:8px 0 14px;font-size:14px}
+.rk th,.rk td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+.rk .rkc{font-weight:700;white-space:nowrap}.rk .up{color:#1f8a4c}.rk .down{color:#c0392b}.rk .new{color:var(--add-text)}
+#view-rank h3{margin:18px 0 6px}#view-rank h4{margin:16px 0 4px}
+@media (max-width:960px){.rk thead{display:none}.rk tr{display:block;border-bottom:1px solid var(--line);padding:8px 0}.rk td{display:inline-block;border:0;padding:2px 8px 2px 0}}
 </style>
 </head>
 <body>
@@ -283,6 +289,7 @@ button,.chip,.tab,.mi,.more,.fold,.theme,.mm-go,select{touch-action:manipulation
   <nav class="menu" id="menu" role="tablist" aria-label="메뉴">
     <button class="mi" type="button" role="tab" data-v="top" aria-selected="true">오픈소스 Top 100</button>
     <button class="mi" type="button" role="tab" data-v="ai" aria-selected="false">AI 엔지니어링</button>
+    <button class="mi" type="button" role="tab" data-v="rank" aria-selected="false">Claude 순위</button>
     <button class="mi" type="button" role="tab" data-v="memos" aria-selected="false">메모 모음</button>
     <button class="theme theme2" id="theme2" type="button">테마 전환</button>
   </nav>
@@ -1080,6 +1087,82 @@ ABC전자 ──정산받는다──▶ 2026-12월 정산</pre>
 </div>
 
 <!-- ═══ 메뉴 3: 메모 모음 (내 메모와 Claude 답변을 한곳에서 보기. 페이지 주인만 볼 수 있음) ═══ -->
+<!--RANK-VIEW:START-->
+<div class="page" id="view-rank" hidden>
+<h2>Claude 순위 (깃 클로드 순위 Top 10)</h2>
+<p class="sub">GitHub에서 Claude에 설치하거나 Claude를 쓰거나 연관된 저장소 별 순위 Top 10과 회차별 변동. 새 회차는 "깃 클로드 순위 정리해줘"를 하면 맨 위에 추가돼요.</p>
+<nav class="tabs" id="rk-tabs" role="tablist" aria-label="순위 회차"><button class="tab" type="button" data-k="0" aria-selected="true">2026-12-16 3회차</button><button class="tab" type="button" data-k="1" aria-selected="false">2026-11-29 2회차</button><button class="tab" type="button" data-k="2" aria-selected="false">2026-11-29 1회차</button></nav>
+<section class="rk-round">
+<h3>2026-12-16 · 3회차 (최신)</h3>
+<table class="rk"><thead><tr><th>순위</th><th>변동</th><th>저장소</th><th>⭐ 별</th><th>타입</th><th>정리 문서</th></tr></thead><tbody>
+<tr><td>1</td><td class="rkc ">–</td><td><a href="https://github.com/obra/superpowers" target="_blank" rel="noopener">obra/superpowers</a></td><td>339,059</td><td>플러그인(스킬·에이전트·명령) · 스킬 모음</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/obra_superpowers.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>2</td><td class="rkc ">–</td><td><a href="https://github.com/affaan-m/ECC" target="_blank" rel="noopener">affaan-m/ECC</a></td><td>323,816</td><td>플러그인(스킬·에이전트·명령·훅·MCP) · 스킬 모음 · 설정 파일(규칙)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/affaan-m_ECC.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>3</td><td class="rkc ">–</td><td><a href="https://github.com/multica-ai/andrej-karpathy-skills" target="_blank" rel="noopener">multica-ai/andrej-karpathy-skills</a></td><td>241,521</td><td>설정 파일(CLAUDE.md) · 플러그인(스킬 1개)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/multica-ai_andrej-karpathy-skills.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>4</td><td class="rkc up">▲1</td><td><a href="https://github.com/DietrichGebert/ponytail" target="_blank" rel="noopener">DietrichGebert/ponytail</a></td><td>214,478</td><td>플러그인(스킬·명령·훅) · 설정 파일(AGENTS.md)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/DietrichGebert_ponytail.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>5</td><td class="rkc down">▼1</td><td><a href="https://github.com/anthropics/skills" target="_blank" rel="noopener">anthropics/skills</a></td><td>208,649</td><td>공식 저장소 · 스킬 모음 · 플러그인(스킬)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/anthropics_skills.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>6</td><td class="rkc up">▲4</td><td><a href="https://github.com/stablyai/orca" target="_blank" rel="noopener">stablyai/orca</a></td><td>188,245</td><td>데스크톱 앱(PC 설치)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/stablyai_orca.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>7</td><td class="rkc up">▲1</td><td><a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill" target="_blank" rel="noopener">nextlevelbuilder/ui-ux-pro-max-skill</a></td><td>164,443</td><td>단일 스킬 · 플러그인(스킬) · PC 설치 프로그램(npm CLI)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/nextlevelbuilder_ui-ux-pro-max-skill.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>8</td><td class="rkc down">▼2</td><td><a href="https://github.com/farion1231/cc-switch" target="_blank" rel="noopener">farion1231/cc-switch</a></td><td>161,829</td><td>데스크톱 앱(PC 설치)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/farion1231_cc-switch.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>9</td><td class="rkc ">–</td><td><a href="https://github.com/Graphify-Labs/graphify" target="_blank" rel="noopener">Graphify-Labs/graphify</a></td><td>161,663</td><td>PC 설치 프로그램(Python) · 단일 스킬 · MCP 서버</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/Graphify-Labs_graphify.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>10</td><td class="rkc down">▼3</td><td><a href="https://github.com/anthropics/claude-code" target="_blank" rel="noopener">anthropics/claude-code</a></td><td>159,466</td><td>공식 저장소 · PC 설치 프로그램</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/anthropics_claude-code.md" target="_blank" rel="noopener">보기</a></td></tr>
+</tbody></table>
+<p class="sub"><b>바로 다음</b>: garrytan/gstack 144,321 · Leonxlnx/taste-skill 129,900 · JuliusBrussee/caveman 127,046</p>
+<p class="sub"><b>제외</b>: morluto/rea 501,521 (여러 에이전트용 역공학 도구, 애매해서 뺌), NousResearch/hermes-agent 273,446 (여러 모델용 독립 에이전트), Significant-Gravitas/AutoGPT 188,538 · f/prompts.chat 180,146 · langgenius/dify 163,158 (일반 AI 도구), x1xhlol/system-prompts-and-models-of-ai-tools 145,189 (시스템 프롬프트 유출 모음)</p>
+<h4>질문했던 항목</h4><table class="rk"><thead><tr><th>저장소</th><th>⭐ 별</th><th>현재 순위</th><th>지난 회차 대비 별</th></tr></thead><tbody>
+<tr><td>affaan-m/ECC</td><td>323,816</td><td>Top 10 안 2위</td><td>+11008</td></tr>
+<tr><td>virattt/ai-hedge-fund</td><td>65,133</td><td>순위 밖</td><td>+232</td></tr>
+<tr><td>anthropics/knowledge-work-plugins</td><td>38,293</td><td>순위 밖</td><td>+986</td></tr>
+<tr><td>google/artemis</td><td>19,115</td><td>순위 밖</td><td>+847</td></tr>
+</tbody></table>
+<p class="sub"><b>참고</b>: GitHub 릴리스·태그 페이지는 이 실행 환경에서 읽지 못해 버전 변경은 확인 못 함(별 수·순위 변동만 비교). Top 10과 질문 항목 13개의 정리 문서에 변동 사항을 추가함. Leonxlnx/taste-skill은 claude 키워드 검색에는 안 잡히지만 지난 회차부터 &#x27;바로 다음&#x27;에 올려 둔 항목이라 repo: 검색으로 별 수를 확인함.</p></section>
+<section class="rk-round" hidden>
+<h3>2026-11-29 · 2회차(예약 실행)</h3>
+<table class="rk"><thead><tr><th>순위</th><th>변동</th><th>저장소</th><th>⭐ 별</th><th>타입</th><th>정리 문서</th></tr></thead><tbody>
+<tr><td>1</td><td class="rkc ">–</td><td><a href="https://github.com/obra/superpowers" target="_blank" rel="noopener">obra/superpowers</a></td><td>329,614</td><td>플러그인(스킬·에이전트·명령) · 스킬 모음</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/obra_superpowers.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>2</td><td class="rkc ">–</td><td><a href="https://github.com/affaan-m/ECC" target="_blank" rel="noopener">affaan-m/ECC</a></td><td>312,808</td><td>플러그인(스킬·에이전트·명령·훅·MCP) · 스킬 모음 · 설정 파일(규칙)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/affaan-m_ECC.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>3</td><td class="rkc ">–</td><td><a href="https://github.com/multica-ai/andrej-karpathy-skills" target="_blank" rel="noopener">multica-ai/andrej-karpathy-skills</a></td><td>237,038</td><td>설정 파일(CLAUDE.md) · 플러그인(스킬 1개)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/multica-ai_andrej-karpathy-skills.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>4</td><td class="rkc ">–</td><td><a href="https://github.com/anthropics/skills" target="_blank" rel="noopener">anthropics/skills</a></td><td>202,186</td><td>공식 저장소 · 스킬 모음 · 플러그인(스킬)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/anthropics_skills.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>5</td><td class="rkc ">–</td><td><a href="https://github.com/DietrichGebert/ponytail" target="_blank" rel="noopener">DietrichGebert/ponytail</a></td><td>201,220</td><td>플러그인(스킬·명령·훅) · 설정 파일(AGENTS.md)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/DietrichGebert_ponytail.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>6</td><td class="rkc ">–</td><td><a href="https://github.com/farion1231/cc-switch" target="_blank" rel="noopener">farion1231/cc-switch</a></td><td>157,961</td><td>데스크톱 앱(PC 설치)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/farion1231_cc-switch.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>7</td><td class="rkc ">–</td><td><a href="https://github.com/anthropics/claude-code" target="_blank" rel="noopener">anthropics/claude-code</a></td><td>157,474</td><td>공식 저장소 · PC 설치 프로그램</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/anthropics_claude-code.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>8</td><td class="rkc ">–</td><td><a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill" target="_blank" rel="noopener">nextlevelbuilder/ui-ux-pro-max-skill</a></td><td>155,826</td><td>단일 스킬 · 플러그인(스킬) · PC 설치 프로그램(npm CLI)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/nextlevelbuilder_ui-ux-pro-max-skill.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>9</td><td class="rkc ">–</td><td><a href="https://github.com/Graphify-Labs/graphify" target="_blank" rel="noopener">Graphify-Labs/graphify</a></td><td>154,861</td><td>PC 설치 프로그램(Python) · 단일 스킬 · MCP 서버</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/Graphify-Labs_graphify.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>10</td><td class="rkc ">–</td><td><a href="https://github.com/stablyai/orca" target="_blank" rel="noopener">stablyai/orca</a></td><td>144,719</td><td>데스크톱 앱(PC 설치)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/stablyai_orca.md" target="_blank" rel="noopener">보기</a></td></tr>
+</tbody></table>
+<p class="sub"><b>바로 다음</b>: garrytan/gstack 142,987 · JuliusBrussee/caveman 123,651 · Leonxlnx/taste-skill 122,922</p>
+<p class="sub"><b>제외</b>: morluto/rea 482,962, NousResearch/hermes-agent 266,942, x1xhlol/system-prompts-and-models-of-ai-tools 144,927, AutoGPT·dify·prompts.chat 등 일반 AI 도구</p>
+<h4>질문했던 항목</h4><table class="rk"><thead><tr><th>저장소</th><th>⭐ 별</th><th>현재 순위</th><th>지난 회차 대비 별</th></tr></thead><tbody>
+<tr><td>affaan-m/ECC</td><td>312,808</td><td>Top 10 안 2위</td><td>+290</td></tr>
+<tr><td>virattt/ai-hedge-fund</td><td>64,901</td><td>순위 밖</td><td>+6</td></tr>
+<tr><td>anthropics/knowledge-work-plugins</td><td>37,307</td><td>순위 밖</td><td>+32</td></tr>
+<tr><td>google/artemis</td><td>18,268</td><td>순위 밖</td><td>–</td></tr>
+</tbody></table>
+<p class="sub"><b>참고</b>: Top 10 정리 문서를 처음 만들며 타입을 README 기준으로 고침.</p></section>
+<section class="rk-round" hidden>
+<h3>2026-11-29 · 1회차(첫 기준)</h3>
+<table class="rk"><thead><tr><th>순위</th><th>변동</th><th>저장소</th><th>⭐ 별</th><th>타입</th><th>정리 문서</th></tr></thead><tbody>
+<tr><td>1</td><td class="rkc ">–</td><td><a href="https://github.com/obra/superpowers" target="_blank" rel="noopener">obra/superpowers</a></td><td>329,177</td><td>스킬 모음 + 개발 방법론(플러그인)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/obra_superpowers.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>2</td><td class="rkc ">–</td><td><a href="https://github.com/affaan-m/ECC" target="_blank" rel="noopener">affaan-m/ECC</a></td><td>312,518</td><td>플러그인(스킬·에이전트·명령·훅·규칙, MCP 1개)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/affaan-m_ECC.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>3</td><td class="rkc ">–</td><td><a href="https://github.com/multica-ai/andrej-karpathy-skills" target="_blank" rel="noopener">multica-ai/andrej-karpathy-skills</a></td><td>236,763</td><td>설정 파일(CLAUDE.md)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/multica-ai_andrej-karpathy-skills.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>4</td><td class="rkc ">–</td><td><a href="https://github.com/anthropics/skills" target="_blank" rel="noopener">anthropics/skills</a></td><td>201,968</td><td>공식 저장소, 스킬 모음</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/anthropics_skills.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>5</td><td class="rkc ">–</td><td><a href="https://github.com/DietrichGebert/ponytail" target="_blank" rel="noopener">DietrichGebert/ponytail</a></td><td>200,846</td><td>플러그인(스킬)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/DietrichGebert_ponytail.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>6</td><td class="rkc ">–</td><td><a href="https://github.com/farion1231/cc-switch" target="_blank" rel="noopener">farion1231/cc-switch</a></td><td>157,822</td><td>데스크톱 앱(PC 설치)</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/farion1231_cc-switch.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>7</td><td class="rkc ">–</td><td><a href="https://github.com/anthropics/claude-code" target="_blank" rel="noopener">anthropics/claude-code</a></td><td>157,423</td><td>공식 저장소, PC 설치 프로그램</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/anthropics_claude-code.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>8</td><td class="rkc ">–</td><td><a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill" target="_blank" rel="noopener">nextlevelbuilder/ui-ux-pro-max-skill</a></td><td>155,578</td><td>단일 스킬</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/nextlevelbuilder_ui-ux-pro-max-skill.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>9</td><td class="rkc ">–</td><td><a href="https://github.com/Graphify-Labs/graphify" target="_blank" rel="noopener">Graphify-Labs/graphify</a></td><td>154,636</td><td>스킬 + MCP 서버</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/Graphify-Labs_graphify.md" target="_blank" rel="noopener">보기</a></td></tr>
+<tr><td>10</td><td class="rkc ">–</td><td><a href="https://github.com/stablyai/orca" target="_blank" rel="noopener">stablyai/orca</a></td><td>143,807</td><td>PC 설치 프로그램</td><td><a href="https://github.com/jjuper001/TTT001/blob/claude/TQna/docs/claude-rank/items/stablyai_orca.md" target="_blank" rel="noopener">보기</a></td></tr>
+</tbody></table>
+<p class="sub"><b>바로 다음</b>: garrytan/gstack 142,898 · JuliusBrussee/caveman 123,544 · thedotmack/claude-mem 120,446</p>
+<p class="sub"><b>제외</b>: NousResearch/hermes-agent 266,788, AutoGPT·dify·prompts.chat 등 일반 AI 도구</p>
+<h4>질문했던 항목</h4><table class="rk"><thead><tr><th>저장소</th><th>⭐ 별</th><th>현재 순위</th><th>지난 회차 대비 별</th></tr></thead><tbody>
+<tr><td>virattt/ai-hedge-fund</td><td>64,895</td><td>순위 밖</td><td>–</td></tr>
+<tr><td>anthropics/knowledge-work-plugins</td><td>37,275</td><td>순위 밖</td><td>–</td></tr>
+<tr><td>affaan-m/ECC</td><td>312,518</td><td>Top 10 안 2위</td><td>–</td></tr>
+</tbody></table>
+<p class="sub"><b>참고</b>: 타입은 첫 회차라 저장소 설명 기준.</p></section>
+</div>
+<!--RANK-VIEW:END-->
+
 <div class="page" id="view-memos" hidden>
   <h2>메모 모음</h2>
   <p class="sub">Top 100 저장소와 AI 엔지니어링 탭에 적은 메모, 조사 요청, Claude 답변을 한곳에서 봐요.</p>
@@ -12598,7 +12681,7 @@ const FIN = {date: "2026-12-16", rows: [[1,"xbtlin/ai-berkshire","스킬","버�
 
 // 주소: #ai(진행 단계) · #ai-graph(그래프 엔지니어링) · #ai-kg(지식 그래프) · #fin(Top 100 아래 금융·주식 섹션) · #memos(메모 모음) · #graph(옛 주소, #ai-graph로 연결)
 if (NO_MEMOS) { const mb = document.querySelector("#menu .mi[data-v=memos]"); if (mb) mb.hidden = true; const mv = document.getElementById("view-memos"); if (mv) mv.remove(); }
-const VIEWS = NO_MEMOS ? ["top", "ai"] : ["top", "ai", "memos"], SUBS = ["stage", "graph", "kg", "offline", "local", "orch"];
+const VIEWS = NO_MEMOS ? ["top", "ai", "rank"] : ["top", "ai", "rank", "memos"], SUBS = ["stage", "graph", "kg", "offline", "local", "orch"];
 const AI_LABEL = {stage: "진행 단계", graph: "그래프 엔지니어링", kg: "지식 그래프", offline: "오프라인 AI", local: "로컬 AI", orch: "AI 오케스트레이션"};
 const AI_ASK = {
   stage: "이 탭에서 더 알고 싶은 점, 헷갈리는 점, 내 업무에 적용해 보고 싶은 점을 적어 두세요",
@@ -12626,7 +12709,7 @@ function showView(v, sub, pushHash){
   document.querySelectorAll("#menu .mi").forEach(b => b.setAttribute("aria-selected", String(b.dataset.v === v)));
   document.querySelectorAll("#subtabs .tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.s === sub)));
   if (pushHash) {
-    const h = v === "top" ? "#" + RUNS[runIdx].date : v === "memos" ? "#memos" : sub === "stage" ? "#ai" : "#ai-" + sub;
+    const h = v === "top" ? "#" + RUNS[runIdx].date : v === "memos" ? "#memos" : v === "rank" ? "#rank" : sub === "stage" ? "#ai" : "#ai-" + sub;
     try { history.replaceState(null, "", h); } catch (e) {}
     window.scrollTo(0, 0);
   }
@@ -12634,7 +12717,8 @@ function showView(v, sub, pushHash){
 function routeHash(h, pushHash){
   h = h.replace(/^#/, "");
   if (h === "graph") h = "ai-graph";
-  if (h === "memos") showView("memos", curSub, pushHash);
+  if (h === "rank") showView("rank", curSub, pushHash);
+  else if (h === "memos") showView("memos", curSub, pushHash);
   else if (h === "fin") { showView("top", curSub, false); const e = document.getElementById("fin-sec"); if (e) e.scrollIntoView(); }
   else if (h === "ai") showView("ai", "stage", pushHash);
   else if (h.startsWith("ai-") && SUBS.includes(h.slice(3))) showView("ai", h.slice(3), pushHash);
@@ -12647,6 +12731,11 @@ document.getElementById("menu").addEventListener("click", e => {
 document.getElementById("subtabs").addEventListener("click", e => {
   const b = e.target.closest(".tab"); if (!b) return;
   showView("ai", b.dataset.s, true);
+});
+document.getElementById("rk-tabs").addEventListener("click", ev => {
+  const b = ev.target.closest(".tab"); if (!b) return;
+  document.querySelectorAll("#rk-tabs .tab").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+  document.querySelectorAll("#view-rank .rk-round").forEach((x, i) => { x.hidden = i !== +b.dataset.k; });
 });
 document.getElementById("theme2").addEventListener("click", () => document.getElementById("theme").click());
 addEventListener("hashchange", () => {
