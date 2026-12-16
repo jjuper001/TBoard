@@ -339,6 +339,9 @@ button,.chip,.tab,.mi,.more,.fold,.theme,.mm-go,select{touch-action:manipulation
   <button class="tab" type="button" role="tab" data-s="stage" aria-selected="true">진행 단계</button>
   <button class="tab" type="button" role="tab" data-s="graph" aria-selected="false">그래프 엔지니어링</button>
   <button class="tab" type="button" role="tab" data-s="kg" aria-selected="false">지식 그래프</button>
+  <button class="tab" type="button" role="tab" data-s="offline" aria-selected="false">오프라인 AI</button>
+  <button class="tab" type="button" role="tab" data-s="local" aria-selected="false">로컬 AI</button>
+  <button class="tab" type="button" role="tab" data-s="orch" aria-selected="false">AI 오케스트레이션</button>
 </nav>
 <p class="meta"><span class="add-legend">파란 박스 · 기울인 글씨 = 내 메모에 대한 답으로 추가한 내용</span></p>
 <div class="sp" id="sp-stage">
@@ -633,6 +636,447 @@ ABC전자 ──정산받는다──▶ 2026-12월 정산</pre>
 </div>
 </div>
 
+<!-- ═══ 하위 탭 4: 오프라인 AI (원본 노트: topics/오프라인-AI.md) ═══ -->
+<div class="sp" id="sp-offline" hidden>
+<div class="dc">
+<p class="lead"><b>오프라인 AI</b>는 AI 모델 파일을 <b>내 PC·서버에 내려받아 인터넷 없이 직접 돌리는 방식</b>이에요. 온라인 AI(Claude, ChatGPT 등)는 회사 서버에 질문을 보내 답을 받고, 오프라인 AI는 <b>내 컴퓨터가 직접 계산</b>해요. 결론부터: <b>"무료·비공개"가 장점이지만 최상위 Claude·GPT보다는 아직 한 단계 아래</b>라서, 둘을 <b>나눠 쓰는 구성</b>이 현실적이에요.</p>
+<p class="meta">2026-12-08 정리 · 웹 검색 요약 기준(블로그·벤치마크 사이트 글을 읽은 것이고 직접 설치·측정하지 않음). 숫자는 출처마다 방식이 달라 <b>대략의 감</b>으로만 보세요. 용어: <b>오픈웨이트 모델</b> = 모델 파일(가중치)을 공개해 누구나 내려받아 쓸 수 있는 AI. <b>파라미터(B)</b> = 모델 크기(10억 단위, 클수록 똑똑하지만 메모리를 많이 먹음).</p>
+
+<h3>1. 온라인 AI vs 오프라인 AI 비교</h3>
+<div class="pair">
+  <div class="hd">온라인 AI (Claude, ChatGPT 등)</div><div class="hd">오프라인 AI (내 PC에서 직접)</div>
+  <div><b>성능</b>: 가장 똑똑한 모델을 바로 사용</div><div><b>성능</b>: 한두 단계 아래. 큰 모델일수록 좋지만 장비가 비쌈</div>
+  <div><b>비용</b>: 사용량만큼 구독료·API 요금</div><div><b>비용</b>: 사용료 0원, 대신 장비값·전기료</div>
+  <div><b>데이터</b>: 질문 내용이 외부 서버로 전송(약관·계약에 따라 보호)</div><div><b>데이터</b>: 내 장비 밖으로 나가지 않음</div>
+  <div><b>속도</b>: 빠르고 안정적(회사가 고성능 서버 운영)</div><div><b>속도</b>: 내 장비 성능에 좌우, 느릴 수 있음</div>
+  <div><b>관리</b>: 설치·업데이트 불필요, 항상 최신</div><div><b>관리</b>: 모델 내려받기·업데이트·문제 해결을 내가 함</div>
+  <div><b>인터넷</b>: 필요</div><div><b>인터넷</b>: 처음 내려받을 때만. 이후엔 없어도 됨</div>
+  <div><b>기능</b>: 웹 검색, 파일 첨부, 이미지, 도구 연동이 잘 갖춰짐</div><div><b>기능</b>: 모델마다 다름. 도구 호출·긴 작업은 약한 편</div>
+</div>
+
+<h3>2. 둘을 동시에 쓰는 방법 (하이브리드)</h3>
+<div class="grid">
+  <div class="card"><b>① 역할 나누기 (가장 쉬움)</b><span>민감한 자료·반복 대량 작업·단순 정리는 <b>오프라인</b>, 어려운 설계·긴 코딩·최종 검토는 <b>Claude</b>. 도구 설정 없이 "이건 로컬, 이건 클라우드"라고 사람이 구분</span></div>
+  <div class="card"><b>② 환경변수로 바꿔 끼우기</b><span>Claude Code는 연결 주소(<code>ANTHROPIC_BASE_URL</code>)를 바꾸면 다른 서버에 붙을 수 있어요. Ollama(로컬 모델 실행 프로그램)가 2026-01부터 Anthropic 방식 연결을 지원한다는 글이 있어 <code>http://localhost:11434</code>로 향하게 할 수 있음. 프로젝트별 <code>.env</code>에 넣으면 그 프로젝트만 로컬 모델</span></div>
+  <div class="card"><b>③ 라우터로 자동 분배</b><span>중간에 "교통정리" 프로그램을 두고 작업 종류별로 모델을 나눔. 예: 일반 작업 → 로컬 모델, 어려운 작업 → Claude. 이 페이지 Top 100에 있는 <b>musistudio/claude-code-router</b>가 이런 용도(설정 방식은 README 확인 필요)</span></div>
+  <div class="card"><b>④ 개인정보 먼저 가리기</b><span>로컬 모델이 민감한 부분을 마스킹·요약한 뒤에만 Claude에 보내는 2단계 구성. 직접 만들어야 해서 난이도 높음(일반적 설계 아이디어, 검증 안 함)</span></div>
+</div>
+<div class="warn">연결 주소를 바꾼 뒤 로컬 서버가 응답하지 않으면 Claude Code가 <b>자동으로 클라우드로 돌아가지 않고 오류</b>가 난다는 보고가 있어요. 되돌리려면 환경변수를 지우세요. 회사 데이터는 어느 쪽으로 보낼지 <b>사내 보안 규정</b>부터 확인하세요.</div>
+
+<h3>3. 이렇게 구성하면 좋은 점 / 안 좋은 점</h3>
+<div class="pair">
+  <div class="hd">좋은 점</div><div class="hd">안 좋은 점</div>
+  <div><b>비용 절감</b>: 대량·반복 작업을 로컬로 돌리면 API 요금이 줄어듦</div><div><b>관리할 것 두 배</b>: 모델 설치, 업데이트, 연결 설정, 장애 대응이 늘어남</div>
+  <div><b>보안</b>: 민감 자료는 장비 밖으로 안 나감</div><div><b>결과 품질이 들쭉날쭉</b>: 같은 요청도 로컬과 Claude의 답 수준이 달라 일관성 관리 필요</div>
+  <div><b>회선·한도 걱정 감소</b>: 인터넷이 끊기거나 사용 한도가 차도 일부 작업 가능</div><div><b>초기 장비 투자</b>: 쓸 만한 속도를 내려면 메모리 큰 PC·GPU가 필요</div>
+  <div><b>실험 자유</b>: 요금 걱정 없이 마음껏 시도·반복</div><div><b>잘못 라우팅할 위험</b>: 어려운 일을 로컬에 보내 품질 저하, 민감 자료를 클라우드에 보내는 실수</div>
+  <div><b>종속 감소</b>: 한 회사 서비스 장애·가격 인상의 영향이 줄어듦</div><div><b>속도 병목</b>: 로컬이 느리면 기다리는 시간이 늘어 오히려 비효율</div>
+</div>
+
+<h3>4. 오프라인 AI를 구성하기 위한 최소한의 사양</h3>
+<p>핵심은 <b>메모리</b>예요. 모델 파일이 메모리(GPU 메모리, 또는 맥의 통합 메모리)에 통째로 올라가야 해서 <b>모델 크기 × 비트 수 ÷ 8 바이트 + 대화 기억 공간</b>이 필요해요. 흔히 쓰는 4비트 압축(양자화)이면 10억 파라미터당 대략 0.6GB로 어림해요.</p>
+<div class="grid">
+  <div class="card"><b>맛보기 · 메모리 16GB 이하 노트북</b><span>작은 모델(약 7~20B급, 예: gpt-oss-20b는 16GB 안에 들어간다고 함). 간단한 요약·번역·질문 정도. 속도가 느릴 수 있음</span></div>
+  <div class="card"><b>실사용 최소선 · GPU 메모리 24~32GB 또는 맥 통합 메모리 64GB</b><span>약 27~35B급 모델(Qwen 계열 27B가 4비트로 약 17GB). RTX 3090·4090·5090(24~32GB)이 흔한 선택. 코딩 보조·문서 작업에 쓸 만한 선</span></div>
+  <div class="card"><b>여유 구성 · 통합 메모리 128GB 급</b><span>70~120B급(예: gpt-oss-120b는 80GB GPU 한 장). DGX Spark(128GB), 맥 스튜디오, Ryzen AI Max+ 같은 장비</span></div>
+  <div class="card"><b>최상위 오픈 모델 · 서버급 (수백 GB~TB)</b><span>가장 똑똑한 오픈웨이트 모델은 4비트로도 약 250GB~1.7TB가 필요하다는 글이 있음. 개인보다 회사 서버 영역</span></div>
+</div>
+<ul>
+  <li><b>저장 공간</b>: 모델 하나가 수 GB~수십 GB. SSD 여유 100GB 이상 권장(일반적 감각).</li>
+  <li><b>실행 프로그램</b>: Ollama, LM Studio, llama.cpp 같은 도구가 대표적(내려받아 한 줄로 실행).</li>
+  <li><b>이 PC</b>: 그래픽카드·메모리 사양은 이번에 <b>확인하지 않았어요</b>. 확인은 작업 관리자의 "성능" 탭에서 가능해요. 이 PC에는 Docker가 없어 Docker 기반 구성은 바로 안 돼요.</li>
+</ul>
+
+<h3>5. 오프라인 AI의 한계</h3>
+<div class="grid">
+  <div class="card"><b>품질의 천장</b><span>가장 큰 클라우드 모델이 어려운 문제에서 아직 앞서는 경향. 일상 업무에서는 차이가 작다는 평가가 많지만 사이트마다 다름</span></div>
+  <div class="card"><b>속도</b><span>한 비교 글은 64GB 맥에서 27B 모델이 초당 약 18토큰(글자 조각), 질문 하나에 몇 분 걸릴 수 있다고 추정. 그래서 "실시간 대화"보다 "백그라운드 작업"에 적합</span></div>
+  <div class="card"><b>긴 에이전트 작업</b><span>Claude Code처럼 도구를 연속 호출하는 긴 작업은 로컬 모델에서 약하거나 느리다는 보고가 있음(짧은 시험 결과로는 단정 불가)</span></div>
+  <div class="card"><b>대화 기억 공간(컨텍스트)</b><span>긴 대화·큰 파일을 넣을수록 메모리가 더 필요. 모델 크기만 맞춰서는 부족할 수 있음</span></div>
+  <div class="card"><b>압축에 따른 손실</b><span>4비트로 줄이면 정확도가 다소 떨어질 수 있음(얼마나인지는 출처에서 측정 안 함)</span></div>
+  <div class="card"><b>부가 기능 부족</b><span>웹 검색, 최신 정보, 이미지·파일 처리, 안전장치는 클라우드 서비스만큼 갖춰져 있지 않음</span></div>
+  <div class="card"><b>운영 부담</b><span>모델이 몇 달마다 바뀌어 어떤 모델이 좋은지 계속 확인해야 하고, 문제가 생기면 내가 해결</span></div>
+</div>
+
+<h3>6. 현재 오프라인 AI는 Claude / ChatGPT의 어느 정도 성능인가?</h3>
+<div class="warn"><b>정확한 환산표는 없어요.</b> 평가 방식(코딩, 데이터 분석, 종합 점수)과 연결 방식에 따라 결과가 크게 달라지고, 아래 수치는 출처 자체 보고가 많아요. 그래서 아래는 <b>"이 정도 구간"이라는 추정</b>이에요(직접 측정하지 않음).</div>
+<div class="grid">
+  <div class="card"><b>서버급 최상위 오픈 모델 (Kimi K3 계열, DeepSeek V4.x, GLM-5.x 등)</b><span><b>추정: 최신 Claude·GPT 최상위의 약간 아래 ~ 한 세대 전 상위 모델 수준.</b> 근거: 코딩 평가 일부에서 Claude 최상위와 몇 점 차(웹 개발 순위에서 Claude Opus 5-max 1,686점 대 Kimi K3-max 1,675점이라는 보고), 종합 점수 사이트(BenchLM)에서는 오픈 1위 70.3점이 전체 21위, 맨 위 93.3점과 차이. 다만 이 수준은 <b>수백 GB~TB 서버</b>가 필요</span></div>
+  <div class="card"><b>데스크톱급 (27~35B, 예: Qwen 27B~35B 계열)</b><span><b>추정: Claude Haiku~Sonnet 하위, ChatGPT 저가·소형 모델과 비슷한 수준.</b> 근거: Plotly의 데이터 분석 시험(43문제)에서 Qwen 3.8 27B가 38점, 최상위 GPT-6.1 Sol 43점, 저가 모델 GPT-6 Luna와 동급이라고 평가. Claude 점수는 그 글에 없음</span></div>
+  <div class="card"><b>노트북급 (7~20B)</b><span><b>추정: 간단한 요약·번역·분류·짧은 코드 보조 수준.</b> 복잡한 추론, 긴 코딩 작업은 Claude·ChatGPT 상위 모델과 격차가 큼(일반적 감각)</span></div>
+</div>
+<p class="meta">확인한 사실과 추정을 구분하면: 위 점수·메모리 수치는 <b>글에 적힌 값을 옮긴 것(확인)</b>, "Claude의 어느 모델급"이라는 매핑은 <b>내 해석(추정)</b>이에요. 데이터 분석 시험은 호스팅 서버로 돌린 결과이고 로컬 장비 실측이 아니에요. 한 출처(VDF)는 사내 AI 플랫폼을 파는 회사라 시각이 상업적일 수 있어요.</p>
+
+<div class="added">
+<span class="added-tag">✨ 추가 · 2026-12-08 메모 답변</span>
+<h4>6-1. 오프라인 AI 모델의 종류와 특장점·사양</h4>
+<p class="q">내 질문: "오프라인 AI 모델의 종류와 특장점 사양 정리"</p>
+<p>모델 이름은 빠르게 바뀌어요. 아래는 이번에 읽은 글(Plotly 2026-12-07, VDF 2026-12-04, BenchLM 2026-12-06)에 나온 대표 모델이고, <b>메모리는 4비트 압축 기준 대략치</b>예요. 용어: <b>MoE</b> = 전체 크기는 크지만 한 번에 일부(active)만 계산하는 구조. <b>메모리는 전체 크기만큼</b> 필요하지만 <b>속도는 빠른 편</b>(일반 개념).</p>
+<div class="grid">
+  <div class="card"><b>작은 모델 · 노트북·일반 PC (약 4~20B)</b><span>예: <b>gpt-oss-20b</b>(16GB 안에 들어감), <b>Gemma 4 E4B</b>. 요약·번역·분류·짧은 코드 보조. 설치 쉬움. 복잡한 추론은 약함</span></div>
+  <div class="card"><b>중형 · 데스크톱 GPU 24~48GB / 맥 64GB (약 27~35B)</b><span>예: <b>Qwen 3.8 27B</b>(약 17GB, 한 시험에서 38/43), <b>Gemma 4 31B</b>, <b>Qwen4-35B-A3B</b>(MoE, 약 37GB, 100만 토큰 긴 기억, Apache 2.0). 실사용 최소선. 가성비가 가장 좋은 구간</span></div>
+  <div class="card"><b>코딩 특화 중대형 · 128GB급</b><span>예: <b>Qwen3-Coder-Next</b>(80B 중 3B 활성), <b>gpt-oss-120b</b>(80GB GPU 한 장), <b>Qwen3.8-Flash-Next</b>(125B/6B 활성, 약 94~120GB). 코딩·긴 작업 보조에 유리. DGX Spark·맥 스튜디오급</span></div>
+  <div class="card"><b>서버급 최상위 · 200GB~TB</b><span>예: <b>GLM-5.3-Flash</b>(약 200GB, MIT), <b>MiniMax M3.1 Flash</b>(약 257GB), <b>Hy4</b>(약 462GB), <b>DeepSeek V4.1 Flash</b>(약 510GB, MIT), <b>Kimi K3.1 Pro</b>(약 1.7TB). 최상위 성능이지만 개인 장비로는 어려움</span></div>
+</div>
+<p><b>고를 때 볼 것</b>: ① 내 메모리에 들어가는가(모델 크기 × 0.6GB/10억 + 대화 기억 공간) ② 용도(코딩·한국어·긴 문서) ③ <b>라이선스</b>(Apache 2.0·MIT는 상업 사용 비교적 자유, 모델마다 조건이 다르니 확인) ④ 속도(MoE는 빠름, 큰 일반 모델은 느림).</p>
+<p class="meta">확인: 모델명·크기·메모리 수치는 위 글에 적힌 값(단, 점수·순위는 글마다 방식이 달라 비교 불가). 추정: 구간별 "용도" 설명은 제 일반 지식이며, 한국어 품질은 글에서 확인하지 못했어요. 이 PC 사양을 몰라 어느 구간인지는 아직 못 정했어요.</p>
+</div>
+
+<div class="added">
+<span class="added-tag">✨ 추가 · 2026-12-08 메모 답변</span>
+<h4>2-1. 오프라인·온라인 AI를 동시에 쓰게 해 주는 솔루션 종류와 특장점</h4>
+<p class="q">내 질문: "오프라인 AI와 온라인 AI를 동시에 사용하게 해주는 솔루션 종류와 특장점 정리"</p>
+<p>솔루션은 <b>세 층</b>으로 나눠 보면 쉬워요. ① 로컬 모델을 돌리는 <b>실행기</b> ② 로컬·온라인 중 어디로 보낼지 정하는 <b>게이트웨이·라우터</b> ③ 이를 묶어 파는 <b>상용 플랫폼</b>.</p>
+
+<h4>① 로컬 실행기 (모델을 내 PC에서 돌림)</h4>
+<div class="grid">
+  <div class="card"><b>Ollama</b><span>개발자 기본값으로 가장 많이 추천(MIT). 명령 한 줄로 모델 실행, <b>Claude Code 연결 방식(Anthropic API) 지원</b>, 클라우드 호스팅 모델(<code>:cloud</code>)도 같은 도구로 선택 가능(공식 문서 검색 결과)</span></div>
+  <div class="card"><b>LM Studio</b><span>화면(GUI)으로 모델 검색·실행. 무료(오픈소스는 아님). 맥에서는 MLX 방식이 Ollama보다 빠르다는 글이 있음(벤치마크는 글마다 상반)</span></div>
+  <div class="card"><b>llama.cpp</b><span>Ollama·LM Studio·Jan 등이 속에서 쓰는 <b>핵심 엔진</b>. CPU·낮은 사양까지 세밀하게 조절 가능, 대신 설정이 어려움</span></div>
+  <div class="card"><b>vLLM</b><span>여러 사람이 쓰는 <b>서버용</b>. NVIDIA GPU에서 처리량이 높다는 보고. 개인 PC용은 아님</span></div>
+  <div class="card"><b>Jan</b><span>오픈소스(Apache 2.0) 화면형 대안. 일부 환경에서 속도가 뒤진다는 글이 있음</span></div>
+  <div class="card"><b>Open WebUI 등 채팅 화면</b><span>로컬 모델에 ChatGPT 같은 화면을 붙여 주는 도구(일반 지식, 이번 검색에서는 거의 안 나와 확인하지 못함)</span></div>
+</div>
+
+<h4>② 게이트웨이·라우터 (로컬 ↔ 온라인 연결·분배)</h4>
+<div class="grid">
+  <div class="card"><b>claude-code-router</b><span>내 PC 안(<code>127.0.0.1:3456</code>)에서 도는 <b>개인용 라우터</b>(MIT). Claude Code 요청을 받아 작업 종류별로 로컬(Ollama)·온라인 모델로 나눔. 개인 개발자에게 가장 간단. 이 페이지 Top 100에도 있음</span></div>
+  <div class="card"><b>LiteLLM</b><span>오픈소스 <b>자체 설치형 프록시</b>. 여러 모델(Ollama 같은 로컬 포함)을 한 주소로 묶고 <b>권한·사용량 기록·예산</b> 관리. 팀·회사용. 규칙은 설정 파일로 직접 작성</span></div>
+  <div class="card"><b>OpenRouter</b><span><b>호스팅 서비스</b>. 키 하나로 여러 회사의 온라인 모델 사용, 장애 시 자동 전환. <b>로컬 모델을 직접 돌려 주지는 않음</b>(로컬은 따로). LiteLLM의 상위 공급자로 같이 쓰는 구성도 소개됨</span></div>
+  <div class="card"><b>직접 전환 (가장 단순)</b><span>환경변수(<code>ANTHROPIC_BASE_URL</code>)를 프로젝트별 <code>.env</code>로 바꿔 끼우기. 설치할 것 없음. 단 로컬 서버가 죽으면 자동으로 클라우드로 못 돌아가고 오류</span></div>
+  <div class="card"><b>Top 100의 프록시·게이트웨이류</b><span>Top 100에 "프록시/게이트웨이" 종류가 10개 있어요(CLIProxyAPI, OmniRoute, 9router 등). 각각의 로컬 모델 지원 여부는 이번에 확인하지 않음 → 해당 저장소 노트 참고</span></div>
+</div>
+
+<h4>③ 상용 온프레미스(사내 설치) 플랫폼</h4>
+<div class="grid">
+  <div class="card"><b>VDF 같은 사내 AI 플랫폼</b><span>로컬 오픈웨이트 모델이 대량 작업을 맡고, 어려운 것만 클라우드 최상위 모델로 보내는 <b>혼합 라우팅</b>을 제품으로 제공한다고 홍보. 데이터는 허용하지 않으면 밖으로 안 나간다고 설명. <b>판매사 글이라 상업적 시각</b>, 가격·성능은 확인 못 함</span></div>
+</div>
+
+<h4>어떤 걸 고를까?</h4>
+<div class="pair">
+  <div class="hd">상황</div><div class="hd">추천 구성</div>
+  <div>혼자 써 보고 싶다, 코딩 보조</div><div>Ollama + claude-code-router (또는 환경변수 직접 전환)</div>
+  <div>화면으로 쉽게 시험만 하고 싶다</div><div>LM Studio 또는 Jan으로 모델 체험 → 마음에 들면 Ollama</div>
+  <div>팀·회사가 함께, 사용량·권한 관리</div><div>LiteLLM(자체 설치) + Ollama/vLLM 서버, 필요 시 온라인 모델 병행</div>
+  <div>온라인 모델만 여러 개 편하게</div><div>OpenRouter(로컬은 별도)</div>
+  <div>보안팀 승인된 정식 도입</div><div>상용 플랫폼 검토(성능·가격은 직접 비교 필요)</div>
+</div>
+<div class="warn">이 PC에는 <b>Docker가 없어</b> Docker 기반 구성(예: Docker Model Runner)은 바로 안 돼요. Ollama·LM Studio는 Windows 설치 프로그램이 있어 가능해 보이지만(일반 지식) 사내 보안 정책부터 확인하세요.</div>
+<p class="meta">확인: 실행기 비교·LiteLLM/OpenRouter/claude-code-router 역할은 웹 검색 요약(대부분 개발자 블로그와 경쟁 제품사 글이라 방향성 참고용, 독립 벤치마크는 못 찾음). 추정: "어떤 걸 고를까" 표는 제 해석. 직접 설치·시험은 하지 않았어요.</p>
+</div>
+
+<h3>7. 그래서 나는 어떻게 하면 되나? (추천)</h3>
+<ul>
+  <li><b>업무 코딩·문서 작업의 주력은 Claude</b>를 유지하고, 오프라인은 <b>보조</b>로 시작하세요.</li>
+  <li>먼저 <b>이 PC의 메모리·그래픽카드</b>를 확인 → 16GB급이면 작은 모델로 요약·번역 시험, 24GB 이상 GPU가 있으면 27~35B급을 Ollama로 시험.</li>
+  <li>회사 자료가 민감하면 <b>사내 보안팀 기준</b>부터 확인(어떤 모델 파일을 내려받아도 되는지, 라이선스 포함). 모델마다 사용 조건이 달라요.</li>
+  <li>하이브리드는 ①역할 나누기부터. 익숙해지면 ③라우터를 시험.</li>
+</ul>
+
+<h3>8. 더 읽을 것 (이번에 참고한 글)</h3>
+<div class="grid">
+  <a class="card link" href="https://plotly.com/blog/best-local-llm-2026/" target="_blank" rel="noopener"><b>Plotly: Best Local LLMs in 2026</b><span>Mac mini·DGX Spark로 돌릴 모델과 메모리, 클라우드 모델과 점수 비교</span></a>
+  <a class="card link" href="https://vdf.ai/resources/local-llm/" target="_blank" rel="noopener"><b>VDF: Local LLM 모델·하드웨어 구간</b><span>메모리 구간별 추천(판매사 글이라 상업적 시각 주의)</span></a>
+  <a class="card link" href="https://benchlm.ai/best/local-llm" target="_blank" rel="noopener"><b>BenchLM: Best Local LLM</b><span>종합 점수 순위(본문은 읽지 못하고 검색 요약만 확인)</span></a>
+  <a class="card link" href="https://docs.ollama.com/integrations/claude-code.md" target="_blank" rel="noopener"><b>Ollama 문서: Claude Code 연동</b><span>Claude Code를 로컬 모델에 연결하는 공식 안내(검색 결과만 확인)</span></a>
+  <a class="card link" href="https://github.com/musistudio/claude-code-router" target="_blank" rel="noopener"><b>musistudio/claude-code-router</b><span>작업별 모델 분배 라우터(Top 100에 있음)</span></a>
+</div>
+<p class="meta">PC 노트 원본: <code>topics/오프라인-AI.md</code></p>
+</div>
+</div>
+
+<!-- ═══ 하위 탭 5: 로컬 AI (원본 노트: topics/로컬AI-오케스트레이션.md, topics/NVIDIA-NIM.md) ═══ -->
+<div class="sp" id="sp-local" hidden>
+<div class="dc">
+<p class="lead"><b>로컬 AI</b>는 공개된 AI 모델 파일을 <b>내 PC나 사내 서버에 내려받아 직접 돌리는 것</b>이에요. 이 탭은 "무엇으로(실행 프로그램), 어떤 모델을(오픈 모델), 어떤 역할에" 쓸지를 소개하고, 마지막에 <b>NVIDIA NIM</b>(엔비디아가 모델을 상자째 포장해 파는 방식)을 따로 풀어요. 온라인 대비 장단점·사양·한계는 <b>오프라인 AI</b> 탭에 있어요.</p>
+<p class="meta">2026-12-10 정리 · 웹 검색 요약과 GitHub API(별 수·라이선스) 기준이고 <b>직접 설치·실행·측정은 하지 않았어요</b>. 모델 점수는 대부분 <b>만든 회사의 자체 발표</b>예요. <b>[확인]</b> = 출처에서 읽은 값, <b>[추정]</b> = 제 해석. 용어: <b>양자화(4비트)</b> = 모델을 압축해 메모리를 1/4쯤으로 줄이는 방법 · <b>MoE</b> = 모델은 크지만 한 번에 일부만 계산해 빠른 구조 · <b>OpenAI 호환 서버</b> = 다른 프로그램이 "ChatGPT에 말 거는 방식 그대로" 접속할 수 있는 창구.</p>
+<h3>1. 로컬 AI로 무엇을 할 수 있나</h3>
+<div class="grid">
+  <div class="card"><b>민감한 문서 요약·번역</b><span>자료가 장비 밖으로 나가지 않아요. 회의록·계약서·개인정보가 섞인 문서에 알맞아요</span></div>
+  <div class="card"><b>사용료·한도 걱정 없이 반복 작업</b><span>대량 분류·요약·초안을 돌려도 API 요금이 없어요(대신 장비·전기)</span></div>
+  <div class="card"><b>인터넷 없는 곳에서 사용</b><span>처음 모델을 내려받을 때만 인터넷이 필요해요</span></div>
+  <div class="card"><b>Claude 옆의 보조 일꾼</b><span>어려운 설계는 Claude, 단순·대량 작업은 로컬 모델로 나누는 구성이 현실적이에요</span></div>
+</div>
+<div class="warn"><b>이 PC</b>의 그래픽카드·메모리는 아직 확인하지 않았어요(작업 관리자 → 성능 탭). 일반 업무 PC라면 3~9B급 작은 모델로 요약·번역·분류, GPU 메모리 16~24GB 이상이면 20~27B급으로 코딩 보조까지 시도할 수 있어요 <b>[추정]</b>. 이 PC엔 Docker가 없어 Docker가 필요한 도구는 설치 파일·pip 방식을 써야 해요.</div>
+<h3>2. 실행 솔루션 비교 (오픈소스, 별은 2026-12-10 GitHub API)</h3>
+<div class="grid">
+  <div class="card"><b>Ollama <span class="badge b-top">입문 추천</span></b><span>명령 한 줄로 모델을 받아 돌리는 실행기. OpenAI·Anthropic 방식 접속 창구 제공 · MIT · 쉬움(CLI+간단 앱) · 개발자 기본값 · ⭐189,766</span></div>
+  <div class="card"><b>llama.cpp</b><span>많은 도구가 속에 쓰는 핵심 엔진(C/C++). CPU만으로도 돌아감 · MIT · 중간~어려움 · 구형 PC·세밀한 조정 · ⭐138,442</span></div>
+  <div class="card"><b>Open WebUI</b><span>ChatGPT 같은 웹 채팅 화면. 로컬·온라인 모델 모두 연결, 문서 검색(RAG)·사용자 관리 · 라이선스는 브랜딩 조항 붙은 BSD 계열(자동판별 불가, 확인 필요) · 쉬움~중간 · 사내 팀 포털 · ⭐160,668</span></div>
+  <div class="card"><b>vLLM</b><span>서버용 고속 추론 엔진. 여러 명이 동시에 쓸 때 빠름 · Apache-2.0 · 어려움 · 사내 GPU 서버 · ⭐98,567</span></div>
+  <div class="card"><b>SGLang</b><span>vLLM과 비슷한 서버용 엔진, 에이전트·구조화 출력에 강점 · Apache-2.0 · 어려움 · ⭐39,627</span></div>
+  <div class="card"><b>LM Studio <span class="badge b-ok">비개발자 추천</span></b><span>가장 쓰기 쉬운 화면(GUI) 앱. 앱 자체는 비공개 소스(무료 사용 [추정]), GitHub엔 CLI·SDK만 공개(⭐5,477) · 쉬움 · 코드 없이 모델 비교</span></div>
+  <div class="card"><b>Jan</b><span>오픈소스 데스크톱 채팅 앱(로컬+클라우드 모델 전환) · 라이선스 자동판별 불가, 확인 필요 · 쉬움 · ⭐46,566</span></div>
+  <div class="card"><b>GPT4All <span class="badge b-lim">갱신 정체</span></b><span>설치형 채팅 앱, 내 문서 검색 · MIT · 쉬움 · 마지막 코드 갱신 2025-05라 개발 정체 추정 · ⭐77,326</span></div>
+  <div class="card"><b>LocalAI</b><span>OpenAI 호환 서버를 자체 설치로 대체(텍스트·이미지·음성) · MIT · 중간 · ⭐50,786</span></div>
+  <div class="card"><b>text-generation-webui</b><span>가장 오래된 만능 로컬 웹 UI, 설정 많음 · AGPL-3.0 · 중간 · ⭐47,758</span></div>
+  <div class="card"><b>KoboldCpp</b><span>파일 하나로 실행되는 llama.cpp 기반 도구(창작·롤플레이 인기) · AGPL-3.0 · 쉬움 · ⭐12,488</span></div>
+  <div class="card"><b>llamafile</b><span>모델+실행기를 파일 하나로 묶어 더블클릭 실행. 설치 권한 없는 PC에 유리 · 라이선스 자동판별 불가 · ⭐26,831</span></div>
+  <div class="card"><b>MLX / mlx-lm</b><span>애플 실리콘(맥) 전용 최적화 · MIT · 중간 · 이 PC(Windows)는 해당 없음 · ⭐7,906</span></div>
+</div>
+<p class="meta">난이도·용도는 일반 지식 <b>[추정]</b>이에요. 별·라이선스는 API 확인값이지만 라이선스 문구가 자동판별되지 않은 도구는 <b>사내 사용 전 LICENSE 파일을 직접 확인</b>하세요. Ollama가 2026-01부터 Anthropic 방식 연결을 지원하는 것은 공식 문서로 확인했어요 [확인].</p>
+<p><b>비개발자 눈높이 추천 순서</b>: LM Studio·Jan(화면으로 체험) → Ollama(자동화·다른 도구와 연결) → 팀이 같이 쓰려면 vLLM + Open WebUI. 맥이면 MLX.</p>
+<h3>3. 로컬에서 쓸 수 있는 오픈 모델 (2026-12 기준)</h3>
+<p class="meta">필요 메모리(4비트)는 대부분 계산 <b>[추정]</b>(10억 파라미터당 약 0.6GB + 대화 기억 여유). 한국어는 <b>독립 비교 자료를 찾지 못해</b> 추정이에요. 같은 날짜 글들이 모델 이름을 서로 다르게 적어, Ollama 목록·제조사 글로 교차 확인된 것만 실었어요.</p>
+<h4>(가) 개인 PC·노트북 (약 24GB 이하)</h4>
+<div class="grid">
+  <div class="card"><b>gpt-oss-20b (OpenAI)</b><span>21B급 MoE · Apache-2.0 · 추론·코딩 보조·도구 호출 · 약 16GB [확인] · 한국어는 영어 중심이라 보통 [추정]</span></div>
+  <div class="card"><b>Gemma 4 E2B / E4B / 12B / 26B-A4B / 31B (Google)</b><span>초소형~31B · Apache-2.0 [확인] · 140개+ 언어로 사전학습 [확인] · 이미지·오디오 입력 · 31B는 GPQA 84.3, LiveCodeBench 80.0(제조사 보고) · 메모리 약 3GB(E2B)~20GB(31B) [추정]</span></div>
+  <div class="card"><b>Qwen3.8-27B (알리바바)</b><span>27B · Apache-2.0 [확인] · 코딩·추론·이미지·영상, GPQA 89.2 / LiveCodeBench 90.3(제조사 보고) · 24GB 카드에 4비트 가능 [확인] · 다국어 강점으로 알려짐 [추정]</span></div>
+  <div class="card"><b>Qwen3-Coder-30B-A3B</b><span>코딩 특화 MoE(3B만 활성이라 빠름) · 약 18GB [추정]</span></div>
+  <div class="card"><b>Devstral Small 2 (Mistral)</b><span>24B급 [추정] · 저장소 단위 코딩 에이전트 · 약 15GB [추정] · 크기·라이선스 일부 미확인</span></div>
+  <div class="card"><b>Phi-4 (마이크로소프트)</b><span>14B · 소형 추론·수학 · 영어 중심 · 약 9GB [추정]</span></div>
+  <div class="card"><b>Qwen3-VL (8B~32B)</b><span>이미지를 읽는 비전 모델 · 8B 약 5GB [추정] · 다국어·OCR 양호 [추정]</span></div>
+  <div class="card"><b>bge-m3 · Qwen3-Embedding · nomic-embed-text</b><span>문서 검색용 임베딩(글을 숫자로 바꿔 비슷한 글 찾기) · 1~5GB · bge-m3는 다국어 [확인]</span></div>
+</div>
+<h4>(나) 128GB급 장비·소형 서버 (60~120GB)</h4>
+<div class="grid">
+  <div class="card"><b>gpt-oss-120b</b><span>117B MoE(5.1B 활성) · Apache-2.0 [확인] · GPQA 80.1 / SWE-Bench 62.4(보고) · 80GB GPU 한 장 [확인] · 로컬 중 균형이 좋음</span></div>
+  <div class="card"><b>Mistral Small 4</b><span>119B MoE(6.5B 활성) · Apache-2.0 [확인] · 지시 따르기·추론·비전·코딩 통합 · 4비트 약 75GB [확인]</span></div>
+  <div class="card"><b>Nemotron 3 Super 120B / 3.5 Super VL (NVIDIA)</b><span>120B MoE(12B 활성) · OpenMDW-1.1 [확인] · 추론·에이전트, 비전 · 96GB GPU 한 장(NVFP4) [확인]</span></div>
+</div>
+<h4>(다) 서버급 최상위 (개인 장비로는 어려움, 비교용)</h4>
+<div class="grid">
+  <div class="card"><b>Kimi K3.1 Pro (Moonshot)</b><span>2.8T(활성 104B) · 수정 MIT(연매출 큰 호스팅 업체는 별도 계약) [확인] · 장기 코딩·에이전트 · 약 1.7TB</span></div>
+  <div class="card"><b>DeepSeek V4.1-Flash</b><span>552B · MIT [확인] · 코딩·에이전트, 100만 토큰 문맥</span></div>
+  <div class="card"><b>GLM-5.3 (Z.ai)</b><span>744B(활성 40B) · MIT 유사 자체 라이선스 [확인] · 장기 코딩 에이전트(텍스트 전용)</span></div>
+  <div class="card"><b>Mistral Large 4</b><span>1T(활성 49B) · 수정 MIT(호스팅은 상용 라이선스) [확인] · 코딩·비전, FP8 약 1TB·8-GPU 서버</span></div>
+  <div class="card"><b>Qwen3.8-2.4T-A95B · Muse Spark Open(Meta)</b><span>Qwen 최상위는 자체 라이선스(이전보다 제한적), Meta는 Muse 라이선스(제한 조항 많음) [확인]</span></div>
+</div>
+<p class="meta">옛 세대지만 Ollama에서 아직 많이 쓰이는 모델: Llama 3.1/3.3, DeepSeek-R1 증류판, Mistral 7B/Nemo 12B, Llama 4 Scout/Maverick(MAU 7억 미만 상업 가능 [확인]). 2026 하반기 Llama 신모델 정보는 이번 조사에서 얇아 추천에서 뺐어요. 한국 모델로는 K-EXAONE(LG), HyperCLOVA X SEED(네이버), Solar Open(업스테이지)이 보도되지만 같은 조건의 한국어 비교는 못 찾았어요 → <b>내 업무 문서로 직접 시험</b>이 답이에요.</p>
+<h3>4. 역할별 추천 (로컬 모델)</h3>
+<div class="pair">
+  <div class="hd">역할</div><div class="hd">추천(1→3위) · 근거</div>
+  <div><b>코딩</b></div><div>① Qwen3.8-27B(24GB급) ② Qwen3-Coder-30B-A3B(빠름) ③ gpt-oss-20b / Devstral Small 2 · 코딩 글들이 24~32GB 구간 1순위로 꼽음, 점수는 제조사 보고</div>
+  <div><b>일반 채팅</b></div><div>① Gemma 4 26B-A4B 또는 31B ② Qwen3.8-27B ③ 소형은 Gemma 4 E4B</div>
+  <div><b>어려운 추론</b></div><div>① gpt-oss-120b(80GB) ② Qwen3.8-27B(생각 모드) ③ Nemotron 3.5 Super VL(96GB)</div>
+  <div><b>이미지 읽기(비전)</b></div><div>① Qwen3-VL ② Gemma 4 ③ Qwen3.8-27B</div>
+  <div><b>문서 검색(임베딩)</b></div><div>① bge-m3(다국어·가벼움·MIT) ② Qwen3-Embedding-4B/8B ③ EmbeddingGemma(300M)</div>
+  <div><b>음성 받아쓰기</b></div><div>① Whisper large-v3 계열 ② Qwen3-ASR-1.7B ③ Nemotron Transcribe · 한국어 직접 비교는 없음 → 내 회의 녹음으로 시험</div>
+</div>
+<h4>제가 매긴 "AI 기능 좋은 로컬 모델" 순위 (같은 장비 구간끼리, <b>추정</b>)</h4>
+<div class="warn">직접 돌려 본 결과가 아니라 <b>제조사 보고 점수·비교 글·라이선스·한국어 가능성</b>을 종합한 제 판단이에요. 같은 점수라도 쓰는 업무에 따라 순위가 바뀌고, 한국어 품질은 근거가 약해요.</div>
+<div class="pair">
+  <div class="hd">구간</div><div class="hd">순위</div>
+  <div><b>24GB급 (개인 GPU)</b></div><div>1 Qwen3.8-27B · 2 Gemma 4 31B · 3 gpt-oss-20b · 4 Devstral Small 2 · 5 Phi-4</div>
+  <div><b>128GB급</b></div><div>1 gpt-oss-120b(근거 가장 많음) · 2 Nemotron 3.5 Super VL · 3 Mistral Small 4</div>
+  <div><b>서버급(비교용)</b></div><div>1 Kimi K3.1 Pro · 2 DeepSeek V4.1 · 3 GLM-5.3 · 4 Mistral Large 4 (코딩·에이전트 평가 기준 대략)</div>
+</div>
+<h3 id="nim">5. NVIDIA NIM 소개</h3>
+<p><b>NIM</b>(엔비디아 추론 마이크로서비스)은 AI 모델과, 그 모델을 빠르게 돌리는 소프트웨어를 <b>Docker 컨테이너(프로그램을 환경째 포장한 상자) 하나</b>에 묶어 둔 거예요. 상자를 켜면 OpenAI 서비스와 같은 방식으로 말을 걸 수 있는 주소가 열려요 [확인, NVIDIA 문서 2026-12-10]. 쉽게 말해 <b>"모델 + 최적화 엔진이 들어 있는 즉석 조리 키트"</b>예요. Claude를 대체하기보다 <b>Claude 옆에 붙는 보조 모델·부품</b>(문서 검색, 음성 받아쓰기, 번역, OCR)으로 쓰는 쪽이 현실적이에요 <b>[추정]</b>.</p>
+<h4>사용 방식 3가지</h4>
+<div class="grid">
+  <div class="card"><b>① build.nvidia.com 호스티드 API</b><span>NVIDIA 서버의 모델을 API 키로 호출. 개발자 프로그램(무료 가입) 회원이 프로토타입용으로 무료. 옛 크레딧 방식이 <b>속도 제한 방식으로 바뀌었다는 NVIDIA 직원 답변</b>이 포럼에 있고, "분당 약 40회"는 비공식 수치예요. <b>개발·시험 전용</b></span></div>
+  <div class="card"><b>② 내 GPU에서 컨테이너 자체 호스팅</b><span>NGC(NVIDIA 컨테이너 저장소)에서 받아 내 서버에서 실행. 연구·개발 목적 <b>최대 16 GPU까지 무료</b>, 운영(프로덕션)은 NVIDIA AI Enterprise 라이선스 필요 [확인]</span></div>
+  <div class="card"><b>③ 클라우드</b><span>AWS·Google Cloud·Azure·Oracle 등에서 NIM 실행. GPU가 없을 때. 클라우드 시간당 비용 + 라이선스(GPU당 시간당 약 $1) [확인]</span></div>
+</div>
+<div class="pair">
+  <div class="hd">요금·라이선스 [확인, 최신 공식 가격표는 못 읽음]</div><div class="hd">필요 사양 (자체 호스팅)</div>
+  <div><b>운영 라이선스</b>: NVIDIA AI Enterprise, GPU 1장당 연 <b>$4,500부터</b>(GPU 수 기준, NIM 개수 무관)</div><div><b>GPU</b>: 지원되는 NVIDIA GPU, 모델마다 필요 메모리 다름(예: Llama 3.1 8B는 최소 24GB)</div>
+  <div><b>90일 무료 체험</b>: 상용 사용·보안·지원 포함, 개발자 프로그램 가입 필요</div><div><b>드라이버</b> 580 이상 · <b>Docker</b> 24 이상 · <b>Container Toolkit</b> 1.14 이상</div>
+  <div><b>무료 개발자 프로그램</b>: 프로토타입·연구·테스트용, 운영용 아님, 지원은 커뮤니티 포럼</div><div><b>NGC API 키</b>: 대부분의 공개 NIM은 불필요(운영 브랜치 모델 등만 필요)</div>
+  <div><b>컨테이너와 모델 라이선스는 별개</b>: 모델 카드를 꼭 확인(OpenMDW-1.1, NVIDIA Open Model License, Gemma 약관, Kimi·Mistral 별도 등)</div><div>큰 모델은 GPU 여러 장: 예) Nemotron 3 Ultra 550B는 B200급 4장 또는 H100 8장 [확인]</div>
+</div>
+<div class="warn"><b>이 PC에서는 자체 호스팅이 사실상 불가</b>해요(NVIDIA GPU 확인 전, Docker 없음) <b>[추정]</b>. 호스티드 API는 <b>회사 데이터를 NVIDIA 서버로 보내는 것</b>이라 사내 코드·고객 정보는 넣지 말고 사내 보안 검토부터 하세요. 약관상 세션 후 저장·사용하지 않는다고 하나 예외가 있다는 포럼 해석도 있어요(원문 직접 확인 못함).</div>
+<h4>시작 방법 (설명만, 실행하지 않았어요)</h4>
+<ol><li>NVIDIA Developer Program 무료 가입 → build.nvidia.com 로그인</li><li>(호스티드) 모델 페이지에서 API 키 생성 → OpenAI 방식으로 호출</li><li>(자체 호스팅) 사양 점검 → NGC에서 컨테이너를 <code>docker run --gpus=all …</code>로 실행 → <code>/v1/models</code>, <code>/v1/chat/completions</code>로 시험. 실행 전 이미지 출처·명령 확인 필수</li></ol>
+<div class="warn"><b>Claude Code와는 직접 연결되지 않아요.</b> NIM 주소는 OpenAI 방식만 지원하고 Claude Code는 Anthropic 방식으로 말해서, LiteLLM 같은 <b>번역 프록시</b>를 거쳐야 해요(커뮤니티 방식 [2차]). 이때 웹 검색·bash 같은 Anthropic 서버 도구가 빠지고 일부 모델은 도구 호출이 불안정해요. NVIDIA 공식 연동 가이드는 찾지 못했어요. Continue·Cline 같은 OpenAI 호환 도구는 주소·키만 바꾸면 돼요.</div>
+<p><b>Ollama·vLLM·OpenRouter와 차이</b>(일반 지식 <b>[추정]</b>): Ollama는 개인 PC용 무료 실행기, vLLM은 서버용 무료 엔진(NIM 2.0 컨테이너 속에도 vLLM·SGLang이 들어 있음 [확인]), OpenRouter는 여러 회사 모델을 한 키로 쓰는 유료 중개예요. NIM의 차이는 <b>NVIDIA GPU에 맞춰 미리 최적화·검증된 컨테이너와 기업 지원</b>이고, 대신 NVIDIA GPU가 필수이며 운영엔 유료 라이선스가 들어요. 개인 실험은 Ollama·OpenRouter, 사내 GPU 서버의 안정 운영·지원은 NIM, 자유도·비용 절감은 vLLM 직접 운영이 맞아요.</p>
+<h3>6. NIM에서 쓸 수 있는 모델과 역할별 설명 (2026-12-10 카탈로그 목록 95개 중 대표)</h3>
+<p class="meta">build.nvidia.com은 화면이 자바스크립트로 그려져 <b>목록 요약을 한 번 읽은 것</b>이라 누락이 있을 수 있어요(Llama 채팅·DeepSeek·gpt-oss·Qwen 채팅 모델은 이번 목록에서 못 찾았지만 있는지 없는지는 <b>미확인</b>). "만든 곳"은 이름에서 읽은 <b>[추정]</b>이 많고, 호스티드 무료 체험 가능 여부는 모델별로 확인하지 못했어요. 한국어는 모델 카드에서 직접 확인된 것만 ○로 적었어요.</p>
+<h4>💬 대화·추론·코딩 (LLM)</h4>
+<div class="grid">
+  <div class="card"><b>Nemotron 3 Ultra 550B-A55B (NVIDIA)</b><span>하이브리드 Mamba-Transformer MoE, 컨텍스트 100만 토큰, 에이전트·코딩·계획용(2026-06 공개). 상용 가능 OpenMDW-1.1 [확인] · 한국어 ○(모델 카드 명시)</span></div>
+  <div class="card"><b>Nemotron 3.5 Super VL 120B-A12B</b><span>이미지·웹페이지·PDF를 이해하는 추론 모델(2026-10 공개, 목록에 early access 표기) · 라이선스·한국어 미확인</span></div>
+  <div class="card"><b>Nemotron 3.5 Lightning 30B-A3B</b><span>빠른 소형 MoE, 에이전트 반복 작업용(2026-08). PinchBench 86%로 Qwen3.6 35B와 비슷한 정확도에 30% 빠르다는 NVIDIA 발표 · OpenMDW-1.1</span></div>
+  <div class="card"><b>Nemotron 3 Nano Omni 30B-A3B</b><span>이미지·영상·음성·텍스트 통합 추론</span></div>
+  <div class="card"><b>Nemotron 3.5 Bolt E4B</b><span>약 4B 초소형(4GB), 노트북·로봇·음성비서용(출시 예정 표기)</span></div>
+  <div class="card"><b>Kimi K3.1 Pro (Moonshot AI)</b><span>약 2.8T 에이전트 코딩용 초대형, 컨텍스트 약 100만. 라이선스 원문 미확인</span></div>
+  <div class="card"><b>GLM-5.3 Flash (Z.ai)</b><span>320B(활성 18B) 멀티모달 MoE · 모델 카드 읽기 실패</span></div>
+  <div class="card"><b>Mistral Large 4</b><span>1T(활성 약 52B) 멀티모달 MoE(2026-10 가중치 공개). 수정 MIT류, 호스팅 업체는 별도 라이선스 [2차]</span></div>
+  <div class="card"><b>Laguna XS 2.1 (Poolside)</b><span>33B(활성 3B) 에이전트 코딩용. SWE-bench Verified 70.9%, Terminal-Bench 2.0 37.5% [2차: 검색 요약]</span></div>
+  <div class="card"><b>MiniMax M3.1 Flash · Step 5 Preview(약 600B) · Inkling 2 Mini/Small</b><span>멀티모달 LLM들. 크기·라이선스 대부분 미확인</span></div>
+  <div class="card"><b>Perplexity Decider v1.3</b><span>질문을 어느 모델로 보낼지 분류하는 <b>라우터용</b> 모델</span></div>
+</div>
+<h4>👁️ 비전·문서 읽기(OCR)</h4>
+<div class="grid">
+  <div class="card"><b>Nemotron OCR v2</b><span>다국어 OCR(이미지 속 글자 읽기)</span></div>
+  <div class="card"><b>Nemotron 3.5 Parse</b><span>페이지 이미지에서 글·표·레이아웃 추출</span></div>
+  <div class="card"><b>Nemotron Page / Graphic Elements · Table Structure</b><span>문서 속 차트·표·제목 위치 찾기(문서 검색 전처리)</span></div>
+  <div class="card"><b>PaddleOCR · PaliGemma · Cosmos3 Nano</b><span>OCR·표 추출, 비전-언어, 영상·물리 세계 이해</span></div>
+</div>
+<h4>🔎 임베딩·검색(RAG)·리랭커 — 임베딩 = 글을 숫자로 바꿔 비슷한 글 찾기, 리랭커 = 찾은 후보를 정확도순으로 재정렬</h4>
+<div class="grid">
+  <div class="card"><b>Nemotron 3.5 Embed 8B / 1B</b><span>글+문서 이미지 멀티모달 임베딩. ViDoRe V3 nDCG@10 약 60~61(8B) · OpenMDW-1.1 · 한국어 ○(KoViDoRe 평가에서 Qwen 기준 모델을 이겼다는 보도 [2차])</span></div>
+  <div class="card"><b>Nemotron 3.5 Rerank 8B / 1B</b><span>임베딩 후보 상위 50개를 다시 정렬하면 ViDoRe V3 67~68로 상승(모델 카드) · 한국어 ○</span></div>
+  <div class="card"><b>GLiNER2-PII (Fastino)</b><span>개인정보(PII)를 찾아내는 모델</span></div>
+</div>
+<h4>🎙️ 음성 인식·합성</h4>
+<div class="grid">
+  <div class="card"><b>Parakeet RNNT 1.1B Multilingual</b><span>25개 언어 받아쓰기, 구두점 포함 · NVIDIA Community Model License(상용 가능) · 한국어 ○(ko-KR)</span></div>
+  <div class="card"><b>Nemotron Transcribe</b><span>녹음 파일 전체 받아쓰기+번역+화자 구분(실시간 아님). 40개 언어 표기, 한국어 포함 여부 미확인</span></div>
+  <div class="card"><b>Nemotron ASR Streaming</b><span>실시간 영어 받아쓰기(한국어 ✕)</span></div>
+  <div class="card"><b>Whisper large-v3 · Magpie TTS · Chatterbox TTS</b><span>범용 다국어 받아쓰기, 음성 합성(글 → 목소리)</span></div>
+</div>
+<h4>🛡️ 안전·가드레일 — AI 입출력을 검사해 위험한 내용을 막는 보호막</h4>
+<div class="grid">
+  <div class="card"><b>Nemotron 3.5 Content Safety (4B)</b><span>멀티모달 유해 콘텐츠 판별 · <b>한국어 ✕</b>(영·스·중·독·프·힌디·일·아랍·태국), 한국어 사내 용도엔 부적합</span></div>
+  <div class="card"><b>Llama 3.1 Nemotron Safety Guard 8B v3</b><span>다국어 콘텐츠 안전(한국어 지원 미확인)</span></div>
+  <div class="card"><b>NemoGuard Topic Control · Jailbreak Detect</b><span>대화 주제 이탈 통제, 탈옥(안전장치 우회) 시도 탐지</span></div>
+</div>
+<h4>🌐 번역</h4>
+<div class="grid">
+  <div class="card"><b>Riva Translate 4B Instruct v2</b><span>한국어 포함 37개 언어 번역, 가벼움 · NVIDIA Open Model License · 한국어 ○ · trial 표시</span></div>
+  <div class="card"><b>Riva Translate 1.6B · Megatron 1B NMT</b><span>36개 언어 번역, 소형 번역 모델</span></div>
+</div>
+<h4>🎨 이미지·영상·3D 생성</h4>
+<div class="grid">
+  <div class="card"><b>FLUX.1 dev/schnell/Kontext-dev · FLUX.2 klein · Stable Diffusion 3.5 · Qwen-Image(-Edit)</b><span>이미지 생성·편집(Kontext는 편집용). 상업 사용 조건은 모델별 확인 필요</span></div>
+  <div class="card"><b>TRELLIS · Wan2.2 Animate 14B</b><span>이미지→3D, 캐릭터 애니메이션 영상</span></div>
+  <div class="card"><b>Studio Voice · Eye Contact · LipSync · Relighting · Video Super Resolution</b><span>음성·영상 보정(소음 제거, 시선·입모양·조명, 화질 업스케일)</span></div>
+</div>
+<h4>🧬 과학·의료·기타 특수용</h4>
+<div class="grid">
+  <div class="card"><b>Evo 2 · Boltz-2 · OpenFold · DiffDock · GenMol · RFdiffusion · ProteinMPNN</b><span>DNA 분석, 단백질·분자 구조 예측·설계, 신약 후보</span></div>
+  <div class="card"><b>FourCastNet · cuOpt</b><span>날씨·기후 예측, 물류 경로 최적화</span></div>
+  <div class="card"><b>BEVFormer · SparseDrive · StreamPETR · 3D Body Pose</b><span>자율주행 인식, 사람 자세·화자 검출</span></div>
+  <div class="card"><b>Kumo Relational/Tabular · Synthetic Video Detector</b><span>표·관계형 데이터 예측, AI 생성 영상 탐지</span></div>
+</div>
+<h3>7. 제가 판단한 NIM 모델 AI 기능 순위</h3>
+<div class="warn"><b>추정 순위예요.</b> 근거는 대부분 <b>NVIDIA·제조사 자체 발표</b>이고, 같은 조건의 독립 비교는 없어요. 신뢰도가 낮은 모델(5·7·8위)은 이름·크기만 보고 둔 자리예요. 그리고 순위는 "모델 능력" 기준이며 <b>우리 업무엔 한국어·라이선스·보안을 함께 고려</b>해야 해요.</div>
+<h4>🏆 종합(대화·추론·코딩) 순위</h4>
+<div class="grid">
+  <div class="card"><b>1위 · Kimi K3.1 Pro <span class="badge b-top">추천</span></b><span>가장 큰 모델이고, NVIDIA 블로그 비교표에서 Terminal-Bench 67%로 Nemotron 3 Ultra(54%)보다 앞섬. 다만 라이선스 원문 미확인·한국어 미확인. <b>신뢰도 중</b></span></div>
+  <div class="card"><b>2위 · Nemotron 3 Ultra</b><span>SWE-bench Verified 약 65~71%, IFBench 82%(NVIDIA 자체 발표). <b>한국어 명시 + 상용 라이선스 확인 + 근거가 가장 많음</b> → 우리 업무 기준으론 사실상 1순위. 언론은 중국 모델에 몇 점 뒤진다고 평함 [2차]</span></div>
+  <div class="card"><b>3위 · Mistral Large 4</b><span>1T급 멀티모달 MoE. 호스팅 사용 시 라이선스 조건 확인 필요. <b>신뢰도 중하</b>(직접 점수 못 읽음)</span></div>
+  <div class="card"><b>4위 · Laguna XS 2.1</b><span>활성 3B로 SWE-bench Verified 70.9%(검색 요약 값). 작은 크기 대비 효율 최고, 코딩 한정. <b>신뢰도 중하</b></span></div>
+  <div class="card"><b>5위 · Nemotron 3.5 Super VL 120B</b><span>이미지·PDF·웹페이지까지 이해하는 120B급. 수치 없음, <b>신뢰도 하</b></span></div>
+  <div class="card"><b>6위 · GLM-5.3 Flash</b><span>320B 멀티모달 MoE. 카드 읽기 실패, <b>신뢰도 하</b></span></div>
+  <div class="card"><b>7위 · Nemotron 3.5 Lightning</b><span>빠르고 싼 에이전트 반복 작업용. 성능보다 속도·비용 장점</span></div>
+  <div class="card"><b>8위 · Step 5 Preview</b><span>약 600B(활성 27B). 정보 거의 없음, <b>신뢰도 하</b></span></div>
+  <div class="card"><b>9위 · MiniMax M3.1 Flash</b><span>정보 거의 없음, <b>신뢰도 하</b></span></div>
+  <div class="card"><b>10위 · Nemotron 3 Nano Omni</b><span>소형 통합 멀티모달. 능력 기준으론 아래, 영상·음성 처리 장점</span></div>
+</div>
+<h4>🎯 역할별 1~3위 (추정)</h4>
+<div class="pair">
+  <div class="hd">역할</div><div class="hd">추천 · 이유</div>
+  <div><b>채팅·추론·에이전트</b></div><div>① Nemotron 3 Ultra ② Kimi K3.1 Pro ③ Nemotron 3.5 Lightning(저비용)</div>
+  <div><b>코딩 에이전트</b></div><div>① Nemotron 3 Ultra ② Laguna XS 2.1 · Claude 대비 품질은 직접 비교 자료 없음</div>
+  <div><b>비전·멀티모달</b></div><div>① Nemotron 3.5 Super VL ② Nemotron 3 Nano Omni · 한국어 미확인</div>
+  <div><b>문서 검색(임베딩)</b></div><div>① Nemotron 3.5 Embed 8B(가볍게는 1B) · 한국어 ○, 문서 이미지까지 검색</div>
+  <div><b>리랭커</b></div><div>① Nemotron 3.5 Rerank 8B · Embed와 짝, 한국어 ○</div>
+  <div><b>음성 인식</b></div><div>① Parakeet RNNT 1.1B(ko-KR 명시) ② Whisper large-v3 · 정확도(WER) 수치는 못 읽음</div>
+  <div><b>안전·가드레일</b></div><div>① Llama 3.1 Nemotron Safety Guard 8B v3 · Content Safety는 한국어 ✕라 사내용 부적합</div>
+  <div><b>번역</b></div><div>① Riva Translate 4B Instruct v2 · 번역 품질 수치는 미확인</div>
+  <div><b>이미지 생성</b></div><div>① FLUX.1-Kontext(편집) ② FLUX.2 klein · 벤치마크 미조사, 상업 사용 조건 확인</div>
+</div>
+<h3>8. NIM의 한계·주의</h3>
+<div class="grid">
+  <div class="card"><b>무료 호스티드 API는 운영용이 아님</b><span>속도 제한과 429(요청 과다) 오류 보고가 포럼에 다수, 일부 모델은 며칠간 막혔다는 글도 있음 [2차]</span></div>
+  <div class="card"><b>데이터가 NVIDIA 서버로 나감</b><span>사내 코드·고객 정보 금지. 외부 API 사용 보안 검토 필요</span></div>
+  <div class="card"><b>자체 호스팅 비용</b><span>GPU + 운영 라이선스(GPU당 연 $4,500~), 큰 모델은 GPU 4~8장</span></div>
+  <div class="card"><b>모델마다 라이선스가 다름</b><span>상용 사용 전 모델 카드 확인. 중국계 모델(Kimi·GLM·MiniMax·Qwen) 사용 정책도 사내 확인</span></div>
+  <div class="card"><b>카탈로그가 빠르게 바뀜</b><span>2026 하반기에만 Nemotron 3 Ultra, 3.5 계열, Kimi K3.1 등이 신규. 이 목록은 2026-12-10 스냅샷</span></div>
+  <div class="card"><b>Claude Code 직접 연동 불가</b><span>번역 프록시 필요, 도구 기능 손실. 주 모델 교체는 비추천, 보조 모델·RAG 부품 용도가 적절 [추정]</span></div>
+</div>
+<h3>9. 참고 링크</h3>
+<div class="grid">
+  <a class="card link" href="https://docs.nvidia.com/nim/large-language-models/latest/introduction.html" target="_blank" rel="noopener"><b>NIM LLM 문서 소개</b><span>정의·구조</span></a>
+  <a class="card link" href="https://docs.nvidia.com/nim/large-language-models/latest/get-started/prerequisites.html" target="_blank" rel="noopener"><b>NIM 사전 요구사항</b><span>GPU·드라이버·Docker</span></a>
+  <a class="card link" href="https://docs.api.nvidia.com/nim/docs/product" target="_blank" rel="noopener"><b>NIM FAQ(요금·개발자 프로그램)</b><span>무료·유료 조건</span></a>
+  <a class="card link" href="https://build.nvidia.com/models" target="_blank" rel="noopener"><b>build.nvidia.com 모델 카탈로그</b><span>모델 목록</span></a>
+  <a class="card link" href="https://docs.litellm.ai/docs/providers/nvidia_nim" target="_blank" rel="noopener"><b>LiteLLM: NVIDIA NIM</b><span>번역 프록시 방식</span></a>
+  <a class="card link" href="https://docs.ollama.com/integrations/claude-code.md" target="_blank" rel="noopener"><b>Ollama 문서: Claude Code 연동</b><span>Claude Code를 로컬 모델에 연결</span></a>
+  <a class="card link" href="https://ollama.com/library" target="_blank" rel="noopener"><b>Ollama 모델 라이브러리</b><span>로컬 모델 목록</span></a>
+</div>
+<p class="meta">PC 노트 원본: <code>topics/로컬AI-오케스트레이션.md</code>, <code>topics/NVIDIA-NIM.md</code></p>
+</div>
+</div>
+
+<!-- ═══ 하위 탭 6: AI 오케스트레이션 (원본 노트: topics/로컬AI-오케스트레이션.md) ═══ -->
+<div class="sp" id="sp-orch" hidden>
+<div class="dc">
+<p class="lead"><b>AI 오케스트레이션</b>은 AI 한 번 호출로 끝나지 않는 일을 <b>여러 단계·여러 AI·여러 도구로 나눠, 순서와 규칙에 맞게 굴리는 것</b>이에요. 비유하면 <b>오케스트라 지휘자</b>: 요약 AI(바이올린), 검색 도구(첼로), 엑셀 변환 프로그램(타악기)이 각자 잘하는 일을 하고, 지휘자가 "누가 언제 무엇을 할지"를 정해요. 공장으로 비유하면 <b>생산 라인 + 품질 검사</b>예요: 조립(작업), 불량 걸러내기(평가), 다시 만들기(재시도), 출하 전 사람 승인.</p>
+<p class="meta">2026-12-10 정리 · 별 수는 GitHub API 직접 조회값 [확인]이지만 <b>언어·난이도·코딩 필요 여부는 일반 지식 [추정]</b>이고 직접 설치·시험은 하지 않았어요. 라이선스 문구가 자동판별되지 않은 도구는 사내 사용 전 LICENSE를 직접 확인하세요.</p>
+<h3>1. 대표 패턴 6가지</h3>
+<div class="pair">
+  <div class="hd">패턴</div><div class="hd">쉬운 설명 · 예</div>
+  <div><b>순차 파이프라인</b></div><div>1단계 결과를 2단계가 받는 일렬 작업 · 회의록 → 요약 → 할 일 → 메일 초안</div>
+  <div><b>병렬 분담</b></div><div>같은 일을 쪼개 동시에 하고 합침 · 문서 30개를 AI 여러 개가 나눠 읽기</div>
+  <div><b>감독자-작업자</b></div><div>관리자 AI가 일을 나눠 맡기고 결과를 검수 · 리서치 총괄 + 조사원 여러 명</div>
+  <div><b>라우팅(모델 선택)</b></div><div>질문 난이도에 따라 싼/비싼 모델·도구 선택 · 단순 분류는 로컬, 어려운 설계는 Claude</div>
+  <div><b>사람 승인 단계</b></div><div>중요한 행동 전에 사람이 확인 · 메일 발송·결제·삭제 전 "승인"</div>
+  <div><b>재시도·평가 루프</b></div><div>결과를 채점해 기준 미달이면 다시 시킴 · 코드 작성 → 테스트 실패 → 수정 반복</div>
+</div>
+<h3>2. Claude Code에서는 무엇이 해당하나 (일반 지식)</h3>
+<div class="grid">
+  <div class="card"><b>서브에이전트</b><span>따로 일하는 보조 AI. 감독자-작업자·병렬 분담에 해당(이 폴더에서 "보조 에이전트에게 맡기기"가 그것)</span></div>
+  <div class="card"><b>워크플로(스크립트)</b><span>여러 단계를 코드로 엮어 자동 실행(순차·병렬·루프)</span></div>
+  <div class="card"><b>MCP</b><span>AI가 외부 도구·서비스(메일, 파일, DB)를 쓰는 표준 연결 방식, USB 포트 같은 것</span></div>
+  <div class="card"><b>훅</b><span>특정 행동 전·후에 자동으로 끼어드는 규칙(승인·검사·재시도 조건)</span></div>
+  <div class="card"><b>스킬</b><span>반복 업무의 절차 지침서를 불러 쓰기</span></div>
+</div>
+<h3>3. 오픈소스 오케스트레이션 솔루션 비교</h3>
+<h4>(가) 개발자용 에이전트·워크플로 프레임워크 (코드 필요)</h4>
+<div class="grid">
+  <div class="card"><b>LangChain</b><span>LLM 앱 부품 모음, 가장 널리 알려진 기본 틀 · Python/JS · MIT · 중간 · ⭐150,591</span></div>
+  <div class="card"><b>LangGraph</b><span>에이전트를 그림(그래프)처럼 상태·분기·루프로 엮고 사람 승인 지원 · MIT · 중~어려움 · 복잡한 흐름 · ⭐46,053</span></div>
+  <div class="card"><b>LlamaIndex</b><span>내 문서를 AI가 읽게 하는 RAG 특화 · MIT · 중간 · ⭐53,197</span></div>
+  <div class="card"><b>CrewAI</b><span>역할을 준 AI 팀원들이 협업 · MIT · 쉬움~중간 · 빠른 시작 · ⭐61,663</span></div>
+  <div class="card"><b>OpenAI Agents SDK</b><span>OpenAI의 가벼운 에이전트 틀(다른 모델도 연결 가능) · MIT · 쉬움 · ⭐31,123</span></div>
+  <div class="card"><b>Claude Agent SDK</b><span>Claude Code 엔진을 프로그램에서 호출·자동화 · Python/TS · 저장소 MIT 표시(사용은 Anthropic 약관 적용 [추정]) · 쉬움~중간 · ⭐8,761</span></div>
+  <div class="card"><b>Google ADK</b><span>구글의 에이전트 개발 키트 · Apache-2.0 · 중간 · Gemini/GCP 환경 · ⭐22,608</span></div>
+  <div class="card"><b>Microsoft Agent Framework · Semantic Kernel</b><span>Semantic Kernel과 AutoGen의 후속으로 2026-04 1.0 정식 [확인] · .NET/Python · MIT · .NET·Azure 환경 · Semantic Kernel ⭐28,863(Agent Framework 저장소 별 262는 이상값, 미확정)</span></div>
+  <div class="card"><b>AutoGen · AG2</b><span>AutoGen 저장소는 <b>보관(archived)</b> 상태 [확인], 신규 사용 비권장 · 원개발자 포크 AG2(Apache-2.0, ⭐5,118)</span></div>
+  <div class="card"><b>Mastra</b><span>TypeScript용 에이전트 프레임워크(워크플로·메모리·평가) · 웹 개발자(JS) · 라이선스 자동판별 불가 · ⭐30,113</span></div>
+  <div class="card"><b>Pydantic AI</b><span>타입 검사로 안전하게 만드는 파이썬 틀 · MIT · ⭐21,620</span></div>
+  <div class="card"><b>smolagents (Hugging Face)</b><span>코드를 직접 짜서 실행하는 작고 단순한 틀, 로컬 모델·교육용 · Apache-2.0 · 쉬움 · ⭐30,744</span></div>
+  <div class="card"><b>Haystack (deepset)</b><span>검색·RAG 파이프라인을 부품 조립식으로 · Apache-2.0 · 중간 · ⭐27,194</span></div>
+  <div class="card"><b>DSPy (Stanford)</b><span>프롬프트를 사람이 쓰지 않고 자동 최적화 · MIT · 개념이 어려움 · ⭐39,460</span></div>
+  <div class="card"><b>Ray</b><span>대규모 분산·병렬 컴퓨팅 플랫폼 · Apache-2.0 · 어려움 · ⭐44,489</span></div>
+  <div class="card"><b>Temporal</b><span>장애가 나도 이어서 실행되는 "내구성 있는" 워크플로 엔진 · MIT · 어려움 · 오래 걸리는 업무 보장 · ⭐24,980</span></div>
+</div>
+<h4>(나) 로우코드·노코드 (화면에서 블록을 이어 붙임)</h4>
+<div class="grid">
+  <div class="card"><b>n8n <span class="badge b-top">비개발자 추천</span></b><span>앱 수백 개를 연결하는 자동화 도구, AI 노드 내장 · 자체 라이선스(Sustainable Use 계열 추정, 확인 필요) · 쉬움 · ⭐213,596</span></div>
+  <div class="card"><b>Dify</b><span>화면에서 AI 앱·챗봇·RAG·워크플로 제작 · 수정 Apache 추정(상용 제한 조항 확인 필요) · ⭐162,740</span></div>
+  <div class="card"><b>Langflow</b><span>블록으로 에이전트·RAG 설계(파이썬 확장 가능) · MIT · ⭐157,187</span></div>
+  <div class="card"><b>Flowise</b><span>블록으로 LangChain식 흐름 구성 · 간단한 챗봇·에이전트 · ⭐55,611</span></div>
+</div>
+<h4>(다) 기존 워크플로 도구 · (라) 모델 라우팅·게이트웨이</h4>
+<div class="grid">
+  <div class="card"><b>Apache Airflow · Prefect</b><span>정해진 시간에 데이터 작업을 돌리는 스케줄러(Apache-2.0) · ⭐47,882 / ⭐24,304</span></div>
+  <div class="card"><b>LiteLLM</b><span>100여 AI를 OpenAI 형식 하나로 호출하고 비용·키·한도를 관리하는 게이트웨이 · 팀 공용 · MIT 기반+엔터프라이즈 폴더 별도 추정 · ⭐64,864</span></div>
+  <div class="card"><b>claude-code-router (musistudio)</b><span>Claude Code 요청을 작업 유형별로 다른 모델로 보내 줌 · MIT · ⭐38,556 · Top 100에 있음</span></div>
+  <div class="card"><b>OpenRouter</b><span>오픈소스가 아닌 호스팅 서비스, 수백 모델을 계정 하나로</span></div>
+</div>
+<h3>4. 용도별 추천</h3>
+<div class="pair">
+  <div class="hd">용도</div><div class="hd">추천 · 이유</div>
+  <div><b>비개발자 업무 자동화</b></div><div>① n8n ② Dify · 화면에서 블록 연결, 메일·캘린더·시트 연동이 풍부 / 사내 챗봇·문서 검색을 클릭으로. 둘 다 자체 라이선스 조항 확인 필요</div>
+  <div><b>개발자 에이전트</b></div><div>① LangGraph(복잡한 흐름·승인·재시도) ② Claude Agent SDK 또는 OpenAI Agents SDK(간단·빠른 시작)</div>
+  <div><b>RAG 문서 검색</b></div><div>① LlamaIndex ② Haystack · 화면만 필요하면 Dify·Open WebUI 내장 RAG</div>
+  <div><b>모델 라우팅·비용 절감</b></div><div>① LiteLLM(팀·기록·한도) ② claude-code-router(개인, Claude Code용)</div>
+</div>
+<h4>제가 매긴 "처음 시작하기 좋은 순위" (비개발자 기준, 추정)</h4>
+<div class="grid">
+  <div class="card"><b>1위 · n8n <span class="badge b-top">추천</span></b><span>블록으로 시작, 연결할 앱이 가장 많음. 단 라이선스(자체) 확인</span></div>
+  <div class="card"><b>2위 · Dify</b><span>사내 챗봇·RAG를 화면에서</span></div>
+  <div class="card"><b>3위 · LiteLLM + Open WebUI</b><span>팀이 쓰는 AI 포털 구성</span></div>
+  <div class="card"><b>4위 · claude-code-router</b><span>Claude Code를 쓴다면 비용 절감용 가장 가벼운 입문</span></div>
+  <div class="card"><b>5위 · LangGraph</b><span>개발자가 승인·재시도 있는 에이전트를 만들 때</span></div>
+</div>
+<h3>5. 로컬 AI와 함께 쓰는 예 (모두 추정, 직접 시험 안 함)</h3>
+<div class="grid">
+  <div class="card"><b>① Ollama + n8n</b><span>n8n의 AI 노드가 내 PC의 Ollama를 호출. 예) 아침마다 받은 메일 → 로컬 모델이 요약·분류 → 중요한 것만 Teams 알림. 민감 메일이 밖으로 안 나가고 사람 승인 노드도 넣을 수 있음</span></div>
+  <div class="card"><b>② Open WebUI + LiteLLM + Ollama(+Claude API)</b><span>직원은 화면 하나만 쓰고, LiteLLM이 질문별로 로컬·클라우드 모델을 고르며 사용량·키를 관리. 사내 AI 포털의 전형적 구성</span></div>
+  <div class="card"><b>③ Ollama + claude-code-router + Claude Code</b><span>일반 작업은 로컬 Qwen/gpt-oss, 어려운 설계는 Claude로 라우팅. Ollama의 Claude Code 연동은 공식 문서에 있음 [확인]: 로컬은 도구 호출 지원 모델·컨텍스트 64k 이상 권장</span></div>
+</div>
+<div class="warn">로컬 서버가 응답하지 않으면 Claude Code가 자동으로 클라우드로 돌아가지 않고 오류가 난다는 보고가 있어요(<b>오프라인 AI</b> 탭 참고). 회사 데이터를 어느 모델로 보낼지는 <b>사내 보안 규정</b>부터 확인하세요.</div>
+<p class="meta">PC 노트 원본: <code>topics/로컬AI-오케스트레이션.md</code></p>
+</div>
+</div>
+
 </div>
 
 <!-- ═══ 메뉴 3: 메모 모음 (내 메모와 Claude 답변을 한곳에서 보기. 페이지 주인만 볼 수 있음) ═══ -->
@@ -787,6 +1231,57 @@ ABC전자 ──정산받는다──▶ 2026-12월 정산</pre>
     <a class="card link" href="https://www.youtube.com/watch?v=L2JKgj7WzU4" target="_blank" rel="noopener"><b><span class="badge b-top">🏆 가장 많이 본 영상 (언어 무관)</span><br>6 Claude Code GitHub Repos That Change Everything</b><span>Nuno Tavares · 영어 · 21:18 · 조회수 181,775<br>ECC를 포함한 저장소 6개 소개 (ECC만 다루는 영상은 아님)</span></a>
     <a class="card link" href="https://www.youtube.com/watch?v=4rN-UWKSmp0" target="_blank" rel="noopener"><b><span class="badge b-top">🏆 ECC 전용 영상 1위</span> <span class="badge b-ko">🇰🇷 한국어 추천</span><br>Claude Code 비용 80% 절감하는 settings.json 3줄과 14만명이 쓰는 everything-claude-code 설정법</b><span>헤이제임스 · 한국어 · 10:46 · 조회수 171,073<br>만든 사람 → 컨텍스트 문제 → 저장소 구성 → 비용 절감 → 메모리 학습 → 보안 스캐너 → 시작 가이드 순서라 처음 보기 좋음</span></a>
     <a class="card link" href="https://www.youtube.com/watch?v=QhZJyg47JW0" target="_blank" rel="noopener"><b><span class="badge b-ko">🇰🇷 한국어 추천</span><br>Claude Code 10가지 꿀팁 — Anthropic 해커톤 우승자가 다 알려줬습니다</b><span>Claudical · 한국어 · 4:23 · 조회수 40,918<br>ECC 제작자의 사용 가이드를 입문·중급·고급 10가지 팁으로 요약. 설치보다 "사용 습관"에 초점</span></a>
+  </div>
+
+  <div class="added">
+    <span class="added-tag">✨ 추가 · 2026-12-08 메모 답변</span>
+    <h4>ECC를 설치하면 어디까지 영향을 주나? 어떤 프로젝트에 맞고, 언제 불편한가?</h4>
+    <p class="q">내 질문: "ECC를 설치했는데 어디까지 반영돼? 이미 작업하던 세션도 영향을 받아? 특정 프로젝트 폴더에만 설치해서 그 프로젝트에만 영향을 줄 수 있어? ECC가 필요한 프로젝트 종류와 있으면 더 불편한 경우도 설명해줘."</p>
+
+    <h4>1) 어디까지 영향을 주나 (설치 범위)</h4>
+    <p>Claude Code 플러그인은 설치할 때 <b>"범위(scope)"</b>가 정해져요. 공식 문서(code.claude.com 플러그인 설치 안내)로 확인한 내용이에요.</p>
+    <div class="grid">
+      <div class="card"><b>사용자 범위 (기본값)</b><span>내 PC의 <b>모든 프로젝트</b>에 적용. 기록 위치는 <code>~/.claude/settings.json</code>. ECC 설치 마법사에서 <b>"Global user"</b>를 고르거나, <code>/plugin install</code>을 그냥 쓰면 이 범위일 가능성이 큼</span></div>
+      <div class="card"><b>프로젝트 범위</b><span><code>--scope project</code>. 그 프로젝트 폴더의 <code>.claude/settings.json</code>에 기록되어, 저장소에 올리면 <b>같은 프로젝트를 여는 팀원 모두</b>에게 적용</span></div>
+      <div class="card"><b>로컬 범위</b><span><code>--scope local</code>. 그 프로젝트의 <code>.claude/settings.local.json</code>에 기록, <b>나 혼자·그 프로젝트에서만</b> 적용(저장소에는 안 올라감)</span></div>
+    </div>
+    <p>같은 플러그인이 여러 범위에 있으면 <b>로컬 &gt; 프로젝트 &gt; 사용자</b> 순으로 우선해요(문서). <b>→ 특정 프로젝트에만 ECC를 켜고 싶다면 프로젝트(또는 로컬) 범위로 설치</b>하면 돼요.</p>
+    <p class="meta">추정: 이 README의 <code>npx ecc-universal setup</code> 마법사가 "프로젝트 단위" 선택지를 어떻게 제공하는지는 이번에 직접 확인하지 못했어요(README에는 "개인용이면 Global user"라는 안내만 노트에 있음). 프로젝트에만 쓰려면 <code>/plugin</code> 쪽에서 범위를 지정하거나 마법사 선택지를 읽어 보세요.</p>
+
+    <h4>2) 이미 작업하던 세션에도 바로 적용되나?</h4>
+    <ul>
+      <li><b>바로는 아니에요.</b> 문서 기준으로 새로 설치한 플러그인은 <b>다음에 Claude Code를 시작할 때</b> 불러와져요. 이미 열려 있는 세션에서는 <code>/reload-plugins</code>를 실행하면 켜져요. (캐시를 무효로 만드는 경우엔 대기 상태가 되고 <code>/reload-plugins --force</code>로 강제 가능)</li>
+      <li>ECC README도 설치 뒤 <b>새 세션</b>에서 <code>/plugin list</code>로 확인하라고 안내해요.</li>
+      <li>이미 지나간 대화 내용은 바뀌지 않고, 앞으로의 작업부터 스킬·훅이 작동해요(일반적 동작, 직접 시험하지 않음).</li>
+      <li>⚠ 훅은 <b>범위 안 모든 세션에서 자동 실행</b>돼요. 사용자 범위로 깔았다면 <b>이 학습 폴더 같은 비개발 폴더에서도</b> 훅이 돌아요.</li>
+    </ul>
+
+    <h4>3) ECC가 설치되어야 하는 프로젝트</h4>
+    <div class="grid">
+      <div class="card"><b>코드를 계속 만드는 개발 프로젝트</b><span>TypeScript·Python·Go·Swift·PHP처럼 ECC가 언어별 규칙을 갖춘 언어. 계획→테스트→리뷰 절차의 효과가 큼</span></div>
+      <div class="card"><b>여러 세션에 걸쳐 오래 가는 작업</b><span>세션 요약 저장·불러오기, 학습한 습관 재사용이 쓸모 있음</span></div>
+      <div class="card"><b>품질·보안 점검이 중요한 코드</b><span>리뷰·검증 에이전트와 위험 명령 차단 훅이 도움(훅이 실행되는 만큼 신뢰 가능한 공식 경로 설치 필수)</span></div>
+      <div class="card"><b>팀이 같은 절차를 쓰고 싶을 때</b><span>프로젝트 범위로 설치해 저장소에 올리면 팀원이 같은 설정을 받음</span></div>
+    </div>
+
+    <h4>4) 있으면 오히려 불편한 경우</h4>
+    <div class="pair">
+      <div class="hd">불편한 경우</div><div class="hd">이유</div>
+      <div><b>문서·리서치·학습 폴더</b> (이 폴더처럼 코드가 아닌 작업)</div><div>개발 절차(테스트·리뷰)가 맞지 않고, 스킬 목록이 소음이 됨</div>
+      <div><b>짧은 일회성 작업·작은 스크립트</b></div><div>계획→테스트→리뷰 절차가 오히려 과함. 훅 때문에 응답이 느려질 수 있음</div>
+      <div><b>이미 CLAUDE.md로 규칙을 정해 둔 프로젝트</b></div><div>ECC 규칙·스킬과 겹치거나 충돌, 같은 일이 두 번 실행될 수 있음(README도 설치 방법을 겹치지 말라고 경고)</div>
+      <div><b>스킬 328개·에이전트 72개 전체 설치</b></div><div>무엇이 언제 작동하는지 파악 어려움. README도 필요한 것부터 시작하라고 권함</div>
+      <div><b>보안 규정이 엄격한 회사 PC</b></div><div>훅이 내 PC에서 실제 명령을 실행. 사내 보안 기준 확인 필요</div>
+      <div><b>Windows에서 쓰는 경우</b></div><div>일부 기능이 제한된다고 노트에 정리해 둠. 클라우드 세션에는 PC에 설치한 플러그인이 따라가지 않음</div>
+    </div>
+
+    <h4>5) 나에게는 어떻게 하는 게 좋을까 (추천)</h4>
+    <ul>
+      <li>이 폴더(GIT)는 코드 개발이 아니라 <b>학습·리서치</b> 폴더라서 <b>ECC가 맞지 않는 쪽</b>이에요. 사용자 범위로 설치했다면 영향이 이 폴더에도 미칠 수 있으니 <code>/plugin list</code>로 켜져 있는지 확인해 보세요.</li>
+      <li>개발 프로젝트가 있다면 <b>그 프로젝트에만 프로젝트·로컬 범위</b>로 설치하고, 훅이 가벼운 최소 구성(README의 <code>--profile minimal</code>)부터 시작하는 것이 안전해요.</li>
+      <li>필요 없어지면 <code>uninstall --dry-run</code>(삭제 미리보기)으로 무엇이 지워지는지 먼저 보세요(README 안내).</li>
+    </ul>
+    <p class="meta">확인한 것: 범위 3종·우선순위·새 세션/<code>/reload-plugins</code>는 Claude Code 공식 문서를 검색해 확인. ECC 마법사의 프로젝트 단위 선택지, 훅이 이 폴더에서 실제로 도는지는 <b>미확인(직접 시험 안 함)</b>. 이 PC에 ECC가 실제 설치됐는지는 확인하지 않았어요.</p>
   </div>
 </template>
 
@@ -1639,6 +2134,77 @@ claude</pre>
     <a class="card link" href="https://www.youtube.com/watch?v=VmIUXVlt7_I" target="_blank" rel="noopener"><b>Better Stack 소개 영상</b><span>README가 안내한 커뮤니티 영상(내용 미확인)</span></a>
   </div>
 </template>
+<template data-repo="KnowifyLab/Understand-Anything">
+  <p class="meta">스킬(Claude Code 플러그인) · ⭐ 94,927 · 포크 8,085 · MIT 무료 · 만든 날 2026-03-15 · 마지막 업데이트 2026-11-25 · README 기준 정리 (2026-11-30)</p>
+  <p class="lead">프로젝트를 분석해 <b>파일·함수 사이의 관계를 눌러 보고 검색하고 질문할 수 있는 지도(지식그래프 화면)</b>로 만들어 주는 플러그인. 코드를 처음 보는 사람이 구조를 이해하는 데 맞춰져 있다.</p>
+
+  <h3>먼저 알아 둘 용어</h3>
+  <div class="grid">
+    <div class="card"><b>지식그래프</b><span>항목을 점, 관계를 선으로 이은 지도</span></div>
+    <div class="card"><b>플러그인</b><span>스킬·명령을 묶어 설치하는 꾸러미</span></div>
+    <div class="card"><b>온보딩</b><span>새로 합류한 사람이 프로젝트를 파악하는 과정</span></div>
+  </div>
+
+  <h3>이걸로 할 수 있는 일</h3>
+  <ul>
+    <li><code>/understand</code>: 프로젝트 분석 후 그래프 생성(노드마다 쉬운 요약)</li>
+    <li><code>/understand-dashboard</code>: 그래프 화면에서 클릭·이름/의미 검색</li>
+    <li><code>/understand-chat</code>: 코드베이스에 질문 / <code>/understand-diff</code>: 변경의 영향 범위 분석</li>
+    <li><code>/understand-onboard</code>: 신규 합류자용 안내서 / <code>/understand-explain</code>: 파일 해설</li>
+    <li><code>/understand-domain</code>·<code>/understand-knowledge</code>: 업무 흐름, 위키형 지식 폴더 분석</li>
+    <li>안내 투어, 계층별 보기, 수준별 화면, 한국어 포함 7개 언어, 변경분만 재분석</li>
+    <li>결과는 JSON이라 팀과 공유 가능, 뷰어는 Claude 없이도 열림</li>
+  </ul>
+
+  <h3>준비물</h3>
+  <div class="grid">
+    <div class="card"><b>Claude Code <span class="badge b-ok">이 PC ✅ 2.1.201</span></b><span>실행 대상</span></div>
+    <div class="card"><b>Node.js 18 이상 <span class="badge b-ok">이 PC ✅ v26.13.1</span></b><span>단독 뷰어용</span></div>
+    <div class="card"><b>pnpm <span class="badge b-no">이 PC ❌ 없음</span></b><span>소스 빌드·MCP 서버용(일반 사용엔 불필요)</span></div>
+  </div>
+
+  <h3>설치 방법</h3>
+  <h4>A. Claude Code</h4>
+  <pre>/plugin marketplace add Egonex-AI/Understand-Anything
+/plugin install understand-anything</pre>
+  <h4>B. 한 줄 설치 스크립트</h4>
+  <p>macOS/Linux/Windows PowerShell 버전이 README에 있음. 인터넷에서 받아 바로 실행하는 방식이라 실행 전 내용 확인 권장.</p>
+
+  <h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+  <div class="grid">
+    <div class="card"><b>💻 PC 터미널 · 데스크톱 앱 <span class="badge b-ok">✅ 가능</span></b><span>방법 A. Claude Code 네이티브 지원</span></div>
+    <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-lim">⚠️ 제한적(추정)</span></b><span>PC에 설치한 플러그인은 따라가지 않음</span></div>
+    <div class="card"><b>📱 모바일 · Remote Control <span class="badge b-ok">✅ 가능(추정)</span></b><span>PC에서 실행</span></div>
+    <div class="card"><b>💬 일반 Claude 채팅 <span class="badge b-no">❌ 추정</span></b><span>로컬 프로젝트 분석 도구</span></div>
+  </div>
+
+  <h3>장점 / 주의할 점</h3>
+  <div class="pair">
+    <div class="hd">장점</div><div class="hd">주의할 점</div>
+    <div>구조를 눈으로 보며 이해. 초보자 친화적 투어·수준별 화면</div><div>큰 프로젝트 첫 분석은 토큰(사용량)이 많이 듦(README 경고)</div>
+    <div>한국어 포함 7개 언어 출력</div><div>도구별 명령 형식이 다름(Codex는 <code>$understand</code>)</div>
+    <div>변경분만 갱신, 결과 공유 가능</div><div>README가 같은 팀의 다른 제품 홍보</div>
+  </div>
+
+  <h3>나에게 쓸모 있는가? ★★★☆☆</h3>
+  <ul>
+    <li>코드를 읽어야 하는 비개발자(기획자, 신규 합류자)에게 "프로젝트 지도"로 유용. 분석할 코드가 없으면 효과 없음</li>
+    <li>회사 코드를 받으면 <code>/understand-onboard</code>로 안내서부터 만들어 보기</li>
+  </ul>
+  <p>관련: graphify, archify<span class="local-only"> · <a href="../repos/Egonex-AI__Understand-Anything.md">전체 노트(md)</a></span></p>
+
+  <h3>🌐 사이트</h3>
+  <h4>공식</h4>
+  <div class="grid">
+    <a class="card link" href="https://github.com/Egonex-AI/Understand-Anything" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>원본, README</span></a>
+    <a class="card link" href="https://understand-anything.com/" target="_blank" rel="noopener"><b>understand-anything.com</b><span>공식 사이트</span></a>
+    <a class="card link" href="https://understand-anything.com/demo/" target="_blank" rel="noopener"><b>라이브 데모</b><span>README에 나온 데모</span></a>
+  </div>
+  <h4>같이 보면 좋은 참고 사이트</h4>
+  <div class="grid">
+    <a class="card link" href="https://www.youtube.com/watch?v=VmIUXVlt7_I" target="_blank" rel="noopener"><b>Better Stack 소개 영상</b><span>README가 안내한 커뮤니티 영상(내용 미확인)</span></a>
+  </div>
+</template>
 
 <!-- 원본 노트: repos/Graphify-Labs__graphify.md -->
 <template data-repo="Graphify-Labs/graphify">
@@ -2220,6 +2786,141 @@ skillspector scan https://github.com/user/my-skill</pre>
   <p class="meta">에이전트/플랫폼 · ⭐ 267,051 · 포크 60,789 · MIT 무료(모델 사용료 별도) · 만든 날 2025-07-22 · README 기준 정리 (2026-11-30)</p>
   <p class="lead">Nous Research가 만든 <b>"쓸수록 스스로 배우는" 개인용 AI 비서 프로그램</b>. 터미널이나 텔레그램·슬랙 같은 메신저로 쓰며, 여러 AI 모델을 바꿔 쓸 수 있다.</p>
 
+<div class="added">
+  <span class="added-tag">✨ 추가 · 2026-12-16 요청: Claude·GPT·로컬 AI 결합 · 장단점 · 주의 · 토큰 관리</span>
+  <p class="meta">공식 문서(hermesagent.com)·GitHub 릴리스·이슈를 2026-12-16에 읽고 정리했어요(설치·실행은 하지 않음). <b>[확인]</b> = 문서에서 직접 읽음, <b>[2차]</b> = 블로그·보안 DB·검색 요약, <b>[추정]</b> = 제 판단. 문서 주소가 <code>hermes-agent.nousresearch.com</code>에서 <code>hermesagent.com</code>으로 영구 이동(301)되어 있었고, 서버가 알려 준 새 주소를 따라 읽었어요(새 주소가 진짜 공식인지는 따로 검증 못 함).</p>
+  <h4>0. 최신 상황 (11-30 노트 이후 달라진 점)</h4>
+  <div class="grid">
+    <div class="card"><b>최신 버전 v1.0.4</b><span>2026-12-13 릴리스(약 146개 변경 묶음). 데스크톱 앱·Microsoft Store 앱·Hermes Cloud가 새로 확인됨. 하루 단위 시험판(canary)이 나올 만큼 <b>변화가 빨라</b> 설정 키 이름이 바뀔 수 있어요 [확인]</span></div>
+    <div class="card"><b>제공자 40개 안팎</b><span>Anthropic, OpenAI API, ChatGPT/Codex 구독, Gemini, Vertex, Bedrock, Azure, xAI, DeepSeek, NVIDIA NIM, OpenRouter, Ollama·LM Studio 등 [확인]</span></div>
+    <div class="card"><b>Claude Code에서 이사</b><span><code>hermes import-agent claude-code</code>로 설정·기억·스킬을 가져올 수 있다고 README에 있음 [확인]</span></div>
+  </div>
+  <h4>1. 모델은 어떻게 연결하나 (기본 원리)</h4>
+  <p><code>hermes model</code> 명령(마법사)으로 제공자를 추가·로그인하고, 설정은 <code>~/.hermes/config.yaml</code>, 비밀키는 <code>~/.hermes/.env</code>에 저장돼요. 핵심은 <code>model.provider</code>(어디서)와 <code>model.default</code>(어떤 모델)이고, 채팅 중 <code>/model</code>로 이미 설정한 모델 사이를 바꿀 수 있어요. 우선순위는 명령줄 인자 &gt; config.yaml &gt; .env &gt; 기본값이에요 [확인]. 키 값은 이 노트에 적지 않고 환경변수 <b>이름</b>만 적었어요.</p>
+  <h4>2. Claude와 결합</h4>
+  <div class="pair">
+    <div class="hd">방법</div><div class="hd">내용·주의</div>
+    <div><b>① API 키 (가장 확실)</b> <span class="badge b-ok">권장</span></div><div>provider <code>anthropic</code> + 환경변수 <code>ANTHROPIC_API_KEY</code>, 쓴 만큼 과금. 모델 예: <code>claude-sonnet-4-6</code> [확인]. 회사 계약 경로(Bedrock·Vertex·Azure)도 제공자 목록에 있어 사내에서는 이쪽이 맞아요</div>
+    <div><b>② 구독 로그인(OAuth)</b> <span class="badge b-lim">회색지대</span></div><div>공식 문서: "Claude <b>Max</b> 요금제에서 <b>추가 사용 크레딧(extra usage)을 구매한 경우에만</b> 동작, Pro는 불가" [확인]. 구독이 남아 있어도 "추가 사용 부족" 오류가 난다는 이슈가 다수 [2차]. Anthropic이 2026-02 약관을 명확히 하고 04-04부터 제3자 도구를 추가 과금으로 돌렸다는 보도가 있으나 Hermes를 직접 언급하진 않음 [2차]. <b>약관 원문은 못 읽었어요</b></div>
+    <div><b>③ 실험 플러그인</b> <span class="badge b-no">비추천</span></div><div>Claude Subscription DirectSDK: 공식 <code>claude</code> 프로그램을 거쳐 Pro/Max 허용량을 쓰게 하지만 "실험적", 처리량 약 60% 추정, 초과 시 추가 과금 가능, "여러 계정 돌려쓰기는 약관 금지·회색지대" 경고가 붙어 있음 [확인]</div>
+  </div>
+  <div class="warn"><b>결론 [추정]</b>: 회사 업무에는 <b>개인 구독을 쓰지 말고</b> 회사가 승인한 API 키나 사내 게이트웨이를 쓰세요. 구독 연동은 계정 정지·예상 밖 과금 위험이 있어요.</div>
+  <h4>3. GPT(OpenAI)와 결합</h4>
+  <div class="grid">
+    <div class="card"><b>API 키</b><span>provider <code>openai-api</code> + <code>OPENAI_API_KEY</code>. 가장 단순·예측 가능 [확인]</span></div>
+    <div class="card"><b>ChatGPT/Codex 구독</b><span><code>hermes model</code>에서 "ChatGPT or Codex Subscription"(provider <code>openai-codex</code>)을 고르면 ChatGPT 로그인으로 연결, Codex 프로그램 설치 불필요. 조직이 막으면 <code>hermes auth add openai-codex --browser</code> [확인]</span></div>
+    <div class="card"><b>모르는 것</b><span>어느 ChatGPT 요금제가 되는지, 한도가 어떻게 차감되는지, OpenAI의 약관 입장은 <b>문서에 없거나 이번에 조사하지 못했어요(미확인)</b></span></div>
+  </div>
+  <h4>4. 로컬 AI와 결합 (Ollama, LM Studio 등)</h4>
+  <p>로컬 서버는 모두 provider <code>custom</code> + 서버 주소(<code>base_url</code>)로 연결해요. <b>필수 조건 두 가지</b>: ① 컨텍스트(AI가 한 번에 기억하는 길이) <b>64,000토큰 이상</b> — 작으면 시작 때 거부됨, ② <b>도구 호출(function calling) 지원</b> 모델 [확인]. 그래서 작은 모델(8GB급 GPU)은 사실상 부적합 [추정].</p>
+  <div class="pair">
+    <div class="hd">서버</div><div class="hd">설정 요점 [확인]</div>
+    <div><b>Ollama</b></div><div>주소 <code>http://localhost:11434/v1</code>, 키 불필요. <b>함정</b>: GPU 메모리 24GB 미만이면 기본 컨텍스트가 4,096토큰 → 서버 쪽에서 <code>OLLAMA_CONTEXT_LENGTH=64000</code> 지정. <code>ollama ps</code>로 확인</div>
+    <div><b>LM Studio</b></div><div>provider <code>lmstudio</code>, 주소 <code>http://localhost:1234/v1</code>, 불러올 때 컨텍스트 64000 지정, 도구 호출은 0.3.6 이상</div>
+    <div><b>vLLM</b></div><div>주소 <code>:8000/v1</code>, <code>--max-model-len 65536 --enable-auto-tool-choice --tool-call-parser hermes</code> 없으면 도구 호출이 글자로 나옴</div>
+    <div><b>llama.cpp</b></div><div>주소 <code>:8080/v1</code>, <b><code>--jinja</code> 필수</b>, <code>-c 64000</code>. 병렬 슬롯을 쓰면 컨텍스트가 쪼개져 최소치 아래로 떨어질 수 있음</div>
+  </div>
+  <p class="meta">이 PC는 GPU·메모리를 확인하지 않았고 Docker가 없어요. 로컬 모델 추천은 <b>AI 엔지니어링 → 로컬 AI</b> 탭, 하이브리드 구성은 <b>오프라인 AI</b> 탭을 참고하세요.</p>
+  <h4>5. 여러 모델을 함께 쓰는 방법</h4>
+  <p>Hermes는 "모델 하나"가 아니라 <b>역할별로 모델을 따로 지정</b>할 수 있는 게 강점이에요 [확인].</p>
+  <div class="pair">
+    <div class="hd">기능</div><div class="hd">설정·동작</div>
+    <div><b>보조(auxiliary) 모델</b></div><div><code>auxiliary.&lt;작업&gt;</code> 아래 provider·model 지정. 작업: <code>compression</code>(대화 압축), <code>vision</code>, <code>approval</code>(위험 명령 판단), <code>title_generation</code>, <code>mcp</code> 등. <b>기본값 <code>auto</code>는 메인 모델이 그대로 처리</b>(비싼 모델이면 비용이 크게 늘 수 있음)</div>
+    <div><b>폴백(예비) 모델</b></div><div><code>fallback_providers</code>: 주 모델이 오류(429·500 등)일 때 대신 사용, 다음 메시지엔 주 모델로 복귀. <b>전환하면 프롬프트 캐시가 초기화</b>되어 전체 기록을 정가로 다시 읽음</div>
+    <div><b>서브에이전트 모델</b></div><div><code>delegation.model</code>: 병렬 보조 AI 전체가 쓰는 <b>같은 모델 하나</b>(작업별 개별 지정은 플러그인 필요). 문서 팁: 부모=고급, 서브에이전트=저가</div>
+    <div><b>cron 작업별 모델</b></div><div>예약 작업마다 모델 고정 가능. 고정한 작업은 실패해도 폴백 안 함</div>
+    <div><b>프로필(다중 인스턴스)</b></div><div><code>hermes profile create 이름</code>: 설정·메모리·스킬·메신저 토큰을 따로 가진 별개 에이전트. 단 "샌드박스는 아님"</div>
+    <div><b>채널별 모델</b></div><div>메신저의 채널·스레드마다 모델·시스템 프롬프트를 다르게 지정</div>
+  </div>
+  <h4>구성 아이디어 4가지 <span class="badge b-lim">추정</span></h4>
+  <p class="meta">문서에 "이렇게 써라"가 있는 것이 아니라 위 기능을 제가 조합한 안이에요.</p>
+  <div class="grid">
+    <div class="card"><b>① 정확도 우선</b><span>메인 = Claude(API 키), 압축·제목·승인·서브에이전트 = 저가 GPT나 Gemini Flash급. <b>보조 작업을 반드시 명시 지정</b></span></div>
+    <div class="card"><b>② 비용 최소화</b><span>메인 = OpenRouter의 저가 모델, 폴백에 Claude 1개. 어려울 때만 비싼 모델</span></div>
+    <div class="card"><b>③ 보안·프라이버시 우선</b><span>메인 = 회사 승인 클라우드 모델, 민감 요약만 로컬 Ollama(64K 이상 컨텍스트). 압축용 요약 모델의 컨텍스트 창은 메인 이상이어야 함(작으면 요약 실패 후 중간 대화 삭제)</span></div>
+    <div class="card"><b>④ 역할 분리</b><span>프로필 2개: <code>work</code>(Claude, 메신저 없음)와 <code>bot</code>(저가 모델 + 메신저). 서로 다른 키·허용 사용자</span></div>
+  </div>
+  <h4>6. 장점과 단점</h4>
+  <div class="pair">
+    <div class="hd">장점</div><div class="hd">단점·보고된 문제</div>
+    <div><b>모델 자유도</b>: 제공자 40개 안팎 + 아무 OpenAI 호환 서버. 보조·폴백·서브에이전트·cron별 모델 분리</div><div><b>토큰 폭증</b>: 고정 오버헤드(스킬 목록·도구 정의·메모리)와 보조 작업 <code>auto</code> 기본값 [2차 사례 있음]</div>
+    <div><b>상시 비서</b>: 메신저 20여 개 + cron 예약 + 서브에이전트가 기본 기능</div><div><b>보안 이슈가 많음</b>: security 라벨 이슈 약 1,444건, 12-12~15에만 25건 열림. 과거 CVE 보고도 있음(현재 버전 수정 여부 미확인)</div>
+    <div><b>안전장치 기본 ON</b>: 명령 승인 smart, 허용 목록 밖 전원 거부, 하드라인 차단, DM 페어링</div><div><b>변화가 너무 빠름</b>: 하루 단위 시험판, 문서 도메인 이전, 설정 키 표기 혼선(<code>fallback_model</code> vs <code>fallback_providers</code>)</div>
+    <div><b>격리 옵션</b>: Docker·SSH·Modal 백엔드, 프로필로 분리</div><div><b>스킬 자동 생성</b>: 기본값이 사람 확인 없이 저장. 잘못된 내용이 기억에 굳는 사례 보고</div>
+    <div><b>MIT 무료</b>, Claude Code 등에서 이사 기능</div><div><b>약관 불확실</b>: Claude 구독 경로. 설치는 <code>curl | bash</code>/<code>iex irm</code> 파이프 방식</div>
+  </div>
+  <h4>7. 주의해야 할 점</h4>
+  <div class="grid">
+    <div class="card"><b>메신저가 곧 공격 통로</b><span>메신저로 들어온 글·웹페이지 속 숨은 지시(프롬프트 인젝션)로 에이전트가 속을 수 있어요. 허용 사용자를 명시하고 <code>GATEWAY_ALLOW_ALL_USERS=true</code>는 쓰지 마세요 [확인]</span></div>
+    <div class="card"><b>컨테이너 ≠ 안전 면제</b><span>Docker·Modal 같은 컨테이너 백엔드에서는 <b>위험 명령 검사를 건너뛰어요</b>(컨테이너를 경계로 봄). 마운트한 폴더는 그대로 건드릴 수 있어요 [확인]</span></div>
+    <div class="card"><b>승인 규칙은 샌드박스가 아님</b><span><code>approvals.deny</code>는 명령 정책일 뿐 격리가 아니라고 문서가 밝힘. 파일 쓰기 보호도 터미널 명령으로 우회 가능하다고 인정 [확인]</span></div>
+    <div class="card"><b>스킬 자동 생성 끄기</b><span><code>skills.write_approval: true</code>로 사람 확인을 켜고 정기적으로 새 스킬을 점검 [확인 후 권고]</span></div>
+    <div class="card"><b>키 관리</b><span>키는 <code>~/.hermes/.env</code>에만 두고 <code>chmod 600</code>(윈도우는 해당 폴더 접근 권한 제한). root 실행 금지. 제공자 쪽에서 <b>키별 지출 한도</b> 설정</span></div>
+    <div class="card"><b>데이터 반출</b><span>대화·파일 내용이 선택한 모델 제공자 서버로 갑니다. 무료·개인 제공자는 학습에 쓰일 수 있어요. 회사 승인 제공자만</span></div>
+    <div class="card"><b>회사 PC 설치</b><span>자동으로 Python·Node.js 등을 설치하는 인터넷 스크립트 실행 방식이고, 이 PC는 사내 SSL 검사 때문에 실패할 가능성이 높아요 [추정]. 보안 담당과 먼저 상의, 스크립트 내용 확인, 보안 검사 끄기 금지</span></div>
+    <div class="card"><b>개인 구독으로 업무 금지</b><span>개인 Claude/ChatGPT 구독으로 회사 업무를 돌리지 마세요(약관·계정 정책). 회사 API 키나 사내 게이트웨이를 쓰세요</span></div>
+  </div>
+  <h4>8. 토큰 관리 방법</h4>
+  <p><b>토큰</b> = AI가 읽고 쓰는 글자 단위로, 많이 쓸수록 요금이 늘어요. Hermes는 요청마다 <b>고정 오버헤드</b>(시스템 프롬프트, 도구 정의, 스킬 목록 약 3천 토큰, 메모리 약 1,300토큰)가 붙어서, 질문이 짧아도 토큰이 많이 나갈 수 있어요 [확인].</p>
+  <h4>비용이 새는 3대 원인</h4>
+  <div class="grid">
+    <div class="card"><b>① 보조 작업이 메인 모델로 처리</b><span><code>auxiliary.*</code>가 기본 <code>auto</code>면 압축·비전·승인·제목 생성을 <b>가장 비싼 메인 모델</b>이 대신 해요. 한 블로그 사례는 일주일에 약 6억 토큰을 쓴 뒤 보조 모델을 명시 지정해 줄였다고 하나 <b>작성자 주장</b>이에요 [2차]</span></div>
+    <div class="card"><b>② 긴 대화의 압축</b><span>대화가 길면 압축이 반복되고 매번 전체 기록을 다시 보내요(사례에서 가장 큰 항목)</span></div>
+    <div class="card"><b>③ 서브에이전트·cron</b><span>병렬 자식들이 전체 토큰의 대부분이 될 수 있고, 서브에이전트 깊이 2 이상이면 곱절로 불어요. 사람 없이 도는 cron도 매번 새 세션으로 토큰을 써요</span></div>
+  </div>
+  <h4>조절 설정 (config.yaml 키, 기본값은 문서 기준 [확인])</h4>
+  <div class="pair">
+    <div class="hd">설정</div><div class="hd">뜻·권장 방향</div>
+    <div><code>auxiliary.compression / approval / title_generation / vision</code></div><div><b>처음 설치하면 가장 먼저</b> 저가 모델로 명시 지정. 압축용 모델의 컨텍스트는 메인 이상으로</div>
+    <div><code>compression.threshold</code> 0.50 · <code>target_ratio</code> 0.20</div><div>컨텍스트의 50%에 이르면 압축, 최근 20%를 꼬리로 보존. 값을 조정하거나 수동 <code>/compress</code></div>
+    <div><code>prompt_caching.cache_ttl</code> auto</div><div>사람 대화 1시간, 서브에이전트·cron은 5분 캐시. 모델 전환·폴백·압축 때 캐시가 깨지니 대화 중 모델 바꾸기를 줄이세요</div>
+    <div><code>tool_output.max_bytes</code> 50000 · <code>max_lines</code> 2000</div><div>도구 결과가 길면 잘라서 넣음. 더 줄이면 토큰 절약</div>
+    <div><code>agent.max_turns</code> (기본 무제한)</div><div>자동 반복 횟수 상한. 폭주 방지로 양의 정수 지정</div>
+    <div><code>delegation.model</code> · <code>max_concurrent_children</code> 10 · <code>max_spawn_depth</code> 1</div><div>서브에이전트는 저가 모델, 동시 수·깊이 제한. 깊이 3·동시 3이면 말단 27개</div>
+    <div><code>delegation.auto_resume</code> false</div><div>켜면 사람 없이 토큰을 써요. 기본 꺼짐 유지</div>
+    <div><code>skills.index_desc_limit</code> · <code>agent.disabled_toolsets</code></div><div>스킬 설명 길이·안 쓰는 툴셋을 줄이면 고정 오버헤드가 줄 것으로 [추정]. <code>hermes prompt-size</code> 진단 명령 추가됨(이슈 #34667)</div>
+    <div>cron: 스크립트만 실행(<code>no_agent</code>)·<code>wakeAgent: false</code></div><div>모델을 부르지 않는 예약은 <b>0토큰</b>. 작업별 <code>--reasoning-effort</code>로 추론 강도 조절</div>
+  </div>
+  <h4>사용량 확인 명령</h4>
+  <div class="grid">
+    <div class="card"><b><code>hermes insights</code></b><span>토큰·비용·활동 통계(옵션은 문서에 안 나옴)</span></div>
+    <div class="card"><b><code>/usage</code> · <code>hermes usage [--provider 이름]</code></b><span>계정 한도(요금 창·플랜·크레딧). 화면의 비용은 <b>목록가 추정치</b>라 실제 청구와 다를 수 있음</span></div>
+    <div class="card"><b><code>/context</code> · <code>hermes status</code> · <code>hermes doctor</code></b><span>컨텍스트 창·캐시 상태, 설정 점검. cron 사용량은 <code>cron/usage_audit.jsonl</code>에 기록</span></div>
+  </div>
+  <div class="warn"><b>달러 단위 월 예산·자동 중단 기능은 문서에서 찾지 못했어요</b>(없는 것으로 보세요). 비용 상한은 <b>제공자 쪽</b>(OpenRouter 크레딧 한도, API 키별 지출 한도)에서 거는 게 현실적이에요 [추정].</div>
+  <h4>토큰 절약 체크리스트 (처음 설치 후 순서대로) <span class="badge b-lim">추정</span></h4>
+  <ol>
+    <li>보조 작업 4개(압축·승인·제목·비전)를 저가 모델로 명시 지정</li>
+    <li>서브에이전트 모델을 저가로 하고 동시 수·깊이 제한</li>
+    <li>제공자에서 API 키별 월 지출 한도 설정</li>
+    <li>설치 직후 <code>hermes insights</code>로 하루치 사용량을 보고, 며칠간 매일 확인</li>
+    <li>cron은 모델이 필요 없는 일은 스크립트만으로, 필요한 일만 저가 모델</li>
+    <li>대화 중 모델 전환을 줄여 캐시 유지, 긴 대화는 새 세션으로</li>
+    <li>승인 모드를 <code>smart</code>(보조 AI 호출 발생) 대신 <code>manual</code>로 하면 호출이 줄 수 있음</li>
+  </ol>
+  <h4>9. 내 판단</h4>
+  <p><b>추천도 ★★☆☆☆ 유지</b>(설치보다 문서 읽기). Claude Code로 충분한 코딩·문서 작업에 Hermes를 얹을 이유는 약해요. Hermes가 필요한 경우는 <b>메신저로 부리는 상시 비서·예약 자동화·여러 모델 혼용</b>일 때뿐이고, 그럴 땐 별도 서버·컨테이너에서 허용 사용자를 좁히고, 보조 모델을 명시하고, 제공자 쪽 지출 한도를 건 뒤 시작하세요 <b>[추정]</b>. 보안 이슈 규모를 보면 회사 PC 직접 설치는 더 신중해야 해요.</p>
+  <h4>못 확인한 것</h4>
+  <ul>
+    <li>Claude 구독(OAuth) 사용 가능 범위와 Anthropic 약관 원문, ChatGPT 구독 요금제 조건·OpenAI 약관</li>
+    <li>CVE·보안 이슈의 현재 버전(v1.0.4) 기준 수정 여부(이슈 열림/닫힘 상태, CSA 노트는 검색 요약만)</li>
+    <li>설정 문서 일부(329K자 중 약 20만 자까지), 슬래시 명령 레퍼런스, Hermes Cloud·데스크톱 앱 상세, Nous Portal 요금</li>
+    <li>실제 설치·측정은 하지 않아 토큰 절감 효과 수치는 모두 문서·출처의 값입니다</li>
+  </ul>
+  <h4>이번에 읽은 출처</h4>
+  <div class="grid">
+    <a class="card link" href="https://hermesagent.com/docs/integrations/providers" target="_blank" rel="noopener"><b>providers 문서</b><span>제공자·Claude·GPT·로컬 설정</span></a>
+    <a class="card link" href="https://hermesagent.com/docs/user-guide/configuring-models" target="_blank" rel="noopener"><b>모델 설정(보조·폴백)</b><span>auxiliary 등</span></a>
+    <a class="card link" href="https://hermesagent.com/docs/user-guide/security" target="_blank" rel="noopener"><b>보안 문서</b><span>승인·허용 목록</span></a>
+    <a class="card link" href="https://hermesagent.com/docs/user-guide/features/delegation" target="_blank" rel="noopener"><b>서브에이전트 문서</b><span>delegation 설정</span></a>
+    <a class="card link" href="https://hermesagent.com/docs/developer-guide/context-compression-and-caching" target="_blank" rel="noopener"><b>압축·캐싱 개발자 문서</b><span>토큰 절감</span></a>
+    <a class="card link" href="https://github.com/NousResearch/hermes-agent/releases" target="_blank" rel="noopener"><b>릴리스</b><span>v1.0.4</span></a>
+    <a class="card link" href="https://dev.to/azamat_safarov/hermes-agent-burned-603m-tokens-behind-my-back-i-cut-background-costs-by-up-to-125x-43oi" target="_blank" rel="noopener"><b>토큰 폭증 사례(2차)</b><span>작성자 개인 경험</span></a>
+  </div>
+  <p class="meta">PC 노트 원본: <span class="local-only"><code>repos/NousResearch__hermes-agent.md</code> · <code>topics/Hermes-Agent-심층.md</code></span></p>
+</div>
+
+
   <h3>먼저 알아 둘 용어</h3>
   <div class="grid">
     <div class="card"><b>에이전트</b><span>답만 하는 게 아니라 파일·웹·터미널 같은 도구를 직접 써서 일을 처리하는 AI</span></div>
@@ -2745,6 +3446,71 @@ docker run --name new-api -d --restart unless-stopped \
 
 <!-- 원본 노트: repos/VoltAgent__awesome-agent-skills.md -->
 <template data-repo="VoltAgent/awesome-agent-skills">
+<p class="meta">리소스 모음 · ⭐ 37,654 · 포크 4,266 · MIT 무료 · README 앞부분만 읽고 정리 (2026-11-30)</p>
+<p class="lead">공식 개발팀과 커뮤니티가 만든 <b>에이전트 스킬을 직접 골라 모은 목록</b>. "손으로 고른 것"을 내세운다(README). 1,497개 이상이라는 배지가 있다.</p>
+
+<h3>먼저 알아 둘 용어</h3>
+<div class="grid">
+  <div class="card"><b>에이전트 스킬</b><span>AI 에이전트가 따르는 작업 설명서(<code>SKILL.md</code>). Claude Code, Codex, Cursor 등이 공통으로 읽는 형식</span></div>
+  <div class="card"><b>큐레이션</b><span>사람이 골라서 모음</span></div>
+  <div class="card"><b>공식 스킬</b><span>서비스 회사(Stripe, Vercel 등)가 직접 만든 스킬</span></div>
+</div>
+
+<h3>이걸로 할 수 있는 일</h3>
+<ul>
+  <li><b>회사 공식 스킬 찾기</b>: Anthropic, Stripe, Vercel, Cloudflare, Microsoft, OpenAI, Figma, Hugging Face, Firebase, Google Cloud 등</li>
+  <li><b>보안</b>: Trail of Bits 감사·정적 분석 스킬</li>
+  <li><b>테스트</b>: TestMu AI의 Playwright, Cypress, pytest 등</li>
+  <li><b>마케팅·영업·제품 관리</b>: 개인 제작자 스킬</li>
+  <li>지원 에이전트: Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot 등(README)</li>
+</ul>
+
+<h3>준비물</h3>
+<div class="grid">
+  <div class="card"><b>브라우저 <span class="badge b-ok">이 PC ✅</span></b><span>목록 읽기</span></div>
+  <div class="card"><b>Claude Code <span class="badge b-ok">이 PC ✅ 2.1.201</span></b><span>스킬 적용용</span></div>
+</div>
+
+<h3>설치 방법</h3>
+<p>읽은 범위에는 설치 명령이 없었다. README가 에이전트별 경로 표를 언급하지만 읽지 못했다(미확인). 각 스킬은 officialskills.sh 페이지나 GitHub 경로로 연결된다.</p>
+
+<h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+<div class="grid">
+  <div class="card"><b>목록 읽기 <span class="badge b-ok">✅ 모든 환경</span></b><span>웹 열람</span></div>
+  <div class="card"><b>💻 PC Claude Code <span class="badge b-ok">✅ 스킬별</span></b><span>스킬을 PC에 설치</span></div>
+  <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-lim">⚠️ 제한적</span></b><span>저장소에 넣은 스킬만 불러옴</span></div>
+  <div class="card"><b>💬 일반 Claude 채팅 <span class="badge b-lim">⚠️ 일부</span></b><span>ZIP 업로드 가능한 경우가 있음(코드 실행 기능 필요, 스킬별 확인)</span></div>
+  <div class="card"><b>📱 모바일 <span class="badge b-lim">⚠️ 열람만</span></b><span>설치는 PC에서(추정)</span></div>
+</div>
+
+<h3>장점 / 주의할 점</h3>
+<div class="pair">
+  <div class="hd">장점</div><div class="hd">주의할 점</div>
+  <div>회사 공식 스킬이 많아 출처가 분명</div><div><b>제3자 코드</b>. 설치 전 SKILL.md와 스크립트 확인 필요</div>
+  <div>여러 에이전트에서 쓰는 형식</div><div>개발자용 항목이 많음. README에 스폰서·광고성 항목 있음</div>
+  <div></div><div>개수 배지(1,497+)는 README 주장, 직접 확인 안 함</div>
+</div>
+
+<h3>나에게 쓸모 있는가? ★★★☆☆</h3>
+<ul>
+  <li>개발 스킬이 많지만 마케팅·제품 관리 스킬도 있어 일부는 비개발자도 참고 가능. awesome-claude-skills와 함께 보면 좋음</li>
+  <li>추천 활용: 마케팅·영업·비즈니스 항목과 Anthropic 공식 스킬만 확인</li>
+</ul>
+<p>관련: awesome-claude-skills, awesome-claude-code<span class="local-only"> · <a href="../repos/VoltAgent__awesome-agent-skills.md">전체 노트(md)</a></span></p>
+
+<h3>🌐 사이트</h3>
+<h4>공식</h4>
+<div class="grid">
+  <a class="card link" href="https://github.com/VoltAgent/awesome-agent-skills" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>목록 원본</span></a>
+  <a class="card link" href="https://officialskills.sh" target="_blank" rel="noopener"><b>officialskills.sh</b><span>README에서 스킬 링크가 자주 향하는 디렉터리(내용 미확인)</span></a>
+</div>
+<h4>같이 보면 좋은 참고 사이트</h4>
+<div class="grid">
+  <a class="card link" href="https://github.com/VoltAgent/official-mcp-servers" target="_blank" rel="noopener"><b>VoltAgent/official-mcp-servers</b><span>README가 안내하는 공식 MCP 서버 모음</span></a>
+  <a class="card link" href="https://s.voltagent.dev/discord" target="_blank" rel="noopener"><b>Discord</b><span>README가 안내하는 커뮤니티</span></a>
+</div>
+</template>
+<template data-repo="VoltAgent/claude-code-skills">
 <p class="meta">리소스 모음 · ⭐ 37,654 · 포크 4,266 · MIT 무료 · README 앞부분만 읽고 정리 (2026-11-30)</p>
 <p class="lead">공식 개발팀과 커뮤니티가 만든 <b>에이전트 스킬을 직접 골라 모은 목록</b>. "손으로 고른 것"을 내세운다(README). 1,497개 이상이라는 배지가 있다.</p>
 
@@ -10014,6 +10780,197 @@ curl -fsSL https://raw.githubusercontent.com/zubair-trabzada/ai-trading-claude/m
 <h3>🌐 사이트</h3><div class="grid"><a class="card link" href="https://github.com/zubair-trabzada/ai-trading-claude" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>스킬·설치 스크립트</span></a></div>
 </template>
 
+<!-- 원본 노트: repos/RitOnchain__awesome-claude-trading.md -->
+<template data-repo="RitOnchain/awesome-claude-trading">
+<p class="meta">리소스 모음 · ⭐ 3,630 · 포크 535 · 코드 MIT / 글 CC BY 4.0(README 설명) · 금융·주식 50 신규 · 전체 claude 검색 481위 · README 읽고 정리 (2026-12-10)</p>
+<p class="lead">Claude를 선생·코더·리스크 관리자로 두고 퀀트 트레이딩을 처음부터 배우는 무료 강의·자료 모음. 전략 44개, 파이썬 백테스트 13개, 프롬프트 100개, 30일 계획(README 설명). 비공식 프로젝트.</p>
+<div class="warn"><b>⚠ 투자 조언이 아닙니다.</b> 실제 주문·자금 이동이 가능한 도구는 모의/읽기 전용부터 쓰세요. 인증키·계좌 정보는 채팅이나 노트에 적지 마세요. 만든 지 이틀 된 저장소라 내용 검증이 충분하지 않습니다.</div>
+<h3>먼저 알아 둘 용어</h3>
+<div class="grid"><div class="card"><b>백테스트</b><span>과거 데이터로 "이 전략을 썼다면?"을 계산해 보는 것</span></div><div class="card"><b>샤프 비율</b><span>위험 대비 수익이 얼마나 좋았는지 보는 지표</span></div><div class="card"><b>MCP 서버</b><span>AI가 외부 서비스를 쓰게 해 주는 연결 프로그램</span></div><div class="card"><b>슬래시 명령</b><span>Claude Code에서 /로 시작해 부르는 단축 명령</span></div></div>
+<h3>이걸로 할 수 있는 일</h3>
+<ul><li>기초 수학부터 전략 설계까지 30일 계획으로 공부</li><li>주식·원자재·환율·옵션·암호화폐 전략 44개의 규칙과 실패 사례 읽기</li><li>오프라인 백테스트 13개 읽기(실행은 하지 않음)</li><li>백테스트 함정, 포지션 크기, 손실폭 자료 보기</li><li>Claude 프롬프트 100개와 CLAUDE.md 템플릿 참고</li></ul>
+<h3>준비물</h3>
+<div class="grid"><div class="card"><b>웹 브라우저 <span class="badge b-ok">✅</span></b><span>문서 읽기용</span></div><div class="card"><b>Git <span class="badge b-ok">이 PC ✅ 2.55.0</span></b><span>저장소 복제</span></div><div class="card"><b>Python <span class="badge b-lim">⚠️ py 3.14.6만</span></b><span>백테스트 실행용. 필요 버전 미확인</span></div><div class="card"><b>Claude Code <span class="badge b-ok">이 PC ✅ 2.1.201</span></b><span>저장소를 열어 질문할 때</span></div></div>
+<h3>설치 방법</h3>
+<pre># README에 설치 명령 없음 ("Open in Claude Code" / "Ask Claude" 버튼 제공)
+# 예시 프롬프트에 적힌 실행 예(이번에 실행하지 않음)
+python code/strategies/time_series_momentum.py --synthetic</pre>
+<p>복제 방법은 README에 설명이 없어 직접 git clone이 필요할 것으로 추정.</p>
+<h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+<div class="grid"><div class="card"><b>💻 PC <span class="badge b-ok">✅ 읽기용</span></b><span>브라우저로 읽거나 복제해 Claude Code로 열기</span></div><div class="card"><b>☁️ 클라우드 세션 <span class="badge b-lim">⚠️ 추정</span></b><span>문서 읽기는 가능할 것(미확인)</span></div><div class="card"><b>📱 모바일 <span class="badge b-ok">✅ 읽기용</span></b><span>웹으로 읽기. 코드 실행은 PC 필요</span></div><div class="card"><b>💬 일반 Claude 채팅 <span class="badge b-lim">⚠️</span></b><span>"Ask Claude" 버튼으로 질문 시작(README)</span></div></div>
+<h3>장점 / 주의할 점</h3>
+<div class="pair"><div class="hd">장점</div><div class="hd">주의할 점</div><div>초보용 학습 순서(7단계·30일)</div><div>만든 지 이틀인데 별이 많음: 품질은 별로 알 수 없음</div><div>전략마다 실패 사례를 다룸(README)</div><div>숫자(전략 44개 등)는 README 자기 설명이며 직접 세지 않음</div><div>백테스트가 오프라인(README)</div><div>⚠ 목록의 증권사·MCP 중 실제 주문이 가능한 것이 있을 수 있음(quants.md 미확인). 모의/읽기 전용부터</div><div>코드 MIT, 글 CC BY 4.0</div><div><b>투자 조언이 아닙니다.</b> 분석·전략은 참고용이며 손실 책임은 본인에게 있습니다. 계정·API 키 값은 적지 말고 직접 입력하세요.</div></div>
+<h3>나에게 쓸모 있는가? ★★★☆☆</h3>
+<ul><li>퀀트를 Claude와 공부해 보고 싶은 비개발자에게 학습 자료로 좋음. 회사 업무와는 거리가 있음</li><li>추천 활용: 기초와 "속지 않기" 자료만 읽기</li></ul>
+<p>관련: 금융 MCP 목록 BlockRunAI/awesome-finance-mcp.<span class="local-only"> · <a href="../repos/RitOnchain__awesome-claude-trading.md">전체 노트(md)</a></span></p>
+<h3>🌐 사이트</h3>
+<div class="grid"><a class="card link" href="https://github.com/RitOnchain/awesome-claude-trading" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>자료 원본</span></a><a class="card link" href="https://x.com/RitOnchain" target="_blank" rel="noopener"><b>X @RitOnchain</b><span>홈페이지 필드의 제작자 계정(열어 보지 않음)</span></a></div>
+</template>
+
+<!-- 원본 노트: repos/Wind-Alice__AliceMarket.md -->
+<template data-repo="Wind-Alice/AliceMarket">
+<p class="meta">스킬 · ⭐ 270 · 포크 31 · 라이선스 미확인(README는 © Wind AIFinMarket 2026만 적음) · 금융·주식 50 신규 · 전체 claude 검색 1,000위 밖 · 마지막 push 2026-10-30 · README 읽고 정리 (2026-12-10)</p>
+<p class="lead">중국 금융 데이터 회사 Wind의 금융 스킬 34개 묶음(README 설명). 데이터 조회, 분석 에이전트 Alice 호출, 종목 선별·밸류에이션·손절 규칙 등 분석 스킬로 구성.</p>
+<div class="warn"><b>⚠ 투자 조언이 아닙니다.</b> 실제 주문·자금 이동이 가능한 도구는 모의/읽기 전용부터 쓰세요. 인증키·계좌 정보는 채팅이나 노트에 적지 마세요. README에 주문 기능은 없으나 코드는 보지 않았습니다. 읽은 README는 제목이 wind-skills이고 다른 저장소 주소를 가리켜, 같은 프로젝트인지 미확인입니다.</div>
+<h3>먼저 알아 둘 용어</h3>
+<div class="grid"><div class="card"><b>스킬</b><span>Claude에게 작업 순서를 알려 주는 설명서 폴더</span></div><div class="card"><b>MCP</b><span>AI가 외부 서비스·데이터를 쓰게 해 주는 연결 규격</span></div><div class="card"><b>API 키</b><span>이용 권한을 증명하는 비밀 문자열. 남에게 보이면 안 됨</span></div><div class="card"><b>DCF</b><span>미래 현금흐름으로 기업 가치를 계산하는 방법</span></div></div>
+<h3>이걸로 할 수 있는 일</h3>
+<ul><li>질문에 맞는 스킬 1~3개 추천받기(키 불필요)</li><li>중국 A주·홍콩·미국 주식, 펀드, 채권, 공시, 거시지표 조회(API 키 필요)</li><li>분석 에이전트 Alice로 기업 요약, 실적 해설, 비교 기업 분석(API 키 필요)</li><li>백테스트, DCF, 포지션 크기, 손절·익절, 후보 선별 등 약 28개 분석 스킬</li><li>주문 전 매매 계획(진입·수량·손절·목표) 작성 스킬</li></ul>
+<h3>준비물</h3>
+<div class="grid"><div class="card"><b>Claude Code / Desktop <span class="badge b-ok">이 PC ✅ 2.1.201</span></b><span>스킬 실행(README가 테스트했다고 설명)</span></div><div class="card"><b>Node.js / npx <span class="badge b-ok">이 PC ✅ 11.20.0</span></b><span>설치 명령 실행. 사내 SSL 오류 가능</span></div><div class="card"><b>Wind API 키 <span class="badge b-no">❌ 없음</span></b><span>일부 스킬에만 필요. 발급 조건·요금 미확인</span></div></div>
+<h3>설치 방법</h3>
+<pre>npx skills add Wind-Information-Co-Ltd/wind-skills --skill wind-find-finance-skill -g -y</pre>
+<p>README에 적힌 명령이며 이번에 실행하지 않았음. 외부 코드를 내려받으므로 실행 전 내용 확인 권장. 키 값은 직접 입력하고 어디에도 적지 마세요.</p>
+<h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+<div class="grid"><div class="card"><b>💻 PC <span class="badge b-ok">✅</span></b><span>Claude Code·Desktop에서 사용</span></div><div class="card"><b>☁️ 클라우드 세션 <span class="badge b-lim">⚠️ 제한적(추정)</span></b><span>PC에 설치한 스킬은 따라가지 않음</span></div><div class="card"><b>📱 Remote Control <span class="badge b-lim">⚠️ 추정</span></b><span>PC에 설치돼 있으면 가능</span></div><div class="card"><b>💬 일반 Claude 채팅 <span class="badge b-no">❌ 미확인</span></b><span>README에 안내 없음</span></div></div>
+<h3>장점 / 주의할 점</h3>
+<div class="pair"><div class="hd">장점</div><div class="hd">주의할 점</div><div>중국 시장 데이터 접근에 전문 회사 기반</div><div>핵심 기능에 API 키 필요, 요금 미확인</div><div>발견용 스킬은 키 없이 목록·추천</div><div>데이터 최신성·정확성 보증 문구 없음, 라이선스 불명확</div><div>필요한 스킬만 골라 설치</div><div>⚠ 주문 기능은 README에 없으나 코드 미확인. 모의/읽기 전용부터</div><div></div><div><b>투자 조언이 아닙니다.</b> 분석·신호·추천은 참고용이며 손실 책임은 본인에게 있습니다. 계정·API 키 값은 적지 말고 직접 입력하세요.</div></div>
+<h3>나에게 쓸모 있는가? ★★☆☆☆</h3>
+<ul><li>중국 주식 데이터를 다루는 사람에게 유용하나 키가 필요하고 일반 업무와는 거리가 멂</li><li>추천 활용: 발견용 스킬로 목록만 훑어보기</li></ul>
+<p>관련: 금융 MCP 목록 BlockRunAI/awesome-finance-mcp.<span class="local-only"> · <a href="../repos/Wind-Alice__AliceMarket.md">전체 노트(md)</a></span></p>
+<h3>🌐 사이트</h3>
+<div class="grid"><a class="card link" href="https://github.com/Wind-Alice/AliceMarket" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>대상 저장소</span></a><a class="card link" href="https://market.windalice.com" target="_blank" rel="noopener"><b>market.windalice.com</b><span>홈페이지 필드(열어 보지 않음)</span></a><a class="card link" href="https://github.com/Wind-Information-Co-Ltd/wind-skills" target="_blank" rel="noopener"><b>wind-skills</b><span>README가 가리킨 저장소</span></a></div>
+</template>
+
+<!-- 원본 노트: repos/jackwener__OpenCLI.md -->
+<template data-repo="jackwener/OpenCLI">
+<p class="meta">프로그램 · ⭐ 33,031 · 포크 3,312 · Apache-2.0 · README 전체 읽고 정리 (2026-12-10)</p>
+<p class="lead">웹사이트를 <b>명령어처럼 쓸 수 있게 바꾸고</b>, 내가 이미 로그인해 둔 Chrome을 사람과 AI 에이전트(Claude Code 등)가 같은 방식으로 조종하게 해 주는 도구. 사이트별 내장 명령이 170개 이상이라고 소개한다(README).</p>
+
+<h3>먼저 알아 둘 용어</h3>
+<div class="grid">
+  <div class="card"><b>CLI</b><span>터미널(글자로 명령을 입력하는 창)에서 쓰는 프로그램</span></div>
+  <div class="card"><b>어댑터</b><span>"이 사이트에서는 이 명령으로 이 데이터를 가져온다"를 미리 만들어 둔 사이트별 연결 부품</span></div>
+  <div class="card"><b>Browser Bridge</b><span>OpenCLI와 내 Chrome을 이어 주는 Chrome 확장 프로그램</span></div>
+  <div class="card"><b>스킬</b><span>Claude에게 특정 작업 방법을 알려 주는 설명서 묶음</span></div>
+  <div class="card"><b>npm / npx</b><span>Node.js 프로그램을 설치(npm)·바로 실행(npx)하는 도구</span></div>
+</div>
+
+<h3>이걸로 할 수 있는 일</h3>
+<ul>
+  <li><b>명령 한 줄로 사이트 정보 가져오기</b>: <code>opencli hackernews top --limit 5</code> 같은 형태. 결과는 기본 JSON이고 table·yaml·md·csv도 가능</li>
+  <li><b>로그인된 Chrome을 AI가 조작</b>: <code>opencli-browser</code> 스킬을 설치하면 에이전트가 열기·클릭·입력·추출을 수행. 쿠키를 따로 내보낼 필요가 없다고 설명</li>
+  <li><b>내장 사이트 예시</b>: Xiaohongshu, Bilibili, Zhihu, Twitter/X, Reddit, HackerNews, Amazon, LinkedIn 등과 claude·gemini 같은 AI 서비스</li>
+  <li><b>내려받기</b>: 일부 사이트의 글·영상·이미지를 폴더로 저장</li>
+  <li><b>새 사이트 연결 만들기·수리</b>: adapter-author, autofix 스킬, 플러그인 설치 지원</li>
+  <li>사내 시스템에 대한 설명은 README에 없어 업무 적합성은 미확인</li>
+</ul>
+
+<h3>준비물</h3>
+<div class="grid">
+  <div class="card"><b>Node.js 20.18.1 이상 <span class="badge b-ok">이 PC ✅ v26.13.1</span></b><span>npm 설치 방식에 필요</span></div>
+  <div class="card"><b>Chrome 등 브라우저 <span class="badge b-lim">이 PC ⚠️ 미확인</span></b><span>Chrome, Edge, Brave, Arc, Chromium 지원</span></div>
+  <div class="card"><b>Browser Bridge 확장 <span class="badge b-lim">이 PC ⚠️ 미설치</span></b><span>사내 보안 정책상 설치 가능 여부 미확인</span></div>
+  <div class="card"><b>Claude Code <span class="badge b-ok">이 PC ✅ 2.1.201</span></b><span>스킬을 불러 쓰는 에이전트</span></div>
+  <div class="card"><b>yt-dlp <span class="badge b-lim">이 PC ⚠️ 미확인</span></b><span>영상 내려받기에만 필요(선택)</span></div>
+</div>
+
+<h3>설치 방법</h3>
+<pre>npm install -g @jackwener/opencli
+opencli doctor
+npx skills add jackwener/opencli</pre>
+<p>앱(macOS·Windows 권장)으로 설치하는 방법도 있고, Chrome 웹 스토어에서 "OpenCLI" 확장을 설치해야 한다. 앱 설치 파일이나 <code>curl | bash</code> 류 스크립트를 쓰게 되면 <b>실행 전에 내용부터 확인</b>할 것. 로그인된 브라우저를 조종하므로 사내 보안 확인 후, 설치는 확인 후에만.</p>
+
+<h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+<div class="grid">
+  <div class="card"><b>💻 PC (Windows) <span class="badge b-lim">⚠️ 준비 필요</span></b><span>Node와 Chrome 확장 필요. 앱은 macOS·Windows 권장이라고 함</span></div>
+  <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-no">❌ 보통 불가(추정)</span></b><span>내 PC의 로그인된 Chrome에 닿아야 함. 원격 브라우저 연결 옵션은 있으나 미확인</span></div>
+  <div class="card"><b>📱 Remote Control <span class="badge b-lim">✅ 추정</span></b><span>PC에서 실행되므로 PC에 설치돼 있으면 가능할 것으로 추정</span></div>
+  <div class="card"><b>📱 모바일 단독 · 💬 일반 Claude 채팅 <span class="badge b-no">❌ 미확인</span></b><span>README에 안내 없음</span></div>
+</div>
+
+<h3>장점 / 주의할 점</h3>
+<div class="pair">
+  <div class="hd">장점</div><div class="hd">주의할 점</div>
+  <div>사람과 AI가 같은 명령을 쓰고 결과 형식·종료 코드가 정해져 자동화에 좋음</div><div>내 계정으로 움직임. 글쓰기·게시 명령도 있어 AI가 잘못 쓰면 내 계정에 글이 올라갈 수 있음</div>
+  <div>이미 로그인된 브라우저를 써서 로그인 정보를 따로 넘기지 않아도 된다고 설명</div><div>로그인된 브라우저를 외부 프로그램이 조종하는 구조라 회사 보안 정책과 충돌할 수 있음(추정)</div>
+  <div>어댑터 170개 이상, 플러그인, 스킬 4종으로 확장 가능</div><div>예시 사이트가 중국·해외 SNS 중심. 이번에 실행해 보지 않아 실제 품질은 미확인</div>
+</div>
+
+<h3>나에게 쓸모 있는가? ★★★☆☆</h3>
+<ul>
+  <li>Claude가 웹 화면을 대신 읽고 조작하게 하고 싶다면 흥미롭지만, 설치·보안 확인이 필요하고 내장 사이트가 업무와 맞지 않을 수 있어 비개발자에겐 문턱이 있음</li>
+  <li>추천 활용: 먼저 개념 이해용으로 참고하고, 써 본다면 공개 사이트(HackerNews 등)의 읽기 전용 명령부터 사내 보안 확인 후 시험</li>
+</ul>
+
+<p>관련: Claude in Chrome(Claude 공식 Chrome 확장)도 비슷한 목적이나 별개 제품.<span class="local-only"> · <a href="../repos/jackwener__OpenCLI.md">전체 노트(md)</a></span></p>
+
+<h3>🌐 사이트</h3>
+<div class="grid">
+  <a class="card link" href="https://github.com/jackwener/OpenCLI" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>소스, README</span></a>
+  <a class="card link" href="https://opencli.info" target="_blank" rel="noopener"><b>opencli.info</b><span>공식 홈페이지 (열어 보지 않음)</span></a>
+  <a class="card link" href="https://www.npmjs.com/package/@jackwener/opencli" target="_blank" rel="noopener"><b>npm 패키지</b><span>README가 안내한 설치 페이지</span></a>
+  <a class="card link" href="https://chromewebstore.google.com/detail/opencli/ildkmabpimmkaediidaifkhjpohdnifk" target="_blank" rel="noopener"><b>Chrome 웹 스토어</b><span>Browser Bridge 확장</span></a>
+</div>
+</template>
+
+<!-- 원본 노트: repos/lemomo-ai__lemo-opuscar.md -->
+<template data-repo="lemomo-ai/lemo-opuscar">
+<p class="meta">플러그인 · ⭐ 29,827 · 포크 3,956 · 라이선스 혼합(코드 MIT·문서 CC BY-NC 등, GitHub 자동판별 불가) · README 전체 읽고 정리 (2026-12-15)</p>
+<p class="lead">Claude Code에게 한 문장만 시키면 <b>영상 생성 AI 없이 코드만으로 짧은 영상을 만들어 주는</b> 영상 스타일 도구상자. 99가지 스타일이 있고 직접 스타일도 만들 수 있다(README).</p>
+
+<h3>먼저 알아 둘 용어</h3>
+<div class="grid">
+  <div class="card"><b>플러그인</b><span>Claude Code에 기능을 덧붙이는 확장 묶음. 명령어로 설치</span></div>
+  <div class="card"><b>스킬</b><span>Claude에게 특정 작업 방법을 알려 주는 설명서 묶음</span></div>
+  <div class="card"><b>ffmpeg</b><span>영상·소리를 합치고 변환하는 무료 프로그램</span></div>
+  <div class="card"><b>TTS</b><span>글을 음성으로 읽어 주는 기술(내레이션용)</span></div>
+</div>
+
+<h3>이걸로 할 수 있는 일</h3>
+<ul>
+  <li><b>한 문장으로 짧은 영상 제작</b>: 예) "수채화 스타일로 45초, 우리 가족 커피 농장 이야기" (README 예시)</li>
+  <li><b>99종 스타일 중 선택</b>: 15개 분류(편집·다큐, 회화, 만화, 게임, 3D, 데이터·지도 등). 스타일마다 데모 영상 제공</li>
+  <li><b>나만의 스타일 만들기</b>: 결과는 <code>~/lemo-my-styles/</code>에 저장</li>
+  <li>영상 한 편에 약 30~60분과 상당한 토큰이 든다고 README가 밝힘. 실제 품질은 미확인</li>
+</ul>
+
+<h3>준비물</h3>
+<div class="grid">
+  <div class="card"><b>Node.js 20+ <span class="badge b-ok">이 PC ✅ v26.13.1</span></b><span>렌더링 도구 실행</span></div>
+  <div class="card"><b>ffmpeg 7+ <span class="badge b-lim">이 PC ⚠️ 미확인</span></b><span>영상 합치기·출력</span></div>
+  <div class="card"><b>Python 3.11+ 또는 uv <span class="badge b-ok">이 PC ✅ py 3.14.6, uv</span></b><span>보조 도구</span></div>
+  <div class="card"><b>Claude Code <span class="badge b-ok">이 PC ✅ 2.1.201</span></b><span>플러그인을 실행</span></div>
+  <div class="card"><b>이미지 생성 도구 <span class="badge b-lim">이 PC ⚠️ 미확인</span></b><span>3개 스타일에서만 필요(Codex CLI 등)</span></div>
+</div>
+
+<h3>설치 방법</h3>
+<pre>claude plugin marketplace add lemomo-ai/lemo-opuscar
+claude plugin install lemo-opuscar@lemolab</pre>
+<p>이후 <code>/lemo-opuscar:lemo-opuscar</code>로 시작. 처음 쓸 때 도구와 패키지를 내려받는다고 하므로 <b>실행 전에 스크립트 내용부터 확인</b>하고, 사내 PC는 보안 확인 후 사용자 승인 아래에서만 진행할 것. 이번에 실행하지 않았다.</p>
+
+<h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+<div class="grid">
+  <div class="card"><b>💻 PC <span class="badge b-lim">⚠️ 준비 필요</span></b><span>지원 OS는 README에 없음(미확인). <code>sh</code> 스크립트라 Windows는 WSL 필요 가능(추정)</span></div>
+  <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-lim">❓ 미확인</span></b><span>PC에 설치한 플러그인은 따라가지 않음</span></div>
+  <div class="card"><b>📱 Remote Control <span class="badge b-lim">✅ 추정</span></b><span>PC에서 실행되므로 가능할 것으로 추정</span></div>
+  <div class="card"><b>💬 일반 Claude 채팅 <span class="badge b-no">❌ 미확인</span></b><span>README에 안내 없음</span></div>
+</div>
+
+<h3>장점 / 주의할 점</h3>
+<div class="pair">
+  <div class="hd">장점</div><div class="hd">주의할 점</div>
+  <div>한 문장 요청으로 시작, 시작 전 스토리보드 확인 여부도 물어봄(README)</div><div>영상 한 편에 30~60분과 많은 토큰. 권장 모델은 Fable·Opus·Sonnet</div>
+  <div>99개 스타일과 직접 만든 스타일 저장 가능</div><div>문서·프롬프트는 비상업(CC BY-NC), 음성 트랙 일부는 재사용 금지 등 라이선스가 섞여 있음</div>
+  <div>만든 영상은 사용자 소유(상업용 포함)라고 명시</div><div>일부 스타일은 별도 이미지 생성기 필요. 실제 결과물 품질은 미확인</div>
+</div>
+
+<h3>나에게 쓸모 있는가? ★★☆☆☆</h3>
+<ul>
+  <li>터미널·ffmpeg 준비와 시간·토큰 부담이 커서 비개발자가 바로 쓰기엔 문턱이 높다. 다만 "Claude가 코드만으로 영상을 만든다"는 가능성을 보여 주는 사례로 참고할 만함</li>
+  <li>추천 활용: 갤러리 데모로 개념만 이해. 써 본다면 보안·라이선스 확인 후 짧은 영상 하나로 시험</li>
+</ul>
+
+<p>관련: 같은 제작자의 lemo-wake, lemo-mod, Stampy가 README에 언급됨(열어 보지 않음).<span class="local-only"> · <a href="../repos/lemomo-ai__lemo-opuscar.md">전체 노트(md)</a></span></p>
+
+<h3>🌐 사이트</h3>
+<div class="grid">
+  <a class="card link" href="https://github.com/lemomo-ai/lemo-opuscar" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>소스, README</span></a>
+  <a class="card link" href="https://lemomo-ai.github.io/lemo-opuscar/" target="_blank" rel="noopener"><b>갤러리(영어)</b><span>스타일 목록과 데모(열어 보지 않음)</span></a>
+  <a class="card link" href="https://lemomo-ai.github.io/lemo-opuscar/opuscar98/" target="_blank" rel="noopener"><b>OPUSCAR 98</b><span>대표 데모 영상 페이지(열어 보지 않음)</span></a>
+</div>
+</template>
+
 <script>
 const RUNS = [
 {date: "2026-11-30", total: 694306, rows: [
@@ -10730,6 +11687,414 @@ const RUNS = [
 [99,"Kilo-Org/kilocode","프로그램(코딩 에이전트)","올인원 에이전틱 엔지니어링 플랫폼","코드 작성·배포",28241],
 [100,"promptfoo/promptfoo","프로그램(CLI)","프롬프트·에이전트·RAG 테스트/레드팀","모델 비교, 취약점 스캔, CI 연동",28121],
 ]},
+{date: "2026-12-10", total: 724908, rows: [
+[1,"affaan-m/ECC","스킬·플러그인 묶음","에이전트 하네스 성능 최적화 시스템(스킬·인스팅트·메모리·보안)","Claude Code 작업 품질 튜닝, 리서치 우선 개발 흐름 적용",320244],
+[2,"NousResearch/hermes-agent","에이전트/플랫폼","사용할수록 성장하는 자율 AI 에이전트","메모리 기반 개인 비서, 도구 실행, 여러 모델 사용",269678],
+[3,"multica-ai/andrej-karpathy-skills","설정·가이드","카파시의 LLM 코딩 함정 관찰을 담은 CLAUDE.md 한 파일","프로젝트에 넣어 Claude Code 코딩 습관 개선",239707],
+[4,"DietrichGebert/ponytail","스킬·플러그인","\"가장 게으른 시니어 개발자\"처럼 최소 코드 지향","과잉 구현 억제, 코드량 축소",207891],
+[5,"Significant-Gravitas/AutoGPT","에이전트/플랫폼","자율 에이전트 구축·배포 플랫폼","워크플로 에이전트 만들고 실행",188396],
+[6,"f/prompts.chat","리소스 모음","커뮤니티 프롬프트 공유(구 Awesome ChatGPT Prompts)","프롬프트 검색·수집, 자체 호스팅",179704],
+[7,"stablyai/orca","프로그램(에이전트 IDE)","본인 구독으로 여러 코딩 에이전트를 함대처럼 운용","데스크톱·모바일에서 Claude Code/Codex 병렬 실행",169383],
+[8,"langgenius/dify","에이전트/플랫폼","에이전틱 워크플로·RAG 파이프라인 빌더","노코드로 AI 앱·챗봇 구축·배포",162739],
+[9,"nextlevelbuilder/ui-ux-pro-max-skill","스킬","UI/UX 디자인 지식 제공","스타일·색·폰트 추천, 완성도 높은 UI 생성",161702],
+[10,"farion1231/cc-switch","프로그램(데스크톱)","Claude Code·Codex·OpenCode 등 통합 관리 도우미","프로바이더·설정 전환, MCP/스킬 관리",160173],
+[11,"Graphify-Labs/graphify","스킬","코드·문서·SQL 스키마·PDF를 질의 가능한 지식그래프로","`/graphify`로 코드베이스 구조 질의",159114],
+[12,"anthropics/claude-code","프로그램(공식 CLI)","터미널 기반 에이전틱 코딩 도구","코드베이스 이해, 편집, 명령 실행, git 작업",158693],
+[13,"x1xhlol/system-prompts-and-models-of-ai-tools","리소스 모음","AI 도구들의 시스템 프롬프트 수집","프롬프트 설계 참고·비교",145117],
+[14,"garrytan/gstack","스킬·커맨드 묶음","Garry Tan의 Claude Code 셋업, 역할별 도구 23개","CEO·디자이너·EM·릴리스 담당 역할로 기획~배포",143080],
+[15,"JuliusBrussee/caveman","스킬 + 로컬 프록시","응답·도구 출력 압축으로 토큰 절감","토큰 비용 절감, 짧은 응답",125845],
+[16,"thedotmack/claude-mem","플러그인","세션 활동을 캡처·압축해 다음 세션에 주입","세션 간 컨텍스트 유지",122378],
+[17,"paperclipai/paperclip","프로그램","업무용 에이전트 관리 앱","에이전트 팀 구성·작업 배분",120739],
+[18,"tt-a1i/archify","스킬","아이디어·코드베이스를 인터랙티브 다이어그램으로","10종 다이어그램, 아키텍처 진단",106896],
+[19,"ruvnet/RuView","프로그램(IoT)","일반 WiFi 신호로 공간 인식·생체 신호 감지","ESP32 기반 재실 감지·바이탈 모니터링",106664],
+[20,"heygen-com/hyperframes","프로그램 + 스킬","오픈소스 AI 영상 편집기","Claude Code로 영상 편집·생성",97975],
+[21,"Egonex-AI/Understand-Anything","스킬","코드를 탐색 가능한 지식그래프로","그래프 탐색·검색·질문으로 코드 학습",96003],
+[22,"pingdotgg/t3code","프로그램(GUI)","Claude Code·Codex 원격 제어","PC·폰에서 코딩 에이전트 조작",94691],
+[23,"cheaper-inference/OmniRoute","프록시/게이트웨이","375개 프로바이더·1,400+ 모델을 한 엔드포인트로","모델 라우팅, 무료 모델 활용",93238],
+[24,"ChatGPTNextWeb/NextChat","프로그램(채팅)","크로스플랫폼 AI 채팅 앱","GPT·Claude·Gemini 등과 채팅",88984],
+[25,"career-ops-hq/career-ops","에이전트/플랫폼","오픈소스 AI 구직 에이전트","채용공고 수집, CV 적합도 점수, 맞춤 이력서",87651],
+[26,"OpenMontageInc/OpenMontage","에이전트/플랫폼","에이전틱 영상 제작 시스템","12개 제작 파이프라인, 700+ 스킬",86647],
+[27,"ruvnet/ruflo","에이전트/플랫폼","멀티 에이전트 스웜 하네스","자율 워크플로 조율, 에이전트 메모리",83802],
+[28,"shareAI-lab/learn-claude-code","설정·가이드","Claude Code 같은 미니 하네스를 처음부터 구현","에이전트 하네스 구조 학습",81515],
+[29,"ComposioHQ/awesome-claude-skills","리소스 모음","Claude 스킬 큐레이션","스킬 찾기",81332],
+[30,"cathrynlavery/diagram-design","스킬","52종 에디토리얼 다이어그램","단일 HTML 다이어그램 생성",81097],
+[31,"colbymchenry/codegraph","MCP 서버","사전 인덱싱 코드 지식그래프(자동 동기화)","에이전트 코드 탐색 속도·토큰 절감",79958],
+[32,"blader/humanizer","스킬","AI가 쓴 티 제거","글을 사람 문체로 다듬기",78831],
+[33,"Alishahryar1/free-claude-code","프록시/게이트웨이","무료 토큰 모델로 Claude Code 등 사용","대체 모델 연결",78484],
+[34,"ai-job-search-dev/ai-job-search","에이전트/플랫폼","Claude Code 기반 로컬 구직 프레임워크","공고 평가, CV 맞춤, 커버레터 작성",75261],
+[35,"asgeirtj/system_prompts_leaks","리소스 모음","챗봇 시스템 프롬프트 유출본 모음","프롬프트 참고",74333],
+[36,"code-yeongyu/oh-my-openagent","플러그인","OmO 멀티 에이전트 하네스","키워드 하나로 병렬 에이전트 작업",71423],
+[37,"shanraisshan/claude-code-best-practice","설정·가이드","Claude Code 모범 사례","바이브코딩→에이전틱 엔지니어링 전환",69788],
+[38,"Nutlope/hallmark","스킬","뻔한 AI 디자인 방지","개성 있는 프론트엔드 디자인",68960],
+[39,"coreyhaines31/marketingskills","스킬","마케팅 스킬 모음","CRO, 카피라이팅, SEO, 분석",65434],
+[40,"tw93/Pake","프로그램(CLI)","웹사이트를 경량 데스크톱 앱으로","Claude 등 웹앱을 앱으로 포장",64360],
+[41,"gsd-build/get-shit-done","스킬·커맨드 묶음","메타 프롬프트·컨텍스트 엔지니어링·스펙 주도 개발","스펙→계획→실행 단계별 개발",64070],
+[42,"router-for-me/CLIProxyAPI","프록시/게이트웨이","CLI 에이전트 구독을 OpenAI/Claude 호환 API로","구독을 API처럼 사용",60378],
+[43,"Imbad0202/academic-research-skills","스킬","학술 연구 파이프라인","리서치→작성→리뷰→수정→완성",60246],
+[44,"K-Dense-AI/scientific-agent-skills","스킬","과학 연구 스킬 177+","생물정보학·화학정보학 분석",60095],
+[45,"multica-ai/multica","에이전트·플랫폼","코딩 AI 에이전트를 이슈 보드로 배정·검토하는 팀 작업 공간","에이전트에 이슈 배정·자동화",59843],
+[46,"hesreallyhim/awesome-claude-code","리소스 모음","Claude Code 리소스 큐레이션","커맨드·훅·도구 찾기",59734],
+[47,"obsidianmd/obsidian-skills","스킬(Obsidian 공식)","Obsidian·Markdown·Bases·JSON Canvas 다루기","노트 볼트 편집",57666],
+[48,"anthropics/claude-cookbooks","설정·가이드(공식)","Claude 활용 노트북 레시피","API 사용 예제 학습",55938],
+[49,"elder-plinius/CL4R1T4S","리소스 모음","주요 AI 시스템 프롬프트 유출본","프롬프트 참고",54044],
+[50,"QuantumNous/new-api","프록시/게이트웨이","셀프호스트 LLM 게이트웨이","모델 라우팅, 접근 제어, 사용량 관리",53268],
+[51,"sickn33/agentic-awesome-skills","스킬","3,000+ 재사용 스킬 + 로컬 카탈로그","스킬 검색·설치",51244],
+[52,"anthropics/claude-plugins-official","플러그인(공식 마켓플레이스)","Anthropic 관리 플러그인 디렉터리","검증된 플러그인 설치",49520],
+[53,"zhayujie/CowAgent","에이전트/플랫폼","개인 AI 비서(메신저 연동)","작업 계획, 도구 실행, 메모리",48291],
+[54,"LibreChat-AI/LibreChat","프로그램(채팅)","셀프호스트 ChatGPT 대안(에이전트·MCP)","여러 모델 채팅",48035],
+[55,"luongnv89/claude-howto","설정·가이드","예제 중심 Claude Code 가이드","템플릿 복사해 바로 활용",47965],
+[56,"chatanywhere/GPT_API_free","프록시/게이트웨이","무료 LLM API 중계","무료 한도 내 API 호출",47428],
+[57,"yetone/magpie","프록시/게이트웨이","여러 유료 플랜을 하나로 묶어 사용","어떤 에이전트에서든 구독 활용",47253],
+[58,"Wei-Shaw/sub2api","프록시/게이트웨이","구독을 API로 통합·공유","구독 비용 분담",47194],
+[59,"zhaoxuya520/reverse-skill","스킬","리버싱·승인된 모의해킹 스킬 라우터","보안 연구 도구 호출",46026],
+[60,"wshobson/agents","플러그인","플러그인·에이전트·스킬·커맨드 대규모 모음","분야별 서브에이전트 설치",43386],
+[61,"Donchitos/Claude-Code-Game-Studios","스킬·에이전트 묶음","49 에이전트·75 스킬 게임 스튜디오","게임 개발 역할 분담",42756],
+[62,"chatboxai/chatbox","프로그램(채팅)","데스크톱 AI 클라이언트","여러 모델 채팅",42697],
+[63,"ToolJet/ToolJet","에이전트/플랫폼","내부 도구 앱 생성 플랫폼","대시보드·업무 앱 생성",41378],
+[64,"Yeachan-Heo/oh-my-claudecode","플러그인","팀 중심 멀티 에이전트 오케스트레이션","병렬 에이전트 작업",41287],
+[65,"JCodesMore/ai-website-cloner-template","설정·가이드(템플릿)","AI 에이전트로 웹사이트 복제 템플릿","명령 한 번으로 사이트 재구성",40946],
+[66,"can1357/oh-my-pi","프로그램(코딩 에이전트)","IDE가 연결된 코딩 에이전트","코드 작성·편집",40837],
+[67,"mindsdb/mindshub","에이전트/플랫폼","오픈 모델 통합 워크스페이스","작업 자동화",39913],
+[68,"musistudio/claude-code-router","프록시/게이트웨이","에이전트용 모델 라우팅 컨트롤 플레인","Claude Code를 다른 모델로 구동",38553],
+[69,"khoj-ai/khoj","프로그램","셀프호스트 AI 세컨드 브레인","문서·웹 질의, 자동화, 딥리서치",38404],
+[70,"ahujasid/mcp-for-blender","MCP 서버","LLM으로 Blender 제어","3D 모델링 자동화",38080],
+[71,"VoltAgent/awesome-agent-skills","리소스 모음","1,000+ 에이전트 스킬 큐레이션","스킬 찾기",37956],
+[72,"anthropics/knowledge-work-plugins","플러그인(공식)","지식노동자용 Claude Cowork 플러그인","영업·재무·법무 등 업무 처리",37792],
+[73,"songquanpeng/one-api","프록시/게이트웨이","LLM API 관리·분배","통합 API, 키 관리",37544],
+[74,"DayuanJiang/next-ai-draw-io","프로그램 + MCP 서버","채팅으로 draw.io 다이어그램 작성","다이어그램 생성·수정",37472],
+[75,"mukul975/Anthropic-Cybersecurity-Skills","스킬","보안 스킬 817개(MITRE ATT&CK·NIST 매핑)","보안 분석, DevSecOps",37334],
+[76,"elementalsouls/Claude-BugHunter","스킬","버그바운티 스킬 85개·커맨드 16개","레드팀·취약점 탐색",37040],
+[77,"openai/codex-plugin-cc","플러그인","Claude Code 안에서 Codex 사용","코드 리뷰·작업 위임",35836],
+[78,"mksglu/context-mode","플러그인","도구 출력을 컨텍스트 밖(SQLite FTS)에 보관","컨텍스트 창 절약",35388],
+[79,"AgriciDaniel/claude-seo","스킬","SEO 서브스킬 26개·서브에이전트 19개","기술 SEO, 스키마, GEO/AEO",35290],
+[80,"davila7/claude-code-templates","프로그램(CLI 레지스트리)","Claude Code 구성요소 레지스트리","에이전트·커맨드·훅·MCP 설치",34927],
+[81,"iOfficeAI/AionUi","프로그램(데스크톱)","20+ CLI 에이전트용 Cowork 앱","에이전트를 GUI로 통합 운용",34756],
+[82,"zarazhangrui/frontend-slides","스킬","웹 기반 슬라이드 생성","HTML 발표자료 제작",34204],
+[83,"decolua/9router","프록시/게이트웨이","40+ 프로바이더 무료 모델 라우터","코딩 에이전트를 무료 모델에 연결",33307],
+[84,"tirth8205/code-review-graph","MCP 서버","로컬 코드 인텔리전스 그래프","필요한 코드만 읽고 리뷰",33100],
+[85,"jackwener/OpenCLI","프로그램","웹사이트를 명령어로 바꾸고 로그인된 Chrome을 AI가 조종","사이트 정보 조회, 브라우저 자동화",33031],
+[86,"oraios/serena","MCP 서버","시맨틱 코드 검색·편집 툴킷","심볼 단위 탐색·수정",32088],
+[87,"alchaincyf/huashu-design","스킬","한 줄 요청으로 디자인 산출물 생성","웹·앱 프로토타입, PPTX, 애니메이션, 인포그래픽",32001],
+[88,"nanocoai/nanoclaw","프로그램","컨테이너 격리형 상시 AI 비서","셀프호스트 개인 비서",31246],
+[89,"alirezarezvani/claude-skills","스킬","410+ 스킬·120+ 에이전트","다양한 업무 스킬 사용",31110],
+[90,"rohitg00/agentmemory","MCP 서버","코딩 에이전트 영구 메모리","세션 간 기억 유지",30845],
+[91,"labring/FastGPT","에이전트/플랫폼","지식베이스 기반 LLM 플랫폼","RAG, 워크플로 구성",30180],
+[92,"guillaumemeyer/watermarks-remover","프로그램 + 스킬","본인 콘텐츠의 AI 워터마크 제거","C2PA 등 메타데이터 제거",30092],
+[93,"yamadashy/repomix","프로그램(CLI)","저장소 전체를 AI용 단일 파일로 패킹","코드 전체를 LLM에 입력",29773],
+[94,"jarrodwatts/claude-hud","플러그인","상태 HUD(컨텍스트·도구·에이전트·할 일)","진행 상황 모니터링",29368],
+[95,"NVIDIA/SkillSpector","프로그램(보안 스캐너)","에이전트 스킬 보안 검사","프롬프트 인젝션·데이터 유출 패턴 탐지",29307],
+[96,"BloopAI/vibe-kanban","프로그램","코딩 에이전트용 칸반","에이전트 작업 병렬 관리",28955],
+[97,"voideditor/void","프로그램(IDE)","오픈소스 AI 코드 에디터(Cursor 대안)","AI 코드 편집",28684],
+[98,"eyaltoledano/claude-task-master","프로그램 + MCP 서버","AI 작업 관리 시스템","PRD를 태스크로 분해·추적",28616],
+[99,"OthmanAdi/planning-with-files","스킬","파일 기반 영구 계획","장기 작업 관리, 세션 복구",28462],
+[100,"heydamir/unslop","스킬","AI가 만든 티 나는 화면을 디자이너가 손본 화면처럼 고쳐 주는 Claude 스킬","대시보드·랜딩 화면의 AI 티 점검과 단계별 수정",28289],
+]},
+{date: "2026-12-11", total: 728607, rows: [
+[1,"affaan-m/ECC","스킬·플러그인 묶음","에이전트 하네스 성능 최적화 시스템(스킬·인스팅트·메모리·보안)","Claude Code 작업 품질 튜닝, 리서치 우선 개발 흐름 적용",320967],
+[2,"NousResearch/hermes-agent","에이전트/플랫폼","사용할수록 성장하는 자율 AI 에이전트","메모리 기반 개인 비서, 도구 실행, 여러 모델 사용",270356],
+[3,"multica-ai/andrej-karpathy-skills","설정·가이드","카파시의 LLM 코딩 함정 관찰을 담은 CLAUDE.md 한 파일","프로젝트에 넣어 Claude Code 코딩 습관 개선",239965],
+[4,"DietrichGebert/ponytail","스킬·플러그인","\"가장 게으른 시니어 개발자\"처럼 최소 코드 지향","과잉 구현 억제, 코드량 축소",208635],
+[5,"Significant-Gravitas/AutoGPT","에이전트/플랫폼","자율 에이전트 구축·배포 플랫폼","워크플로 에이전트 만들고 실행",188434],
+[6,"f/prompts.chat","리소스 모음","커뮤니티 프롬프트 공유(구 Awesome ChatGPT Prompts)","프롬프트 검색·수집, 자체 호스팅",179817],
+[7,"stablyai/orca","프로그램(에이전트 IDE)","본인 구독으로 여러 코딩 에이전트를 함대처럼 운용","데스크톱·모바일에서 Claude Code/Codex 병렬 실행",173575],
+[8,"langgenius/dify","에이전트/플랫폼","에이전틱 워크플로·RAG 파이프라인 빌더","노코드로 AI 앱·챗봇 구축·배포",162814],
+[9,"nextlevelbuilder/ui-ux-pro-max-skill","스킬","UI/UX 디자인 지식 제공","스타일·색·폰트 추천, 완성도 높은 UI 생성",162265],
+[10,"farion1231/cc-switch","프로그램(데스크톱)","Claude Code·Codex·OpenCode 등 통합 관리 도우미","프로바이더·설정 전환, MCP/스킬 관리",160417],
+[11,"Graphify-Labs/graphify","스킬","코드·문서·SQL 스키마·PDF를 질의 가능한 지식그래프로","`/graphify`로 코드베이스 구조 질의",159587],
+[12,"anthropics/claude-code","프로그램(공식 CLI)","터미널 기반 에이전틱 코딩 도구","코드베이스 이해, 편집, 명령 실행, git 작업",158916],
+[13,"x1xhlol/system-prompts-and-models-of-ai-tools","리소스 모음","AI 도구들의 시스템 프롬프트 수집","프롬프트 설계 참고·비교",145126],
+[14,"garrytan/gstack","스킬·커맨드 묶음","Garry Tan의 Claude Code 셋업, 역할별 도구 23개","CEO·디자이너·EM·릴리스 담당 역할로 기획~배포",143457],
+[15,"JuliusBrussee/caveman","스킬 + 로컬 프록시","응답·도구 출력 압축으로 토큰 절감","토큰 비용 절감, 짧은 응답",126076],
+[16,"thedotmack/claude-mem","플러그인","세션 활동을 캡처·압축해 다음 세션에 주입","세션 간 컨텍스트 유지",122527],
+[17,"paperclipai/paperclip","프로그램","업무용 에이전트 관리 앱","에이전트 팀 구성·작업 배분",120985],
+[18,"tt-a1i/archify","스킬","아이디어·코드베이스를 인터랙티브 다이어그램으로","10종 다이어그램, 아키텍처 진단",107567],
+[19,"ruvnet/RuView","프로그램(IoT)","일반 WiFi 신호로 공간 인식·생체 신호 감지","ESP32 기반 재실 감지·바이탈 모니터링",106948],
+[20,"heygen-com/hyperframes","프로그램 + 스킬","오픈소스 AI 영상 편집기","Claude Code로 영상 편집·생성",98452],
+[21,"Egonex-AI/Understand-Anything","스킬","코드를 탐색 가능한 지식그래프로","그래프 탐색·검색·질문으로 코드 학습",96131],
+[22,"pingdotgg/t3code","프로그램(GUI)","Claude Code·Codex 원격 제어","PC·폰에서 코딩 에이전트 조작",96124],
+[23,"cheaper-inference/OmniRoute","프록시/게이트웨이","375개 프로바이더·1,400+ 모델을 한 엔드포인트로","모델 라우팅, 무료 모델 활용",93444],
+[24,"ChatGPTNextWeb/NextChat","프로그램(채팅)","크로스플랫폼 AI 채팅 앱","GPT·Claude·Gemini 등과 채팅",88984],
+[25,"career-ops-hq/career-ops","에이전트/플랫폼","오픈소스 AI 구직 에이전트","채용공고 수집, CV 적합도 점수, 맞춤 이력서",87856],
+[26,"OpenMontageInc/OpenMontage","에이전트/플랫폼","에이전틱 영상 제작 시스템","12개 제작 파이프라인, 700+ 스킬",86914],
+[27,"ruvnet/ruflo","에이전트/플랫폼","멀티 에이전트 스웜 하네스","자율 워크플로 조율, 에이전트 메모리",84059],
+[28,"shareAI-lab/learn-claude-code","설정·가이드","Claude Code 같은 미니 하네스를 처음부터 구현","에이전트 하네스 구조 학습",81562],
+[29,"ComposioHQ/awesome-claude-skills","리소스 모음","Claude 스킬 큐레이션","스킬 찾기",81409],
+[30,"cathrynlavery/diagram-design","스킬","52종 에디토리얼 다이어그램","단일 HTML 다이어그램 생성",81389],
+[31,"colbymchenry/codegraph","MCP 서버","사전 인덱싱 코드 지식그래프(자동 동기화)","에이전트 코드 탐색 속도·토큰 절감",80031],
+[32,"blader/humanizer","스킬","AI가 쓴 티 제거","글을 사람 문체로 다듬기",79284],
+[33,"Alishahryar1/free-claude-code","프록시/게이트웨이","무료 토큰 모델로 Claude Code 등 사용","대체 모델 연결",78734],
+[34,"ai-job-search-dev/ai-job-search","에이전트/플랫폼","Claude Code 기반 로컬 구직 프레임워크","공고 평가, CV 맞춤, 커버레터 작성",75436],
+[35,"asgeirtj/system_prompts_leaks","리소스 모음","챗봇 시스템 프롬프트 유출본 모음","프롬프트 참고",74413],
+[36,"code-yeongyu/oh-my-openagent","플러그인","OmO 멀티 에이전트 하네스","키워드 하나로 병렬 에이전트 작업",71464],
+[37,"shanraisshan/claude-code-best-practice","설정·가이드","Claude Code 모범 사례","바이브코딩→에이전틱 엔지니어링 전환",69816],
+[38,"Nutlope/hallmark","스킬","뻔한 AI 디자인 방지","개성 있는 프론트엔드 디자인",69298],
+[39,"coreyhaines31/marketingskills","스킬","마케팅 스킬 모음","CRO, 카피라이팅, SEO, 분석",65678],
+[40,"tw93/Pake","프로그램(CLI)","웹사이트를 경량 데스크톱 앱으로","Claude 등 웹앱을 앱으로 포장",64374],
+[41,"gsd-build/get-shit-done","스킬·커맨드 묶음","메타 프롬프트·컨텍스트 엔지니어링·스펙 주도 개발","스펙→계획→실행 단계별 개발",64061],
+[42,"router-for-me/CLIProxyAPI","프록시/게이트웨이","CLI 에이전트 구독을 OpenAI/Claude 호환 API로","구독을 API처럼 사용",60446],
+[43,"Imbad0202/academic-research-skills","스킬","학술 연구 파이프라인","리서치→작성→리뷰→수정→완성",60399],
+[44,"K-Dense-AI/scientific-agent-skills","스킬","과학 연구 스킬 177+","생물정보학·화학정보학 분석",60206],
+[45,"multica-ai/multica","에이전트·플랫폼","코딩 AI 에이전트를 이슈 보드로 배정·검토하는 팀 작업 공간","에이전트에 이슈 배정·자동화",60071],
+[46,"hesreallyhim/awesome-claude-code","리소스 모음","Claude Code 리소스 큐레이션","커맨드·훅·도구 찾기",59815],
+[47,"obsidianmd/obsidian-skills","스킬(Obsidian 공식)","Obsidian·Markdown·Bases·JSON Canvas 다루기","노트 볼트 편집",57979],
+[48,"anthropics/claude-cookbooks","설정·가이드(공식)","Claude 활용 노트북 레시피","API 사용 예제 학습",56064],
+[49,"elder-plinius/CL4R1T4S","리소스 모음","주요 AI 시스템 프롬프트 유출본","프롬프트 참고",54053],
+[50,"QuantumNous/new-api","프록시/게이트웨이","셀프호스트 LLM 게이트웨이","모델 라우팅, 접근 제어, 사용량 관리",53323],
+[51,"sickn33/agentic-awesome-skills","스킬","3,000+ 재사용 스킬 + 로컬 카탈로그","스킬 검색·설치",51320],
+[52,"anthropics/claude-plugins-official","플러그인(공식 마켓플레이스)","Anthropic 관리 플러그인 디렉터리","검증된 플러그인 설치",49609],
+[53,"zhayujie/CowAgent","에이전트/플랫폼","개인 AI 비서(메신저 연동)","작업 계획, 도구 실행, 메모리",48306],
+[54,"LibreChat-AI/LibreChat","프로그램(채팅)","셀프호스트 ChatGPT 대안(에이전트·MCP)","여러 모델 채팅",48085],
+[55,"luongnv89/claude-howto","설정·가이드","예제 중심 Claude Code 가이드","템플릿 복사해 바로 활용",47982],
+[56,"yetone/magpie","프록시/게이트웨이","여러 유료 플랜을 하나로 묶어 사용","어떤 에이전트에서든 구독 활용",47709],
+[57,"chatanywhere/GPT_API_free","프록시/게이트웨이","무료 LLM API 중계","무료 한도 내 API 호출",47466],
+[58,"Wei-Shaw/sub2api","프록시/게이트웨이","구독을 API로 통합·공유","구독 비용 분담",47257],
+[59,"zhaoxuya520/reverse-skill","스킬","리버싱·승인된 모의해킹 스킬 라우터","보안 연구 도구 호출",46084],
+[60,"wshobson/agents","플러그인","플러그인·에이전트·스킬·커맨드 대규모 모음","분야별 서브에이전트 설치",43439],
+[61,"Donchitos/Claude-Code-Game-Studios","스킬·에이전트 묶음","49 에이전트·75 스킬 게임 스튜디오","게임 개발 역할 분담",42875],
+[62,"chatboxai/chatbox","프로그램(채팅)","데스크톱 AI 클라이언트","여러 모델 채팅",42710],
+[63,"ToolJet/ToolJet","에이전트/플랫폼","내부 도구 앱 생성 플랫폼","대시보드·업무 앱 생성",41380],
+[64,"Yeachan-Heo/oh-my-claudecode","플러그인","팀 중심 멀티 에이전트 오케스트레이션","병렬 에이전트 작업",41318],
+[65,"JCodesMore/ai-website-cloner-template","설정·가이드(템플릿)","AI 에이전트로 웹사이트 복제 템플릿","명령 한 번으로 사이트 재구성",41005],
+[66,"can1357/oh-my-pi","프로그램(코딩 에이전트)","IDE가 연결된 코딩 에이전트","코드 작성·편집",40952],
+[67,"mindsdb/mindshub","에이전트/플랫폼","오픈 모델 통합 워크스페이스","작업 자동화",39916],
+[68,"musistudio/claude-code-router","프록시/게이트웨이","에이전트용 모델 라우팅 컨트롤 플레인","Claude Code를 다른 모델로 구동",38563],
+[69,"khoj-ai/khoj","프로그램","셀프호스트 AI 세컨드 브레인","문서·웹 질의, 자동화, 딥리서치",38418],
+[70,"ahujasid/mcp-for-blender","MCP 서버","LLM으로 Blender 제어","3D 모델링 자동화",38271],
+[71,"VoltAgent/awesome-agent-skills","리소스 모음","1,000+ 에이전트 스킬 큐레이션","스킬 찾기",37997],
+[72,"anthropics/knowledge-work-plugins","플러그인(공식)","지식노동자용 Claude Cowork 플러그인","영업·재무·법무 등 업무 처리",37860],
+[73,"songquanpeng/one-api","프록시/게이트웨이","LLM API 관리·분배","통합 API, 키 관리",37545],
+[74,"DayuanJiang/next-ai-draw-io","프로그램 + MCP 서버","채팅으로 draw.io 다이어그램 작성","다이어그램 생성·수정",37508],
+[75,"elementalsouls/Claude-BugHunter","스킬","버그바운티 스킬 85개·커맨드 16개","레드팀·취약점 탐색",37417],
+[76,"mukul975/Anthropic-Cybersecurity-Skills","스킬","보안 스킬 817개(MITRE ATT&CK·NIST 매핑)","보안 분석, DevSecOps",37396],
+[77,"mksglu/context-mode","플러그인","도구 출력을 컨텍스트 밖(SQLite FTS)에 보관","컨텍스트 창 절약",35956],
+[78,"openai/codex-plugin-cc","플러그인","Claude Code 안에서 Codex 사용","코드 리뷰·작업 위임",35857],
+[79,"AgriciDaniel/claude-seo","스킬","SEO 서브스킬 26개·서브에이전트 19개","기술 SEO, 스키마, GEO/AEO",35402],
+[80,"davila7/claude-code-templates","프로그램(CLI 레지스트리)","Claude Code 구성요소 레지스트리","에이전트·커맨드·훅·MCP 설치",34957],
+[81,"iOfficeAI/AionUi","프로그램(데스크톱)","20+ CLI 에이전트용 Cowork 앱","에이전트를 GUI로 통합 운용",34791],
+[82,"zarazhangrui/frontend-slides","스킬","웹 기반 슬라이드 생성","HTML 발표자료 제작",34285],
+[83,"decolua/9router","프록시/게이트웨이","40+ 프로바이더 무료 모델 라우터","코딩 에이전트를 무료 모델에 연결",33355],
+[84,"tirth8205/code-review-graph","MCP 서버","로컬 코드 인텔리전스 그래프","필요한 코드만 읽고 리뷰",33123],
+[85,"jackwener/OpenCLI","프로그램","웹사이트를 명령어로 바꾸고 로그인된 Chrome을 AI가 조종","사이트 정보 조회, 브라우저 자동화",33100],
+[86,"oraios/serena","MCP 서버","시맨틱 코드 검색·편집 툴킷","심볼 단위 탐색·수정",32114],
+[87,"alchaincyf/huashu-design","스킬","한 줄 요청으로 디자인 산출물 생성","웹·앱 프로토타입, PPTX, 애니메이션, 인포그래픽",32089],
+[88,"nanocoai/nanoclaw","프로그램","컨테이너 격리형 상시 AI 비서","셀프호스트 개인 비서",31254],
+[89,"alirezarezvani/claude-skills","스킬","410+ 스킬·120+ 에이전트","다양한 업무 스킬 사용",31160],
+[90,"rohitg00/agentmemory","MCP 서버","코딩 에이전트 영구 메모리","세션 간 기억 유지",30868],
+[91,"labring/FastGPT","에이전트/플랫폼","지식베이스 기반 LLM 플랫폼","RAG, 워크플로 구성",30192],
+[92,"guillaumemeyer/watermarks-remover","프로그램 + 스킬","본인 콘텐츠의 AI 워터마크 제거","C2PA 등 메타데이터 제거",30186],
+[93,"yamadashy/repomix","프로그램(CLI)","저장소 전체를 AI용 단일 파일로 패킹","코드 전체를 LLM에 입력",29819],
+[94,"NVIDIA/SkillSpector","프로그램(보안 스캐너)","에이전트 스킬 보안 검사","프롬프트 인젝션·데이터 유출 패턴 탐지",29424],
+[95,"jarrodwatts/claude-hud","플러그인","상태 HUD(컨텍스트·도구·에이전트·할 일)","진행 상황 모니터링",29372],
+[96,"BloopAI/vibe-kanban","프로그램","코딩 에이전트용 칸반","에이전트 작업 병렬 관리",28969],
+[97,"heydamir/unslop","스킬","AI가 만든 티 나는 화면을 디자이너가 손본 화면처럼 고쳐 주는 Claude 스킬","대시보드·랜딩 화면의 AI 티 점검과 단계별 수정",28851],
+[98,"voideditor/void","프로그램(IDE)","오픈소스 AI 코드 에디터(Cursor 대안)","AI 코드 편집",28685],
+[99,"eyaltoledano/claude-task-master","프로그램 + MCP 서버","AI 작업 관리 시스템","PRD를 태스크로 분해·추적",28614],
+[100,"OthmanAdi/planning-with-files","스킬","파일 기반 영구 계획","장기 작업 관리, 세션 복구",28484],
+]},
+{date: "2026-12-15", total: 739856, rows: [
+[1,"affaan-m/ECC","스킬·플러그인 묶음","에이전트 하네스 성능 최적화 시스템(스킬·인스팅트·메모리·보안)","Claude Code 작업 품질 튜닝, 리서치 우선 개발 흐름 적용",323031],
+[2,"NousResearch/hermes-agent","에이전트/플랫폼","사용할수록 성장하는 자율 AI 에이전트","메모리 기반 개인 비서, 도구 실행, 여러 모델 사용",272451],
+[3,"multica-ai/andrej-karpathy-skills","설정·가이드","카파시의 LLM 코딩 함정 관찰을 담은 CLAUDE.md 한 파일","프로젝트에 넣어 Claude Code 코딩 습관 개선",241278],
+[4,"DietrichGebert/ponytail","스킬·플러그인","\"가장 게으른 시니어 개발자\"처럼 최소 코드 지향","과잉 구현 억제, 코드량 축소",213363],
+[5,"Significant-Gravitas/AutoGPT","에이전트/플랫폼","자율 에이전트 구축·배포 플랫폼","워크플로 에이전트 만들고 실행",188511],
+[6,"stablyai/orca","프로그램(에이전트 IDE)","본인 구독으로 여러 코딩 에이전트를 함대처럼 운용","데스크톱·모바일에서 Claude Code/Codex 병렬 실행",184018],
+[7,"f/prompts.chat","리소스 모음","커뮤니티 프롬프트 공유(구 Awesome ChatGPT Prompts)","프롬프트 검색·수집, 자체 호스팅",180058],
+[8,"nextlevelbuilder/ui-ux-pro-max-skill","스킬","UI/UX 디자인 지식 제공","스타일·색·폰트 추천, 완성도 높은 UI 생성",163867],
+[9,"langgenius/dify","에이전트/플랫폼","에이전틱 워크플로·RAG 파이프라인 빌더","노코드로 AI 앱·챗봇 구축·배포",163088],
+[10,"farion1231/cc-switch","프로그램(데스크톱)","Claude Code·Codex·OpenCode 등 통합 관리 도우미","프로바이더·설정 전환, MCP/스킬 관리",161379],
+[11,"Graphify-Labs/graphify","스킬","코드·문서·SQL 스키마·PDF를 질의 가능한 지식그래프로","`/graphify`로 코드베이스 구조 질의",161084],
+[12,"anthropics/claude-code","프로그램(공식 CLI)","터미널 기반 에이전틱 코딩 도구","코드베이스 이해, 편집, 명령 실행, git 작업",159306],
+[13,"x1xhlol/system-prompts-and-models-of-ai-tools","리소스 모음","AI 도구들의 시스템 프롬프트 수집","프롬프트 설계 참고·비교",145169],
+[14,"garrytan/gstack","스킬·커맨드 묶음","Garry Tan의 Claude Code 셋업, 역할별 도구 23개","CEO·디자이너·EM·릴리스 담당 역할로 기획~배포",144074],
+[15,"JuliusBrussee/caveman","스킬 + 로컬 프록시","응답·도구 출력 압축으로 토큰 절감","토큰 비용 절감, 짧은 응답",126812],
+[16,"thedotmack/claude-mem","플러그인","세션 활동을 캡처·압축해 다음 세션에 주입","세션 간 컨텍스트 유지",122957],
+[17,"paperclipai/paperclip","프로그램","업무용 에이전트 관리 앱","에이전트 팀 구성·작업 배분",121989],
+[18,"tt-a1i/archify","스킬","아이디어·코드베이스를 인터랙티브 다이어그램으로","10종 다이어그램, 아키텍처 진단",110514],
+[19,"ruvnet/RuView","프로그램(IoT)","일반 WiFi 신호로 공간 인식·생체 신호 감지","ESP32 기반 재실 감지·바이탈 모니터링",107418],
+[20,"heygen-com/hyperframes","프로그램 + 스킬","오픈소스 AI 영상 편집기","Claude Code로 영상 편집·생성",105110],
+[21,"pingdotgg/t3code","프로그램(GUI)","Claude Code·Codex 원격 제어","PC·폰에서 코딩 에이전트 조작",100994],
+[22,"Egonex-AI/Understand-Anything","스킬","코드를 탐색 가능한 지식그래프로","그래프 탐색·검색·질문으로 코드 학습",96447],
+[23,"cheaper-inference/OmniRoute","프록시/게이트웨이","375개 프로바이더·1,400+ 모델을 한 엔드포인트로","모델 라우팅, 무료 모델 활용",94138],
+[24,"ChatGPTNextWeb/NextChat","프로그램(채팅)","크로스플랫폼 AI 채팅 앱","GPT·Claude·Gemini 등과 채팅",88975],
+[25,"career-ops-hq/career-ops","에이전트/플랫폼","오픈소스 AI 구직 에이전트","채용공고 수집, CV 적합도 점수, 맞춤 이력서",88616],
+[26,"OpenMontageInc/OpenMontage","에이전트/플랫폼","에이전틱 영상 제작 시스템","12개 제작 파이프라인, 700+ 스킬",87960],
+[27,"ruvnet/ruflo","에이전트/플랫폼","멀티 에이전트 스웜 하네스","자율 워크플로 조율, 에이전트 메모리",84368],
+[28,"cathrynlavery/diagram-design","스킬","52종 에디토리얼 다이어그램","단일 HTML 다이어그램 생성",82186],
+[29,"shareAI-lab/learn-claude-code","설정·가이드","Claude Code 같은 미니 하네스를 처음부터 구현","에이전트 하네스 구조 학습",81684],
+[30,"ComposioHQ/awesome-claude-skills","리소스 모음","Claude 스킬 큐레이션","스킬 찾기",81663],
+[31,"blader/humanizer","스킬","AI가 쓴 티 제거","글을 사람 문체로 다듬기",80849],
+[32,"colbymchenry/codegraph","MCP 서버","사전 인덱싱 코드 지식그래프(자동 동기화)","에이전트 코드 탐색 속도·토큰 절감",80225],
+[33,"Alishahryar1/free-claude-code","프록시/게이트웨이","무료 토큰 모델로 Claude Code 등 사용","대체 모델 연결",80198],
+[34,"ai-job-search-dev/ai-job-search","에이전트/플랫폼","Claude Code 기반 로컬 구직 프레임워크","공고 평가, CV 맞춤, 커버레터 작성",76008],
+[35,"asgeirtj/system_prompts_leaks","리소스 모음","챗봇 시스템 프롬프트 유출본 모음","프롬프트 참고",74672],
+[36,"code-yeongyu/oh-my-openagent","플러그인","OmO 멀티 에이전트 하네스","키워드 하나로 병렬 에이전트 작업",71530],
+[37,"Nutlope/hallmark","스킬","뻔한 AI 디자인 방지","개성 있는 프론트엔드 디자인",70384],
+[38,"shanraisshan/claude-code-best-practice","설정·가이드","Claude Code 모범 사례","바이브코딩→에이전틱 엔지니어링 전환",69902],
+[39,"coreyhaines31/marketingskills","스킬","마케팅 스킬 모음","CRO, 카피라이팅, SEO, 분석",66392],
+[40,"tw93/Pake","프로그램(CLI)","웹사이트를 경량 데스크톱 앱으로","Claude 등 웹앱을 앱으로 포장",64469],
+[41,"gsd-build/get-shit-done","스킬·커맨드 묶음","메타 프롬프트·컨텍스트 엔지니어링·스펙 주도 개발","스펙→계획→실행 단계별 개발",64039],
+[42,"Imbad0202/academic-research-skills","스킬","학술 연구 파이프라인","리서치→작성→리뷰→수정→완성",60823],
+[43,"router-for-me/CLIProxyAPI","프록시/게이트웨이","CLI 에이전트 구독을 OpenAI/Claude 호환 API로","구독을 API처럼 사용",60695],
+[44,"K-Dense-AI/scientific-agent-skills","스킬","과학 연구 스킬 177+","생물정보학·화학정보학 분석",60578],
+[45,"multica-ai/multica","에이전트·플랫폼","코딩 AI 에이전트를 이슈 보드로 배정·검토하는 팀 작업 공간","에이전트에 이슈 배정·자동화",60497],
+[46,"hesreallyhim/awesome-claude-code","리소스 모음","Claude Code 리소스 큐레이션","커맨드·훅·도구 찾기",60057],
+[47,"obsidianmd/obsidian-skills","스킬(Obsidian 공식)","Obsidian·Markdown·Bases·JSON Canvas 다루기","노트 볼트 편집",58859],
+[48,"anthropics/claude-cookbooks","설정·가이드(공식)","Claude 활용 노트북 레시피","API 사용 예제 학습",56330],
+[49,"elder-plinius/CL4R1T4S","리소스 모음","주요 AI 시스템 프롬프트 유출본","프롬프트 참고",54083],
+[50,"QuantumNous/new-api","프록시/게이트웨이","셀프호스트 LLM 게이트웨이","모델 라우팅, 접근 제어, 사용량 관리",53516],
+[51,"sickn33/agentic-awesome-skills","스킬","3,000+ 재사용 스킬 + 로컬 카탈로그","스킬 검색·설치",51531],
+[52,"anthropics/claude-plugins-official","플러그인(공식 마켓플레이스)","Anthropic 관리 플러그인 디렉터리","검증된 플러그인 설치",49905],
+[53,"yetone/magpie","프록시/게이트웨이","여러 유료 플랜을 하나로 묶어 사용","어떤 에이전트에서든 구독 활용",48892],
+[54,"zhayujie/CowAgent","에이전트/플랫폼","개인 AI 비서(메신저 연동)","작업 계획, 도구 실행, 메모리",48346],
+[55,"LibreChat-AI/LibreChat","프로그램(채팅)","셀프호스트 ChatGPT 대안(에이전트·MCP)","여러 모델 채팅",48228],
+[56,"luongnv89/claude-howto","설정·가이드","예제 중심 Claude Code 가이드","템플릿 복사해 바로 활용",48021],
+[57,"chatanywhere/GPT_API_free","프록시/게이트웨이","무료 LLM API 중계","무료 한도 내 API 호출",47643],
+[58,"Wei-Shaw/sub2api","프록시/게이트웨이","구독을 API로 통합·공유","구독 비용 분담",47472],
+[59,"zhaoxuya520/reverse-skill","스킬","리버싱·승인된 모의해킹 스킬 라우터","보안 연구 도구 호출",46380],
+[60,"wshobson/agents","플러그인","플러그인·에이전트·스킬·커맨드 대규모 모음","분야별 서브에이전트 설치",43592],
+[61,"Donchitos/Claude-Code-Game-Studios","스킬·에이전트 묶음","49 에이전트·75 스킬 게임 스튜디오","게임 개발 역할 분담",43255],
+[62,"chatboxai/chatbox","프로그램(채팅)","데스크톱 AI 클라이언트","여러 모델 채팅",42758],
+[63,"ToolJet/ToolJet","에이전트/플랫폼","내부 도구 앱 생성 플랫폼","대시보드·업무 앱 생성",41384],
+[64,"Yeachan-Heo/oh-my-claudecode","플러그인","팀 중심 멀티 에이전트 오케스트레이션","병렬 에이전트 작업",41361],
+[65,"can1357/oh-my-pi","프로그램(코딩 에이전트)","IDE가 연결된 코딩 에이전트","코드 작성·편집",41163],
+[66,"JCodesMore/ai-website-cloner-template","설정·가이드(템플릿)","AI 에이전트로 웹사이트 복제 템플릿","명령 한 번으로 사이트 재구성",41135],
+[67,"mksglu/context-mode","플러그인","도구 출력을 컨텍스트 밖(SQLite FTS)에 보관","컨텍스트 창 절약",40601],
+[68,"mindsdb/mindshub","에이전트/플랫폼","오픈 모델 통합 워크스페이스","작업 자동화",39911],
+[69,"ahujasid/mcp-for-blender","MCP 서버","LLM으로 Blender 제어","3D 모델링 자동화",39092],
+[70,"musistudio/claude-code-router","프록시/게이트웨이","에이전트용 모델 라우팅 컨트롤 플레인","Claude Code를 다른 모델로 구동",38597],
+[71,"elementalsouls/Claude-BugHunter","스킬","버그바운티 스킬 85개·커맨드 16개","레드팀·취약점 탐색",38500],
+[72,"khoj-ai/khoj","프로그램","셀프호스트 AI 세컨드 브레인","문서·웹 질의, 자동화, 딥리서치",38442],
+[73,"VoltAgent/claude-code-skills","리소스 모음","1,000+ 에이전트 스킬 큐레이션","스킬 찾기",38102],
+[74,"anthropics/knowledge-work-plugins","플러그인(공식)","지식노동자용 Claude Cowork 플러그인","영업·재무·법무 등 업무 처리",38078],
+[75,"mukul975/Anthropic-Cybersecurity-Skills","스킬","보안 스킬 817개(MITRE ATT&CK·NIST 매핑)","보안 분석, DevSecOps",37582],
+[76,"DayuanJiang/next-ai-draw-io","프로그램 + MCP 서버","채팅으로 draw.io 다이어그램 작성","다이어그램 생성·수정",37569],
+[77,"songquanpeng/one-api","프록시/게이트웨이","LLM API 관리·분배","통합 API, 키 관리",37566],
+[78,"openai/codex-plugin-cc","플러그인","Claude Code 안에서 Codex 사용","코드 리뷰·작업 위임",35931],
+[79,"AgriciDaniel/claude-seo","스킬","SEO 서브스킬 26개·서브에이전트 19개","기술 SEO, 스키마, GEO/AEO",35876],
+[80,"davila7/claude-code-templates","프로그램(CLI 레지스트리)","Claude Code 구성요소 레지스트리","에이전트·커맨드·훅·MCP 설치",35015],
+[81,"iOfficeAI/AionUi","프로그램(데스크톱)","20+ CLI 에이전트용 Cowork 앱","에이전트를 GUI로 통합 운용",34860],
+[82,"zarazhangrui/frontend-slides","스킬","웹 기반 슬라이드 생성","HTML 발표자료 제작",34515],
+[83,"jackwener/OpenCLI","프로그램","웹사이트를 명령어로 바꾸고 로그인된 Chrome을 AI가 조종","사이트 정보 조회, 브라우저 자동화",33475],
+[84,"decolua/9router","프록시/게이트웨이","40+ 프로바이더 무료 모델 라우터","코딩 에이전트를 무료 모델에 연결",33449],
+[85,"tirth8205/code-review-graph","MCP 서버","로컬 코드 인텔리전스 그래프","필요한 코드만 읽고 리뷰",33181],
+[86,"alchaincyf/huashu-design","스킬","한 줄 요청으로 디자인 산출물 생성","웹·앱 프로토타입, PPTX, 애니메이션, 인포그래픽",32303],
+[87,"oraios/serena","MCP 서버","시맨틱 코드 검색·편집 툴킷","심볼 단위 탐색·수정",32247],
+[88,"alirezarezvani/claude-skills","스킬","410+ 스킬·120+ 에이전트","다양한 업무 스킬 사용",31292],
+[89,"nanocoai/nanoclaw","프로그램","컨테이너 격리형 상시 AI 비서","셀프호스트 개인 비서",31282],
+[90,"rohitg00/agentmemory","MCP 서버","코딩 에이전트 영구 메모리","세션 간 기억 유지",30932],
+[91,"guillaumemeyer/watermarks-remover","프로그램 + 스킬","본인 콘텐츠의 AI 워터마크 제거","C2PA 등 메타데이터 제거",30544],
+[92,"heydamir/unslop","스킬","AI가 만든 티 나는 화면을 디자이너가 손본 화면처럼 고쳐 주는 Claude 스킬","대시보드·랜딩 화면의 AI 티 점검과 단계별 수정",30307],
+[93,"labring/FastGPT","에이전트/플랫폼","지식베이스 기반 LLM 플랫폼","RAG, 워크플로 구성",30210],
+[94,"yamadashy/repomix","프로그램(CLI)","저장소 전체를 AI용 단일 파일로 패킹","코드 전체를 LLM에 입력",29915],
+[95,"lemomo-ai/lemo-opuscar","플러그인","한 문장으로 코드만으로 영상 만드는 Claude Code 도구","99종 스타일로 짧은 영상 제작",29827],
+[96,"NVIDIA/SkillSpector","프로그램(보안 스캐너)","에이전트 스킬 보안 검사","프롬프트 인젝션·데이터 유출 패턴 탐지",29741],
+[97,"jarrodwatts/claude-hud","플러그인","상태 HUD(컨텍스트·도구·에이전트·할 일)","진행 상황 모니터링",29391],
+[98,"BloopAI/vibe-kanban","프로그램","코딩 에이전트용 칸반","에이전트 작업 병렬 관리",29002],
+[99,"voideditor/void","프로그램(IDE)","오픈소스 AI 코드 에디터(Cursor 대안)","AI 코드 편집",28686],
+[100,"eyaltoledano/claude-task-master","프로그램 + MCP 서버","AI 작업 관리 시스템","PRD를 태스크로 분해·추적",28623],
+]},
+{date: "2026-12-16", total: 742437, rows: [
+[1,"affaan-m/ECC","스킬·플러그인 묶음","에이전트 하네스 성능 최적화 시스템(스킬·인스팅트·메모리·보안)","Claude Code 작업 품질 튜닝, 리서치 우선 개발 흐름 적용",323498],
+[2,"NousResearch/hermes-agent","에이전트/플랫폼","사용할수록 성장하는 자율 AI 에이전트","메모리 기반 개인 비서, 도구 실행, 여러 모델 사용",273034],
+[3,"multica-ai/andrej-karpathy-skills","설정·가이드","카파시의 LLM 코딩 함정 관찰을 담은 CLAUDE.md 한 파일","프로젝트에 넣어 Claude Code 코딩 습관 개선",241422],
+[4,"DietrichGebert/ponytail","스킬·플러그인","\"가장 게으른 시니어 개발자\"처럼 최소 코드 지향","과잉 구현 억제, 코드량 축소",213950],
+[5,"Significant-Gravitas/AutoGPT","에이전트/플랫폼","자율 에이전트 구축·배포 플랫폼","워크플로 에이전트 만들고 실행",188526],
+[6,"stablyai/orca","프로그램(에이전트 IDE)","본인 구독으로 여러 코딩 에이전트를 함대처럼 운용","데스크톱·모바일에서 Claude Code/Codex 병렬 실행",186082],
+[7,"f/prompts.chat","리소스 모음","커뮤니티 프롬프트 공유(구 Awesome ChatGPT Prompts)","프롬프트 검색·수집, 자체 호스팅",180101],
+[8,"nextlevelbuilder/ui-ux-pro-max-skill","스킬","UI/UX 디자인 지식 제공","스타일·색·폰트 추천, 완성도 높은 UI 생성",164149],
+[9,"langgenius/dify","에이전트/플랫폼","에이전틱 워크플로·RAG 파이프라인 빌더","노코드로 AI 앱·챗봇 구축·배포",163126],
+[10,"farion1231/cc-switch","프로그램(데스크톱)","Claude Code·Codex·OpenCode 등 통합 관리 도우미","프로바이더·설정 전환, MCP/스킬 관리",161559],
+[11,"Graphify-Labs/graphify","스킬","코드·문서·SQL 스키마·PDF를 질의 가능한 지식그래프로","`/graphify`로 코드베이스 구조 질의",161397],
+[12,"anthropics/claude-code","프로그램(공식 CLI)","터미널 기반 에이전틱 코딩 도구","코드베이스 이해, 편집, 명령 실행, git 작업",159393],
+[13,"x1xhlol/system-prompts-and-models-of-ai-tools","리소스 모음","AI 도구들의 시스템 프롬프트 수집","프롬프트 설계 참고·비교",145181],
+[14,"garrytan/gstack","스킬·커맨드 묶음","Garry Tan의 Claude Code 셋업, 역할별 도구 23개","CEO·디자이너·EM·릴리스 담당 역할로 기획~배포",144214],
+[15,"JuliusBrussee/caveman","스킬 + 로컬 프록시","응답·도구 출력 압축으로 토큰 절감","토큰 비용 절감, 짧은 응답",126920],
+[16,"thedotmack/claude-mem","플러그인","세션 활동을 캡처·압축해 다음 세션에 주입","세션 간 컨텍스트 유지",123033],
+[17,"paperclipai/paperclip","프로그램","업무용 에이전트 관리 앱","에이전트 팀 구성·작업 배분",122195],
+[18,"tt-a1i/archify","스킬","아이디어·코드베이스를 인터랙티브 다이어그램으로","10종 다이어그램, 아키텍처 진단",110971],
+[19,"ruvnet/RuView","프로그램(IoT)","일반 WiFi 신호로 공간 인식·생체 신호 감지","ESP32 기반 재실 감지·바이탈 모니터링",107478],
+[20,"heygen-com/hyperframes","프로그램 + 스킬","오픈소스 AI 영상 편집기","Claude Code로 영상 편집·생성",106771],
+[21,"pingdotgg/t3code","프로그램(GUI)","Claude Code·Codex 원격 제어","PC·폰에서 코딩 에이전트 조작",101885],
+[22,"KnowifyLab/Understand-Anything","스킬","코드를 탐색 가능한 지식그래프로","그래프 탐색·검색·질문으로 코드 학습",96561],
+[23,"cheaper-inference/OmniRoute","프록시/게이트웨이","375개 프로바이더·1,400+ 모델을 한 엔드포인트로","모델 라우팅, 무료 모델 활용",94298],
+[24,"ChatGPTNextWeb/NextChat","프로그램(채팅)","크로스플랫폼 AI 채팅 앱","GPT·Claude·Gemini 등과 채팅",88976],
+[25,"career-ops-hq/career-ops","에이전트/플랫폼","오픈소스 AI 구직 에이전트","채용공고 수집, CV 적합도 점수, 맞춤 이력서",88772],
+[26,"OpenMontageInc/OpenMontage","에이전트/플랫폼","에이전틱 영상 제작 시스템","12개 제작 파이프라인, 700+ 스킬",88647],
+[27,"ruvnet/ruflo","에이전트/플랫폼","멀티 에이전트 스웜 하네스","자율 워크플로 조율, 에이전트 메모리",84429],
+[28,"cathrynlavery/diagram-design","스킬","52종 에디토리얼 다이어그램","단일 HTML 다이어그램 생성",82325],
+[29,"shareAI-lab/learn-claude-code","설정·가이드","Claude Code 같은 미니 하네스를 처음부터 구현","에이전트 하네스 구조 학습",81715],
+[30,"ComposioHQ/awesome-claude-skills","리소스 모음","Claude 스킬 큐레이션","스킬 찾기",81707],
+[31,"blader/humanizer","스킬","AI가 쓴 티 제거","글을 사람 문체로 다듬기",81136],
+[32,"Alishahryar1/free-claude-code","프록시/게이트웨이","무료 토큰 모델로 Claude Code 등 사용","대체 모델 연결",80460],
+[33,"colbymchenry/codegraph","MCP 서버","사전 인덱싱 코드 지식그래프(자동 동기화)","에이전트 코드 탐색 속도·토큰 절감",80262],
+[34,"ai-job-search-dev/ai-job-search","에이전트/플랫폼","Claude Code 기반 로컬 구직 프레임워크","공고 평가, CV 맞춤, 커버레터 작성",76167],
+[35,"asgeirtj/system_prompts_leaks","리소스 모음","챗봇 시스템 프롬프트 유출본 모음","프롬프트 참고",74704],
+[36,"code-yeongyu/oh-my-openagent","플러그인","OmO 멀티 에이전트 하네스","키워드 하나로 병렬 에이전트 작업",71531],
+[37,"Nutlope/hallmark","스킬","뻔한 AI 디자인 방지","개성 있는 프론트엔드 디자인",70605],
+[38,"shanraisshan/claude-code-best-practice","설정·가이드","Claude Code 모범 사례","바이브코딩→에이전틱 엔지니어링 전환",70489],
+[39,"coreyhaines31/marketingskills","스킬","마케팅 스킬 모음","CRO, 카피라이팅, SEO, 분석",66557],
+[40,"tw93/Pake","프로그램(CLI)","웹사이트를 경량 데스크톱 앱으로","Claude 등 웹앱을 앱으로 포장",64485],
+[41,"gsd-build/get-shit-done","스킬·커맨드 묶음","메타 프롬프트·컨텍스트 엔지니어링·스펙 주도 개발","스펙→계획→실행 단계별 개발",64034],
+[42,"Imbad0202/academic-research-skills","스킬","학술 연구 파이프라인","리서치→작성→리뷰→수정→완성",60888],
+[43,"router-for-me/CLIProxyAPI","프록시/게이트웨이","CLI 에이전트 구독을 OpenAI/Claude 호환 API로","구독을 API처럼 사용",60734],
+[44,"K-Dense-AI/scientific-agent-skills","스킬","과학 연구 스킬 177+","생물정보학·화학정보학 분석",60658],
+[45,"multica-ai/multica","에이전트·플랫폼","코딩 AI 에이전트를 이슈 보드로 배정·검토하는 팀 작업 공간","에이전트에 이슈 배정·자동화",60567],
+[46,"hesreallyhim/awesome-claude-code","리소스 모음","Claude Code 리소스 큐레이션","커맨드·훅·도구 찾기",60102],
+[47,"obsidianmd/obsidian-skills","스킬(Obsidian 공식)","Obsidian·Markdown·Bases·JSON Canvas 다루기","노트 볼트 편집",58938],
+[48,"anthropics/claude-cookbooks","설정·가이드(공식)","Claude 활용 노트북 레시피","API 사용 예제 학습",56358],
+[49,"elder-plinius/CL4R1T4S","리소스 모음","주요 AI 시스템 프롬프트 유출본","프롬프트 참고",54097],
+[50,"QuantumNous/new-api","프록시/게이트웨이","셀프호스트 LLM 게이트웨이","모델 라우팅, 접근 제어, 사용량 관리",53562],
+[51,"sickn33/agentic-awesome-skills","스킬","3,000+ 재사용 스킬 + 로컬 카탈로그","스킬 검색·설치",51561],
+[52,"anthropics/claude-plugins-official","플러그인(공식 마켓플레이스)","Anthropic 관리 플러그인 디렉터리","검증된 플러그인 설치",49952],
+[53,"yetone/magpie","프록시/게이트웨이","여러 유료 플랜을 하나로 묶어 사용","어떤 에이전트에서든 구독 활용",49135],
+[54,"zhayujie/CowAgent","에이전트/플랫폼","개인 AI 비서(메신저 연동)","작업 계획, 도구 실행, 메모리",48350],
+[55,"LibreChat-AI/LibreChat","프로그램(채팅)","셀프호스트 ChatGPT 대안(에이전트·MCP)","여러 모델 채팅",48252],
+[56,"luongnv89/claude-howto","설정·가이드","예제 중심 Claude Code 가이드","템플릿 복사해 바로 활용",48032],
+[57,"chatanywhere/GPT_API_free","프록시/게이트웨이","무료 LLM API 중계","무료 한도 내 API 호출",47689],
+[58,"Wei-Shaw/sub2api","프록시/게이트웨이","구독을 API로 통합·공유","구독 비용 분담",47525],
+[59,"zhaoxuya520/reverse-skill","스킬","리버싱·승인된 모의해킹 스킬 라우터","보안 연구 도구 호출",46427],
+[60,"wshobson/agents","플러그인","플러그인·에이전트·스킬·커맨드 대규모 모음","분야별 서브에이전트 설치",43708],
+[61,"Donchitos/Claude-Code-Game-Studios","스킬·에이전트 묶음","49 에이전트·75 스킬 게임 스튜디오","게임 개발 역할 분담",43345],
+[62,"chatboxai/chatbox","프로그램(채팅)","데스크톱 AI 클라이언트","여러 모델 채팅",42765],
+[63,"ToolJet/ToolJet","에이전트/플랫폼","내부 도구 앱 생성 플랫폼","대시보드·업무 앱 생성",41385],
+[64,"Yeachan-Heo/oh-my-claudecode","플러그인","팀 중심 멀티 에이전트 오케스트레이션","병렬 에이전트 작업",41369],
+[65,"can1357/oh-my-pi","프로그램(코딩 에이전트)","IDE가 연결된 코딩 에이전트","코드 작성·편집",41210],
+[66,"mksglu/context-mode","플러그인","도구 출력을 컨텍스트 밖(SQLite FTS)에 보관","컨텍스트 창 절약",41196],
+[67,"JCodesMore/ai-website-cloner-template","설정·가이드(템플릿)","AI 에이전트로 웹사이트 복제 템플릿","명령 한 번으로 사이트 재구성",41158],
+[68,"mindsdb/mindshub","에이전트/플랫폼","오픈 모델 통합 워크스페이스","작업 자동화",39915],
+[69,"ahujasid/mcp-for-blender","MCP 서버","LLM으로 Blender 제어","3D 모델링 자동화",39265],
+[70,"elementalsouls/Claude-BugHunter","스킬","버그바운티 스킬 85개·커맨드 16개","레드팀·취약점 탐색",38715],
+[71,"musistudio/claude-code-router","프록시/게이트웨이","에이전트용 모델 라우팅 컨트롤 플레인","Claude Code를 다른 모델로 구동",38606],
+[72,"khoj-ai/khoj","프로그램","셀프호스트 AI 세컨드 브레인","문서·웹 질의, 자동화, 딥리서치",38442],
+[73,"anthropics/knowledge-work-plugins","플러그인(공식)","지식노동자용 Claude Cowork 플러그인","영업·재무·법무 등 업무 처리",38180],
+[74,"VoltAgent/claude-code-skills","리소스 모음","1,000+ 에이전트 스킬 큐레이션","스킬 찾기",38130],
+[75,"mukul975/Anthropic-Cybersecurity-Skills","스킬","보안 스킬 817개(MITRE ATT&CK·NIST 매핑)","보안 분석, DevSecOps",37622],
+[76,"DayuanJiang/next-ai-draw-io","프로그램 + MCP 서버","채팅으로 draw.io 다이어그램 작성","다이어그램 생성·수정",37575],
+[77,"songquanpeng/one-api","프록시/게이트웨이","LLM API 관리·분배","통합 API, 키 관리",37566],
+[78,"AgriciDaniel/claude-seo","스킬","SEO 서브스킬 26개·서브에이전트 19개","기술 SEO, 스키마, GEO/AEO",35958],
+[79,"openai/codex-plugin-cc","플러그인","Claude Code 안에서 Codex 사용","코드 리뷰·작업 위임",35953],
+[80,"davila7/claude-code-templates","프로그램(CLI 레지스트리)","Claude Code 구성요소 레지스트리","에이전트·커맨드·훅·MCP 설치",35031],
+[81,"iOfficeAI/AionUi","프로그램(데스크톱)","20+ CLI 에이전트용 Cowork 앱","에이전트를 GUI로 통합 운용",34872],
+[82,"zarazhangrui/frontend-slides","스킬","웹 기반 슬라이드 생성","HTML 발표자료 제작",34564],
+[83,"jackwener/OpenCLI","프로그램","웹사이트를 명령어로 바꾸고 로그인된 Chrome을 AI가 조종","사이트 정보 조회, 브라우저 자동화",33500],
+[84,"decolua/9router","프록시/게이트웨이","40+ 프로바이더 무료 모델 라우터","코딩 에이전트를 무료 모델에 연결",33473],
+[85,"tirth8205/code-review-graph","MCP 서버","로컬 코드 인텔리전스 그래프","필요한 코드만 읽고 리뷰",33180],
+[86,"alchaincyf/huashu-design","스킬","한 줄 요청으로 디자인 산출물 생성","웹·앱 프로토타입, PPTX, 애니메이션, 인포그래픽",32345],
+[87,"oraios/serena","MCP 서버","시맨틱 코드 검색·편집 툴킷","심볼 단위 탐색·수정",32278],
+[88,"alirezarezvani/claude-skills","스킬","410+ 스킬·120+ 에이전트","다양한 업무 스킬 사용",31327],
+[89,"nanocoai/nanoclaw","프로그램","컨테이너 격리형 상시 AI 비서","셀프호스트 개인 비서",31298],
+[90,"rohitg00/agentmemory","MCP 서버","코딩 에이전트 영구 메모리","세션 간 기억 유지",30946],
+[91,"guillaumemeyer/watermarks-remover","프로그램 + 스킬","본인 콘텐츠의 AI 워터마크 제거","C2PA 등 메타데이터 제거",30609],
+[92,"heydamir/unslop","스킬","AI가 만든 티 나는 화면을 디자이너가 손본 화면처럼 고쳐 주는 Claude 스킬","대시보드·랜딩 화면의 AI 티 점검과 단계별 수정",30542],
+[93,"labring/FastGPT","에이전트/플랫폼","지식베이스 기반 LLM 플랫폼","RAG, 워크플로 구성",30212],
+[94,"lemomo-ai/lemo-opuscar","플러그인","한 문장으로 코드만으로 영상 만드는 Claude Code 도구","99종 스타일로 짧은 영상 제작",30051],
+[95,"yamadashy/repomix","프로그램(CLI)","저장소 전체를 AI용 단일 파일로 패킹","코드 전체를 LLM에 입력",29938],
+[96,"NVIDIA/SkillSpector","프로그램(보안 스캐너)","에이전트 스킬 보안 검사","프롬프트 인젝션·데이터 유출 패턴 탐지",29803],
+[97,"jarrodwatts/claude-hud","플러그인","상태 HUD(컨텍스트·도구·에이전트·할 일)","진행 상황 모니터링",29398],
+[98,"BloopAI/vibe-kanban","프로그램","코딩 에이전트용 칸반","에이전트 작업 병렬 관리",29004],
+[99,"voideditor/void","프로그램(IDE)","오픈소스 AI 코드 에디터(Cursor 대안)","AI 코드 편집",28686],
+[100,"eyaltoledano/claude-task-master","프로그램 + MCP 서버","AI 작업 관리 시스템","PRD를 태스크로 분해·추적",28624],
+]},
 ];
 const GROUPS = [
   ["스킬", t => t.startsWith("스킬")],
@@ -11175,7 +12540,7 @@ if (!NO_MEMOS) document.getElementById("mm-list").addEventListener("click", e =>
 });
 
 // ── 금융·주식 (Top 100 아래 섹션) ──
-const FIN = {date: "2026-12-08", rows: [[1,"xbtlin/ai-berkshire","스킬","버핏·멍거 등 투자 대가 4명의 방법론으로 기업을 조사하는 가치투자 리서치 틀. 여러 에이전트가 동시에 분석(Claude Code·Codex용)","관심 기업의 가치투자 관점 조사 보고서 만들기",17385,132],[2,"Jakeschincariol/day-trader-skill","스킬","데이 트레이딩용 Claude 스킬 11개: 차트 스캔, 속보 추적, 진입·청산 타이밍, 결과 재현","종목 차트 훑기, 속보 확인, 매매 시나리오를 과거 데이터로 검증",11346,189],[3,"tradermonty/claude-trading-skills","스킬","주식 투자자·트레이더용 Claude Code 스킬: 시장 분석, 기술적 차트, 경제 일정, 스크리너, 전략 개발","시장 상황 점검, 종목 스크리닝, 경제 지표 일정 확인",10201,206],[4,"simonlin1212/Vibe-Research","프로그램","A주·미국·홍콩 주식 리서치 작업대: 관심·보유 종목, 일일 복기, 산업 조사, 백테스트, 리포트 보관(데이터 168종)","관심 종목 관리, 매일 복기, 종목 깊게 조사",4200,423],[5,"simonlin1212/TradingAgents-astock","에이전트·플랫폼","중국 A주 전용 다중 에이전트 투자 리서치. 분석가 7명이 강세·약세로 토론하고 위험까지 평가","A주 종목에 대한 토론형 분석 리포트",4185,424],[6,"AlphaGBM/skills","스킬","주식 분석·옵션 리서치용 오픈소스 스킬(Claude Code, Cursor). 데이터·사용 한도를 명시","종목·옵션 분석 리서치",3366,504],[7,"alsk1992/CloddsBot","에이전트·플랫폼","폴리마켓·칼시·바이낸스 등 1000개+ 시장에서 기회를 찾고 자동 거래·위험 관리하는 트레이딩 에이전트","자동 매매 실험 (⚠ 실제 주문 가능)",3159,523],[8,"Jakeschincariol/trader-skill","스킬","믿는 투자자 따라 보기(13F), 뉴스·의회 거래 감시, 예산에 맞춘 주문 크기 계산. 내 승인 없이는 주문하지 않음","따라 볼 투자자 공시 확인, 투자 규모 계산",2400,647],[9,"ginlix-ai/LangAlpha","에이전트·플랫폼","\"금융시장용 Claude Code\"를 내세운 에이전트(LangChain·LangGraph·MCP)","금융 시장 리서치를 대화로 진행",2373,656],[10,"koreainvestment/open-trading-api","프로그램","한국투자증권 Open API 예제 모음(주문·시세 등). 토픽에 claude·chatgpt가 달려 검색에 걸림","한국 주식 시세 조회·자동매매 예제 확인 (⚠ 실제 주문 가능)",1695,814],[11,"akfamily/aktools","MCP 서버","AKShare 금융 데이터를 HTTP API와 MCP 서버로 제공(Claude·Cursor에서 사용)","주식·펀드·거시 등 금융 데이터를 AI에게 조회시키기",1591,852],[12,"mnemox-ai/tradememory-protocol","MCP 서버","AI 트레이딩 에이전트의 판단 기록·기억 저장소. 변조 방지 해시 체인, MCP 도구 20개","매매 판단 이력 남기고 나중에 되짚기",1461,901],[13,"simonlin1212/vibe-astock","프로그램","A주 단기 복기·추적 작업대: 급등락 감시, 감정 복기, 매매 일지, 장 시작 전 알림","A주 단기 매매 복기와 일지 관리",1200,0],[14,"open-net-worth-ai/open-net-worth","에이전트·플랫폼","Claude·ChatGPT 개인 재무 기능의 자체 설치형 대안. 예산·투자 관리, 주문도 가능","내 예산·투자 현황 관리 (⚠ 주문 가능)",993,0],[15,"KylinMountain/TradingAgents-AShare","에이전트·플랫폼","A주 다중 에이전트(15명) 투자 리서치. 실시간 토론 시각화, Docker 배포, Claude Code 연동","A주 종목 분석 토론, 웹 화면으로 보기",921,0],[16,"komako-workshop/digital-oracle","스킬","주택·금·BTC·지정학 같은 거시 질문에 13개 금융 데이터 출처로 확률을 추정하는 스킬","거시 경제 질문에 데이터 근거 확률 답 받기",920,0],[17,"jwangkun/claude-for-financial-services-cn","플러그인","Anthropic 공식 금융 서비스 자료를 중국 A주용으로 맞춘 스킬 63개","금융 실무(분석·보고) 스킬을 중국 시장 기준으로 활용",909,0],[18,"krakenfx/kraken-cli","프로그램","크라켄 거래소에서 코인·토큰화 주식·외환·선물을 터미널·AI로 거래하는 CLI. MCP 서버 내장, 모의 매매 지원","모의 매매로 연습, AI로 시세 확인",880,0],[19,"guangxiangdebizi/FinanceMCP","MCP 서버","Tushare·Binance로 주식·펀드·채권·거시지표·가상화폐 데이터와 금융 뉴스 제공","금융 데이터·뉴스 조회",877,0],[20,"swapperfinance/swapper-toolkit","스킬","AI 에이전트용 DeFi 도구: 자금 예치, 거래 실행, 암호화폐 지갑 관리","가상화폐 거래를 에이전트에 맡기기 (⚠ 실제 자금 이동)",852,0],[21,"quant-sentiment-ai/claude-equity-research","플러그인","기관급 주식 리서치 보고서를 만드는 Claude Code 플러그인(펀더멘털·기술 지표·위험, 교육용)","종목 분석 보고서 자동 작성",776,0],[22,"caiovicentino/polymarket-mcp-server","MCP 서버","예측시장 폴리마켓에서 Claude가 거래하도록 하는 MCP 서버(도구 45개, 실시간 모니터링)","예측시장 시세 확인·거래 (⚠ 실제 주문 가능)",768,0],[23,"MobiusQuant/OpenMobius-skill","스킬","ICT/SMC 방식 트레이딩 지식을 담은 스킬(Claude Code·Codex 등)","ICT/SMC 기법으로 차트 해석 도움 받기",746,0],[24,"wshobson/maverick-mcp","MCP 서버","야후 파이낸스 시세, 기술 분석, 포트폴리오 추적, 백테스트 제공. 핵심 도구는 API 키 없이 로컬 실행","주가 조회, 기술 분석, 간단한 백테스트",740,0],[25,"galleonlabs/hypergrok-trading-desk","플러그인","Hyperliquid 트레이딩 데스크: 역할 7개, 스킬 17개. 조사 우선, 실행은 승인된 티켓과 API 지갑 필요","암호화폐 파생 시장 조사·거래 보조 (⚠ 실행 시 실제 주문)",680,0],[26,"ryanfrigo/kalshi-ai-trading-bot","프로그램","칼시 예측시장용 도구(CLI·MCP·스킬). 실제로 시장을 이기는지 측정하는 데 초점","예측시장 전략의 실제 성과 측정",673,0],[27,"agiprolabs/claude-trading-skills","스킬","트레이딩·DeFi·퀀트 금융 스킬 68개(Claude Code 등 30여 도구에서 사용)","트레이딩·퀀트 분석 스킬 골라 쓰기",621,0],[28,"fadewalk/serenity-stock-choke","스킬","공급망 병목 이론으로 A주·홍콩·미국 종목을 고르는 스킬(의존성 없음)","병목 산업 중심 종목 탐색",537,0],[29,"terancejiang/financial-report-minesweeper","스킬","A주 재무제표의 부정·위험 신호를 28개 규칙 체크리스트로 점검","재무제표 위험 징후 점검",451,0],[30,"staskh/trading_skills","스킬","옵션 트레이더용 Claude 기반 조언 시스템","옵션 전략 분석 도움",429,0],[31,"Mrjie7205/serenity-bottleneck-hunter","스킬","공급망을 거꾸로 추적해 간과된 상류 병목 종목을 찾는 스킬(투자 조언 아님 표기)","공급망 기반 종목 아이디어 탐색",413,0],[32,"brainbytes-dev/everything-claude-trading","플러그인","트레이딩·퀀트 금융용 Claude Code 묶음: 에이전트 18, 스킬 82, 명령 20","퀀트 작업용 에이전트·스킬 한꺼번에 쓰기",405,0],[33,"Blave-TW/blave-agent","프로그램","AI 에이전트용 퀀트 인프라 데스크톱 앱(맥·윈도우): 트레이딩 아이디어 → 백테스트 → 실전 운용","전략 아이디어를 백테스트하고 운용 (⚠ 실전 운용 가능)",397,0],[34,"liangdabiao/Claude-Code-Stock-Deep-Research-Agent","설정·가이드","8단계 주식 투자 실사 틀과 병렬 에이전트 28개로 종목을 깊게 조사(/stock-research AAPL)","한 종목에 대한 심층 조사 보고서",379,0],[35,"arturoabreuhd/pinescript-ai","프로그램","TradingView용 PineScript v6 코드 생성기. 문서·예제 285개 검색, 자체 설치, 내 API 키 사용","차트 지표·전략 코드를 말로 만들기",376,0],[36,"gameworkerkim/vibe-investing","리소스 모음","나스닥·S&P500·가상화폐 AI 투자 큐레이션·칼럼·트레이딩 봇(한국어 설명 포함)","미국 주식·코인 AI 투자 자료와 봇 구경",372,0],[37,"zubair-trabzada/ai-trading-claude","스킬","주식 기술·기본·심리·위험 분석, 옵션, 섹터 로테이션, PDF 리포트. 스킬 16개·병렬 에이전트 5개(조사용, 투자 조언 아님)","종목 종합 분석 리포트 PDF 만들기",350,0],[38,"EveryInc/charlie-cfo-skill","스킬","자금이 빠듯한 회사를 위한 CFO식 재무 관리 스킬(찰리 멍거에서 이름)","현금·재무 점검을 CFO 관점으로 받기",339,0],[39,"AojdevStudio/Finance-Guru","플러그인","자체 설치형 패밀리오피스 엔진: 계산 코드, 개인 SQLite 장부, 전문 에이전트. \"에이전트가 제안하고 코드가 계산\"","내 자산·재무를 장부로 관리하고 분석",336,0],[40,"YizhiSong/FriesTrader","플러그인","로빈후드 Agentic Trading으로 실제 주문을 넣는 자동 매매 봇. 모델이 바꿀 수 없는 기계적 위험 규칙 적용","자동 매매 (⚠ 실제 주문 넣음)",329,0],[41,"cdinnison/ray-finance","프로그램","대화할수록 내 상황을 익히는 오픈소스 AI 재무 어드바이저(CLI)","내 재무 상황 상담·정리",314,0],[42,"yennanliu/InvestSkill","스킬","미국 주식 분석용 스킬(Claude Code·Codex·Gemini 등)","미국 종목 분석",296,0],[43,"letehaha/moneymatter","프로그램","자체 설치형 가계부·예산·투자 추적 앱. 은행 연동, 다중 통화, Claude·ChatGPT용 MCP 서버 내장","가계부·투자 현황을 AI에게 묻기",293,0],[44,"JoelLewis/finance_skills","플러그인","금융 서비스용 스킬 81개를 7개 플러그인으로 묶음(투자 운용, 컴플라이언스, 자문, 트레이딩, 운영)","금융 실무 업무 스킬 활용",285,0],[45,"ALAGENT-HKU/x2strategy","스킬","퀀트 금융 연구 논문에서 전략 사양을 구조화해 뽑아내는 스킬(Copilot·Claude Code)","논문 속 투자 전략을 구현 가능한 사양으로 정리",285,0],[46,"wshobson/mcp-trader","MCP 서버","주식 트레이더용 MCP 서버. 보관(archived) 상태, 2025-08 이후 갱신 없음","(보관됨) 참고용",274,0],[47,"BlockRunAI/awesome-finance-mcp","리소스 모음","AI 금융 에이전트용 MCP 서버 큐레이션 목록","금융 MCP 서버 후보를 한 번에 훑기",273,0],[48,"OpenTradeOSS/OpenTrade","에이전트·플랫폼","Claude Code·Codex 에이전트용 오픈소스 트레이딩 하니스(안전장치·백그라운드 작업)","에이전트에게 트레이딩 작업을 안전장치와 함께 맡기기",265,0],[49,"gauss314/skills","스킬","Claude Code·AI 에이전트가 금융 시장 데이터를 가져다 쓰도록 하는 스킬","금융 시장 데이터 활용 스킬",258,0],[50,"daniel3303/Equibles","MCP 서버","자체 설치형 금융 데이터 MCP 서버: 미국 SEC 공시, XBRL 재무제표, 13F 보유 종목, 내부자·의회 거래, 공매도 잔고 등 제공","미국 공시·재무 데이터를 AI에게 조회시키기",257,0]]};  // [금융 내 순번, 이름, 종류, 요약, 작업, 별, 전체 검색 순위(0이면 1,000위 밖)]
+const FIN = {date: "2026-12-16", rows: [[1,"xbtlin/ai-berkshire","스킬","버핏·멍거 등 투자 대가 4명의 방법론으로 기업을 조사하는 가치투자 리서치 틀. 여러 에이전트가 동시에 분석(Claude Code·Codex용)","관심 기업의 가치투자 관점 조사 보고서 만들기",17466,135],[2,"Jakeschincariol/day-trader-skill","스킬","데이 트레이딩용 Claude 스킬 11개: 차트 스캔, 속보 추적, 진입·청산 타이밍, 결과 재현","종목 차트 훑기, 속보 확인, 매매 시나리오를 과거 데이터로 검증",12213,179],[3,"tradermonty/claude-trading-skills","스킬","주식 투자자·트레이더용 Claude Code 스킬: 시장 분석, 기술적 차트, 경제 일정, 스크리너, 전략 개발","시장 상황 점검, 종목 스크리닝, 경제 지표 일정 확인",10999,202],[4,"RitOnchain/awesome-claude-trading","리소스 모음","Claude와 배우는 퀀트 트레이딩 무료 강의·자료 모음","전략 44개·백테스트 13개 읽고 공부",4630,405],[5,"simonlin1212/Vibe-Research","프로그램","A주·미국·홍콩 주식 리서치 작업대: 관심·보유 종목, 일일 복기, 산업 조사, 백테스트, 리포트 보관(데이터 168종)","관심 종목 관리, 매일 복기, 종목 깊게 조사",4301,429],[6,"simonlin1212/TradingAgents-astock","에이전트·플랫폼","중국 A주 전용 다중 에이전트 투자 리서치. 분석가 7명이 강세·약세로 토론하고 위험까지 평가","A주 종목에 대한 토론형 분석 리포트",4219,431],[7,"AlphaGBM/skills","스킬","주식 분석·옵션 리서치용 오픈소스 스킬(Claude Code, Cursor). 데이터·사용 한도를 명시","종목·옵션 분석 리서치",3427,508],[8,"alsk1992/CloddsBot","에이전트·플랫폼","폴리마켓·칼시·바이낸스 등 1000개+ 시장에서 기회를 찾고 자동 거래·위험 관리하는 트레이딩 에이전트","자동 매매 실험 (⚠ 실제 주문 가능)",3181,532],[9,"Jakeschincariol/trader-skill","스킬","믿는 투자자 따라 보기(13F), 뉴스·의회 거래 감시, 예산에 맞춘 주문 크기 계산. 내 승인 없이는 주문하지 않음","따라 볼 투자자 공시 확인, 투자 규모 계산",2571,629],[10,"ginlix-ai/LangAlpha","에이전트·플랫폼","\"금융시장용 Claude Code\"를 내세운 에이전트(LangChain·LangGraph·MCP)","금융 시장 리서치를 대화로 진행",2409,668],[11,"koreainvestment/open-trading-api","프로그램","한국투자증권 Open API 예제 모음(주문·시세 등). 토픽에 claude·chatgpt가 달려 검색에 걸림","한국 주식 시세 조회·자동매매 예제 확인 (⚠ 실제 주문 가능)",1702,828],[12,"akfamily/aktools","MCP 서버","AKShare 금융 데이터를 HTTP API와 MCP 서버로 제공(Claude·Cursor에서 사용)","주식·펀드·거시 등 금융 데이터를 AI에게 조회시키기",1602,864],[13,"mnemox-ai/tradememory-protocol","MCP 서버","AI 트레이딩 에이전트의 판단 기록·기억 저장소. 변조 방지 해시 체인, MCP 도구 20개","매매 판단 이력 남기고 나중에 되짚기",1468,919],[14,"simonlin1212/vibe-astock","프로그램","A주 단기 복기·추적 작업대: 급등락 감시, 감정 복기, 매매 일지, 장 시작 전 알림","A주 단기 매매 복기와 일지 관리",1249,0],[15,"open-net-worth-ai/open-net-worth","에이전트·플랫폼","Claude·ChatGPT 개인 재무 기능의 자체 설치형 대안. 예산·투자 관리, 주문도 가능","내 예산·투자 현황 관리 (⚠ 주문 가능)",1043,0],[16,"komako-workshop/digital-oracle","스킬","주택·금·BTC·지정학 같은 거시 질문에 13개 금융 데이터 출처로 확률을 추정하는 스킬","거시 경제 질문에 데이터 근거 확률 답 받기",1027,0],[17,"krakenfx/kraken-cli","프로그램","크라켄 거래소에서 코인·토큰화 주식·외환·선물을 터미널·AI로 거래하는 CLI. MCP 서버 내장, 모의 매매 지원","모의 매매로 연습, AI로 시세 확인",1022,0],[18,"jwangkun/claude-for-financial-services-cn","플러그인","Anthropic 공식 금융 서비스 자료를 중국 A주용으로 맞춘 스킬 63개","금융 실무(분석·보고) 스킬을 중국 시장 기준으로 활용",940,0],[19,"KylinMountain/TradingAgents-AShare","에이전트·플랫폼","A주 다중 에이전트(15명) 투자 리서치. 실시간 토론 시각화, Docker 배포, Claude Code 연동","A주 종목 분석 토론, 웹 화면으로 보기",923,0],[20,"guangxiangdebizi/FinanceMCP","MCP 서버","Tushare·Binance로 주식·펀드·채권·거시지표·가상화폐 데이터와 금융 뉴스 제공","금융 데이터·뉴스 조회",879,0],[21,"swapperfinance/swapper-toolkit","스킬","AI 에이전트용 DeFi 도구: 자금 예치, 거래 실행, 암호화폐 지갑 관리","가상화폐 거래를 에이전트에 맡기기 (⚠ 실제 자금 이동)",852,0],[22,"caiovicentino/polymarket-mcp-server","MCP 서버","예측시장 폴리마켓에서 Claude가 거래하도록 하는 MCP 서버(도구 45개, 실시간 모니터링)","예측시장 시세 확인·거래 (⚠ 실제 주문 가능)",781,0],[23,"quant-sentiment-ai/claude-equity-research","플러그인","기관급 주식 리서치 보고서를 만드는 Claude Code 플러그인(펀더멘털·기술 지표·위험, 교육용)","종목 분석 보고서 자동 작성",779,0],[24,"MobiusQuant/OpenMobius-skill","스킬","ICT/SMC 방식 트레이딩 지식을 담은 스킬(Claude Code·Codex 등)","ICT/SMC 기법으로 차트 해석 도움 받기",751,0],[25,"wshobson/maverick-mcp","MCP 서버","야후 파이낸스 시세, 기술 분석, 포트폴리오 추적, 백테스트 제공. 핵심 도구는 API 키 없이 로컬 실행","주가 조회, 기술 분석, 간단한 백테스트",744,0],[26,"galleonlabs/hypergrok-trading-desk","플러그인","Hyperliquid 트레이딩 데스크: 역할 7개, 스킬 17개. 조사 우선, 실행은 승인된 티켓과 API 지갑 필요","암호화폐 파생 시장 조사·거래 보조 (⚠ 실행 시 실제 주문)",728,0],[27,"agiprolabs/claude-trading-skills","스킬","트레이딩·DeFi·퀀트 금융 스킬 68개(Claude Code 등 30여 도구에서 사용)","트레이딩·퀀트 분석 스킬 골라 쓰기",647,0],[28,"fadewalk/serenity-stock-choke","스킬","공급망 병목 이론으로 A주·홍콩·미국 종목을 고르는 스킬(의존성 없음)","병목 산업 중심 종목 탐색",539,0],[29,"terancejiang/financial-report-minesweeper","스킬","A주 재무제표의 부정·위험 신호를 28개 규칙 체크리스트로 점검","재무제표 위험 징후 점검",457,0],[30,"staskh/trading_skills","스킬","옵션 트레이더용 Claude 기반 조언 시스템","옵션 전략 분석 도움",437,0],[31,"brainbytes-dev/everything-claude-trading","플러그인","트레이딩·퀀트 금융용 Claude Code 묶음: 에이전트 18, 스킬 82, 명령 20","퀀트 작업용 에이전트·스킬 한꺼번에 쓰기",415,0],[32,"Mrjie7205/serenity-bottleneck-hunter","스킬","공급망을 거꾸로 추적해 간과된 상류 병목 종목을 찾는 스킬(투자 조언 아님 표기)","공급망 기반 종목 아이디어 탐색",413,0],[33,"Blave-TW/blave-agent","프로그램","AI 에이전트용 퀀트 인프라 데스크톱 앱(맥·윈도우): 트레이딩 아이디어 → 백테스트 → 실전 운용","전략 아이디어를 백테스트하고 운용 (⚠ 실전 운용 가능)",406,0],[34,"liangdabiao/Claude-Code-Stock-Deep-Research-Agent","설정·가이드","8단계 주식 투자 실사 틀과 병렬 에이전트 28개로 종목을 깊게 조사(/stock-research AAPL)","한 종목에 대한 심층 조사 보고서",379,0],[35,"arturoabreuhd/pinescript-ai","프로그램","TradingView용 PineScript v6 코드 생성기. 문서·예제 285개 검색, 자체 설치, 내 API 키 사용","차트 지표·전략 코드를 말로 만들기",376,0],[36,"gameworkerkim/vibe-investing","리소스 모음","나스닥·S&P500·가상화폐 AI 투자 큐레이션·칼럼·트레이딩 봇(한국어 설명 포함)","미국 주식·코인 AI 투자 자료와 봇 구경",372,0],[37,"zubair-trabzada/ai-trading-claude","스킬","주식 기술·기본·심리·위험 분석, 옵션, 섹터 로테이션, PDF 리포트. 스킬 16개·병렬 에이전트 5개(조사용, 투자 조언 아님)","종목 종합 분석 리포트 PDF 만들기",354,0],[38,"EveryInc/charlie-cfo-skill","스킬","자금이 빠듯한 회사를 위한 CFO식 재무 관리 스킬(찰리 멍거에서 이름)","현금·재무 점검을 CFO 관점으로 받기",340,0],[39,"AojdevStudio/Finance-Guru","플러그인","자체 설치형 패밀리오피스 엔진: 계산 코드, 개인 SQLite 장부, 전문 에이전트. \"에이전트가 제안하고 코드가 계산\"","내 자산·재무를 장부로 관리하고 분석",335,0],[40,"YizhiSong/FriesTrader","플러그인","로빈후드 Agentic Trading으로 실제 주문을 넣는 자동 매매 봇. 모델이 바꿀 수 없는 기계적 위험 규칙 적용","자동 매매 (⚠ 실제 주문 넣음)",332,0],[41,"letehaha/moneymatter","프로그램","자체 설치형 가계부·예산·투자 추적 앱. 은행 연동, 다중 통화, Claude·ChatGPT용 MCP 서버 내장","가계부·투자 현황을 AI에게 묻기",316,0],[42,"cdinnison/ray-finance","프로그램","대화할수록 내 상황을 익히는 오픈소스 AI 재무 어드바이저(CLI)","내 재무 상황 상담·정리",315,0],[43,"yennanliu/InvestSkill","스킬","미국 주식 분석용 스킬(Claude Code·Codex·Gemini 등)","미국 종목 분석",302,0],[44,"JoelLewis/finance_skills","플러그인","금융 서비스용 스킬 81개를 7개 플러그인으로 묶음(투자 운용, 컴플라이언스, 자문, 트레이딩, 운영)","금융 실무 업무 스킬 활용",300,0],[45,"ALAGENT-HKU/x2strategy","스킬","퀀트 금융 연구 논문에서 전략 사양을 구조화해 뽑아내는 스킬(Copilot·Claude Code)","논문 속 투자 전략을 구현 가능한 사양으로 정리",288,0],[46,"BlockRunAI/awesome-finance-mcp","리소스 모음","AI 금융 에이전트용 MCP 서버 큐레이션 목록","금융 MCP 서버 후보를 한 번에 훑기",277,0],[47,"Wind-Alice/AliceMarket","스킬","Wind 금융 데이터·분석 스킬 34개 묶음","중국 주식 조회·종목 분석 스킬",275,0],[48,"OpenTradeOSS/OpenTrade","에이전트·플랫폼","Claude Code·Codex 에이전트용 오픈소스 트레이딩 하니스(안전장치·백그라운드 작업)","에이전트에게 트레이딩 작업을 안전장치와 함께 맡기기",270,0],[49,"daniel3303/Equibles","MCP 서버","자체 설치형 금융 데이터 MCP 서버: 미국 SEC 공시, XBRL 재무제표, 13F 보유 종목, 내부자·의회 거래, 공매도 잔고 등 제공","미국 공시·재무 데이터를 AI에게 조회시키기",258,0],[50,"gauss314/skills","스킬","Claude Code·AI 에이전트가 금융 시장 데이터를 가져다 쓰도록 하는 스킬","금융 시장 데이터 활용 스킬",258,0]]};  // [금융 내 순번, 이름, 종류, 요약, 작업, 별, 전체 검색 순위(0이면 1,000위 밖)]
 (function(){
   let act = "전체";
   const qi = document.getElementById("fin-q"), ch = document.getElementById("fin-chips");
@@ -11233,12 +12598,15 @@ const FIN = {date: "2026-12-08", rows: [[1,"xbtlin/ai-berkshire","스킬","버�
 
 // 주소: #ai(진행 단계) · #ai-graph(그래프 엔지니어링) · #ai-kg(지식 그래프) · #fin(Top 100 아래 금융·주식 섹션) · #memos(메모 모음) · #graph(옛 주소, #ai-graph로 연결)
 if (NO_MEMOS) { const mb = document.querySelector("#menu .mi[data-v=memos]"); if (mb) mb.hidden = true; const mv = document.getElementById("view-memos"); if (mv) mv.remove(); }
-const VIEWS = NO_MEMOS ? ["top", "ai"] : ["top", "ai", "memos"], SUBS = ["stage", "graph", "kg"];
-const AI_LABEL = {stage: "진행 단계", graph: "그래프 엔지니어링", kg: "지식 그래프"};
+const VIEWS = NO_MEMOS ? ["top", "ai"] : ["top", "ai", "memos"], SUBS = ["stage", "graph", "kg", "offline", "local", "orch"];
+const AI_LABEL = {stage: "진행 단계", graph: "그래프 엔지니어링", kg: "지식 그래프", offline: "오프라인 AI", local: "로컬 AI", orch: "AI 오케스트레이션"};
 const AI_ASK = {
   stage: "이 탭에서 더 알고 싶은 점, 헷갈리는 점, 내 업무에 적용해 보고 싶은 점을 적어 두세요",
   graph: "그래프 엔지니어링에서 더 알고 싶은 점이나 내 업무에 적용해 보고 싶은 점을 적어 두세요",
   kg: "지식 그래프·온톨로지에서 더 알고 싶은 점이나 내 업무에 적용해 보고 싶은 점을 적어 두세요",
+  offline: "오프라인 AI에서 더 알고 싶은 점(모델 추천, 내 PC 사양 점검, 하이브리드 구성 등)을 적어 두세요",
+  local: "로컬 AI·NVIDIA NIM에서 더 알고 싶은 점(모델 추천, 설치 방법, 내 PC 사양 점검 등)을 적어 두세요",
+  orch: "AI 오케스트레이션에서 더 알고 싶은 점(도구 선택, 내 업무 자동화 적용 등)을 적어 두세요",
 };
 // AI 엔지니어링 각 하위 탭 맨 아래에 메모 칸을 붙임
 SUBS.forEach(s => {
