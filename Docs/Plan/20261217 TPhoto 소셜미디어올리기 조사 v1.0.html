@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>TPhoto 소셜미디어 올리기 조사 v1.0</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <style>
+  :root{--bg:#fff;--fg:#1f2328;--mut:#59636e;--bd:#d1d9e0;--hd:#f6f8fa;--ac:#0969da}
+  @media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--mut:#9198a1;--bd:#3d444d;--hd:#161b22;--ac:#58a6ff}}
+  body{background:var(--bg);color:var(--fg);font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.65;max-width:980px;margin:0 auto;padding:16px}
+  a{color:var(--ac)}h1,h2,h3{line-height:1.3}h2{border-bottom:1px solid var(--bd);padding-bottom:.3em;margin-top:2em}
+  table{display:block;overflow-x:auto;border-collapse:collapse;margin:1em 0}
+  th,td{border:1px solid var(--bd);padding:6px 10px;vertical-align:top;font-size:.93em}th{background:var(--hd)}
+  blockquote{border-left:4px solid var(--bd);margin:1em 0;padding:0 1em;color:var(--mut)}
+  .shots{display:flex;overflow-x:auto;gap:8px;margin:.5em 0 1em}.shots img{height:360px;border:1px solid var(--bd);border-radius:8px}
+  code{background:var(--hd);padding:1px 5px;border-radius:4px}
+  </style>
+</head>
+<body>
+<h1 id="tphoto-소셜미디어-올리기-조사-기획서-화면-13-올리기">TPhoto
+소셜미디어 올리기 조사 (기획서 화면 13: 올리기)</h1>
+<ul>
+<li><strong>조사일:</strong> 2026-12-17 · <strong>버전:</strong> v1.0 ·
+<strong>작성:</strong> TResearch · <strong>요청:</strong>
+TServiceDesigner (TPhoto 기획서보강안 보강 요청 3/5)</li>
+<li><strong>목적:</strong> 안드로이드 앱 J-Photo에서 정리한 사진
+묶음(이벤트)을 소셜미디어에 올리는 방법 정리. 기획서 v1.5의 13번 화면
+'블로그 올리기'를 '소셜미디어에 올리기'로 바꾸기 위한 근거.</li>
+</ul>
+<blockquote>
+<p><strong>⚠ 한계 (먼저 읽어 주세요)</strong> 이 조사 환경에서는
+<strong>페이스북·인스타그램 개발자 문서(developers.facebook.com), 카카오
+개발자(developers.kakao.com), 네이버 개발자, 밴드 개발자, X
+도움말·개발자, 네이버 고객센터가 막혀서 원문을 열지 못했습니다.</strong>
+해당 문서의 내용은 <strong>웹 검색 결과 요약으로만</strong> 확인했고
+<strong>[검색]</strong> 으로 표시했습니다(원문 미열람이라 틀릴 수 있음).
+<strong>안드로이드 공식 문서(developer.android.com)와 스토어
+설명·스크린샷은 직접 읽었습니다 [사실].</strong> 못 구한 것은
+'미확인'입니다. 표기: <strong>[사실]</strong> 직접 읽은 공식 문서·스토어
+/ <strong>[검색]</strong> 검색 요약에서만 확인 / <strong>[의견]</strong>
+TResearch 판단 / <strong>미확인</strong></p>
+</blockquote>
+<h2 id="1-한눈에-보는-결론-의견">1. 한눈에 보는 결론 (의견)</h2>
+<ol type="1">
+<li><strong>J-Photo는 '안드로이드 공유 시트(ACTION_SEND_MULTIPLE)로
+넘기기'를 기본으로 하는 것이 안전하다.</strong> 개발자 등록·앱
+검수·사용자 로그인이 필요 없고, 개인 앱(내 폰 설치)에서도 된다 [사실,
+안드로이드 공식 문서 + 의견].</li>
+<li><strong>캡션(글)은 받는 앱이 무시할 수 있다.</strong> 인스타그램은
+안드로이드 공유로 넘긴 글(EXTRA_TEXT)을 무시한다는 보고가 오래전부터
+있고, 해결책은 <strong>글을 클립보드에 복사해 두고 사용자가 붙여넣게
+안내</strong>하는 것이다 [검색]. 페이스북도 공식 문서가 "앱이 글을 미리
+채우지 말라"고 정책으로 정해 두었다 [검색].</li>
+<li><strong>공식 글쓰기 연동은 대부분 개인 앱에 부적합하다.</strong>
+카카오스토리 API·SDK는 2023-11-15에 종료 [검색], 네이버 블로그 글쓰기
+API는 2020년 종료 [검색]. 페이스북·인스타그램·스레드 API는 앱
+검수·로그인이 필요하다 [검색, 일부 미확인].</li>
+<li><strong>'한 번에 올리는 사진 수'는 서비스마다 달라서 J-Photo 쪽에서
+미리 나눠 안내해야 한다.</strong> 페이스북 공유 대화상자는 한 번에
+6개(안드로이드) [검색], 스레드·X는 20개 [검색].</li>
+<li><strong>J-Board는 '올릴 곳' 중 하나</strong>: J-Board는 우리
+서비스라 공유 시트가 아니라 <strong>직접 연동</strong>(내부 함수)이
+가능하다. 외부 SNS와 달리 캡션·순서·장소를 그대로 넘길 수 있다
+[의견].</li>
+</ol>
+<h2 id="2-앱별-방식과-지원-여부-기획서-화면-13">2. 앱별 방식과 지원 여부
+(기획서 화면 13)</h2>
+<table>
+<thead>
+<tr class="header">
+<th>올릴 곳</th>
+<th>공유 시트(ACTION_SEND/MULTIPLE)로 넘기기</th>
+<th>공식 SDK·API 연동</th>
+<th>현재 상태</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>인스타그램 피드·릴스</strong></td>
+<td>사진·동영상을 <code>EXTRA_STREAM</code>으로 넘기는 방식을 공식
+문서가 안내(피드·릴스 모두 '공유 인텐트' 방식). <strong>캡션은 안
+들어간다는 보고</strong></td>
+<td>피드·릴스 공유는 앱 인텐트 방식이라 SDK 로그인 불필요로 보임 [검색].
+콘텐츠 게시 API(비즈니스 계정용)는 앱 검수 필요, 세부 미확인</td>
+<td>공유 인텐트 지원</td>
+<td><a
+href="https://developers.facebook.com/docs/instagram-platform/sharing-to-feed">Sharing
+to Feed</a>, <a
+href="https://developers.facebook.com/docs/android/sharing-to-reels-instagram">Reels(Android)</a>
+[검색]</td>
+</tr>
+<tr class="even">
+<td><strong>인스타그램 스토리</strong></td>
+<td>별도 인텐트 <code>com.instagram.share.ADD_TO_STORY</code>.
+배경(이미지·동영상) 또는 스티커(이미지) 필요, 배경 이미지
+<strong>720x1280 이상, 9:16 또는 9:18</strong>, 스티커 권장 640x480. 앱
+ID(<code>source_application</code>) 필요</td>
+<td>같음</td>
+<td>지원</td>
+<td><a
+href="https://developers.facebook.com/docs/instagram-platform/sharing-to-stories">Sharing
+to Stories</a> [검색]</td>
+</tr>
+<tr class="odd">
+<td><strong>페이스북</strong></td>
+<td>일반 공유 시트로 가능(미확인)</td>
+<td><strong>Sharing SDK</strong>: 공유 대화상자(사진
+<code>SharePhotoContent</code>, 사진+동영상
+<code>ShareMediaContent</code>). 안드로이드 <strong>한 번에 최대
+6장</strong>. 페이스북 앱 7.0 이상 필요(없으면 웹 대화상자로 대체).
+<strong>글 미리 채우기 금지 정책</strong></td>
+<td>지원</td>
+<td><a
+href="https://developers.facebook.com/docs/sharing/android">Sharing on
+Android</a> [검색]</td>
+</tr>
+<tr class="even">
+<td><strong>X (트위터)</strong></td>
+<td>공유 시트의 글 전달 여부 <strong>미확인</strong></td>
+<td>개발자 API는 유료 등 조건 <strong>미확인</strong></td>
+<td>게시물당 사진·동영상 <strong>최대 20개</strong>(4개에서 확대, 점진
+적용)</td>
+<td><a
+href="https://digitaltrends.com/social-media/x-now-lets-you-share-up-to-20-photos-and-videos-in-a-single-post">Digital
+Trends</a> [검색]</td>
+</tr>
+<tr class="odd">
+<td><strong>스레드</strong></td>
+<td>안드로이드 공유 시트 수신 여부 <strong>미확인</strong>(검색에서 확인
+안 됨)</td>
+<td>공식 Threads API: 사진·동영상 캐러셀 <strong>2~20개</strong>, 글
+<strong>500자</strong>(API 기준). 일부 기사는 앱에서 최대 10,000자를
+보도(API와 다를 수 있음)</td>
+<td>지원(API)</td>
+<td><a
+href="https://developers.facebook.com/docs/threads/posts/">Threads
+Posts</a> [검색]</td>
+</tr>
+<tr class="even">
+<td><strong>네이버 블로그</strong></td>
+<td>앱 공유 수신 여부·사진 한도 <strong>미확인</strong></td>
+<td><strong>글쓰기 API 2020-05 종료</strong>(광고성 글 방지 목적, 네이버
+설명 보도). 현재 공식 글쓰기 API 없음</td>
+<td>API 없음</td>
+<td><a href="https://newspim.com/news/view/20200413000737">뉴스핌</a>,
+<a href="https://brunch.co.kr/@ainote/287">브런치 정리글</a> [검색]</td>
+</tr>
+<tr class="odd">
+<td><strong>카카오스토리</strong></td>
+<td>모바일 웹에서 스토리 앱 커스텀 스킴 호출로 아직 동작한다는 답변.
+언제든 사라질 수 있음</td>
+<td><strong>API·SDK 제공 종료 2023-11-15</strong> (서비스 자체 종료는
+아님, 앱 운영 상태는 <strong>미확인</strong>)</td>
+<td><strong>연동 비권장</strong></td>
+<td><a
+href="https://devtalk.kakao.com/t/api-notice-end-of-support-for-the-kakaostory-api/129857">카카오
+공지</a> [검색]</td>
+</tr>
+<tr class="even">
+<td><strong>카카오톡 공유</strong></td>
+<td>사진 여러 장을 채팅방으로 보냄: 카카오톡 25.2.0(2025-03)부터
+<strong>한 번에 최대 120장</strong>(이전 30장), 원본 전송 가능</td>
+<td>카카오톡 공유 SDK(링크 메시지 방식). 개발자 등록·앱 키 필요, 사진
+여러 장은 링크 카드 형태 [미확인]</td>
+<td>지원</td>
+<td><a href="https://www.fnnews.com/news/202503211026209561">fnnews</a>
+[검색]</td>
+</tr>
+<tr class="odd">
+<td><strong>밴드</strong></td>
+<td>갤러리→공유로 밴드 게시글 작성 가능한지, 사진 한도
+<strong>미확인</strong></td>
+<td>개발자용 공유 인텐트·API <strong>미확인</strong>(밴드 개발자 사이트
+막힘)</td>
+<td>미확인</td>
+<td><a href="https://apps.apple.com/kr/app/id542613198">밴드 앱스토어
+설명</a>: 게시글·앨범·여러 기능 [사실]</td>
+</tr>
+<tr class="even">
+<td><strong>구글 포토</strong></td>
+<td>공유 시트의 한 항목으로 받음</td>
+<td>Google Photos Library API(앱 검수·OAuth 필요), 세부
+<strong>미확인</strong></td>
+<td>지원</td>
+<td><a href="https://apps.apple.com/kr/app/id962194608">앱스토어
+설명</a> [사실]</td>
+</tr>
+<tr class="odd">
+<td><strong>J-Board(TBoard)</strong></td>
+<td><strong>직접 연동</strong> 가능(우리 서비스, 별도 SNS 규정
+없음)</td>
+<td>내부 함수·API</td>
+<td>우리가 제어</td>
+<td>[의견]</td>
+</tr>
+</tbody>
+</table>
+<p><strong>안드로이드 공유 시트의 기본 사항 [사실, <a
+href="https://developer.android.com/training/sharing/send">Send data to
+other apps</a>]:</strong></p>
+<ul>
+<li>여러 장은 <code>ACTION_SEND_MULTIPLE</code> + 사진 주소(URI) 목록.
+같은 종류면 <code>image/jpg</code>, 섞이면 <code>image/*</code>.
+<strong>다른 종류를 섞는 것은 받는 앱이 헷갈릴 수 있어 권장하지
+않는다</strong>(사진+동영상은 따로 나눔).</li>
+<li>글은 <code>EXTRA_TEXT</code>, 제목은 <code>EXTRA_TITLE</code>(공유
+시트 미리보기용). 받는 앱이 무시할 수 있다.</li>
+<li>읽기 권한은 <code>FileProvider</code> 주소 +
+<code>FLAG_GRANT_READ_URI_PERMISSION</code>으로 넘긴다.</li>
+</ul>
+<h2 id="3-넘길-수-있는-것-기획서-화면-13">3. 넘길 수 있는 것 (기획서
+화면 13)</h2>
+<table>
+<thead>
+<tr class="header">
+<th>항목</th>
+<th>인스타 피드</th>
+<th>인스타 스토리</th>
+<th>페이스북</th>
+<th>X</th>
+<th>스레드</th>
+<th>카카오톡</th>
+<th>네이버 블로그</th>
+<th>밴드</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>사진 여러 장</td>
+<td>공유 인텐트로 넘김(장수 한도 <strong>미확인</strong>)</td>
+<td>장당 1개(배경 1개 + 스티커 1개)</td>
+<td><strong>6장</strong>(Android SDK)</td>
+<td><strong>20개</strong></td>
+<td><strong>20개</strong></td>
+<td><strong>120장</strong></td>
+<td>미확인</td>
+<td>미확인</td>
+</tr>
+<tr class="even">
+<td>동영상</td>
+<td>가능</td>
+<td>가능(배경으로)</td>
+<td>사진+동영상 합쳐 6개</td>
+<td>140초(무료, 공식 도움말 요약), 안드로이드 Premium 10분</td>
+<td>20개 안에 포함</td>
+<td>가능</td>
+<td>미확인</td>
+<td>미확인</td>
+</tr>
+<tr class="odd">
+<td><strong>글(캡션)</strong></td>
+<td><strong>안 들어감</strong>(클립보드 안내 필요)</td>
+<td>해당 없음</td>
+<td><strong>미리 채우기 금지</strong></td>
+<td>미확인</td>
+<td>API는 500자</td>
+<td>입력 가능(채팅)</td>
+<td>미확인</td>
+<td>미확인</td>
+</tr>
+<tr class="even">
+<td>해시태그·위치</td>
+<td>글에 안 들어가므로 <strong>직접 입력</strong></td>
+<td>스티커/직접</td>
+<td>미확인</td>
+<td>미확인</td>
+<td>미확인</td>
+<td>해당 없음</td>
+<td>미확인</td>
+<td>미확인</td>
+</tr>
+<tr class="odd">
+<td><strong>사진 순서 유지</strong></td>
+<td>선택 순서대로 넘김(받는 앱이 따를지 <strong>미확인</strong>)</td>
+<td>–</td>
+<td>미확인</td>
+<td>미확인</td>
+<td>API 캐러셀은 순서대로</td>
+<td><strong>사진 묶어 보내기</strong>로 한 말풍선</td>
+<td>미확인</td>
+<td>미확인</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>X 영상 한도 근거: <a href="https://help.x.com/ko/using-x/x-videos">X
+도움말(요약 [검색])</a>.</li>
+<li>카카오톡 사진 묶어 보내기: 채팅방 + → 앨범 → 전체보기 → 사진 선택 →
+'사진 묶어 보내기' [검색].</li>
+</ul>
+<h2 id="4-로그인앱-심사-기획서-화면-13">4. 로그인·앱 심사 (기획서 화면
+13)</h2>
+<table>
+<thead>
+<tr class="header">
+<th>방식</th>
+<th>개발자 등록</th>
+<th>앱 검수</th>
+<th>사용자 로그인</th>
+<th>개인 앱(내 폰 설치)</th>
+<th>의견</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>공유 시트(ACTION_SEND)</strong></td>
+<td>불필요</td>
+<td>불필요</td>
+<td>받는 앱 안에서 이미 로그인</td>
+<td><strong>가능</strong></td>
+<td><strong>1순위</strong>. 사용자는 받는 앱에서 마지막 확인·게시</td>
+</tr>
+<tr class="even">
+<td>인스타그램 스토리 인텐트</td>
+<td><strong>앱 ID 필요</strong>(<code>source_application</code>,
+페이스북 앱 ID)</td>
+<td>미확인</td>
+<td>불필요</td>
+<td>개발자 등록 후 가능(의견)</td>
+<td>앱 ID를 얻을 수 있으면 2순위</td>
+</tr>
+<tr class="odd">
+<td>페이스북 Sharing SDK</td>
+<td>페이스북 앱 등록 필요</td>
+<td>공유 대화상자는 로그인 없이 사용(공식 안내 요약)</td>
+<td>불필요(대화상자)</td>
+<td>가능하나 정책 검토</td>
+<td><strong>글 미리 채우기 금지</strong>라 사진 중심</td>
+</tr>
+<tr class="even">
+<td>Threads API·Instagram 콘텐츠 API</td>
+<td>필요</td>
+<td>필요(권한 승인)</td>
+<td>필요(OAuth)</td>
+<td>개발자·테스터 계정으로만 가능한 구조(의견, 세부
+<strong>미확인</strong>)</td>
+<td>개인 앱에는 과함</td>
+</tr>
+<tr class="odd">
+<td>카카오톡 공유 SDK</td>
+<td>카카오 개발자 등록·앱 키</td>
+<td>미확인</td>
+<td>불필요(공유)</td>
+<td>가능</td>
+<td>사진 묶음은 공유 시트의 카카오톡이 더 단순</td>
+</tr>
+<tr class="even">
+<td>네이버·카카오스토리 글쓰기 API</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td><strong>API 종료</strong></td>
+<td>사용 불가</td>
+</tr>
+<tr class="odd">
+<td><strong>J-Board</strong></td>
+<td>우리 서비스</td>
+<td>해당 없음</td>
+<td>J-Board 로그인</td>
+<td>가능</td>
+<td>직접 연동</td>
+</tr>
+</tbody>
+</table>
+<h2 id="5-개인정보--올릴-때-사진-위치exif-처리">5. 개인정보 — 올릴 때
+사진 위치(EXIF) 처리</h2>
+<table>
+<thead>
+<tr class="header">
+<th>서비스</th>
+<th>올릴 때 위치(EXIF GPS)가</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>페이스북·인스타그램·X 등 대형 SNS</td>
+<td>다른 사람에게 보이는 사본에서 <strong>대부분 제거</strong> (개별
+서비스 확인 자료는 못 찾음)</td>
+<td>[검색, 보안 안내글 요약]</td>
+</tr>
+<tr class="even">
+<td>카카오톡</td>
+<td><strong>'원본/파일 전송'은 EXIF가 남을 수 있음</strong>. 일반 사진
+전송 때 제거 여부는 자료마다 달라 <strong>미확인</strong></td>
+<td>[검색]</td>
+</tr>
+<tr class="odd">
+<td>네이버 블로그·밴드</td>
+<td><strong>미확인</strong></td>
+<td></td>
+</tr>
+<tr class="even">
+<td>구글 포토</td>
+<td>공유 링크 사용 시 위치 정보 공개 설정 등
+<strong>미확인</strong></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>의견:</strong> 서비스 처리에 기대지 말고, <strong>J-Photo가
+올리기 전 '위치 정보 지우기' 옵션을 제공</strong>하는 것이 안전하다.
+기본값은 '지우기'(켜짐)를 권한다. 안드로이드는 EXIF를 지운 사본 파일을
+만들어 그 주소를 공유 시트로 넘기면 된다 [의견].</li>
+<li>업로드 후 직접 내려받아 EXIF가 남는지 시험하는 것이 가장 확실하다는
+조언이 있다 [검색].</li>
+</ul>
+<h2 id="6-사진-정리갤러리-앱의-공유올리기-uiux-기획서-화면-13">6. 사진
+정리·갤러리 앱의 '공유/올리기' UI·UX (기획서 화면 13)</h2>
+<table>
+<thead>
+<tr class="header">
+<th>앱</th>
+<th>확인한 화면</th>
+<th>구분</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>구글 포토</strong></td>
+<td>스토어 스크린샷 4번째: 위에 <strong>"1 video selected"</strong> 와
+선택 표시(원형 체크, 선택된 항목은 테두리), 가운데 선택 영상 미리보기
+스트립, 아래에 <strong>'Share to…' 시트</strong>: <strong>① 연락처(사람)
+행 ② 앱(AirDrop·메시지·메일·메모 등) 행 ③ 복사·링크 만들기</strong>.
+앱스토어 설명: "구글 포토를 쓰지 않는 연락처와도 사진·동영상·앨범을
+공유"</td>
+<td>[사실, 앱스토어 스크린샷·설명] (화면은 iOS 홍보 이미지, 안드로이드와
+다를 수 있음)</td>
+</tr>
+<tr class="even">
+<td>삼성 갤러리</td>
+<td>앱스토어에 없음(갤럭시 내장). 공유 화면 <strong>미확인</strong></td>
+<td>미확인</td>
+</tr>
+<tr class="odd">
+<td>Slidebox</td>
+<td>앱스토어 검색에서 한국 스토어에 나오지 않음.
+<strong>미확인</strong></td>
+<td>미확인</td>
+</tr>
+<tr class="even">
+<td>인스타그램</td>
+<td>스토어 스크린샷: 스토리 만들기 화면 하단 <strong>'내 스토리 / 친한
+친구'</strong> 두 개 + 화살표(전송) 단추 — <strong>올릴 곳을 하단에서
+고르는</strong> 구조. 스토어 설명에 스토리·릴스</td>
+<td>[사실, 앱스토어 스크린샷]</td>
+</tr>
+<tr class="odd">
+<td>네이버 블로그</td>
+<td>스토어 스크린샷 3번째: 하단 탭 중앙 <strong>+(글쓰기) 단추</strong>,
+하단 5개 아이콘</td>
+<td>[사실]</td>
+</tr>
+<tr class="even">
+<td>페이스북·스레드·X</td>
+<td>앱스토어 설명에 사진·동영상 올리기 권한만 언급, 올리기 화면 스크린샷
+확인 못 함</td>
+<td>미확인</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-한국-사용자가-많이-쓰는-곳-참고">7. 한국 사용자가 많이 쓰는 곳
+(참고)</h2>
+<table>
+<thead>
+<tr class="header">
+<th>순위</th>
+<th>서비스</th>
+<th>월간 사용자</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>카카오톡</td>
+<td>4,819만 명 (스마트폰 사용자의 94% 이상)</td>
+<td>와이즈앱·리테일, <strong>2025년 8월</strong> [검색]</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>인스타그램</td>
+<td>2,741만 명</td>
+<td>같음</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>밴드</td>
+<td>1,708만 명</td>
+<td>같음</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>네이버 카페</td>
+<td>930만 명</td>
+<td>같음</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>틱톡</td>
+<td>832만 명</td>
+<td>같음</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>X</td>
+<td>749만 명</td>
+<td>같음</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>과기정통부 '2025 부가통신사업 실태조사'(2026-06 발표, 만 19~69세
+2,500명): <strong>SNS는 인스타그램, 동영상 공유는 유튜브가
+강세</strong>, 이용자는 평균 3개 이상 플랫폼을 함께 씀(멀티호밍) [검색].
+언론진흥재단 조사(2025-02 보도): 이용 많은 곳은 카카오톡·유튜브,
+<strong>2030은 인스타그램, 5060은 밴드</strong> 이용이 많다는 제목
+[검색, 원문 미열람].</li>
+<li><strong>여행 사진만 따로 집계한 자료는 못 찾음 → 미확인.</strong> 위
+수치는 서비스 전체 사용자 기준이다.</li>
+<li>앱스토어 한국 평점(2026-12-17): 인스타그램 4.65(190만), 구글 포토
+4.74(3.5만), 스레드 4.68(8.5만), X 4.34(26.9만), 페이스북 4.15(28.6만),
+카카오톡 3.59(96.7만), 네이버 블로그 2.0(1.1만), 밴드 4.55(6.0만)
+[사실].</li>
+</ul>
+<h2 id="8-기획서에-반영할-점-의견">8. 기획서에 반영할 점 (의견)</h2>
+<table>
+<thead>
+<tr class="header">
+<th>화면 13 요소</th>
+<th>제안</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>올릴 곳 목록</td>
+<td><strong>공유 시트 방식</strong>을 기본으로 앱
+목록(인스타·페이스북·X·스레드·카카오톡·밴드·네이버 블로그·구글 포토…)을
+보여 주고, <strong>J-Board는 별도 '직접 올리기'</strong> 로 맨 앞에</td>
+<td>2·4장</td>
+</tr>
+<tr class="even">
+<td>사진 수</td>
+<td>서비스별 안내 문구 ("페이스북은 6장씩 올라가요", "인스타는 …")</td>
+<td>3장</td>
+</tr>
+<tr class="odd">
+<td>캡션·해시태그</td>
+<td><strong>글을 쓰고 '복사' 단추</strong>, 올릴 앱을 열면 붙여넣게
+안내(인스타는 캡션이 안 들어감)</td>
+<td>2·3장</td>
+</tr>
+<tr class="even">
+<td>위치 지우기</td>
+<td><strong>'사진 위치 정보 지우고 올리기'</strong> 기본 켜짐</td>
+<td>5장</td>
+</tr>
+<tr class="odd">
+<td>동영상</td>
+<td>사진과 동영상은 <strong>나눠서</strong> 올림</td>
+<td>안드로이드 공식 문서</td>
+</tr>
+<tr class="even">
+<td>순서</td>
+<td>이벤트 안 순서를 그대로 선택 순서로 넘김. 받는 앱이 따르는지는 시험
+필요</td>
+<td>3장 미확인</td>
+</tr>
+<tr class="odd">
+<td>인스타 스토리</td>
+<td>정사각 사진은 9:16 배경으로 맞춰 주는 옵션(선택)</td>
+<td>2장</td>
+</tr>
+<tr class="even">
+<td>카카오스토리</td>
+<td><strong>올릴 곳에서 뺀다</strong></td>
+<td>2장</td>
+</tr>
+<tr class="odd">
+<td>네이버 블로그</td>
+<td>공식 API가 없어 <strong>사진을 공유 시트로 블로그 앱에 넘기고 글은
+복사 안내</strong>. 앱이 사진을 받는지 <strong>시험 필요</strong></td>
+<td>2장</td>
+</tr>
+<tr class="even">
+<td>시험 필요 항목</td>
+<td>실기기에서 각 앱이 여러 장·순서·캡션을 받는지, 업로드 후 EXIF
+남는지</td>
+<td>미확인 다수</td>
+</tr>
+</tbody>
+</table>
+<h2 id="9-막힌-주소와-보강-계획">9. 막힌 주소와 보강 계획</h2>
+<p>developers.facebook.com, developers.kakao.com, developers.naver.com,
+developers.band.us, developers.google.com, help.instagram.com,
+about.instagram.com, developer.x.com, help.x.com, <a
+href="http://www.kakaocorp.com">www.kakaocorp.com</a>, <a
+href="http://www.nngroup.com">www.nngroup.com</a>, cs.kakao.com,
+help.naver.com 등이 막혀 있다. 허용되면 공식 문서를 직접 읽어 v1.1로
+보강한다. 그 전에는 <strong>실기기 시험(내 폰)</strong> 이 가장 빠른
+확인 방법이다.</p>
+<h2 id="10-근거-링크-조사일-2026-12-17">10. 근거 링크 (조사일
+2026-12-17)</h2>
+<ul>
+<li>안드로이드: <a
+href="https://developer.android.com/training/sharing/send">Send data to
+other apps</a> [사실]</li>
+<li>스토어: <a href="https://apps.apple.com/kr/app/id962194608">구글
+포토</a>, <a
+href="https://apps.apple.com/kr/app/id389801252">인스타그램</a>, <a
+href="https://apps.apple.com/kr/app/id328813873">네이버 블로그</a>, <a
+href="https://apps.apple.com/kr/app/id542613198">밴드</a>, <a
+href="https://apps.apple.com/kr/app/id284882215">페이스북</a>, <a
+href="https://apps.apple.com/kr/app/id6446901002">스레드</a>, <a
+href="https://apps.apple.com/kr/app/id333903271">X</a>, <a
+href="https://apps.apple.com/kr/app/id362057947">카카오톡</a>
+[사실]</li>
+<li>검색 요약([검색]): Meta 개발자 문서 (<a
+href="https://developers.facebook.com/docs/instagram-platform/sharing-to-feed">Feed</a>,
+<a
+href="https://developers.facebook.com/docs/instagram-platform/sharing-to-stories">Stories</a>,
+<a
+href="https://developers.facebook.com/docs/android/sharing-to-reels-instagram">Reels</a>,
+<a href="https://developers.facebook.com/docs/sharing/android">Facebook
+Android</a>, <a
+href="https://developers.facebook.com/docs/threads/posts/">Threads</a>),
+<a
+href="https://devtalk.kakao.com/t/api-notice-end-of-support-for-the-kakaostory-api/129857">카카오스토리
+API 종료 공지</a>, <a
+href="https://newspim.com/news/view/20200413000737">뉴스핌 네이버 블로그
+API 종료</a>, <a
+href="https://www.fnnews.com/news/202503211026209561">카카오톡
+120장</a>, <a
+href="https://digitaltrends.com/social-media/x-now-lets-you-share-up-to-20-photos-and-videos-in-a-single-post">X
+20개</a>, <a href="https://newneek.co/@newneek/article/37823">와이즈앱
+SNS 사용자 수 기사</a></li>
+<li>앱스토어 이미지는 홍보용이라 실제와 다를 수 있음.</li>
+</ul>
+</body>
+</html>
