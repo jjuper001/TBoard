@@ -159,7 +159,7 @@ export async function renderCalendar({ view, api, board, params, isCurrent, canW
   if (v === 'month') {
     const grid = monthGrid(mk.year, mk.month);
     [from, to] = [grid[0], grid[41]];
-    title = `${mk.year}년 ${mk.month}월`;
+    title = `<button type="button" class="cal-year" id="cal-year" aria-haspopup="dialog" title="연도 고르기">${mk.year}년</button> ${mk.month}월`;
     const p = shiftMonth(mk.year, mk.month, -1); const n = shiftMonth(mk.year, mk.month, 1);
     prev = calHref(slug, { m: monthKey(p.year, p.month) });
     next = calHref(slug, { m: monthKey(n.year, n.month) });
@@ -264,6 +264,42 @@ export async function renderCalendar({ view, api, board, params, isCurrent, canW
       if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) location.hash = dx < 0 ? next : prev;
     }, { passive: true });
   }
+  // 월 보기: 연도를 누르면 연도 고르기 창 → 고른 해의 같은 달로
+  calRoot.querySelector('#cal-year')?.addEventListener('click', () => {
+    openYearPicker(mk.year, (year) => { location.hash = calHref(slug, { m: monthKey(year, mk.month) }); });
+  });
   document.title = `${board.name} - J-Board`;
   return slug;
+}
+
+// 연도 고르기 창: 한 번에 해를 고른다 (Esc·바깥 누름·닫기로 닫힘)
+const YEAR_MIN = 1990;
+const YEAR_MAX = 2050;
+function openYearPicker(current, onPick) {
+  const prev = document.activeElement;
+  const first = Math.min(YEAR_MIN, current); const last = Math.max(YEAR_MAX, current);
+  const years = [];
+  for (let y = first; y <= last; y += 1) years.push(y);
+  const wrap = document.createElement('div');
+  wrap.className = 'cal-dialog-back';
+  wrap.innerHTML = `<div class="cal-dialog cal-year-dialog" role="dialog" aria-modal="true" aria-label="연도 고르기">
+    <h2>연도 고르기</h2>
+    <div class="cal-year-grid">${years.map((y) => `<button type="button" class="cal-year-item${y === current ? ' on' : ''}" data-year="${y}"${y === current ? ' aria-current="true"' : ''}>${y}</button>`).join('')}</div>
+    <div class="cal-dialog-actions"><button type="button" class="btn btn-small btn-ghost" data-close>닫기</button></div>
+  </div>`;
+  const close = () => { document.removeEventListener('keydown', onKey, true); wrap.remove(); prev?.focus?.(); };
+  const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  document.addEventListener('keydown', onKey, true);
+  wrap.addEventListener('click', (e) => {
+    if (e.target === wrap || e.target.closest('[data-close]')) { close(); return; }
+    const b = e.target.closest('[data-year]');
+    if (!b) return;
+    const year = Number(b.dataset.year);
+    close();
+    if (year !== current) onPick(year);
+  });
+  document.body.appendChild(wrap);
+  const on = wrap.querySelector('.cal-year-item.on');
+  on?.focus();
+  on?.scrollIntoView({ block: 'center' });
 }
