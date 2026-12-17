@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>20261217 TTrading 백테스팅 조사 v1.1</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+  :root{--bg:#fff;--fg:#1c1c1e;--mut:#666;--bd:#d8d8dc;--hd:#f1f3f6;--ac:#1a56c4}
+  @media (prefers-color-scheme:dark){:root{--bg:#161618;--fg:#e8e8ea;--mut:#a0a0a8;--bd:#3a3a40;--hd:#25252a;--ac:#7fb0ff}}
+  body{background:var(--bg);color:var(--fg);font:15px/1.65 -apple-system,"Noto Sans KR",sans-serif;max-width:1000px;margin:0 auto;padding:16px}
+  h1{font-size:1.5em}h2{margin-top:2em;border-bottom:2px solid var(--bd);padding-bottom:.2em}h3{margin-top:1.5em}
+  a{color:var(--ac)}table{display:block;overflow-x:auto;border-collapse:collapse;margin:.8em 0;font-size:13.5px}
+  th,td{border:1px solid var(--bd);padding:6px 9px;vertical-align:top;min-width:70px}th{background:var(--hd)}
+  code{background:var(--hd);padding:1px 4px;border-radius:3px}pre{background:var(--hd);padding:10px;overflow-x:auto}
+  blockquote{border-left:4px solid var(--ac);margin:1em 0;padding:.2em 1em;color:var(--mut)}
+  </style>
+</head>
+<body>
+<h1 id="ttrading-백테스팅-근거-조사--sp-1분봉-스윙-v11">TTrading
+백테스팅 근거 조사 — S&amp;P 1분봉 스윙 (v1.1)</h1>
+<ul>
+<li><strong>v1.1 변경(2026-12-17, TServiceDesigner 보강 요청
+①):</strong> §9 추가(실제 Yahoo SPY 1분봉 실측, 거래소 달력, 라이선스
+원문, nautilus 설치, 한국 증권사 API, 저가 데이터, Databento·FirstRate
+보강, S&amp;P 구성 목록, 커뮤니티 의견, 깃허브 틀). vectorbt
+라이선스(§2)와 미확인 목록(§7)을 정정함. v1.0 파일은 그대로 둔다.</li>
+<li><strong>조사일:</strong> 2026-12-17 · <strong>요청:</strong>
+PM(사용자 요청) → 기획서는 TServiceDesigner, 근거 조사는 TResearch</li>
+<li><strong>목적:</strong> S&amp;P 500(우선) → 이후 종목 확대,
+<strong>1분봉 기준 스윙(여러 날 보유) 백테스트</strong>에 쓸
+오픈소스·데이터·로직·환경의 근거 정리</li>
+<li><strong>투자 권유·수익 예측은 쓰지 않는다.</strong> 아래 숫자 중
+성과 수치는 전부 합성(가짜) 데이터 실행 시험이며 실제 전략 성과가
+아니다.</li>
+</ul>
+<h2 id="0-먼저-읽을-것-조사의-한계">0. 먼저 읽을 것 (조사의 한계)</h2>
+<table>
+<thead>
+<tr class="header">
+<th>구분</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>표기</td>
+<td><strong>[실제 실행 확인]</strong> 이 세션에서 직접 받거나 실행해 본
+것 · <strong>[검색 요약]</strong> 웹 검색 요약만 본 것(원문 페이지는 못
+열었음) · <strong>[공식 문서 확인]</strong> 공식 문서 원문을 직접 연
+것(이번 조사에는 <strong>없음</strong> — 아래 막힌 주소 참고) ·
+<strong>[미확인]</strong></td>
+</tr>
+<tr class="even">
+<td>막힌 주소(이 세션 프록시 403)</td>
+<td>databento.com / docs.databento.com, polygon.io,
+alpaca.markets·data.alpaca.markets·docs.alpaca.markets,
+firstratedata.com, kibot.com, tiingo.com, alphavantage.co, kaggle.com,
+stooq.com, dukascopy.com, quantconnect.com, interactivebrokers.com,
+reddit.com, youtube.com, medium.com, velog.io, huggingface.co,
+news.ycombinator.com</td>
+</tr>
+<tr class="odd">
+<td>열린 주소</td>
+<td>pypi.org(JSON 조회), query1.finance.yahoo.com(차트 API), GitHub는
+<strong>이 세션에 붙인 저장소만</strong>(다른 저장소의 별·커밋 API는
+403) — 의뢰서에는 "GitHub 열림"이었으나 실제로는 저장소 범위 제한이
+있다</td>
+</tr>
+<tr class="even">
+<td>그래서</td>
+<td>가격·약관·기간은 <strong>전부 [검색 요약]</strong> 이다. 기획서에
+확정값으로 쓰기 전에 <strong>사용자 PC나 열린 환경에서 공식 가격
+페이지로 재확인</strong>이 필요하다. GitHub 별·최근 커밋·이슈 수는
+<strong>[미확인]</strong> (PyPI 최신 릴리스 날짜로 대신함).</td>
+</tr>
+<tr class="odd">
+<td>소셜미디어</td>
+<td>레딧·X는 막혀 있거나 검색에 안 잡혔다. 국내 커뮤니티에서
+<strong>"미국 지수 1분봉 스윙 백테스트" 직접 후기는 찾지
+못했다</strong>(§6).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-한-장-요약-tresearch-의견-포함--의견은-의견-표시">1. 한 장
+요약 (TResearch 의견 포함 — 의견은 "의견" 표시)</h2>
+<table>
+<thead>
+<tr class="header">
+<th>질문</th>
+<th>근거 있는 답</th>
+<th>확신도</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>어떤 오픈소스?</td>
+<td><strong>vectorbt</strong>(빠름, 파이썬 전용)가 "1분봉 × 종목 늘리기
+× 파라미터 탐색"에 가장 맞다는 자료가 많다. 현실적인 체결 모사(주문
+순서·부분 체결)가 필요하면 <strong>이벤트 방식</strong>(nautilus_trader,
+Lean, backtrader)이 낫다.</td>
+<td>중</td>
+</tr>
+<tr class="even">
+<td>의견: 시작 조합</td>
+<td>1단계 <strong>vectorbt + DuckDB/Parquet</strong>로 빠른 탐색 → 후보
+전략만 2단계에서 이벤트 엔진(nautilus_trader 또는 Lean)으로 재검증. (이
+구성은 TResearch 의견이며 단일 출처 근거는 아님)</td>
+<td>의견</td>
+</tr>
+<tr class="odd">
+<td>데이터?</td>
+<td><strong>무료로 1분봉 수년치를 받는 길은 거의 없다.</strong> Yahoo는
+최근 8일뿐(직접 확인). 수년~10년 이상은 유료(FirstRate Data 일회성 구매,
+Databento 종량제, Alpaca 무료 IEX 등)</td>
+<td>높음(Yahoo) / 중(나머지)</td>
+</tr>
+<tr class="even">
+<td>라이선스 주의(v1.1)</td>
+<td>vectorbt는 <strong>Commons Clause</strong>(대가를 받는 서비스 제공
+불가), backtesting.py는 <strong>AGPL</strong> — 서비스화 계획이면 도구
+선택에 영향</td>
+<td>높음(원문 확인)</td>
+</tr>
+<tr class="odd">
+<td>대상 종목?</td>
+<td>지수(SPX)는 거래 불가 → <strong>SPY(ETF)</strong> 또는
+<strong>ES/MES(선물)</strong>. 스윙(여러 날 보유)이면 SPY가
+데이터·롤오버 면에서 단순, ES는 야간장·실제 체결상품에 가깝다</td>
+<td>중</td>
+</tr>
+<tr class="even">
+<td>함정 1순위</td>
+<td><strong>미래 정보 누수</strong>(완성되지 않은 일봉 사용),
+<strong>다음 봉 체결</strong>, <strong>수정주가·분할</strong>,
+<strong>비용 모델</strong>, <strong>과최적화</strong></td>
+<td>높음</td>
+</tr>
+<tr class="odd">
+<td>환경?</td>
+<td>이 클라우드 세션(4코어·RAM 15GB·디스크 여유 약 60GB)에서
+<strong>10년치 1종목 1분봉(약 98만 봉)은 충분히 돌아간다</strong>(§4
+실행 확인). 수백 종목은 데이터 용량이 변수</td>
+<td>높음(실행 확인)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-오픈소스-백테스팅-도구-비교">2. 오픈소스 백테스팅 도구
+비교</h2>
+<p>조사일 2026-12-17. 버전·날짜·파이썬 요건·라이선스는 <strong>[실제
+실행 확인: PyPI JSON]</strong>, 나머지는 <strong>[검색
+요약]</strong>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>도구</th>
+<th>방식</th>
+<th>PyPI 최신(날짜)</th>
+<th>파이썬</th>
+<th>라이선스</th>
+<th>1분봉 대용량</th>
+<th>다종목</th>
+<th>스윙·수수료·슬리피지</th>
+<th>유지 상태</th>
+<th>학습 난이도(의견)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>vectorbt</strong> (오픈소스판)</td>
+<td>벡터(배열 연산, numba)</td>
+<td>1.2.2 (2026-11-28)</td>
+<td>3.11~3.14</td>
+<td><strong>Apache 2.0 + Commons Clause</strong> (v1.0 '미확인' 정정,
+wheel 안 LICENSE 원문 확인 — §9-3, 서비스화 시 주의)</td>
+<td>빠름. 직접 시험: 합성 1분봉 98만 봉에서 이동평균 쌍 20개 약
+9~17초(§4)</td>
+<td>열 단위로 종목 동시 처리 가능</td>
+<td><code>fees</code>·<code>slippage</code> 옵션 있음(실행 확인). 부분
+체결·주문대기는 기본 미지원이라는 평가 [검색 요약]</td>
+<td>최근 릴리스 있음(PyPI). 유료 PRO판이 활발하다는 단일 블로그 주장
+[검색 요약]</td>
+<td>중 (배열 사고방식)</td>
+</tr>
+<tr class="even">
+<td><strong>backtesting.py</strong></td>
+<td>이벤트(단순)</td>
+<td>0.6.6 (2026-07-22)</td>
+<td>≥3.9</td>
+<td><strong>AGPL-3.0</strong> (사내 비공개 서비스에 넣을 때 주의)</td>
+<td>단일 종목·소규모용으로 평가됨 [검색 요약]</td>
+<td>단일 종목 중심</td>
+<td>수수료 옵션 있음, 단순함이 장점</td>
+<td>릴리스 있음</td>
+<td>낮음</td>
+</tr>
+<tr class="odd">
+<td><strong>backtrader</strong></td>
+<td>이벤트</td>
+<td>1.9.78.123 (<strong>2023-04-19</strong>)</td>
+<td>명시 없음</td>
+<td><strong>GPLv3+</strong></td>
+<td>느림. 5년 S&amp;P 시험에서 zipline이 3.7배 빠름 [검색 요약]</td>
+<td>가능</td>
+<td>수수료·슬리피지·브로커 모사 풍부</td>
+<td><strong>개발 정체</strong>(2021년경 이후 조용함, 포크 존재) [검색
+요약]</td>
+<td>중 (자료·한국어 블로그 많음)</td>
+</tr>
+<tr class="even">
+<td><strong>zipline-reloaded</strong></td>
+<td>이벤트</td>
+<td>3.2.1 (2026-10-25)</td>
+<td>3.11~3.14</td>
+<td>Apache-2.0</td>
+<td>분봉 다년은 3~5분급 [검색 요약, 일화]</td>
+<td>가능(번들 데이터 구조 필요)</td>
+<td>비용 모델 내장</td>
+<td>유지(커뮤니티 포크)</td>
+<td>높음(번들 수집 절차)</td>
+</tr>
+<tr class="odd">
+<td><strong>Lean</strong>(QuantConnect)</td>
+<td>이벤트(C# 엔진, 파이썬 전략)</td>
+<td>CLI <code>lean</code> 1.0.235 (2026-12-04)</td>
+<td>≥3.9 (CLI)</td>
+<td>엔진 라이선스 <strong>[미확인]</strong>(검색에 안 나옴)</td>
+<td>다년 분봉에 사실상 유일하게 현실적이라는 평가, 30~60초 vs 파이썬
+3~5분 [검색 요약, 일화]</td>
+<td>매우 강함(수천 종목 설계)</td>
+<td>분할·배당 자동 보정, 비용·슬리피지 모델</td>
+<td>활발(릴리스 최근)</td>
+<td>높음(Docker·CLI). <strong>로컬 실행은 유료 조직 필요 문구와 무료
+플랜 표기가 충돌 → [미확인]</strong>. 미국 주식 분봉 데이터는 유료(검색:
+연 단위 Security Master $1,200 등)</td>
+</tr>
+<tr class="even">
+<td><strong>nautilus_trader</strong></td>
+<td>이벤트(Rust 코어, 파이썬 API)</td>
+<td>1.231.0 (2026-08-02)</td>
+<td><strong>≥3.12</strong></td>
+<td>LGPL-3.0+</td>
+<td>속도 수치 직접 근거 없음 [미확인], Rust 기반 고성능을 표방</td>
+<td>가능</td>
+<td>현실적 체결 모사에 강점. Databento 어댑터 있음 [검색 요약]</td>
+<td>활발(릴리스 빈번)</td>
+<td>높음</td>
+</tr>
+<tr class="odd">
+<td><strong>bt</strong></td>
+<td>포트폴리오 리밸런싱(일·월 단위용)</td>
+<td>1.4.1 (2026-10-10)</td>
+<td>≥3.9</td>
+<td>MIT</td>
+<td><strong>분봉 스윙에는 맞지 않음</strong>(자산배분용)</td>
+<td>강함</td>
+<td>단순</td>
+<td>릴리스 있음</td>
+<td>낮음</td>
+</tr>
+<tr class="even">
+<td><strong>hftbacktest</strong></td>
+<td>틱·호가 이벤트</td>
+<td>2.4.4 (2025-12-10)</td>
+<td>≥3.11</td>
+<td>PyPI 표기 없음</td>
+<td>1분봉 스윙에는 과함</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>높음</td>
+</tr>
+<tr class="odd">
+<td><strong>fastquant</strong></td>
+<td>backtrader 래퍼</td>
+<td>0.1.8.1 (2023-01-04)</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td><strong>정체</strong></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>주의(기획서에 넣을 한계):</strong> 어느 출처에도 같은
+조건에서 5개 도구를 비교한 <strong>통제된 벤치마크는 없었다.</strong> 위
+속도 수치는 일화·블로그 수준이며, 우리 데이터로 직접 재야 한다(§4에 시험
+코드 방식 기록). GitHub 별·이슈·커밋은 <strong>[미확인]</strong>.</p>
+<h3 id="이벤트-방식-vs-벡터-방식--스윙에서의-의미">이벤트 방식 vs 벡터
+방식 — 스윙에서의 의미</h3>
+<table>
+<thead>
+<tr class="header">
+<th>항목</th>
+<th>벡터(vectorbt)</th>
+<th>이벤트(nautilus·Lean·backtrader)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>속도·파라미터 탐색</td>
+<td>매우 유리</td>
+<td>느림(수십 배라는 비교 글 다수)</td>
+</tr>
+<tr class="even">
+<td>체결 모사</td>
+<td>"신호 → 다음 봉 가격 체결" 수준(우리가 직접 shift로 구현)</td>
+<td>주문 종류·장중 체결·부분 체결</td>
+</tr>
+<tr class="odd">
+<td>누수 위험</td>
+<td><strong>개발자가 shift를 빠뜨리기 쉬움</strong></td>
+<td>엔진이 시간순으로 먹이므로 상대적으로 안전(단, 일봉 컨솔리데이터
+사용법 주의)</td>
+</tr>
+<tr class="even">
+<td>실거래 이관</td>
+<td>별도 구현</td>
+<td>nautilus·Lean은 같은 전략 코드를 실거래로 확장 가능하다고 소개됨
+[검색 요약]</td>
+</tr>
+</tbody>
+</table>
+<h2 id="3-sp-1분봉-데이터-출처">3. S&amp;P 1분봉 데이터 출처</h2>
+<p>조사일 2026-12-17. <strong>가격·기간·약관은 [검색 요약]이며 확정값이
+아니다.</strong></p>
+<table>
+<thead>
+<tr class="header">
+<th>출처</th>
+<th>무료/유료</th>
+<th>1분봉 기간</th>
+<th>받는 방법</th>
+<th>가격·한도</th>
+<th>품질 메모</th>
+<th>약관(개인 백테스트)</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Yahoo Finance</strong> (yfinance)</td>
+<td>무료(비공식)</td>
+<td><strong>직접 확인: 1분봉은 요청당 8일, 최근 약 30일
+안</strong>(<code>range=7d</code> 성공 2,731개 봉 ·
+<code>range=30d</code>·<code>60d</code>는 오류 "Only 8 days worth of
+1m…"). 2분봉 60일, 5분봉 60일, 일봉은 1993년부터</td>
+<td>API(<code>query1.finance.yahoo.com/v8/finance/chart/…</code>)·<code>yfinance</code>
+1.8.0</td>
+<td>무료, 한도 비공개(약 950종목 후 429 보고 사례)</td>
+<td>일봉 확인용·실시간 시험용. <strong>백테스트 기초 데이터로는
+부적합</strong></td>
+<td>약관 <strong>[미확인]</strong>(2017년 공식 API 종료 이력만
+확인)</td>
+<td><strong>[실제 실행 확인]</strong> + [검색 요약](yfinance 이슈
+페이지)</td>
+</tr>
+<tr class="even">
+<td><strong>Alpaca</strong></td>
+<td>무료 플랜(IEX) / 유료 SIP</td>
+<td>문서 표에 <strong>2016년부터</strong> 이력 표기 [검색 요약]</td>
+<td>REST/파이썬 <code>alpaca-py</code> 0.45.0(Apache-2.0, 실행
+확인)</td>
+<td>무료는 IEX 위주, 최근 15분은 SIP 제한, 유료 Algo Trader Plus 월 $99
+[검색 요약]</td>
+<td><strong>IEX는 거래 적어 빠진 봉이 더 많다</strong>, SPY도 빈 봉
+사례, SIP 분할 보정 오류 사례 [검색 요약, 포럼]</td>
+<td>미확인</td>
+<td>[검색 요약]</td>
+</tr>
+<tr class="odd">
+<td><strong>Polygon.io → Massive</strong></td>
+<td>무료(Basic)/유료</td>
+<td>무료 <strong>2년</strong>·분당 5회 호출 [검색 요약]. 유료는 더 긴
+이력(수치 <strong>[미확인]</strong>)</td>
+<td>REST·<code>polygon-api-client</code> 1.16.3(MIT)</td>
+<td>분당 5회면 대량 내려받기에 매우 느림</td>
+<td>도메인이 <code>api.massive.com</code>으로 이전(예전 주소도 동작)
+[검색 요약]</td>
+<td>미확인</td>
+<td>[검색 요약]</td>
+</tr>
+<tr class="even">
+<td><strong>Databento</strong></td>
+<td>유료(종량제·구독)</td>
+<td>CME 선물(<code>GLBX.MDP3</code>) ES 등은 2010년대 이후 [기간 정확치
+<strong>미확인</strong>]</td>
+<td><code>databento</code> 0.93.0(Apache-2.0), 연속 선물
+<code>ES.c.0</code>(달력 롤)</td>
+<td>하한 약 $0.50/GB 부터, OHLCV는 가장 작은 용량 → ES 몇 년치는 "사실상
+매우 저렴"이라는 2차 주장. <strong>비용 조회 호출은
+무료</strong>(<code>metadata.get_cost</code>)</td>
+<td>달력 롤은 고정 일자라 백테스트 안전, 거래량·미결제 롤은 미래 정보
+사용 [검색 요약, dbn-cache 문서]</td>
+<td>미확인</td>
+<td>[검색 요약]</td>
+</tr>
+<tr class="odd">
+<td><strong>FirstRate Data</strong></td>
+<td>유료 <strong>일회성 구매</strong>, 무료 샘플</td>
+<td><strong>SPY 1분 2000년~</strong>, ES 선물 2008년~2026-08, SPX 지수
+2008년~ [검색 요약]</td>
+<td>파일(CSV/ZIP) 다운로드</td>
+<td>선물 번들 약 $299(2차 출처), 가격 <strong>[미확인]</strong>, 무료
+샘플 2주·일부 1년</td>
+<td>분할·배당 보정 파일 제공 여부 <strong>[미확인]</strong></td>
+<td>영구 라이선스 표기 [검색 요약], 약관 <strong>[미확인]</strong></td>
+<td>[검색 요약]</td>
+</tr>
+<tr class="even">
+<td><strong>Kibot</strong></td>
+<td>유료</td>
+<td>10년+ [검색 요약, 제3자 목록]</td>
+<td>파일/API</td>
+<td>가격 <strong>[미확인]</strong></td>
+<td>미확인</td>
+<td>미확인</td>
+<td>[검색 요약]</td>
+</tr>
+<tr class="odd">
+<td><strong>Interactive Brokers</strong></td>
+<td>계좌 필요</td>
+<td>1분봉 가능하나 호출 제한 [미확인]</td>
+<td>TWS API</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>[미확인]</td>
+</tr>
+<tr class="even">
+<td>Tiingo·Alpha Vantage·Kaggle·Stooq·Dukascopy</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td><strong>[미확인]</strong> (접속 차단)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="어떤-종목상품으로-백테스트하나">어떤 종목(상품)으로
+백테스트하나</h3>
+<table>
+<thead>
+<tr class="header">
+<th>항목</th>
+<th><strong>SPY(ETF)</strong></th>
+<th><strong>ES / MES(선물)</strong></th>
+<th><strong>구성 500종목</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>장점</td>
+<td>데이터 단순(롤오버 없음), 실제 거래 가능, 소액 가능</td>
+<td>거의 24시간(야간 갭 반영), 배당 없음, 실제 체결 상품</td>
+<td>종목 확장 목표와 일치</td>
+</tr>
+<tr class="even">
+<td>단점</td>
+<td>정규장 위주(야간 갭은 다음 날 시가에 한 번에 반영), 분기 배당 →
+<strong>배당 보정 가격 필요</strong></td>
+<td><strong>롤오버</strong>(연속계약 접합 점프 → 후진 보정하면 가격
+수준이 달라짐), 계약 승수 $50, 증거금, 세금 구조 다름</td>
+<td><strong>생존 편향</strong>(현재 구성 종목만 쓰면 탈락 종목 누락),
+데이터량 500배</td>
+</tr>
+<tr class="odd">
+<td>데이터</td>
+<td>FirstRate·Alpaca·Polygon 등 선택 폭 넓음</td>
+<td>FirstRate·Databento</td>
+<td>유료·대용량</td>
+</tr>
+<tr class="even">
+<td>근거</td>
+<td>[검색 요약] 트레이더 포럼(elitetrader·QuantConnect 포럼)</td>
+<td>〃</td>
+<td>[검색 요약] HKUST 강의자료 등</td>
+</tr>
+</tbody>
+</table>
+<p><strong>의견(TResearch):</strong> 1단계는 SPY 하나로 파이프라인(저장
+→ 리샘플 → 신호 → 체결 → 지표)을 검증하고, 2단계에서 ES(롤 규칙 고정)와
+구성 종목으로 넓히는 순서가 위험이 작다. 다만 <strong>같은 신호를 SPY로
+계산하고 ES로 체결하면</strong> 거래소·시간대 차이로 "너무 좋아 보이는"
+결과가 난다는 경고가 있다 [검색 요약, QuantConnect 포럼].</p>
+<h2 id="4-환경-준비--이-세션에서-실제-해-본-것">4. 환경 준비 — 이
+세션에서 실제 해 본 것</h2>
+<p><strong>[실제 실행 확인] 2026-12-17.</strong> 이 클라우드 세션: CPU
+4코어, 메모리 15GB, 디스크 252GB 중 약 60GB 여유, 파이썬 3.13.18, 허용
+주소는 pypi·GitHub(범위 제한)·Yahoo 차트뿐.</p>
+<table>
+<thead>
+<tr class="header">
+<th>시험</th>
+<th>방법</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>설치</td>
+<td><code>pip install vectorbt duckdb pyarrow pandas numpy</code></td>
+<td>파이썬 3.13에서 성공, <code>vectorbt 1.2.2</code> 동작</td>
+</tr>
+<tr class="even">
+<td>합성 1분봉 생성</td>
+<td>정규장 390분 × 2,520일(10년) = <strong>982,800 봉</strong>(실제 시세
+아님)</td>
+<td>메모리 문제 없음</td>
+</tr>
+<tr class="odd">
+<td>1분 → 일봉 리샘플</td>
+<td><code>resample("1D")</code></td>
+<td>약 0.03초</td>
+</tr>
+<tr class="even">
+<td>일봉 신호 → <strong>다음날 시가 체결</strong> 스윙</td>
+<td>이동평균 20/100 교차, 수수료 0.05%·슬리피지 0.05%,
+<code>.shift(1)</code></td>
+<td>첫 실행 약 14초(numba 컴파일 포함). 지표는 합성 난수라 의미
+없음</td>
+</tr>
+<tr class="odd">
+<td>1분봉 위 이동평균 쌍 20개</td>
+<td><code>vbt.MA.run</code> + <code>Portfolio.from_signals</code></td>
+<td>첫 실행 약 17초, 재실행 약 9초</td>
+</tr>
+<tr class="even">
+<td>저장 용량</td>
+<td>같은 98만 행</td>
+<td><strong>Parquet(zstd) 37MB</strong>, CSV 105MB (난수 합성 가격이라
+실제 시세는 다를 수 있음)</td>
+</tr>
+<tr class="odd">
+<td>DuckDB 일봉 집계</td>
+<td>Parquet에서 <code>date_trunc('day')</code> +
+<code>first/last … order by</code></td>
+<td>약 0.7초</td>
+</tr>
+</tbody>
+</table>
+<p><strong>용량 어림(의견, 위 합성 비율 기준·정규장만):</strong> 종목
+1개 10년 ≈ 40MB → 500종목 ≈ 약 18GB. 시간외 포함 시 2배 이상. 현재 세션
+디스크 여유 60GB로는 500종목 10년이 <strong>빠듯하게 들어가며</strong>,
+원본 CSV까지 두면 부족하다. 세션은 재시작 때 비워지므로 <strong>데이터는
+세션 밖(개인 PC·클라우드 저장소)에 보관</strong>하는 것이 맞다.</p>
+<table>
+<thead>
+<tr class="header">
+<th>환경</th>
+<th>장점</th>
+<th>단점/한도</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>이 클라우드 세션</td>
+<td>즉시 사용, 파이썬·numba 동작</td>
+<td>허용 주소 제한(데이터 공급처 대부분 차단), 세션 종료 시 파일 소실,
+디스크 한도</td>
+<td>실행 확인</td>
+</tr>
+<tr class="even">
+<td>개인 PC</td>
+<td>데이터 영구 보관·큰 디스크</td>
+<td>켜 둬야 함</td>
+<td>의견</td>
+</tr>
+<tr class="odd">
+<td>클라우드 VM/스토리지</td>
+<td>스케줄 실행·장기 보관</td>
+<td>비용·관리</td>
+<td>의견</td>
+</tr>
+<tr class="even">
+<td>스케줄 실행</td>
+<td>이 환경에서는 세션 예약(TSchedule)으로 가능하나, 데이터 보관 위치가
+먼저 정해져야 함</td>
+<td>—</td>
+<td>의견</td>
+</tr>
+</tbody>
+</table>
+<p>권장 도구 구성(의견): Python 3.12 이상(nautilus_trader 요건) ·
+pandas/numpy · <strong>pyarrow + DuckDB</strong>(저장·집계) ·
+vectorbt(탐색) · quantstats(성과 보고서, 0.0.86 확인) · 필요 시
+polars.</p>
+<h2 id="5-로직-반영--흔한-방식과-함정">5. 로직 반영 — 흔한 방식과
+함정</h2>
+<p>모두 <strong>[검색 요약]</strong>(원문 페이지 미열람)이며 일부는 일반
+상식에 따른 <strong>의견</strong>이다.</p>
+<table>
+<thead>
+<tr class="header">
+<th>주제</th>
+<th>흔한 방식</th>
+<th>함정·확인 방법</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>다중 시간틀</td>
+<td>1분봉을 일봉으로 리샘플해 <strong>신호는 일봉(완성된 봉만)</strong>,
+체결은 1분봉(다음날 시가 또는 지정 시각)</td>
+<td>마감 전 일봉의 고가·저가는 아직 모르는 값. 일봉 신호를 같은 날 종가
+체결로 쓰면 누수. QuantConnect: 분봉 구독 + 일봉 컨솔리데이터가 지원
+패턴, 지표 워밍업은 완성 봉까지(<code>.iloc[:-1]</code>로 미완성 봉 제외
+사례)</td>
+<td>QuantConnect 포럼, NinjaTrader 포럼</td>
+</tr>
+<tr class="even">
+<td>체결 시점</td>
+<td><strong>신호 다음 봉에서 체결</strong>(지연 1봉), OHLC 봉이면 "신호
+지연" 또는 평균가 추정</td>
+<td>같은 봉 종가로 사고파는 가정 금지</td>
+<td>검색 요약</td>
+</tr>
+<tr class="odd">
+<td>일봉 vs 분봉 결과 차이</td>
+<td>같은 로직이라도 분봉 처리와 일봉 처리의 거래 수·성과가 다름(예: 거래
+19,200 vs 17,700)</td>
+<td>일봉 기준 결과를 분봉 결과의 근사로 쓰지 않는다</td>
+<td>NinjaTrader 포럼</td>
+</tr>
+<tr class="even">
+<td>장 시작·마감·휴장</td>
+<td>정규장(미국 동부 09:30~16:00)만 쓸지, 시간외 포함할지 먼저 결정.
+반일 거래일(11월·12월) 존재</td>
+<td>시간대 변환·서머타임 오류로 봉이 한 시간 어긋남. <strong>거래소
+달력</strong>(휴장·반일)으로 리샘플해야 함</td>
+<td>의견 + [미확인] 일정 근거</td>
+</tr>
+<tr class="odd">
+<td>빠진 봉</td>
+<td>거래가 없으면 봉이 안 생긴다. 보간 대신 <strong>유효 거래 시간
+안에서만 명시적으로 채우는 규칙</strong></td>
+<td>IEX 데이터는 빠진 봉이 더 많다. <strong>시가=고가=저가=종가(정체
+봉)</strong> 점검</td>
+<td>Alpaca 포럼, 데이터 품질 글</td>
+</tr>
+<tr class="even">
+<td>수정주가</td>
+<td>분할·배당 보정을 <strong>같은 공급처·같은 피드로</strong> 확인.
+LEAN은 자동 보정</td>
+<td>분할 전후 한 시간이 비보정이던 사례. 보정값은 시간이 지나면 바뀜 →
+데이터 버전·받은 날짜 기록</td>
+<td>Alpaca 포럼, QuantConnect 문서</td>
+</tr>
+<tr class="odd">
+<td>거래 비용</td>
+<td>주당·비율 수수료 + 슬리피지(스프레드의 일부). SPY 예시 스크립트는
+주문당 $2 가정</td>
+<td>ES는 틱 크기가 커 슬리피지 모델 필수. 1분봉은 비용 영향이 큼</td>
+<td>TradingView 예시, 포럼</td>
+</tr>
+<tr class="even">
+<td>과최적화</td>
+<td>파라미터 격자 탐색 → 최고값만 보고</td>
+<td>시도 횟수가 많을수록 최고 샤프가 부풀음 → <strong>보정 샤프(Deflated
+Sharpe)</strong> 로 시도 수 반영</td>
+<td>Bailey·López de Prado 2014 [검색 요약]</td>
+</tr>
+<tr class="odd">
+<td>워크포워드</td>
+<td>학습 구간·검증 구간을 밀어 가며 검증, 구간 사이
+<strong>purge(간격)</strong></td>
+<td>워크포워드 최고 결과도 "여러 개 중 최대"라 편향 남음</td>
+<td>arXiv 2603.09219 외</td>
+</tr>
+<tr class="even">
+<td>생존 편향</td>
+<td>지수 구성 종목 <strong>시점별 목록(point-in-time)</strong> 사용</td>
+<td>현재 구성만 쓰면 탈락 종목이 빠짐. 시점별 구성 파일은
+<strong>공급처를 직접 확인</strong>해야 함([미확인])</td>
+<td>HKUST 강의자료</td>
+</tr>
+<tr class="odd">
+<td>연속 선물</td>
+<td><strong>달력 롤</strong>(고정 일자) 사용, 후진 보정은 지표용·원본은
+체결용</td>
+<td>거래량·미결제 기준 롤은 미래 정보 사용</td>
+<td>Databento 문서 요약</td>
+</tr>
+</tbody>
+</table>
+<h3 id="성과-지표-정의--일반-상식-계산은-quantstats-등-사용">성과 지표
+(정의 — 일반 상식, 계산은 quantstats 등 사용)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>지표</th>
+<th>의미</th>
+<th>스윙 백테스트에서 볼 점</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CAGR</td>
+<td>연복리 수익률</td>
+<td>비용 차감 후 값만 본다</td>
+</tr>
+<tr class="even">
+<td>MDD</td>
+<td>최대 낙폭</td>
+<td>스윙은 보유 중 낙폭이 크므로 <strong>기간·회복 기간</strong>도
+함께</td>
+</tr>
+<tr class="odd">
+<td>샤프</td>
+<td>위험 대비 수익</td>
+<td>일 수익률 기준, 연환산 √252. 시도 횟수 보정 필요</td>
+</tr>
+<tr class="even">
+<td>승률·손익비·거래 수</td>
+<td>매매 품질</td>
+<td>거래 수가 적으면 통계적으로 약함(우리 시험은 20회)</td>
+</tr>
+<tr class="odd">
+<td>노출 시간</td>
+<td>포지션 보유 비율</td>
+<td>시장 보유(buy&amp;hold) 벤치마크와 비교</td>
+</tr>
+</tbody>
+</table>
+<h2 id="6-국내-사용자-사례">6. 국내 사용자 사례</h2>
+<table>
+<thead>
+<tr class="header">
+<th>찾은 것</th>
+<th>내용</th>
+<th>평가</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>알고랩 블로그 "백테스팅 도구 비교 가이드 2026"</td>
+<td>봉 단위·종목 수·결과 용도로 도구를 고르라고 안내, <strong>분봉·여러
+종목·실전 연결 → 파이썬 또는 맞춤 제작</strong></td>
+<td>일반 가이드, 미국 1분봉 스윙 직접 후기는 아님 [검색 요약]</td>
+</tr>
+<tr class="even">
+<td>인프런 "Python을 이용한 주가 백테스팅 시스템 구축하기" 등 강의</td>
+<td>국내 수강형 자료</td>
+<td>분봉 데이터 얘기 없음 [검색 요약]</td>
+</tr>
+<tr class="odd">
+<td>티스토리 backtrader 이동평균 후기(doublerichmind, yongwookha
+등)</td>
+<td>backtrader 기본 사용기</td>
+<td>일봉·단일 사례 [검색 요약]</td>
+</tr>
+<tr class="even">
+<td>유튜브(영문) Alpaca 무료 일중 데이터·Polygon 1분 과거 바
+튜토리얼</td>
+<td>데이터 받는 법</td>
+<td>한국어 아님, 시청은 안 함 [검색 요약]</td>
+</tr>
+<tr class="odd">
+<td><strong>"미국 지수 1분봉 스윙 백테스트" 직접 후기</strong></td>
+<td><strong>찾지 못함</strong></td>
+<td><strong>[미확인]</strong>. 네이버 블로그·카페·디시·레딧은 이
+세션에서 차단 또는 미검색</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-기획서에-반영할-점-의견--미확인-목록">7. 기획서에 반영할 점
+(의견) · 미확인 목록</h2>
+<table>
+<thead>
+<tr class="header">
+<th>번호</th>
+<th>반영할 점</th>
+<th>근거 단계</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>1단계 범위를 <strong>SPY 1종목 + 정규장 + 일봉 신호/분봉
+체결</strong>로 좁혀 파이프라인부터 검증</td>
+<td>§4 실행 확인</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>데이터 공급처 후보를 <strong>FirstRate(일회성) / Databento(종량제) /
+Alpaca(무료 IEX 시험)</strong> 로 놓고, 선택 전에 <strong>공식 가격·약관
+확인</strong> 단계를 일정에 넣기</td>
+<td>§3 전부 검색 요약</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>데이터는 <strong>Parquet로 세션 밖에 보관</strong>, 받은
+날짜·공급처·보정 여부를 메타 기록</td>
+<td>§4</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>백테스트 <strong>체크리스트</strong>(다음 봉 체결·완성
+봉만·비용·수정주가·시점별 구성·시도 횟수)를 화면에 노출</td>
+<td>§5</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>종목 확대를 대비해 <strong>열(종목) 단위 병렬</strong>(vectorbt)과
+<strong>이벤트 엔진 재검증</strong>(nautilus/Lean) 2단계 구조</td>
+<td>§2</td>
+</tr>
+</tbody>
+</table>
+<p><strong>[미확인] 모음:</strong> 각 도구의 GitHub 별·커밋·이슈 수 /
+hftbacktest 라이선스(PyPI 표기 없음; vectorbt는 v1.1에서 확인) / Lean
+엔진 라이선스와 로컬 실행 무료 여부 / 도구별 정량 속도 비교(통제된
+벤치마크 없음) / FirstRate·Kibot·Databento·Polygon 현재 가격·정확한
+1분봉 시작 연도·약관(개인 백테스트 허용) / Tiingo·Alpha
+Vantage·Kaggle·Stooq·Dukascopy·IB / 시점별 S&amp;P 500 구성 파일 공급처
+/ 미국 거래소 반일 거래일 목록 / 국내 직접 후기 / 레딧·X·유튜브
+원문.</p>
+<h2 id="8-근거-링크-조사일-2026-12-17">8. 근거 링크 (조사일
+2026-12-17)</h2>
+<ul>
+<li>PyPI JSON: <a
+href="https://pypi.org/pypi/vectorbt/json">https://pypi.org/pypi/vectorbt/json</a>,
+…/backtesting/json, …/backtrader/json, …/zipline-reloaded/json,
+…/nautilus_trader/json, …/bt/json, …/lean/json, …/hftbacktest/json,
+…/alpaca-py/json, …/databento/json, …/polygon-api-client/json [실제 실행
+확인]</li>
+<li>Yahoo 차트 API(직접 호출): <a
+href="https://query1.finance.yahoo.com/v8/finance/chart/SPY?interval=1m&amp;range=7d">https://query1.finance.yahoo.com/v8/finance/chart/SPY?interval=1m&amp;range=7d</a>
+[실제 실행 확인]</li>
+<li>도구 비교 글: <a
+href="https://dev.to/pickuma/python-backtesting-frameworks-compared-backtrader-vectorbt-and-zipline-reloaded-41l8">https://dev.to/pickuma/python-backtesting-frameworks-compared-backtrader-vectorbt-and-zipline-reloaded-41l8</a>
+· <a
+href="https://dev.to/pickuma/quantconnect-vs-backtrader-vs-vectorbt-which-to-start-with-in-2026-4954">https://dev.to/pickuma/quantconnect-vs-backtrader-vs-vectorbt-which-to-start-with-in-2026-4954</a>
+· <a
+href="https://dev.to/tildalice/backtrader-vs-zipline-5-year-sp-500-speed-memory-test-24d">https://dev.to/tildalice/backtrader-vs-zipline-5-year-sp-500-speed-memory-test-24d</a>
+· <a
+href="https://rmbell09-lang.github.io/tradesight/blog/python-backtesting-libraries-2026.html">https://rmbell09-lang.github.io/tradesight/blog/python-backtesting-libraries-2026.html</a>
+[검색 요약]</li>
+<li>nautilus_trader: <a
+href="https://pypi.org/project/nautilus_trader/">https://pypi.org/project/nautilus_trader/</a>
+· Lean CLI 문서: <a
+href="https://www.quantconnect.com/docs/v2/lean-cli/backtesting/deployment">https://www.quantconnect.com/docs/v2/lean-cli/backtesting/deployment</a>
+[검색 요약]</li>
+<li>데이터: <a
+href="https://firstratedata.com/i/etf/SPY">https://firstratedata.com/i/etf/SPY</a>
+· <a
+href="https://firstratedata.com/i/futures/ES">https://firstratedata.com/i/futures/ES</a>
+· <a
+href="https://nexusfi.com/d/data-providers/firstrate-data/">https://nexusfi.com/d/data-providers/firstrate-data/</a>
+· <a
+href="https://databento.com/docs/examples/symbology/continuous">https://databento.com/docs/examples/symbology/continuous</a>
+· <a
+href="https://databento.com/docs/faqs/usage-pricing-and-data-credits">https://databento.com/docs/faqs/usage-pricing-and-data-credits</a>
+· <a
+href="https://docs.alpaca.markets/docs/market-data-faq">https://docs.alpaca.markets/docs/market-data-faq</a>
+· <a href="https://massive.com/stocks">https://massive.com/stocks</a> ·
+<a
+href="https://github.com/ranaroussi/yfinance/issues/2451">https://github.com/ranaroussi/yfinance/issues/2451</a>
+[검색 요약]</li>
+<li>품질·함정: <a
+href="https://forum.alpaca.markets/t/missing-minute-data-for-several-stocks/13223">https://forum.alpaca.markets/t/missing-minute-data-for-several-stocks/13223</a>
+· <a
+href="https://forum.alpaca.markets/t/data-is-not-adjusted-for-splits-despite-adjustment-split-flag/7753">https://forum.alpaca.markets/t/data-is-not-adjusted-for-splits-despite-adjustment-split-flag/7753</a>
+· <a
+href="https://www.quantconnect.com/docs/v2/cloud-platform/datasets/misconceptions">https://www.quantconnect.com/docs/v2/cloud-platform/datasets/misconceptions</a>
+· <a
+href="https://forum.ninjatrader.com/forum/ninjatrader-8/strategy-development/1088784-difference-in-perfomance-between-1-day-and-1-min">https://forum.ninjatrader.com/forum/ninjatrader-8/strategy-development/1088784-difference-in-perfomance-between-1-day-and-1-min</a>
+· <a
+href="https://quantopian-archive.netlify.app/forum/threads/backtester-details-and-lookahead-bias">https://quantopian-archive.netlify.app/forum/threads/backtester-details-and-lookahead-bias</a>
+[검색 요약]</li>
+<li>선물·SPY: <a
+href="https://elitetrader.com/et/threads/spy-and-es.214086/">https://elitetrader.com/et/threads/spy-and-es.214086/</a>
+· <a
+href="https://www.quantconnect.com/forum/discussion/4345/time-alignment-of-contracts-on-different-exchanges/">https://www.quantconnect.com/forum/discussion/4345/time-alignment-of-contracts-on-different-exchanges/</a>
+[검색 요약]</li>
+<li>과최적화: <a
+href="https://papers.ssrn.com/abstract=2507040">https://papers.ssrn.com/abstract=2507040</a>
+· <a
+href="https://arxiv.org/html/2603.09219">https://arxiv.org/html/2603.09219</a>
+· <a
+href="https://palomar.home.ece.ust.hk/MAFS5310_lectures/slides_backtesting.pdf">https://palomar.home.ece.ust.hk/MAFS5310_lectures/slides_backtesting.pdf</a>
+[검색 요약]</li>
+<li>국내: <a
+href="https://algolab.co.kr/blog/backtesting-tools-programs-comparison-guide-2026">https://algolab.co.kr/blog/backtesting-tools-programs-comparison-guide-2026</a>
+· <a
+href="https://www.inflearn.com/course/python-주가-백테스팅">https://www.inflearn.com/course/python-주가-백테스팅</a>
+[검색 요약]</li>
+</ul>
+<h2 id="9-v11-보강-tservicedesigner-요청-①-조사일-2026-12-17">9. v1.1
+보강 (TServiceDesigner 요청 ①, 조사일 2026-12-17)</h2>
+<h3 id="9-1-실제-yahoo-spy-1분봉-실측--실제-실행-확인">9-1. 실제 Yahoo
+SPY 1분봉 실측 — [실제 실행 확인]</h3>
+<p><code>range=7d</code>로 직접 받아 Parquet(zstd) 저장 → 일봉 리샘플 →
+vectorbt 실행까지 했다. 주소:
+<code>https://query1.finance.yahoo.com/v8/finance/chart/SPY?interval=1m&amp;range=7d&amp;includePrePost=false|true&amp;events=div%2Csplit</code></p>
+<table>
+<thead>
+<tr class="header">
+<th>확인 항목</th>
+<th>정규장만(<code>includePrePost=false</code>)</th>
+<th>시간외 포함(<code>includePrePost=true</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>받은 봉 수 / 거래일</td>
+<td>2,731봉 / 7거래일(2026-12-08~16)</td>
+<td>6,371봉 / 7거래일</td>
+</tr>
+<tr class="even">
+<td>하루 봉 수</td>
+<td><strong>390봉(09:30~15:59 뉴욕시간)이 6일 모두 꽉 참</strong>.
+12-16만 391봉(16:00 봉 1개 더)</td>
+<td>하루 895~925봉(04:00~19:59). 이론상 960봉 → <strong>하루 약 35~65봉
+빠짐</strong></td>
+</tr>
+<tr class="odd">
+<td>빠진 정규장 봉</td>
+<td>0개(이 7일 기준)</td>
+<td>정규장 구간(09:30~15:59)은 7일 모두 390봉</td>
+</tr>
+<tr class="even">
+<td>거래량 0 봉 / 정체 봉(시·고·저·종 같음)</td>
+<td>1개 / 1개 (16:00 봉으로 추정)</td>
+<td>3,634개 / 360개 — <strong>시간외는 거래량 0 봉이 절반
+이상</strong></td>
+</tr>
+<tr class="odd">
+<td>타임스탬프</td>
+<td>응답은 <strong>초 단위 UTC epoch</strong>(첫 봉 2026-12-08 14:30 UTC
+= 09:30 EST). <code>meta</code>에
+<code>exchangeTimezoneName=America/New_York</code>,
+<code>gmtoffset=-18000</code></td>
+<td>같음. 마지막 봉이 <code>00:59:45 UTC</code>처럼 <strong>분 경계가
+아닌 시각</strong>으로 오는 경우가 있음(미완성 봉 가능성, 이 항목은 원인
+[미확인])</td>
+</tr>
+<tr class="even">
+<td>수정주가</td>
+<td>1분봉 응답에는 <code>indicators.quote</code>만 있고
+<strong><code>adjclose</code> 없음, 이 구간 배당·분할 이벤트
+없음</strong> → 1분봉은 수정 여부를 이 응답만으로 알 수 없다(일봉
+<code>adjclose</code>는 별도)</td>
+<td>같음</td>
+</tr>
+<tr class="odd">
+<td>Parquet 크기</td>
+<td>64.6KB / 2,731봉 = <strong>약 23.7바이트/봉</strong></td>
+<td>138.7KB / 6,371봉 = 21.8바이트/봉</td>
+</tr>
+<tr class="even">
+<td>일봉 리샘플·vectorbt</td>
+<td><code>resample("1D")</code>로 7일봉 생성(예: 12-08 시가 722.79,
+12-16 종가 696.15, 거래량 8,473만주). vectorbt
+<code>from_signals</code>가 실제 SPY 일봉에서 정상 실행(단순 전일 대비
+규칙, 거래 3회 — 시험용일 뿐 전략 아님)</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>해석(의견):</strong> ① 정규장 1분봉만 쓰면 하루 390봉이
+온전해 보이지만 <strong>7일 표본</strong>이라 장기 품질은 알 수 없다. ②
+실제 시세 Parquet은 <strong>약 24바이트/봉 → 정규장 1종목 1년(약
+98,000봉) ≈ 2.3MB, 10년 ≈ 23MB</strong>로, 합성 데이터
+추정(37MB/10년)보다 작았다. 500종목 10년 ≈ 약 12GB(정규장만, 이 7일 표본
+기준 외삽). ③ 시간외까지 쓰면 봉 수가 약 2.3배이고 <strong>거래량 0 봉
+처리 규칙</strong>이 필요하다. ④ 시간대는 저장 시 <strong>UTC로 두고
+분석 때 America/New_York로 변환</strong>하면 서머타임 혼란을 줄일 수
+있다(§9-2).</p>
+<h3 id="9-2-거래소-달력-패키지--실제-실행-확인">9-2. 거래소 달력 패키지
+— [실제 실행 확인]</h3>
+<table>
+<thead>
+<tr class="header">
+<th>패키지</th>
+<th>설치·버전</th>
+<th>라이선스</th>
+<th>확인 결과</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>exchange_calendars</code></td>
+<td>pip 설치 성공, <strong>4.13.4</strong></td>
+<td>Apache-2.0 (패키지 메타데이터)</td>
+<td>NYSE(<code>XNYS</code>) 2026년 거래일 251일. <strong>평일 휴장
+10일:</strong> 01-01, 01-19, 02-16, 04-03, 05-25, 06-19, 07-03, 09-07,
+11-26, 12-25. <strong>반일(13:00 마감) 2일:</strong> 11-27, 12-24</td>
+</tr>
+<tr class="even">
+<td><code>pandas_market_calendars</code></td>
+<td>pip 설치 성공, <strong>5.7.2</strong></td>
+<td>MIT</td>
+<td>NYSE 일정에서 2026-11-27 마감이 18:00 UTC(= 13:00 EST)로 나와
+<code>exchange_calendars</code>와 일치</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr class="header">
+<th>서머타임 확인</th>
+<th>개장(UTC)</th>
+<th>마감(UTC)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>2026-03-06 (서머타임 전, 금)</td>
+<td>14:30</td>
+<td>21:00</td>
+</tr>
+<tr class="even">
+<td>2026-03-09 (서머타임 시작 후, 월)</td>
+<td><strong>13:30</strong></td>
+<td><strong>20:00</strong></td>
+</tr>
+<tr class="odd">
+<td>2026-10-30 (서머타임 중, 금)</td>
+<td>13:30</td>
+<td>20:00</td>
+</tr>
+<tr class="even">
+<td>2026-11-02 (서머타임 종료 후, 월)</td>
+<td><strong>14:30</strong></td>
+<td><strong>21:00</strong></td>
+</tr>
+</tbody>
+</table>
+<p>→ 개장 시각이 UTC 기준으로 <strong>1시간 이동</strong>하는 것을 달력
+패키지가 맞게 반영한다. 기획서에 "리샘플·장 시간 판단은 달력 패키지
+사용"을 넣을 근거가 된다. (2027년 이후·임시 휴장은 [미확인])</p>
+<h3 id="9-3-라이선스-원문-확인--실제-실행-확인">9-3. 라이선스 원문 확인
+— [실제 실행 확인]</h3>
+<p><code>pip download --no-deps</code>로 받은 wheel 안의
+<code>LICENSE</code> 파일과 <code>METADATA</code>를 직접 읽었다.</p>
+<table>
+<thead>
+<tr class="header">
+<th>도구</th>
+<th>버전</th>
+<th>라이선스(원문 확인)</th>
+<th>기획서 관점 주의(의견, 법률 자문 아님)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>vectorbt</strong></td>
+<td>1.2.2</td>
+<td><strong>"Apache 2.0 with Commons Clause"</strong> (LICENSE.md 첫
+문단이 Commons Clause). 조건: <strong>"Sell"(수수료·호스팅·컨설팅 등
+대가를 받고, 가치가 이 소프트웨어 기능에서 전적으로/상당 부분 나오는
+제품·서비스를 제3자에게 제공)할 권리는 허용되지 않음</strong></td>
+<td>개인·내부 연구용은 문제 없어 보이나, <strong>TTrading 결과를 유료
+서비스로 제공하면 해당 소지</strong>. 서비스화 계획이 있으면 사용자가
+법률 확인 또는 PRO·다른 도구 검토 필요. v1.0의 '라이선스 미확인'을
+정정함</td>
+</tr>
+<tr class="even">
+<td>nautilus_trader</td>
+<td>1.231.0</td>
+<td>LGPL-3.0-or-later (METADATA + LICENSE)</td>
+<td>라이브러리로 쓰는 한 비교적 관대, 수정해 배포하면 공개 의무</td>
+</tr>
+<tr class="odd">
+<td>zipline-reloaded</td>
+<td>3.2.1</td>
+<td>Apache-2.0</td>
+<td>제한 적음</td>
+</tr>
+<tr class="even">
+<td>quantstats</td>
+<td>0.0.86</td>
+<td>Apache-2.0</td>
+<td>제한 적음</td>
+</tr>
+<tr class="odd">
+<td>duckdb</td>
+<td>2.0.1</td>
+<td>MIT (메타데이터 분류)</td>
+<td>제한 적음</td>
+</tr>
+<tr class="even">
+<td>backtesting.py</td>
+<td>0.6.6</td>
+<td><strong>AGPL-3.0</strong></td>
+<td>네트워크로 서비스 제공 시 소스 공개 의무가 있어 서비스화에 가장
+위험</td>
+</tr>
+<tr class="odd">
+<td>Lean 엔진</td>
+<td>—</td>
+<td><strong>[미확인]</strong> (엔진 저장소 라이선스 원문을 못 열었고
+검색 요약에도 없음. <code>lean</code> CLI 로컬 실행 무료 여부도 문서끼리
+충돌)</td>
+<td>공식 확인 필요</td>
+</tr>
+</tbody>
+</table>
+<h3 id="9-4-nautilus_trader-설치--실제-실행-확인">9-4. nautilus_trader
+설치 — [실제 실행 확인]</h3>
+<p>파이썬 3.13에 <code>pip install nautilus_trader</code>
+<strong>성공</strong>(약 8초, 이미 받아 둔 캐시 영향 가능). wheel 파일
+<strong>약 189MB</strong>, 설치 후 패키지 폴더 <strong>약
+583MB</strong>, <code>import nautilus_trader</code> 정상, 버전 1.231.0.
+(전략 실행·속도는 시험하지 않음 — 미확인)</p>
+<h3 id="9-5-한국-증권사-api해외-분봉--검색-요약">9-5. 한국 증권사
+API(해외 분봉) — [검색 요약]</h3>
+<table>
+<thead>
+<tr class="header">
+<th>항목</th>
+<th>한국투자증권 KIS Open API</th>
+<th>키움 REST API</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>해외(미국) 분봉 조회 건수·과거 기간</td>
+<td><strong>확인하지 못함</strong>([미확인]). 공식 해외 분봉 문서는
+검색에 안 잡힘. 참고로 국내주식은 당일 분봉 1회 최대 30건·전일 분봉
+미제공, 과거일자 분봉 1회 최대 120건이라는 블로그 설명이 있음(해외
+아님)</td>
+<td><strong>미확인</strong>. 미국주식 REST는 설계 가능하다는 블로그 글이
+있으나 분봉 TR 존재·건수는 확인 못 함. 미국 TR을 국내 명명 규칙으로
+추정했다가 전부 거부됐다는 사례가 있어 <strong>공식 예제로 확인해야
+함</strong></td>
+</tr>
+<tr class="even">
+<td>호출 한도·무료 여부</td>
+<td>미확인(일반적으로 계좌 개설 후 무료 키 발급, 한도는 공식 문서 확인
+필요)</td>
+<td>미확인(한도는 버전별로 다르다고 경고)</td>
+</tr>
+<tr class="odd">
+<td>SPY 등 ETF</td>
+<td>미확인</td>
+<td>미확인</td>
+</tr>
+<tr class="even">
+<td>한국어 자료</td>
+<td>공식 포털 <code>apiportal.koreainvestment.com</code>, 공식 예제
+<code>koreainvestment/open-trading-api</code>, 블로그 알고랩</td>
+<td><code>algolab.co.kr/blog/kiwoom-us-overseas-stock-api-support-2026</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>해석(의견):</strong> 증권사 API는 보통 <strong>분봉 과거 보유
+기간이 짧고 건수 제한이 있어</strong> 수년치 백테스트 원본으로는
+부적합할 가능성이 높다(근거 약함 — 공식 확인 필요). 장기 원본은 §3의
+유료 파일 공급처, 증권사 API는 <strong>실거래·최근 데이터
+보충용</strong>으로 보는 편이 안전하다. 근거: <a
+href="https://algolab.co.kr/blog/stock-minute-candle-data-kis-api-2026">https://algolab.co.kr/blog/stock-minute-candle-data-kis-api-2026</a>
+· <a
+href="https://apiportal.koreainvestment.com/apiservice-apiservice">https://apiportal.koreainvestment.com/apiservice-apiservice</a>
+· <a
+href="https://github.com/koreainvestment/open-trading-api(검색에">https://github.com/koreainvestment/open-trading-api(검색에</a>
+언급, 직접 열람 못 함)</p>
+<h3
+id="9-6-무료저가로-1분봉-수년치--검색-요약-원문-페이지는-모두-차단되어-못-열었음">9-6.
+무료·저가로 1분봉 수년치 — [검색 요약] (원문 페이지는 모두 차단되어 못
+열었음)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>출처</th>
+<th>기간</th>
+<th>한도·가격</th>
+<th>약관·주의</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Dukascopy</strong> <code>USA500.IDX/USD</code>(S&amp;P 500
+지수 CFD)</td>
+<td>제3자 도구 목록에 시작 <strong>1980-01-01</strong>이라고
+표기(Dukascopy 자체 확인 못 함)</td>
+<td>과거 데이터 내보내기(틱~월봉, CSV)는 <strong>무료</strong>, 오픈소스
+<code>dukascopy-node</code>로 m1 받기 가능</td>
+<td><strong>CFD 시세</strong>라 SPY·ES와 가격·거래량이 다름. 한 사용자가
+<strong>가격이 실제의 10배로 보였다</strong>고 보고 → 배율 확인 필요.
+약관 [미확인]</td>
+</tr>
+<tr class="even">
+<td>Stooq</td>
+<td><strong>[미확인]</strong> (검색에 안 나옴)</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>Kaggle</td>
+<td>특정 SPY 1분 데이터셋 <strong>못 찾음</strong>([미확인])</td>
+<td>—</td>
+<td>데이터셋별 라이선스 확인 필요</td>
+</tr>
+<tr class="even">
+<td>Hugging Face</td>
+<td><code>tensorlink-dev/open-synth-training-data</code>에 SPY 1분
+parquet(2023-02~2026-02) — 데이터 카드·라이선스 <strong>미확인</strong>.
+<code>edarchimbaud/timeseries-1m-stocks</code>(S&amp;P 500 구성 종목
+1분, 라이선스·기간 미확인),
+<code>paperswithbacktest/Stocks-1Min-Price</code>(연락처 동의 필요)</td>
+<td>무료</td>
+<td><strong>출처·정확도 불명 데이터는 백테스트 근거로 쓰기 전 검증
+필요</strong>(의견)</td>
+</tr>
+<tr class="odd">
+<td>Alpha Vantage</td>
+<td>공식 문서 요약: <code>month=YYYY-MM</code> 지정으로 <strong>2000-01
+이후</strong> 월별 분봉</td>
+<td>무료 키 <strong>하루 25회·분당 5회</strong>(제3자 FAQ), 프리미엄은
+일일 한도 없음. 분봉 이력이 <strong>무료로 가능한지는 상충 →
+미확인</strong></td>
+<td>월 단위 호출 × 수년 = 수백 호출 → 무료로는 며칠 걸림(의견)</td>
+</tr>
+<tr class="even">
+<td>Tiingo IEX</td>
+<td>시작 시점 <strong>미확인</strong></td>
+<td>무료 <strong>시간당 50회·일 1,000회·월 대역폭 1GB</strong>(Tiingo
+상품 페이지 요약), 월 고유 종목 500개 제한은 제3자 비교글
+주장(미확인)</td>
+<td><strong>IEX 거래소 데이터만</strong>(전체 시장 아님)</td>
+</tr>
+<tr class="odd">
+<td>Twelve Data · EODHD · Financial Modeling Prep</td>
+<td><strong>검색에 안 잡힘 → [미확인]</strong> (이 세 곳은 1분 이력
+깊이·한도 모두 미확인)</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>Polygon/Massive 무료</td>
+<td>2년, 분당 5회 (§3)</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="9-7-databento--firstrate-보강--검색-요약">9-7. Databento ·
+FirstRate 보강 — [검색 요약]</h3>
+<table>
+<thead>
+<tr class="header">
+<th>질문</th>
+<th>답</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Databento 신규 가입 무료 크레딧</td>
+<td><strong>$125 무료 크레딧</strong>(공식 FAQ·이용약관 요약).
+<strong>6개월 후 만료</strong>, 팀 단위 1회, <strong>가입에 카드 등록
+필요</strong>하나 크레딧 초과 전에는 청구 안 됨. 약관상 사측 재량으로
+바뀔 수 있음</td>
+<td><a
+href="https://databento.com/docs/faqs/usage-pricing-and-data-credits">https://databento.com/docs/faqs/usage-pricing-and-data-credits</a>
+· <a
+href="https://databento.com/legal/user-agreement/credits">https://databento.com/legal/user-agreement/credits</a></td>
+</tr>
+<tr class="even">
+<td>ES OHLCV-1m 10년치 예상 비용</td>
+<td><strong>정확한 사례(블로그·포럼 수치)는 못 찾음 → [미확인].</strong>
+방법: 무료 비용 조회 <code>metadata.get_cost</code>로 견적 후 결정. 2차
+주장: OHLCV는 가장 작은 용량이라 ES 1년치는 사실상 거의 무료
+수준(NexusFi)</td>
+<td><a
+href="https://nexusfi.com/a/data/databento-futures-market-data">https://nexusfi.com/a/data/databento-futures-market-data</a></td>
+</tr>
+<tr class="odd">
+<td>Databento 미국 주식(SPY) 1분</td>
+<td>미국 주식 데이터셋 이름 후보 <code>DBEQ.PLUS</code>(1분 OHLCV 제공
+문구 있음), <strong>SPY 시작 연도 [미확인]</strong></td>
+<td><a
+href="https://databento.com/datasets/DBEQ.PLUS">https://databento.com/datasets/DBEQ.PLUS</a></td>
+</tr>
+<tr class="even">
+<td>FirstRate SPY 단품·ETF 번들 가격</td>
+<td><strong>정확한 가격 [미확인]</strong>. SPY는 단품 페이지가 있으나
+"Stock and ETF Bundle(10,120종목)" 안에 있음. 일회성 구매 예(제3자):
+주식 번들 약 $299</td>
+<td><a
+href="https://firstratedata.com/i/etf/SPY">https://firstratedata.com/i/etf/SPY</a>
+· <a
+href="https://nexusfi.com/d/data-providers/firstrate-data/">https://nexusfi.com/d/data-providers/firstrate-data/</a></td>
+</tr>
+<tr class="odd">
+<td>FirstRate 분할·배당 보정</td>
+<td><strong>제공</strong>: 분할만 보정 / 분할·배당 보정 /
+비보정(비보정은 1분·일봉만) 세 가지. 배당 보정은 <strong>배당락 이전
+가격을 배당/전일 종가 비율로 축소</strong> 방식, 분할·배당은 2023-08부터
+SEC 공시 기준</td>
+<td>FirstRate 데이터셋 설명(검색 요약)</td>
+</tr>
+<tr class="even">
+<td>FirstRate 갱신 방식</td>
+<td>갱신(업데이트) 구독: 단일 종목 약 연 $99, 번들 월 <span
+class="math inline">59 </span>119 (FAQ 요약, 번들별 정확한 값은 각 상품
+페이지)</td>
+<td><a
+href="https://firstratedata.com/about/faq">https://firstratedata.com/about/faq</a></td>
+</tr>
+<tr class="odd">
+<td>FirstRate SPY 기간</td>
+<td>2000-01-03 ~ 2026-07-21(검색 시점 표기)</td>
+<td><a
+href="https://firstratedata.com/i/etf/SPY">https://firstratedata.com/i/etf/SPY</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="9-8-시점별-sp-500-구성-목록--검색-요약">9-8. 시점별 S&amp;P 500
+구성 목록 — [검색 요약]</h3>
+<table>
+<thead>
+<tr class="header">
+<th>후보</th>
+<th>내용</th>
+<th>신뢰도</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>GitHub <code>fja05680/sp500</code></td>
+<td>1996년부터 현재·과거 구성 목록, 제3자 목록상 별 약 568개</td>
+<td><strong>정확도 감사 자료를 못 찾음</strong> → 샘플로 S&amp;P 공식
+변경 공지와 대조 필요</td>
+</tr>
+<tr class="even">
+<td>위키백과 "List of S&amp;P 500 companies"</td>
+<td>현재 구성 + <strong>일부 변경 표</strong>만 있어 과거 재구성에
+<strong>누락 위험</strong></td>
+<td>보조용</td>
+</tr>
+<tr class="odd">
+<td><code>hanshof/sp500_constituents</code></td>
+<td>위키 기반 스크립트로 과거 파일 생성 → 스크립트·원자료 품질에
+의존</td>
+<td>보조용</td>
+</tr>
+<tr class="even">
+<td>FirstRate "Historical S&amp;P 500 Index Components"</td>
+<td><strong>2000-01부터 시점별(point-in-time) 구성</strong> 판매
+상품</td>
+<td>상업, 가격 미확인</td>
+</tr>
+<tr class="odd">
+<td>상업 표준(CRSP·WRDS), EODHD 블로그</td>
+<td>학술·상업용 기준 데이터</td>
+<td>비용·접근 조건 미확인</td>
+</tr>
+<tr class="even">
+<td>IB 캠퍼스 "How to get historical S&amp;P 500 constituents data for
+free"</td>
+<td>무료 방법 소개 글(원문 못 열음)</td>
+<td>미확인</td>
+</tr>
+</tbody>
+</table>
+<h3 id="9-9-커뮤니티소셜-목소리--검색-요약">9-9. 커뮤니티·소셜 목소리 —
+[검색 요약]</h3>
+<p>레딧·X·해커뉴스 <strong>원문은 모두 못 열었고</strong>, 검색 요약에서
+반복된 의견만 정리했다. 해커뉴스 스레드는 검색에 <strong>잡히지
+않았다</strong>(그래서 해커뉴스 항목은 없음). 게시일은 대부분 검색
+요약에 나오지 않아 <strong>[미확인]</strong>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>번호</th>
+<th>반복되는 의견</th>
+<th>출처</th>
+<th>날짜</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>1분·5분 과거 데이터는 <strong>Polygon이 긍정 언급이 가장
+많음</strong>(레딧 후기 모음)</td>
+<td><a
+href="https://gummysearch.com/tools/best-products/data-provider/">https://gummysearch.com/tools/best-products/data-provider/</a></td>
+<td>미확인</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Polygon은 2025-10-30 <strong>Massive로 개편</strong>, 요금제 이름이
+바뀜(1개 출처)</td>
+<td><a
+href="https://aifinhub-monorepo.pages.dev/articles/market-data-apis-compared-2026/">https://aifinhub-monorepo.pages.dev/articles/market-data-apis-compared-2026/</a></td>
+<td>2026</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Databento는 쓴 만큼 내는 종량제, 일부 사용자는
+<strong>비싸다</strong>고 평가(r/algotrading)</td>
+<td><a
+href="https://reddit.birdcat.cafe/r/algotrading/comments/1i2h8x1/what_is_your_data_provider">https://reddit.birdcat.cafe/r/algotrading/comments/1i2h8x1/what_is_your_data_provider</a></td>
+<td>2025-01-16</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Alpaca 과거 데이터는 "<strong>연구용으로는 깊이·세밀함이
+부족</strong>"이라는 비판, 무료는 IEX 한정</td>
+<td>같은 스레드(r/algotrading 미러)</td>
+<td>2025-01</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td><strong>vectorbt = 빠른 탐색, backtrader = 체결 현실감, nautilus =
+운영급</strong> 이라는 구도가 비교 글에서 반복됨</td>
+<td><a
+href="https://dev.to/pickuma/quantconnect-vs-backtrader-vs-vectorbt-which-to-start-with-in-2026-4954">https://dev.to/pickuma/quantconnect-vs-backtrader-vs-vectorbt-which-to-start-with-in-2026-4954</a></td>
+<td>2026</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td><strong>같은 전략이면 backtrader와 vectorbt 결과가 센트 단위로
+일치</strong>했다는 사례(체결·주수 반올림을 맞춘 뒤)</td>
+<td><a
+href="https://python.plainenglish.io/backtrader-vs-vectorbt-vs-backtesting-py-i-ran-the-same-strategy-on-10-years-of-data-dbfce572f0da">https://python.plainenglish.io/backtrader-vs-vectorbt-vs-backtesting-py-i-ran-the-same-strategy-on-10-years-of-data-dbfce572f0da</a></td>
+<td>미확인</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>backtrader는 <strong>신규 프로젝트에는 비추</strong>(레거시) vs
+"학습 곡선을 넘으면 쓸 만하다"로 의견이 갈림</td>
+<td><a
+href="https://rmbell09-lang.github.io/tradesight/blog/backtrader-alternative-python-2026.html">https://rmbell09-lang.github.io/tradesight/blog/backtrader-alternative-python-2026.html</a>
+외</td>
+<td>2026</td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>다년 분봉을 한꺼번에 노트북에 올리면 <strong>메모리 부족·커널
+사망</strong>(QuantConnect 포럼) → 해상도를 낮추거나 날짜 구간으로 나눠
+처리. vectorbt 쪽은 <strong>float32 변환·구간 분할</strong> 우회가
+사용됨(래퍼 코드)</td>
+<td><a
+href="https://www.quantconnect.com/forum/discussion/3599/help-research-dead-kernel/">https://www.quantconnect.com/forum/discussion/3599/help-research-dead-kernel/</a></td>
+<td>미확인</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>vectorbt 오픈소스 저장소 이슈: 같은 정밀도 데이터에서 결과
+오차(#714, 2024-06-04), 수수료 있고 없을 때 <code>from_signals</code>
+변동(#700)</td>
+<td><a
+href="https://github.com/polakowo/vectorbt/issues">https://github.com/polakowo/vectorbt/issues</a>
+(검색 캐시 요약)</td>
+<td>2024</td>
+</tr>
+<tr class="even">
+<td>10</td>
+<td>NautilusTrader는 "Rust 코어, 결정적 이벤트 방식" 소개 자료는 많으나
+<strong>실사용 후기는 검색에 안 잡힘</strong></td>
+<td><a
+href="https://docs.nautilustrader.io/concepts/overview.html">https://docs.nautilustrader.io/concepts/overview.html</a></td>
+<td>미확인</td>
+</tr>
+</tbody>
+</table>
+<h3
+id="9-10-스윙-백테스트-틀-예시-저장소--검색-요약-저장소-열람은-못-함">9-10.
+스윙 백테스트 틀 예시 저장소 — [검색 요약] (저장소 열람은 못 함)</h3>
+<p>"1분봉 저장 → 리샘플 → 신호 → 리포트"가 <strong>한 저장소에 다 있는
+예는 찾지 못했다.</strong> 조각만 있다.</p>
+<table>
+<thead>
+<tr class="header">
+<th>저장소</th>
+<th>쓰는 도구</th>
+<th>요약</th>
+<th>한계</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a
+href="https://github.com/marketcalls/vectorbt-backtesting-skills">https://github.com/marketcalls/vectorbt-backtesting-skills</a></td>
+<td>vectorbt</td>
+<td>백테스트 스크립트·tearsheet 모음</td>
+<td>분봉 리샘플·DuckDB 구조는 미확인</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://github.com/sofus-nl/swing-trading-strategies">https://github.com/sofus-nl/swing-trading-strategies</a></td>
+<td>(엔진 아님)</td>
+<td>스윙 전략의 진입·청산 규칙 정리</td>
+<td>백테스트 엔진 없음</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://github.com/polakowo/vectorbt">https://github.com/polakowo/vectorbt</a>
+(README)</td>
+<td>vectorbt</td>
+<td>1분 데이터 직접 내려받는 예제, 파일·DuckDB·SQL·ArcticDB 저장 지원
+문서</td>
+<td>Parquet→일봉 리샘플 예는 없음</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://github.com/fja05680/sp500">https://github.com/fja05680/sp500</a></td>
+<td>—</td>
+<td>구성 목록 데이터</td>
+<td>백테스트 아님</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://github.com/koreainvestment/open-trading-api">https://github.com/koreainvestment/open-trading-api</a></td>
+<td>—</td>
+<td>KIS 공식 API 예제</td>
+<td>해외 분봉 여부 미확인</td>
+</tr>
+</tbody>
+</table>
+<p><strong>의견:</strong> 기획서에는 "저장(Parquet) → 리샘플(달력
+패키지) → 신호(일봉, 완성 봉만, shift) → 체결(다음 봉) →
+리포트(quantstats)"를 <strong>우리가 직접 조립</strong>하는 구조로 쓰고,
+§4·§9-1의 실행 확인이 그 뼈대의 동작 근거다.</p>
+<h3 id="9-11-v11에서-새로-생긴-미확인정정">9-11. v1.1에서 새로 생긴
+[미확인]·정정</h3>
+<ul>
+<li>정정: vectorbt 라이선스는 <strong>Apache 2.0 + Commons
+Clause</strong>로 원문 확인(§9-3). hftbacktest 라이선스는 아직
+미확인.</li>
+<li>새 미확인: Twelve Data·EODHD·FMP·Stooq·Kaggle 1분 데이터 / Databento
+ES 10년 비용 사례·SPY 1분 시작 연도 / FirstRate 현재 가격 / KIS·키움
+해외 분봉 건수·기간·한도 / Alpha Vantage 무료의 분봉 이력 가능 여부 /
+Tiingo 시작 시점 / 시점별 구성 목록의 정확도 / 해커뉴스·X 원문 / 2027년
+이후 달력.</li>
+</ul>
+</body>
+</html>
