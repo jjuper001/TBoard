@@ -14,6 +14,7 @@
 .cal-nav { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; border-radius: 50%; font-size: 22px; color: var(--text-sub); }
 .cal-nav:hover { background: var(--brand-soft); color: var(--brand); }
 .cal-today { margin-left: 4px; }
+.cal-menu-btn, .cal-scrim { display: none; }
 
 /* 월 보기 + 고른 날 목록 (PC: 오른쪽 칸) */
 .cal-split { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
@@ -72,7 +73,17 @@
 
 /* 휴대폰: 달력 위, 그날 목록 아래 (네이버 "듀얼 뷰"), 칸 안 일정은 점으로 */
 @media (max-width: 760px) {
-  .cal-head-right .btn-ghost { padding: 0 6px; }
+  /* 위 한 줄은 ☰ · 월 이동 · 오늘만, 나머지(보기 탭·글 목록·알림)는 ☰를 누르면 오른쪽에서 나온다 (2026-12-17 사용자 요청). right로 움직여(transform 아님) 안의 알림 상자가 fixed로 잘 놓이게 */
+  .cal-menu-btn { display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; border: none; background: none; font-size: 24px; color: var(--text); cursor: pointer; border-radius: 50%; }
+  .cal-bar { gap: 4px; margin: 2px 0 8px; }
+  .cal-range { flex: 1; font-size: 17px; min-width: 0; }
+  .cal.drawer-open .cal-scrim { display: block; position: fixed; inset: 0; z-index: 1190; background: rgba(0, 0, 0, .4); }
+  .cal-head { position: fixed; top: 0; bottom: 0; right: -82vw; width: min(78vw, 320px); z-index: 1200; background: #fff; box-shadow: -6px 0 24px rgba(20, 40, 70, .25); padding: 18px 16px; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 14px; overflow-y: auto; visibility: hidden; transition: right .22s ease, visibility 0s .22s; }
+  .cal.drawer-open .cal-head { right: 0; visibility: visible; transition: right .22s ease; }
+  .cal-head .cal-tabs { align-self: stretch; display: flex; }
+  .cal-head .cal-tab { flex: 1; text-align: center; padding: 9px 0; }
+  .cal-head-right { margin-left: 0; flex-direction: column; align-items: stretch; }
+  .cal-head-right .btn { text-align: center; }
   .cal-write { display: none; }
   .cal-split { grid-template-columns: 1fr; gap: 10px; }
   /* 칸 안에 일정 제목을 보인다 (2026-12-17 사용자 요청): 종일·여러 날 일정은 색 띠, 시간 일정은 연한 바탕 + 왼쪽 줄 */
