@@ -8,6 +8,8 @@ import { BOARD_MAX_DEPTH, boardTree, hiddenByAncestor } from './board-tree.js';
 import { cleanDocsPath, cleanDocDeletePath } from './docs-board.js';
 import { safeLinkUrl } from './link-post.js';
 import { setPreviewLoader } from './link-preview.js';
+import { eventFromRow, eventToRow, validateEvent } from './calendar-model.js';
+import { kstIso, addDays } from './rrule.js';
 import {
   CHAT_BUCKET, CHAT_LIMITS, ROOM_STATES, cleanChatFilePath, cleanFileName, isReactionEmoji, roomState, splitReply, validateChatMessage, validateReplyMessage,
 } from './chat-rich.js';
@@ -74,6 +76,31 @@ export const TRASH_BOARD = 'trash';
 export function hasTrashBoard() {
   return BOARDS.some((b) => b.slug === TRASH_BOARD);
 }
+// 캘린더 일정 표에서 읽는 칸 (R0032)
+const EVENT_COLUMNS = 'post_id, all_day, start_at, end_at, rrule, exdates, last_date, lunar, location, remind_minutes, origin_post_id, origin_date';
+// 웹 푸시 서버 함수 (supabase/functions/push-send, TBoard가 배포)
+export const PUSH_FUNCTION = 'push-send';
+// 게시판 알림 설정 항목 (R0032, 기획 v1.7: 게시판마다 회원이 켠다, 기본 꺼짐. DB 제약 tboard_board_alerts_item_check와 같다)
+export const ALERT_ITEMS = {
+  post: { label: '새 게시글', hint: '누가 이 게시판에 글을 올리면 바로', icon: '📝' },
+  event: { label: '새 일정', hint: '누가 새 일정을 올리면 바로', icon: '🗓️' },
+  remind: { label: '일정 알림', hint: '일정마다 정한 시각(예: 10분 전)에', icon: '⏰' },
+};
+// 게시판 종류마다 켤 수 있는 항목 (폴더·종합은 없음). 내가 쓴 글은 알리지 않는다 (일정 시각 알림은 쓴 사람도 받음)
+export function alertItemsFor(type) {
+  if (type === 'calendar') return ['event', 'remind'];
+  if (type === 'normal' || type === 'docs') return ['post'];
+  return [];
+}
+// 알림함 종류 표시 (common_notifications.kind)
+export const NOTICE_KINDS = {
+  calendar: { icon: '🗓️', label: '일정 알림' },
+  event: { icon: '🗓️', label: '새 일정' },
+  post: { icon: '📝', label: '새 게시글' },
+  comment: { icon: '💬', label: '댓글' },
+  chat: { icon: '💭', label: '채팅' },
+  test: { icon: '🔔', label: '시험 알림' },
+};
 export const BOARD_SLUG_RE = /^[a-z0-9-]{2,20}$/;
 
 // 게시판 종류 (2026-12-04 사용자 지시, 설계 docs/12.board-types/design.md, DB 변경 R0012: tboard_boards.board_type·docs_path)
@@ -84,6 +111,8 @@ export const BOARD_TYPES = [
   { value: 'folder', label: '폴더', icon: '📁', hint: '글은 쓸 수 없고 하위 게시판을 모아 두는 곳이에요' },
   { value: 'aggregate', label: '종합', icon: '🗂️', hint: '하위 게시판(3단계 아래까지)의 글을 모아 보여 줘요. 글은 쓸 수 없어요' },
   { value: 'docs', label: '문서', icon: '📄', hint: 'Docs 아래 폴더의 파일과 글을 날짜순으로 같이 보여 줘요. 글도 쓸 수 있어요' },
+  // 캘린더 (R0032, 2026-12-17 사용자 요청): 일정 하나 = 글 하나, 달력으로 보인다. DB에 일정 표가 있을 때만 고를 수 있다 (api.calendarReady)
+  { value: 'calendar', label: '캘린더', icon: '🗓️', hint: '일정을 글로 쓰고 달력으로 보여 줘요 (반복·알림)' },
 ];
 // 게시판 글 목록 순서 (R0027, 2026-12-13): 관리자가 게시판마다 고른다. 칸이 없는 DB에서는 모두 글 번호 최신순
 export const POST_SORTS = [
@@ -304,7 +333,7 @@ export function isChatBoard(slug) {
 }
 
 // 글을 쓸 수 있는 게시판 (채팅형 게시판·휴지통·폴더·종합 게시판은 뺀다). 문서 게시판도 글을 받는다 (R0030, 2026-12-13 사용자 요청)
-export const POST_BOARD_TYPES = ['normal', 'docs'];
+export const POST_BOARD_TYPES = ['normal', 'docs', 'calendar'];
 export function postBoards() {
   return BOARDS.filter((b) => b.kind !== 'chat' && b.slug !== TRASH_BOARD && POST_BOARD_TYPES.includes(b.type ?? DEFAULT_BOARD_TYPE));
 }
@@ -347,7 +376,7 @@ export function normalizeEmail(value) {
 export function requireBoard(slug) {
   if (isChatBoard(slug)) throw new Error('채팅 게시판에는 글을 쓸 수 없어요. 다른 게시판을 골라 주세요.');
   if (slug === TRASH_BOARD) throw new Error('휴지통에는 글을 쓸 수 없어요.');
-  if (!POST_BOARD_TYPES.includes(boardTypeOf(slug))) throw new Error(`${boardTypeInfo(boardTypeOf(slug)).label} 게시판에는 글을 쓸 수 없어요. 일반·문서 게시판을 골라 주세요.`);
+  if (!POST_BOARD_TYPES.includes(boardTypeOf(slug))) throw new Error(`${boardTypeInfo(boardTypeOf(slug)).label} 게시판에는 글을 쓸 수 없어요. 일반·문서·캘린더 게시판을 골라 주세요.`);
   if (!BOARDS.some((b) => b.slug === slug)) throw new Error('게시판을 선택해 주세요.');
   return slug;
 }
@@ -550,6 +579,8 @@ export function createApi(client, { now = () => new Date() } = {}) {
   // 게시글-없음·HTML 원문 글·글 숨김(DB 변경 R0025, docs/25.html-post-hide/tdba-request.md)이 적용됐는지 (숨김 칸 hidden_at이 있는지). undefined = 아직 모름
   // 없으면 글쓰기에 HTML·없음을 보이지 않고 숨김 단추도 그리지 않는다
   let hasPostHide;
+  let hasCalendar; // 캘린더 일정 표·웹 푸시(R0032)
+  let pushKey = null; // 웹 푸시 공개 키 (서버 함수에서 한 번 받음)
   const typeColumn = () => `${hasPostType === true ? ', post_type' : ''}${hasPostHide === true ? ', hidden_at' : ''}`;
   const missingFunction = (error) => Boolean(error) && (error.code === 'PGRST202' || error.code === '42883'
     || /could not find the function|function [^ ]* ?(\([^)]*\) )?does not exist/i.test(String(error.message ?? '')));
@@ -686,6 +717,17 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const res = await client.from('tboard_posts').select('hidden_at').limit(1);
       if (!res.error) hasPostHide = true;
       else if (res.error.code === '42703' || /hidden_at/.test(String(res.error.message ?? ''))) hasPostHide = false;
+    } catch { /* 모르는 채로 둔다 */ }
+  }
+
+  // 캘린더 일정 표·공통 웹 푸시(DB 변경 R0032, docs/32.calendar-push/tdba-request.md)가 적용됐는지. undefined = 아직 모름
+  // 없으면 게시판 종류에 캘린더를 보이지 않고, 캘린더 게시판·알림 설정도 그리지 않는다 (지금 화면 그대로)
+  async function detectCalendar() {
+    if (hasCalendar !== undefined) return;
+    try {
+      const res = await client.from('tboard_events').select('post_id').limit(1);
+      if (!res.error) hasCalendar = true;
+      else if (['42P01', 'PGRST205', 'PGRST200'].includes(res.error.code) || /tboard_events/.test(String(res.error.message ?? ''))) hasCalendar = false;
     } catch { /* 모르는 채로 둔다 */ }
   }
 
@@ -1397,7 +1439,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       if (res.error) res = await read('slug, name, sort');
       const { data, error } = res;
       if (!error) setBoards(data);
-      await Promise.all([detectTrash(), detectPostType(), detectPostHide()]);
+      await Promise.all([detectTrash(), detectPostType(), detectPostHide(), detectCalendar()]);
       collectionMode = api.collectionsReady();
       return BOARDS;
     },
@@ -1413,6 +1455,138 @@ export function createApi(client, { now = () => new Date() } = {}) {
       if (!POST_SORTS.some((x) => x.value === sort)) throw new Error('글 순서를 골라 주세요.');
       await adminRpc('admin_set_board_sort', { p_slug: String(slug), p_sort: sort });
       await api.loadBoards();
+    },
+
+    // ── 캘린더 게시판 (R0032) ──
+    // 캘린더(일정 표)와 알림(웹 푸시 표)을 쓸 수 있는지 (DB에 R0032가 적용됐을 때만 true)
+    calendarReady() {
+      return hasCalendar === true;
+    },
+
+    // 게시판들의 [from, to] 날짜 사이에 걸치는 일정 (반복 규칙 그대로, 펼치기는 화면이) → [모델 + post]
+    async listEvents({ boards, from, to }) {
+      if (!api.calendarReady()) return [];
+      const list = (boards ?? []).filter(Boolean);
+      if (!list.length) return [];
+      const res = await client.from('tboard_events')
+        .select(`${EVENT_COLUMNS}, post:tboard_posts!tboard_events_post_id_fkey!inner(id, title, board, author, user_id, is_guest, created_at)`)
+        .in('post.board', list)
+        .lt('start_at', kstIso(addDays(to, 1)))
+        .or(`last_date.is.null,last_date.gte.${from}`)
+        .order('start_at')
+        .limit(1000);
+      return unwrap(res).map((r) => ({ ...eventFromRow(r), post: Array.isArray(r.post) ? r.post[0] : r.post }));
+    },
+
+    // 글 하나의 일정 (없거나 R0032 전이면 null)
+    async getEvent(postId) {
+      if (!api.calendarReady()) return null;
+      const res = await client.from('tboard_events').select(EVENT_COLUMNS).eq('post_id', Number(postId)).maybeSingle();
+      if (res.error) return null;
+      return eventFromRow(res.data);
+    },
+
+    // 글 + 일정 한 번에 저장 (새 글이면 post.id 없이) → 글 번호. parent: 원래 반복 일정을 같이 고칠 값 (나누기)
+    async saveEvent({ post, event, parent = null }) {
+      await api.requireLogin();
+      if (!api.calendarReady()) throw new Error('캘린더는 DB 변경(R0032)이 적용된 뒤에 쓸 수 있어요. 새로고침해 주세요.');
+      const row = validatePost(post);
+      validateEvent(event);
+      const p = { board: row.board, title: row.title, content: row.content, content_format: row.content_format };
+      if (post.id) p.id = Number(post.id);
+      if (post.postType && post.postType !== DEFAULT_POST_TYPE && api.postTypesReady()) p.post_type = post.postType;
+      const id = unwrap(await client.rpc('calendar_save_event', { p_post: p, p_event: eventToRow(event), p_parent: parent }));
+      return Number(id);
+    },
+
+    // 반복 일정의 규칙·제외 날짜만 고치기 ("이 일정만 삭제"·"이 일정 및 향후 삭제"·되돌리기)
+    async updateEventSeries(parent) {
+      await api.requireLogin();
+      const data = unwrap(await client.from('tboard_events')
+        .update({ rrule: parent.rrule, exdates: parent.exdates, last_date: parent.last_date, updated_at: new Date().toISOString() })
+        .eq('post_id', Number(parent.post_id)).select('post_id'));
+      if (!data.length) throw new Error('내가 쓴 일정만 고칠 수 있어요. (관리자는 모든 일정)');
+    },
+
+    // ── 알림 (R0032, J-Board 공통, 기획 v1.7): 웹 푸시 기기 · 게시판 알림 설정 · 상단 🔔 알림함 ──
+    // 서버 함수 push-send가 만든 공개 키 (VAPID)
+    async pushPublicKey() {
+      if (pushKey) return pushKey;
+      const { data, error } = await client.functions.invoke(PUSH_FUNCTION, { body: { action: 'key' } });
+      if (error || !data?.publicKey) throw new Error('알림 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+      pushKey = data.publicKey;
+      return pushKey;
+    },
+    // 이 기기로 알림 받기 등록 (sub = PushSubscription.toJSON()). 같은 기기를 다른 회원이 쓰던 것이면 지금 회원으로 넘겨받는다
+    async pushSubscribe(sub) {
+      await api.requireLogin();
+      unwrap(await client.rpc('push_subscribe', {
+        p_endpoint: sub.endpoint, p_p256dh: sub.keys?.p256dh, p_auth: sub.keys?.auth,
+        p_user_agent: (globalThis.navigator?.userAgent ?? '').slice(0, 300),
+      }));
+    },
+    // 이 기기 끄기 (내 기기만 지워진다)
+    async pushUnsubscribe(endpoint) {
+      if (!endpoint) return;
+      await client.from('common_push_subscriptions').delete().eq('endpoint', endpoint);
+    },
+    // 내 기기 목록 [{ id, user_agent, last_ok_at, created_at, endpoint }]
+    async pushMyDevices() {
+      if (!api.calendarReady()) return [];
+      return unwrap(await client.from('common_push_subscriptions').select('id, user_agent, last_ok_at, created_at, endpoint').order('created_at'));
+    },
+    async pushDeleteDevice(id) {
+      unwrap(await client.from('common_push_subscriptions').delete().eq('id', Number(id)).select('id'));
+    },
+    // 내 기기들로 시험 알림 → { sent, devices }
+    async pushTest() {
+      await api.requireLogin();
+      const { data, error } = await client.functions.invoke(PUSH_FUNCTION, { body: { action: 'test' } });
+      if (error) {
+        let msg = '시험 알림을 보내지 못했어요.';
+        try { msg = (await error.context?.json?.())?.error ?? msg; } catch { /* 그대로 */ }
+        throw new Error(msg);
+      }
+      return data;
+    },
+    // 내 게시판 알림 설정 → { 게시판: Set(항목) }
+    async boardAlerts() {
+      if (!api.calendarReady() || !(await api.currentUser())) return {};
+      const res = await client.from('tboard_board_alerts').select('board_slug, item');
+      const out = {};
+      for (const r of res.error ? [] : res.data) (out[r.board_slug] ??= new Set()).add(r.item);
+      return out;
+    },
+    async setBoardAlert(slug, item, on) {
+      await api.requireLogin();
+      if (!ALERT_ITEMS[item]) throw new Error('알림 항목을 골라 주세요.');
+      const me = await api.currentUser();
+      if (on) {
+        const res = await client.from('tboard_board_alerts').insert({ user_id: me.id, board_slug: String(slug), item });
+        if (res.error && res.error.code !== '23505') unwrap(res);
+      } else {
+        unwrap(await client.from('tboard_board_alerts').delete().eq('board_slug', String(slug)).eq('item', item));
+      }
+    },
+    // 🔔 알림함: 최근 30일, 20줄씩 (before = 이 번호보다 앞의 것)
+    async notifications({ before = null, limit = 20 } = {}) {
+      if (!api.calendarReady()) return [];
+      let q = client.from('common_notifications').select('id, kind, board_slug, post_id, title, body, url, created_at, read_at')
+        .gte('created_at', new Date(Date.now() - 30 * 86_400_000).toISOString())
+        .order('id', { ascending: false }).limit(limit);
+      if (before) q = q.lt('id', Number(before));
+      return unwrap(await q);
+    },
+    async unreadCount() {
+      if (!api.calendarReady()) return 0;
+      const res = await client.from('common_notifications').select('id', { count: 'exact', head: true }).is('read_at', null);
+      return res.error ? 0 : res.count ?? 0;
+    },
+    // 읽음 표시 (id 없으면 모두)
+    async markRead(id = null) {
+      let q = client.from('common_notifications').update({ read_at: new Date().toISOString() }).is('read_at', null);
+      if (id) q = q.eq('id', Number(id));
+      unwrap(await q);
     },
 
     // 게시판마다 목록 모양(리스트형·인스타형)을 고를 수 있는지 (DB에 R0028이 적용되어 list_style 칸을 읽었을 때만 true)
@@ -1565,6 +1739,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const t = type || DEFAULT_BOARD_TYPE;
       if (!BOARD_TYPES.some((x) => x.value === t)) throw new Error('게시판 종류를 골라 주세요.');
       if (t !== DEFAULT_BOARD_TYPE && !api.boardTypesReady()) throw new Error('게시판 종류(폴더·종합·문서)는 DB 변경(R0012)이 적용된 뒤에 고를 수 있어요.');
+      if (t === 'calendar' && !api.calendarReady()) throw new Error('캘린더 게시판은 DB 변경(R0032)이 적용된 뒤에 만들 수 있어요.');
       const path = t === 'docs' ? cleanDocsPath(docsPath) : null;
       if (BOARDS.some((b) => b.slug === s)) throw new Error('이미 있는 게시판 주소예요.');
       const k = kind || 'board';
@@ -1592,6 +1767,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
       const t = type || DEFAULT_BOARD_TYPE;
       if (!BOARD_TYPES.some((x) => x.value === t)) throw new Error('게시판 종류를 골라 주세요.');
       if (t !== DEFAULT_BOARD_TYPE && FIXED_NORMAL_BOARDS.includes(slug)) throw new Error('공지사항·휴지통·채팅·오락실 게시판은 늘 일반 게시판이에요.');
+      if (t === 'calendar' && !api.calendarReady()) throw new Error('캘린더 게시판은 DB 변경(R0032)이 적용된 뒤에 고를 수 있어요.');
       const path = t === 'docs' ? cleanDocsPath(docsPath) : null;
       await adminRpc('admin_set_board_type', { p_slug: String(slug), p_type: t, p_docs_path: path });
       await api.loadBoards();

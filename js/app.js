@@ -20,6 +20,12 @@ import { postLinkUrl, postYoutubeOnly, linkSiteName } from './link-post.js';
 import { buildCarousel, youtubeBlock, feedPieces } from './media-carousel.js';
 import { loadPreview, fillPreview } from './link-preview.js';
 import { addInlineLinkCards, inlineLinkTargets } from './inline-links.js';
+import { renderCalendar, calHref } from './calendar-view.js';
+import { mountEventBox, ruleChanged, askScope, undoBar, eventCardHtml } from './calendar-form.js';
+import { validateEvent, planEdit, planDelete, scopeChoices, spanDays } from './calendar-model.js';
+import { isOccurrence, addDays, parseDate, WEEKDAY_NAMES, weekdayOf } from './rrule.js';
+import { startPush, mountPushSettings, mountInstall, disablePush } from './push.js';
+import { bellHtml, bindBell, boardAlertButtonHtml, bindBoardAlert } from './notify-ui.js';
 
 const view = document.getElementById('view');
 // 하단 문구: 번호는 js/version.js 한 곳에서만 관리한다
@@ -184,7 +190,7 @@ function renderAuthNav(user) {
       ? `<a class="tag-admin admin-link${name === 'admin' ? ' active' : ''}" id="admin-link" href="#/admin" title="관리자 화면으로"${name === 'admin' ? ' aria-current="page"' : ''}><span aria-hidden="true">⚙️</span>관리자</a>`
       : '';
     // 이름을 누르면 회원 정보(#/account) 화면으로 간다 (2026-12-16 사용자 요청)
-    nav.innerHTML = `<span class="user-name"><a class="me-link${name === 'account' ? ' active' : ''}" id="me-link" href="#/account" title="회원 정보 보기"${name === 'account' ? ' aria-current="page"' : ''}>${esc(user.name)}님</a>${adminLink}</span><span class="sep">|</span>
+    nav.innerHTML = `<span class="user-name"><a class="me-link${name === 'account' ? ' active' : ''}" id="me-link" href="#/account" title="회원 정보 보기"${name === 'account' ? ' aria-current="page"' : ''}>${esc(user.name)}님</a>${api.calendarReady() ? bellHtml() : ''}${adminLink}</span><span class="sep">|</span>
        <button type="button" id="btn-logout">로그아웃</button>`;
   } else if (guest) {
     nav.innerHTML = `<span class="user-name">${guestMark(true)}${esc(guest)}님</span><span class="sep">|</span>
@@ -196,13 +202,15 @@ function renderAuthNav(user) {
   }
   nav.querySelector('#btn-logout')?.addEventListener('click', async (e) => {
     try {
-      await withBusy(e.currentTarget, () => api.logout());
+      // 로그아웃하면 이 기기 알림도 끈다 (같은 폰을 다른 회원이 쓰면 남의 알림이 가지 않게, 기획 v1.7)
+      await withBusy(e.currentTarget, async () => { if (api.calendarReady()) await disablePush(api).catch(() => {}); await api.logout(); });
       toast('로그아웃했어요.');
     } catch (err) {
       toast(err.message);
     }
     render();
   });
+  if (user && api.calendarReady()) bindBell(api);
   nav.querySelector('#btn-guest-exit')?.addEventListener('click', () => {
     api.leaveGuest(guestToken()); // 이름을 바로 놓아줌: 다른 브라우저에서 같은 이름으로 바로 들어올 수 있다 (R0024)
     setGuestName(''); // 고정 이름(ttt-guest-nick)은 남겨 둔다
@@ -311,7 +319,7 @@ function renderSidebar(stats, activeBoard) {
   menuStats = stats;
   menuActive = activeBoard;
   // 채팅형 게시판은 이름 앞에 💬, 숫자는 방 수 (화면 읽기 프로그램에는 "채팅"과 "방 N개"로 읽힌다)
-  const label = (name, extra) => `${/\btype-(folder|aggregate|docs)\b/.test(extra) ? `<span class="board-icon" aria-hidden="true">${boardTypeInfo(/\btype-(\w+)/.exec(extra)[1]).icon}</span><span class="sr-only">${boardTypeInfo(/\btype-(\w+)/.exec(extra)[1]).label} 게시판 </span>` : ''}${/\bplain\b/.test(extra) ? NORMAL_ICON : ''}${extra.includes('chat') ? `${CHAT_ICON}<span class="sr-only">채팅 </span>` : ''}${extra.includes('arcade') ? ARCADE_SVG : ''}${extra.includes('trash') ? TRASH_ICON : ''}${esc(name)}${extra.includes('private') ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}`;
+  const label = (name, extra) => `${/\btype-(folder|aggregate|docs|calendar)\b/.test(extra) ? `<span class="board-icon" aria-hidden="true">${boardTypeInfo(/\btype-(\w+)/.exec(extra)[1]).icon}</span><span class="sr-only">${boardTypeInfo(/\btype-(\w+)/.exec(extra)[1]).label} 게시판 </span>` : ''}${/\bplain\b/.test(extra) ? NORMAL_ICON : ''}${extra.includes('chat') ? `${CHAT_ICON}<span class="sr-only">채팅 </span>` : ''}${extra.includes('arcade') ? ARCADE_SVG : ''}${extra.includes('trash') ? TRASH_ICON : ''}${esc(name)}${extra.includes('private') ? '<span class="lock" title="비공개 게시판">🔒</span>' : ''}`;
   const countHtml = (count, extra) => `<span class="count"${extra.includes('chat') && count !== '' ? ` title="채팅방 ${count}개"` : ''}>${count ?? ''}</span>`;
   const link = (slug, name, count, extra, attrs = '', inner = null) => `<a href="${boardHref(slug)}" class="${slug === activeBoard ? 'active' : ''}"${slug === activeBoard ? ' aria-current="page"' : ''}${attrs}>
         <span>${inner ?? label(name, extra)}</span>${countHtml(count, extra)}
@@ -611,6 +619,13 @@ async function renderList(slug, params, isCurrent, { home = false } = {}) {
     // 문서 목록 아래 채팅(Claude Chat, 작업 로그 51장)은 없앴다 (2026-12-12 사용자 지시 "문서 게시판에 채팅 댓글 없애줘", 작업 로그 71장)
     if (isCurrent() && !params.get('file')) document.title = `${typed.name} - J-Board`;
     return shown;
+  }
+  // 캘린더 게시판 (R0032, 2026-12-17 사용자 요청): 달력으로 보인다. 검색·"글 목록"(?v=posts, 날짜 없는 글)은 아래 보통 목록으로
+  if (typed && boardType === 'calendar' && api.calendarReady() && !params.get('q') && params.get('v') !== 'posts') {
+    const calUser = await api.currentUser();
+    if (!isCurrent()) return slug;
+    const canWrite = Boolean(calUser) && writableBoards({ isAdmin: currentIsAdmin }).some((b) => b.slug === slug);
+    return renderCalendar({ view, api, board: typed, params, isCurrent, canWrite, toast });
   }
   const aggregate = boardType === 'aggregate';
   const board = slug === 'all' || BOARDS.some((b) => b.slug === slug) ? slug : 'all';
@@ -1181,8 +1196,11 @@ async function renderPost(id, isCurrent) {
     countView = !sessionStorage.getItem(seenKey);
   } catch { /* 무시 */ }
 
-  const [post, user] = await Promise.all([api.getPost(id, { countView }), api.currentUser()]);
+  const [post, user, ev] = await Promise.all([api.getPost(id, { countView }), api.currentUser(), api.getEvent(id).catch(() => null)]);
   try { sessionStorage.setItem(seenKey, '1'); } catch { /* 무시 */ }
+  // 캘린더 일정 (R0032): 반복 일정은 어느 회차에서 들어왔는지(?on=날짜)를 카드에 보인다
+  const onParam = parseRoute().params.get('on');
+  const on = ev && parseDate(onParam) && isOccurrence(ev.rule, ev.startDate, onParam, ev.exdates) ? onParam : null;
   if (!isCurrent()) return post.board;
   // 로그인하지 않은 사람은 오락실 글만 본다 (2026-12-17)
   if (!user && !window.__tttAllowAnon && post.board !== ARCADE_BOARD && post.post_type !== 'arcade') {
@@ -1261,7 +1279,7 @@ async function renderPost(id, isCurrent) {
     const hideBtn = user?.isAdmin && api.htmlPostsReady() ? `<button class="pub-switch" type="button" id="btn-hide-post" role="switch" aria-checked="${post.hidden ? 'false' : 'true'}" title="${post.hidden ? '비공개 글이에요. 누르면 공개' : '공개 글이에요. 누르면 비공개(관리자·작성자·볼 회원만)'}"><span class="pub-track" aria-hidden="true"><span class="pub-knob"></span></span><span class="pub-label">공개</span></button>${post.hidden ? '<button class="btn" type="button" id="btn-post-viewers" aria-expanded="false">👥 볼 회원</button>' : ''}` : '';
     actions = `<div>
           ${hideBtn}
-          <a class="btn" href="#/edit/${post.id}">수정</a>
+          <a class="btn" href="#/edit/${post.id}${on ? `?on=${on}` : ''}">수정</a>
           <button class="btn btn-danger" type="button" id="btn-delete-post">삭제</button>
         </div>`;
   } else if (post.guestEditable) {
@@ -1283,6 +1301,7 @@ async function renderPost(id, isCurrent) {
         <span>조회 ${post.views}</span>
         ${post.hasChat ? `<span class="post-type-info">💬 ${esc(postTypeInfo(post.post_type).label)}</span>` : post.post_type === 'board_none' ? '' : `<span>댓글 ${post.comments.length}</span>`}
       </div>
+      ${ev && !post.inTrash ? eventCardHtml(ev, { on }) : ''}
       ${arcadeBox(post)}
       ${shownContent === null ? '' : post.isPage ? '<div class="post-body post-page" id="post-body"><p class="loading">HTML 글을 불러오는 중…</p></div>' : `<div class="post-body" id="post-body">${post.content_format === 'html' ? '' : esc(shownContent)}</div>`}
       <div class="post-actions">
@@ -1437,7 +1456,35 @@ async function renderPost(id, isCurrent) {
 
   // 회원 글 삭제
   view.querySelector('#btn-delete-post')?.addEventListener('click', async (e) => {
-    if (!confirm(deleteConfirm())) return;
+    // 반복 일정의 한 회차에서 지우면 범위를 묻는다 (이 일정만 / 이 일정 및 향후 / 모든 일정, 기획 2-4)
+    const choices = ev ? scopeChoices({ series: ev, occ: on }) : [];
+    if (choices.length) {
+      const d = `${Number(on.slice(5, 7))}월 ${Number(on.slice(8))}일(${WEEKDAY_NAMES[weekdayOf(on)]})`;
+      const scope = await askScope({
+        title: '반복 일정 삭제', message: `${d} 회차`, choices, okLabel: '삭제', danger: true,
+        details: { one: `${d}만 빠집니다`, after: `${d}부터 끝냅니다. 지난 회차는 남습니다`, all: '반복 일정 전체가 휴지통으로 갑니다 (관리자가 되돌릴 수 있음)' },
+      });
+      if (!scope) return;
+      const plan = planDelete({ series: ev, occ: on, scope });
+      const back = calHref(post.board, { m: on.slice(0, 7), d: on });
+      try {
+        if (plan.trash) {
+          await withBusy(e.currentTarget, () => api.deletePost(post.id));
+          toast('반복 일정을 삭제했어요.');
+        } else {
+          await withBusy(e.currentTarget, () => api.updateEventSeries(plan.parent));
+          const original = { post_id: ev.postId, rrule: ev.rrule, exdates: ev.exdates, last_date: ev.lastDate };
+          undoBar(scope === 'one' ? `‘${post.title}’ ${d}을(를) 뺐습니다` : `‘${post.title}’을(를) ${d}부터 끝냈습니다`, async () => {
+            try { await api.updateEventSeries(original); toast('되돌렸어요.'); render(); } catch (err) { toast(err.message); }
+          });
+        }
+        location.hash = back;
+      } catch (err) {
+        toast(err.message);
+      }
+      return;
+    }
+    if (!confirm(ev ? '이 일정을 삭제할까요?' : deleteConfirm())) return;
     try {
       const res = await withBusy(e.currentTarget, () => api.deletePost(post.id));
       toast(deletedToast(res));
@@ -1663,7 +1710,7 @@ async function renderForm({ editId, board }, isCurrent) {
     return board && BOARDS.some((b) => b.slug === board) ? board : 'all';
   }
 
-  const post = editing ? await api.getPost(editId) : null;
+  const [post, series] = editing ? await Promise.all([api.getPost(editId), api.getEvent(editId)]) : [null, null];
   if (!isCurrent()) return 'all';
   if (post?.inTrash) throw new Error('휴지통에 있는 글은 고칠 수 없어요. 먼저 복원해 주세요.');
   if (post?.post_type === 'chat') throw new Error('채팅 글은 제목(채팅방 이름)만 있는 글이라 고칠 수 없어요.');
@@ -1695,6 +1742,12 @@ async function renderForm({ editId, board }, isCurrent) {
   const writable = writableBoards(user); // 공지사항은 관리자만
   const fallback = writable.find((b) => b.slug === 'free')?.slug ?? writable.find((b) => b.slug !== NOTICE_BOARD)?.slug ?? writable[0]?.slug;
   const selected = post?.board ?? (writable.some((b) => b.slug === board) ? board : fallback);
+  // 캘린더 일정 (R0032): 캘린더 게시판의 새 글이거나 일정이 붙은 글을 고칠 때 "일정 상자"를 얹는다 (회원만)
+  // 반복 일정의 한 회차에서 들어오면(#/edit/3?on=2026-12-24) 그 회차 날짜로 열고, 저장할 때 범위를 묻는다
+  const formParams = parseRoute().params;
+  const useEvent = mode === 'member' && api.calendarReady() && (editing ? Boolean(series) || boardTypeOf(selected) === 'calendar' : boardTypeOf(selected) === 'calendar');
+  const occ = series?.rule && parseDate(formParams.get('on')) && isOccurrence(series.rule, series.startDate, formParams.get('on'), series.exdates) ? formParams.get('on') : null;
+  const boxEvent = series && occ ? { ...series, startDate: occ, endDate: addDays(occ, spanDays(series)) } : series;
 
   // 글 형식 (2026-12-03 사용자 지시: "글쓰기 · 자유게시판 오른쪽에 … 메뉴중 선택", 설계 docs/09.post-type/design.md)
   // 새 글: DB에 글 형식 칸(R0009)이 있을 때만 고르게 한다. 없으면 고르기를 보이지 않고 게시판-댓글(지금까지의 글)로 쓴다
@@ -1747,7 +1800,7 @@ async function renderForm({ editId, board }, isCurrent) {
 
   view.innerHTML = `
     <div class="write-head">
-      <h1 class="write-title">${editing ? '글 수정' : '글쓰기'} <span class="write-board">· ${esc(boardName(selected))}</span></h1>${typePicker}${typeFixed}
+      <h1 class="write-title">${useEvent ? (editing ? '일정 수정' : '일정 쓰기') : editing ? '글 수정' : '글쓰기'} <span class="write-board">· ${esc(boardName(selected))}</span></h1>${typePicker}${typeFixed}
     </div>
     ${typePicker || (typeFixed && !editing) ? `<p class="post-type-hint" id="post-type-hint">${typeHint(firstType)}</p>` : ''}
     <form class="form-grid" id="post-form" novalidate>
@@ -1769,6 +1822,7 @@ async function renderForm({ editId, board }, isCurrent) {
         <div class="page-preview-head"><button type="button" class="btn btn-small" id="page-preview-btn">미리 보기</button></div>
         <div class="page-preview" id="page-preview"></div>
       </div>` : ''}
+      ${useEvent ? '<div class="field ev-field" id="ev-mount"></div>' : ''}
       <div class="field" id="editor-field">
         <div id="f-editor" aria-label="제목(첫 줄)과 내용"><p class="loading">편집기를 불러오는 중…</p></div>
         ${arcadeNoteNeeded ? `<p class="jb-ed-note arcade-note" id="arcade-note"${arcadeShown(editing ? post.post_type : firstType) ? '' : ' hidden'}><strong>${collections ? '오락실 글' : '오락실 게시판'}: 첫 줄(제목)이 같이 하기 방 이름이 돼요.</strong> 한글·영문·숫자·-·_만 남고(빈칸·기호는 빠짐) ${ROOM_NAME_MAX_TEXT}자까지, 영문은 대문자로 바뀌어요. 글에 "오락실로 이동" 단추가 생겨요.${collections ? ' 🕹️ 오락실 모음에도 나와요.' : ''}</p>` : ''}
@@ -1808,6 +1862,8 @@ async function renderForm({ editId, board }, isCurrent) {
     view.querySelector('#editor-field').hidden = chat || html;
     const pageField = view.querySelector('#page-field');
     if (pageField) pageField.hidden = !html;
+    const evField = view.querySelector('#ev-mount');
+    if (evField) evField.hidden = chat || html || type === 'arcade';
     const sub = view.querySelector('#post-sub');
     if (sub) sub.hidden = type === 'chat' || type === 'arcade';
     const pw = view.querySelector('#guest-password-field');
@@ -1849,6 +1905,9 @@ async function renderForm({ editId, board }, isCurrent) {
     const prevCleanup = editorCleanup;
     editorCleanup = () => { stopPreview?.(); prevCleanup?.(); };
   }
+
+  const eventBox = useEvent ? mountEventBox(view.querySelector('#ev-mount'), { event: boxEvent, date: formParams.get('date') }) : null;
+  if (eventBox) showType();
 
   // 편집기는 글쓰기 화면에서만 불러온다 (파일이 커서 다른 화면에서는 받지 않는다)
   // 옛 글(text)은 문단으로 바꿔 편집기에 열고, 저장하면 html 형식이 된다
@@ -1928,6 +1987,38 @@ async function renderForm({ editId, board }, isCurrent) {
     } catch (err) {
       errorEl.textContent = err.message;
       postEditor.focus();
+      return;
+    }
+    // 캘린더 일정: 글 + 일정을 한 번에 (calendar_save_event). 반복 일정의 회차를 고쳤으면 범위를 묻는다 (기획 2-4·3장)
+    if (eventBox && !view.querySelector('#ev-mount').hidden) {
+      const postData = { board: selected, title, content: postEditor.getBodyHTML(), contentFormat: 'html', postType: pickedType() };
+      try {
+        const evForm = eventBox.read();
+        validateEvent(evForm);
+        let plan = { newPost: !editing, event: evForm, parent: null };
+        if (editing && series) {
+          const choices = scopeChoices({ series, occ, ruleChanged: ruleChanged(series.rule, evForm.rule) });
+          let scope = choices.length === 1 ? choices[0].value : 'all';
+          if (choices.length > 1) {
+            const d = occ ? `${Number(occ.slice(5, 7))}월 ${Number(occ.slice(8))}일(${WEEKDAY_NAMES[weekdayOf(occ)]})` : '';
+            scope = await askScope({
+              title: '반복 일정 수정', message: `${d} 회차를 고쳤습니다. 어디까지 바꿀까요?`, choices,
+              details: { one: `${d}만 바뀌고 나머지는 그대로`, after: `${d}부터 바뀌고 지난 회차는 그대로`, all: '지난 회차까지 모두 바뀜' },
+            });
+            if (!scope) return;
+          }
+          plan = planEdit({ series, occ, form: evForm, scope });
+        } else if (editing) {
+          plan = { newPost: false, event: evForm, parent: null };
+        }
+        await withBusy(form.querySelector('button[type=submit]'), async () => {
+          const id = await api.saveEvent({ post: plan.newPost ? postData : { ...postData, id: post.id }, event: plan.event, parent: plan.parent });
+          toast(editing ? '일정을 고쳤어요.' : '일정을 등록했어요.');
+          location.hash = `#/post/${id}?on=${plan.event.startDate}`;
+        });
+      } catch (err) {
+        errorEl.textContent = err.message;
+      }
       return;
     }
     const { chatTitle: _chatTitle, ...fields } = Object.fromEntries(new FormData(form));
@@ -2244,7 +2335,19 @@ async function renderAccount(isCurrent) {
           <button class="btn" type="button" id="pw-cancel">취소</button>
         </div>
       </form>
+      ${api.calendarReady() ? '<section class="acc-section" id="acc-push"></section>' : ''}
+      <section class="acc-section" id="acc-install"></section>
     </div>`;
+  // 알림 설정 (R0032 뒤)·앱 설치. #/account?s=push로 오면 알림 설정으로 내려간다
+  const pushBox = view.querySelector('#acc-push');
+  if (pushBox) {
+    mountPushSettings(pushBox, { api, toast }).then(() => {
+      if (isCurrent() && parseRoute().params.get('s') === 'push') pushBox.scrollIntoView({ block: 'start' });
+    }).catch((err) => { pushBox.innerHTML = `<p class="error">${esc(err.message)}</p>`; });
+  }
+  const stopInstall = mountInstall(view.querySelector('#acc-install'));
+  const prevCleanup = editorCleanup;
+  editorCleanup = () => { stopInstall(); prevCleanup?.(); };
   const form = view.querySelector('#pw-form');
   const openBtn = view.querySelector('#acc-pw-open');
   const errEl = view.querySelector('#pw-error');
@@ -2705,9 +2808,9 @@ async function renderAdmin(params, isCurrent) {
       return `
         <fieldset class="kind-choice board-type-choice" id="${prefix}-types">
           <legend>게시판 종류</legend>
-          ${BOARD_TYPES.map((t) => {
-            // 글이 있는 게시판도 문서로는 바꿀 수 있다 (문서 게시판도 글을 받음, R0030)
-            const off = !['normal', 'docs'].includes(t.value) && t.value !== current && Boolean(lockReason);
+          ${BOARD_TYPES.filter((t) => t.value !== 'calendar' || api.calendarReady() || current === 'calendar').map((t) => {
+            // 글이 있는 게시판도 문서·캘린더로는 바꿀 수 있다 (문서 게시판도 글을 받음 R0030, 캘린더도 글 = 일정 R0032. 일정 정보는 종류를 바꿔도 남는다)
+            const off = !['normal', 'docs', 'calendar'].includes(t.value) && t.value !== current && Boolean(lockReason);
             return `<label class="kind-option${off ? ' disabled' : ''}"><input type="radio" name="type" value="${t.value}"${t.value === current ? ' checked' : ''}${off ? ' disabled' : ''}>
               <span><strong><span class="board-icon" aria-hidden="true">${t.icon}</span> ${esc(t.label)}</strong><small>${esc(t.hint)}</small></span></label>`;
           }).join('')}
@@ -2797,7 +2900,7 @@ async function renderAdmin(params, isCurrent) {
           ${b.kind === 'chat' ? '' : typePicker('be', {
             current: b.type ?? DEFAULT_BOARD_TYPE, docsPath: b.docsPath ?? '',
             fixedSlug: FIXED_NORMAL_BOARDS.includes(b.slug),
-            lockReason: countOf(b) > 0 && ['normal', 'docs'].includes(b.type ?? DEFAULT_BOARD_TYPE) ? `글이 ${countOf(b)}개 있어 일반·문서로만 둘 수 있어요. 폴더·종합으로 바꾸려면 글을 다른 게시판으로 옮기거나 지워 주세요.` : '',
+            lockReason: countOf(b) > 0 && ['normal', 'docs', 'calendar'].includes(b.type ?? DEFAULT_BOARD_TYPE) ? `글이 ${countOf(b)}개 있어 일반·문서${api.calendarReady() ? '·캘린더' : ''}로만 둘 수 있어요. 폴더·종합으로 바꾸려면 글을 다른 게시판으로 옮기거나 지워 주세요.` : '',
           })}
           ${parentPicker}
           ${api.postSortReady() && (b.type ?? DEFAULT_BOARD_TYPE) === DEFAULT_BOARD_TYPE && b.kind !== 'chat' && !isCollectionBoard(b.slug) ? `<div class="field">
@@ -3126,6 +3229,7 @@ async function render() {
     else if (name === 'admin') active = await renderAdmin(params, isCurrent);
     else if (home && (!me || (!params.get('q') && !params.get('page')))) active = renderHome();
     else active = await renderList(name === 'board' ? arg ?? 'all' : 'all', params, isCurrent, { home });
+    if (name === 'board' && arg && isCurrent()) await addBoardAlert(arg, params, isCurrent);
   } catch (err) {
     if (isCurrent()) {
       view.innerHTML = `
@@ -3143,6 +3247,20 @@ async function render() {
   renderAuthNav(navUser);
   renderSidebar(await statsPromise, active);
   if (isCurrent()) window.scrollTo(0, 0);
+}
+
+// 게시판 제목 옆 알림 단추 (R0032, 기획 v1.7): 회원 + 일반·문서·캘린더 게시판. ?alerts=1로 오면 판을 바로 연다 (내 정보 → 알림에서 누를 때)
+async function addBoardAlert(slug, params, isCurrent) {
+  if (!api.calendarReady()) return;
+  const board = BOARDS.find((b) => b.slug === slug);
+  const title = view.querySelector('.board-title, .cal-title');
+  if (!board || !title || title.querySelector('#board-alert')) return;
+  const html = boardAlertButtonHtml(board, {});
+  if (!html || !(await api.currentUser())) return;
+  const alerts = await api.boardAlerts();
+  if (!isCurrent()) return;
+  title.insertAdjacentHTML('beforeend', boardAlertButtonHtml(board, alerts));
+  bindBoardAlert(title.querySelector('#board-alert-wrap'), { api, board, alerts, toast, open: params.get('alerts') === '1' });
 }
 
 // 휴대폰: 아래로 내리면 위쪽 게시판 메뉴 줄을 숨기고, 위로 올리면 다시 보인다 (인스타처럼, 기획 3-4의 4)
@@ -3177,6 +3295,7 @@ function start() {
   });
   window.addEventListener('hashchange', render);
   watchMenuScroll();
+  startPush(); // 서비스 워커(알림)·앱 설치 (R0032)
   // 첫 화면의 "게시판 보기 ↓": 그림 아래 게시판 메뉴로 내려간다
   document.getElementById('hero-down')?.addEventListener('click', (e) => {
     e.preventDefault();
