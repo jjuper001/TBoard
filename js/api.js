@@ -727,6 +727,8 @@ export function createApi(client, { now = () => new Date() } = {}) {
     try {
       const res = await client.from('tboard_events').select('post_id').limit(1);
       if (!res.error) hasCalendar = true;
+      // 42501 = 표는 있는데 이 사람(비로그인)에게 읽을 권한이 없을 뿐 → 표 있음. (예전에는 오류 글에 표 이름이 있다는 이유로 "없음"으로 굳어, 로그인한 뒤에도 캘린더가 안 보였다 — 2026-12-17)
+      else if (res.error.code === '42501' || /permission denied/i.test(String(res.error.message ?? ''))) hasCalendar = true;
       else if (['42P01', 'PGRST205', 'PGRST200'].includes(res.error.code) || /tboard_events/.test(String(res.error.message ?? ''))) hasCalendar = false;
     } catch { /* 모르는 채로 둔다 */ }
   }
