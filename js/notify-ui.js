@@ -53,6 +53,8 @@ async function openBell(btn) {
   pop.setAttribute('aria-label', '알림');
   pop.innerHTML = '<div class="bell-head"><strong>알림</strong><button type="button" class="btn btn-small btn-ghost" id="bell-all">모두 읽음</button></div><ul class="bell-list" id="bell-list"><li class="bell-empty">불러오는 중…</li></ul><div class="bell-foot"><button type="button" class="btn btn-small btn-ghost" id="bell-more" hidden>더 보기</button><a href="#/account?s=push" class="bell-setting">알림 설정 ›</a></div>';
   btn.after(pop);
+  // 좁은 화면(휴대폰)에서는 알림 단추가 가운데쯤이라 오른쪽 맞춤 상자가 왼쪽으로 잘린다 → 화면 가로에 맞춰 단추 아래에 띄운다 (CSS 좁은 화면 규칙과 짝)
+  pop.style.setProperty('--bell-top', `${Math.round(btn.getBoundingClientRect().bottom + 6)}px`);
   btn.setAttribute('aria-expanded', 'true');
   const list = pop.querySelector('#bell-list');
   let last = null;
@@ -126,6 +128,7 @@ export function bindBoardAlert(root, { api, board, alerts, toast, open = false }
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('aria-label', `${board.name} 알림 설정`);
     btn.after(pop);
+    pop.style.setProperty('--bell-top', `${Math.round(btn.getBoundingClientRect().bottom + 6)}px`); // 좁은 화면에서 화면 가로에 맞춤 (알림함과 같은 방식)
     btn.setAttribute('aria-expanded', 'true');
     let device = await deviceOn(api).catch(() => false);
     draw(pop, device);
