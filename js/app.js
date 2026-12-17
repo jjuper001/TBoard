@@ -3,7 +3,7 @@ import {
   createApi, BOARDS, LIMITS, titleFromFirstLine, NOTICE_BOARD, ARCADE_BOARD, boardName, isChatBoard, chatBoards,
   writableBoards, arcadeRoomName, arcadeRoomHref, hasArcadeBoard, TRASH_BOARD, hasTrashBoard, postBoards,
   DEFAULT_POST_TYPE, postTypeInfo, writablePostTypes, defaultPostType, POST_SUB_TYPES, PAGE_MAX, CHAT_BOARD, isCollectionBoard, collectionsOn, arcadeTitle,
-  POST_SORTS, DEFAULT_POST_SORT, LIST_STYLES, DEFAULT_LIST_STYLE, FEED_PAGE_SIZE, BOARD_TYPES, DEFAULT_BOARD_TYPE, FIXED_NORMAL_BOARDS, boardTypeInfo, boardTypeOf, aggregateBoards, aggregateDocsBoards, mergeAggregatePage,
+  POST_SORTS, DEFAULT_POST_SORT, LIST_STYLES, DEFAULT_LIST_STYLE, FEED_PAGE_SIZE, BOARD_TYPES, DEFAULT_BOARD_TYPE, FIXED_NORMAL_BOARDS, boardTypeInfo, boardTypeOf, aggregateBoards, aggregateCalendars, aggregateDocsBoards, mergeAggregatePage,
 } from './api.js';
 import { renderDocsBoard, openDocsPicker, closeDocFullscreen, docLink } from './docs-view.js';
 import { docsFullPath, cleanDocsPath, listDocs, cachedDocDates, fetchDocDates, DOC_KINDS, docExt, docTitle } from './docs-board.js';
@@ -21,6 +21,7 @@ import { buildCarousel, youtubeBlock, feedPieces } from './media-carousel.js';
 import { loadPreview, fillPreview } from './link-preview.js';
 import { addInlineLinkCards, inlineLinkTargets } from './inline-links.js';
 import { renderCalendar, calHref } from './calendar-view.js';
+import { writableTargets, defaultTarget, rememberTarget } from './calendar-multi.js';
 import { mountEventBox, ruleChanged, askScope, undoBar, eventCardHtml } from './calendar-form.js';
 import { validateEvent, planEdit, planDelete, scopeChoices, spanDays } from './calendar-model.js';
 import { isOccurrence, addDays, parseDate, WEEKDAY_NAMES, weekdayOf } from './rrule.js';
@@ -513,7 +514,7 @@ function postRow(post, { showBoard, notice = false }) {
           ${notice ? '<span class="tag-notice">공지</span>' : ''}
           ${showBoard && !notice ? `<span class="board-label">${esc(boardName(post.board))}</span>` : ''}
           ${guestMark(post.is_guest)}${postTitleLink(post)}${post.hidden ? '<span class="hidden-mark" title="비공개 글" aria-label="비공개 글">🔒</span>' : ''}
-          ${postTypeMark(post)}${post.commentCount ? `<span class="comment-count" title="댓글 ${post.commentCount}개">[${post.commentCount}]</span>` : ''}
+          ${boardTypeOf(post.board) === 'calendar' ? '<span class="cal-mark" title="일정 글" aria-label="일정 글">🗓️</span>' : ''}${postTypeMark(post)}${post.commentCount ? `<span class="comment-count" title="댓글 ${post.commentCount}개">[${post.commentCount}]</span>` : ''}
           ${post.isNew ? '<span class="badge-new" title="새 글">N</span>' : ''}
         </div>
         <div class="post-card-meta">
@@ -627,6 +628,16 @@ async function renderList(slug, params, isCurrent, { home = false } = {}) {
     const canWrite = Boolean(calUser) && writableBoards({ isAdmin: currentIsAdmin }).some((b) => b.slug === slug);
     return renderCalendar({ view, api, board: typed, params, isCurrent, canWrite, toast });
   }
+  // 종합 게시판 아래에 캘린더 게시판이 있으면 종합 게시판도 달력으로 (2026-12-17 사용자 요청). 일반 하위 글은 "글 목록"(?v=posts)·검색에서
+  if (typed && boardType === 'aggregate' && api.calendarReady() && !params.get('q') && params.get('v') !== 'posts') {
+    const calendars = aggregateCalendars(slug);
+    if (calendars.length) {
+      const calUser = await api.currentUser();
+      if (!isCurrent()) return slug;
+      const others = BOARDS.filter((b) => b.type !== 'calendar' && aggregateBoards(slug).includes(b.slug)).map((b) => ({ slug: b.slug, name: b.name }));
+      return renderCalendar({ view, api, board: typed, params, isCurrent, canWrite: Boolean(calUser), toast, calendars, others, writable: writableBoards({ isAdmin: currentIsAdmin }) });
+    }
+  }
   const aggregate = boardType === 'aggregate';
   const board = slug === 'all' || BOARDS.some((b) => b.slug === slug) ? slug : 'all';
   const q = params.get('q') ?? '';
@@ -683,7 +694,7 @@ async function renderList(slug, params, isCurrent, { home = false } = {}) {
       </form>
     </div>
     ${arcadeHead}
-    ${aggregate ? `<p class="aggregate-help" id="aggregate-help">🗂️ <strong>종합 게시판</strong>: 하위 게시판${aggregateBoards(board).length ? `(${aggregateBoards(board).map((x) => esc(boardName(x))).join(', ')})` : ''}의 글${docsBoards.length ? '과 문서' : ''}를 모아 보여 줘요. 글은 각 게시판에서 써요.</p>` : ''}
+    ${aggregate ? `<p class="aggregate-help" id="aggregate-help">${api.calendarReady() && aggregateCalendars(board).length ? `<a class="btn btn-small" href="#/board/${encodeURIComponent(board)}">🗓️ 달력</a> ` : ''}🗂️ <strong>종합 게시판</strong>: 하위 게시판${aggregateBoards(board).length ? `(${aggregateBoards(board).map((x) => esc(boardName(x))).join(', ')})` : ''}의 글${docsBoards.length ? '과 문서' : ''}를 모아 보여 줘요. 글은 각 게시판에서 써요.</p>` : ''}
     <ul class="post-list" aria-label="${esc(title)} 글 목록">
       ${rows || `<li class="post-empty empty">${q ? `‘${esc(q)}’에 대한 검색 결과가 없어요.` : aggregate ? (aggregateBoards(board).length || docsBoards.length ? '하위 게시판에 아직 글이 없어요.' : '아직 하위 게시판이 없어요. 관리자 화면에서 이 게시판 아래로 게시판을 옮겨 주세요.') : '아직 글이 없어요. 첫 글을 남겨 보세요!'}</li>`}
     </ul>
@@ -1741,7 +1752,10 @@ async function renderForm({ editId, board }, isCurrent) {
   // 작성자: 회원은 회원 이름, 비회원은 등록된 비회원 이름을 서버가 정한다 (화면에 칸을 두지 않는다)
   const writable = writableBoards(user); // 공지사항은 관리자만
   const fallback = writable.find((b) => b.slug === 'free')?.slug ?? writable.find((b) => b.slug !== NOTICE_BOARD)?.slug ?? writable[0]?.slug;
-  const selected = post?.board ?? (writable.some((b) => b.slug === board) ? board : fallback);
+  // 종합 게시판 달력에서 온 새 일정(#/write?board=<하위 캘린더>&agg=<종합>): 쓸 수 있는 하위 캘린더 중에서 고른다 (2026-12-17)
+  const aggSlug = !editing && api.calendarReady() && boardTypeOf(parseRoute().params.get('agg')) === 'aggregate' ? parseRoute().params.get('agg') : null;
+  const aggTargets = aggSlug ? writableTargets(aggregateCalendars(aggSlug), writable) : [];
+  const selected = post?.board ?? (aggTargets.length ? (aggTargets.some((b) => b.slug === board) ? board : defaultTarget(aggSlug, aggTargets)) : writable.some((b) => b.slug === board) ? board : fallback);
   // 캘린더 일정 (R0032): 캘린더 게시판의 새 글이거나 일정이 붙은 글을 고칠 때 "일정 상자"를 얹는다 (회원만)
   // 반복 일정의 한 회차에서 들어오면(#/edit/3?on=2026-12-24) 그 회차 날짜로 열고, 저장할 때 범위를 묻는다
   const formParams = parseRoute().params;
@@ -1800,7 +1814,7 @@ async function renderForm({ editId, board }, isCurrent) {
 
   view.innerHTML = `
     <div class="write-head">
-      <h1 class="write-title">${useEvent ? (editing ? '일정 수정' : '일정 쓰기') : editing ? '글 수정' : '글쓰기'} <span class="write-board">· ${esc(boardName(selected))}</span></h1>${typePicker}${typeFixed}
+      <h1 class="write-title">${useEvent ? (editing ? '일정 수정' : '일정 쓰기') : editing ? '글 수정' : '글쓰기'} <span class="write-board">· ${esc(boardName(aggTargets.length ? aggSlug : selected))}</span></h1>${typePicker}${typeFixed}
     </div>
     ${typePicker || (typeFixed && !editing) ? `<p class="post-type-hint" id="post-type-hint">${typeHint(firstType)}</p>` : ''}
     <form class="form-grid" id="post-form" novalidate>
@@ -1822,6 +1836,7 @@ async function renderForm({ editId, board }, isCurrent) {
         <div class="page-preview-head"><button type="button" class="btn btn-small" id="page-preview-btn">미리 보기</button></div>
         <div class="page-preview" id="page-preview"></div>
       </div>` : ''}
+      ${useEvent && aggTargets.length ? `<div class="field"><label class="cal-target" for="ev-board">🗓️ 넣을 캘린더 <select class="input" id="ev-board">${aggTargets.map((b) => `<option value="${esc(b.slug)}"${b.slug === selected ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label></div>` : ''}
       ${useEvent ? '<div class="field ev-field" id="ev-mount"></div>' : ''}
       <div class="field" id="editor-field">
         <div id="f-editor" aria-label="제목(첫 줄)과 내용"><p class="loading">편집기를 불러오는 중…</p></div>
@@ -1835,7 +1850,7 @@ async function renderForm({ editId, board }, isCurrent) {
       </div>` : ''}
       <p class="error" id="form-error"></p>
       <div class="form-actions">
-        <a class="btn" href="${editing ? `#/post/${post.id}` : boardHref(selected)}">취소</a>
+        <a class="btn" href="${editing ? `#/post/${post.id}` : boardHref(aggTargets.length ? aggSlug : selected)}">취소</a>
         <button class="btn btn-primary" type="submit">${editing ? '수정 완료' : '등록'}</button>
       </div>
     </form>`;
@@ -1991,7 +2006,9 @@ async function renderForm({ editId, board }, isCurrent) {
     }
     // 캘린더 일정: 글 + 일정을 한 번에 (calendar_save_event). 반복 일정의 회차를 고쳤으면 범위를 묻는다 (기획 2-4·3장)
     if (eventBox && !view.querySelector('#ev-mount').hidden) {
-      const postData = { board: selected, title, content: postEditor.getBodyHTML(), contentFormat: 'html', postType: pickedType() };
+      const target = view.querySelector('#ev-board')?.value || selected;
+      if (aggSlug) rememberTarget(aggSlug, target);
+      const postData = { board: target, title, content: postEditor.getBodyHTML(), contentFormat: 'html', postType: pickedType() };
       try {
         const evForm = eventBox.read();
         validateEvent(evForm);

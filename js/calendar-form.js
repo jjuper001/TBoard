@@ -5,6 +5,7 @@ import {
   nthName, occurrences, dotDate, REMIND_CHOICES, remindLabel, daysBetween,
 } from './rrule.js';
 import { spanDays, EVENT_LIMITS } from './calendar-model.js';
+import { solarToLunar } from './lunar.js';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const pad = (n) => String(n).padStart(2, '0');
@@ -77,6 +78,7 @@ export function mountEventBox(mount, { event = null, date = null } = {}) {
         <div class="ev-sub" id="ev-days-row"><span class="ev-sub-label">요일 (여러 개)</span>
           <div class="ev-days">${WEEKDAYS.map((d, i) => `<label class="ev-day${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}"><input type="checkbox" value="${d}"><span>${WEEKDAY_NAMES[i]}</span></label>`).join('')}</div></div>
         <div class="ev-sub" id="ev-monthly-row"><label class="ev-sub-label" for="ev-monthly">매월 어느 날</label> <select class="input" id="ev-monthly"></select></div>
+        <div class="ev-sub" id="ev-lunar-row" hidden><label><input type="checkbox" id="ev-lunar"> 음력으로 반복 <small>(시작 날짜의 음력 날짜 기준 · 제사·생일)</small></label></div>
         <div class="ev-sub ev-ends" id="ev-end-row"><span class="ev-sub-label">끝</span>
           <label><input type="radio" name="ev-end" value="never"> 계속 반복</label>
           <label><input type="radio" name="ev-end" value="until"> 날짜까지 <input class="input ev-date" type="date" id="ev-until" aria-label="반복 끝 날짜"></label>
@@ -131,7 +133,7 @@ export function mountEventBox(mount, { event = null, date = null } = {}) {
   const readRule = () => {
     const freq = mount.querySelector('[name=ev-freq]:checked')?.value || '';
     if (!freq) return null;
-    const rule = { freq, interval: Math.max(1, Math.min(99, Number($('#ev-interval').value) || 1)), byday: null, nth: null, bymonthday: null, count: null, until: null };
+    const rule = { freq, interval: Math.max(1, Math.min(99, Number($('#ev-interval').value) || 1)), byday: null, nth: null, bymonth: null, bymonthday: null, count: null, until: null, lunar: false };
     const sd = startDate.value;
     if (freq === 'WEEKLY') {
       rule.byday = [...mount.querySelectorAll('.ev-days input:checked')].map((i) => i.value);
@@ -144,6 +146,15 @@ export function mountEventBox(mount, { event = null, date = null } = {}) {
       else if (kind === 'last') { rule.nth = -1; rule.byday = [WEEKDAYS[pos.wd]]; }
       else if (kind === 'lastday') rule.bymonthday = -1;
     }
+    // 음력: 매년·매월일 때만. 시작 날짜의 음력 날짜(월·일)를 기준으로 반복한다
+    if ((freq === 'YEARLY' || (freq === 'MONTHLY' && !rule.nth && rule.bymonthday !== -1)) && $('#ev-lunar').checked && parseDate(sd)) {
+      const l = solarToLunar(sd);
+      if (l) {
+        rule.lunar = true;
+        if (freq === 'YEARLY') rule.bymonth = l.month;
+        rule.bymonthday = l.day;
+      }
+    }
     const end = mount.querySelector('[name=ev-end]:checked')?.value ?? 'never';
     if (end === 'count') rule.count = Math.max(1, Math.min(EVENT_LIMITS.count, Number($('#ev-count').value) || 1));
     if (end === 'until' && parseDate($('#ev-until').value)) rule.until = $('#ev-until').value;
@@ -152,6 +163,7 @@ export function mountEventBox(mount, { event = null, date = null } = {}) {
   const setRuleUi = (rule) => {
     mount.querySelector(`[name=ev-freq][value="${rule?.freq ?? ''}"]`).checked = true;
     $('#ev-interval').value = rule?.interval ?? 1;
+    $('#ev-lunar').checked = Boolean(rule?.lunar);
     const days = rule?.freq === 'WEEKLY' ? (rule.byday ?? []) : [WEEKDAYS[weekdayOf(startDate.value)]];
     mount.querySelectorAll('.ev-days input').forEach((i) => { i.checked = days.includes(i.value); });
     const end = rule?.count ? 'count' : rule?.until ? 'until' : 'never';
@@ -167,6 +179,7 @@ export function mountEventBox(mount, { event = null, date = null } = {}) {
     $('#ev-days-row').hidden = freq !== 'WEEKLY';
     $('#ev-monthly-row').hidden = freq !== 'MONTHLY';
     $('#ev-end-row').hidden = !freq;
+    $('#ev-lunar-row').hidden = !(freq === 'YEARLY' || (freq === 'MONTHLY' && ['day', ''].includes($('#ev-monthly').value || state.monthly || 'day')));
     $('#ev-unit').textContent = UNIT[freq] ?? '';
     const sel = $('#ev-monthly');
     const keep = sel.value || state.monthly || 'day';
@@ -229,7 +242,7 @@ export function mountEventBox(mount, { event = null, date = null } = {}) {
         startDate: startDate.value, startTime: allDay.checked ? '' : startTime.value,
         endDate: endDate.value, endTime: allDay.checked ? '' : endTime.value,
         rule, location: $('#ev-location').value.trim(), reminders: [...state.reminders],
-        exdates: [], lunar: false,
+        exdates: [], lunar: Boolean(rule?.lunar),
       };
     },
     focus() { startDate.focus(); },
@@ -238,7 +251,7 @@ export function mountEventBox(mount, { event = null, date = null } = {}) {
 
 // 반복 규칙이 바뀌었는지 (주기·간격·요일·끝) — 바뀌면 "이 일정만"을 숨긴다
 export function ruleChanged(a, b) {
-  const key = (r) => (r ? JSON.stringify([r.freq, r.interval, [...(r.byday ?? [])].sort(), r.nth, r.bymonthday, r.count, r.until]) : '');
+  const key = (r) => (r ? JSON.stringify([r.freq, r.interval, [...(r.byday ?? [])].sort(), r.nth, r.bymonth, r.bymonthday, r.count, r.until, Boolean(r.lunar)]) : '');
   return key(a) !== key(b);
 }
 

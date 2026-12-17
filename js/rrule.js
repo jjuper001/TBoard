@@ -1,8 +1,11 @@
 // 반복 일정 규칙 (RFC 5545 RRULE의 일부) — 캘린더 게시판 (기획: TServiceDesigner 캘린더게시판기획서 v1.2 3장, R0032)
 // DOM을 쓰지 않는다. 화면·시험·서버 함수(supabase/functions/push-send)가 같은 파일을 쓴다 → 고치면 서버 함수도 다시 배포한다
 // 날짜는 'YYYY-MM-DD' 글자, 시각은 'HH:MM' 글자. 시간대는 한국 시간(KST, +09:00) 고정
+// 음력: 규칙에 lunar=true이면 YEARLY(매년 음력 M월 D일)·MONTHLY(매월 음력 D일)를 음력 날짜로 펼쳐 양력 날짜를 낸다 (js/lunar.js, KARI 표, 2050년까지. 30일이 없는 달은 그 달 마지막 날)
 // 지원 범위(1단계): FREQ=DAILY|WEEKLY|MONTHLY|YEARLY, INTERVAL, BYDAY(매주 요일 여러 개 / 매월 N번째·마지막 요일),
 //                  BYMONTHDAY(매월 N일·마지막 날 -1), COUNT, UNTIL(날짜). 없는 날(31일·2월 29일)은 건너뛴다(표준과 같음)
+
+import { solarToLunar, lunarToSolarClamped } from './lunar.js';
 
 export const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 export const WEEKDAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
@@ -77,14 +80,14 @@ export function weekdayPosition(s) {
 
 // ── 규칙 글자 ↔ 규칙 ──
 // 규칙: { freq, interval, byday: ['MO','WE'] | null, nth: 3 | -1 | null (매월 N번째 요일), bymonthday: 19 | -1 | null, count, until }
-export function parseRRule(text) {
+export function parseRRule(text, lunar = false) {
   if (!text) return null;
   const parts = Object.fromEntries(String(text).replace(/^RRULE:/i, '').split(';').filter(Boolean).map((p) => {
     const [k, v = ''] = p.split('=');
     return [k.toUpperCase(), v.toUpperCase()];
   }));
   if (!FREQS.includes(parts.FREQ)) return null;
-  const rule = { freq: parts.FREQ, interval: Math.max(1, Math.min(999, Number(parts.INTERVAL) || 1)), byday: null, nth: null, bymonthday: null, count: null, until: null };
+  const rule = { freq: parts.FREQ, interval: Math.max(1, Math.min(999, Number(parts.INTERVAL) || 1)), byday: null, nth: null, bymonth: null, bymonthday: null, count: null, until: null, lunar: Boolean(lunar) };
   if (parts.BYDAY) {
     const days = parts.BYDAY.split(',');
     const m = /^([+-]?\d)?(SU|MO|TU|WE|TH|FR|SA)$/.exec(days[0]);
@@ -96,6 +99,7 @@ export function parseRRule(text) {
     }
   }
   if (parts.BYSETPOS && rule.byday?.length === 1) rule.nth = Number(parts.BYSETPOS);
+  if (parts.BYMONTH) rule.bymonth = Number(parts.BYMONTH.split(',')[0]) || null;
   if (parts.BYMONTHDAY) rule.bymonthday = Number(parts.BYMONTHDAY.split(',')[0]) || null;
   if (parts.COUNT) rule.count = Math.max(1, Math.min(9999, Number(parts.COUNT) || 1));
   if (parts.UNTIL) {
@@ -115,6 +119,11 @@ export function buildRRule(rule) {
     out.push(`BYDAY=${rule.nth}${rule.byday[0]}`);
   } else if (rule.freq === 'MONTHLY' && rule.bymonthday) {
     out.push(`BYMONTHDAY=${rule.bymonthday}`);
+  } else if (rule.freq === 'YEARLY') {
+    // 매년: 몇 월 (+ 며칠 또는 N번째 요일). 음력이면 음력 월·일
+    if (rule.bymonth) out.push(`BYMONTH=${rule.bymonth}`);
+    if (rule.nth && rule.byday?.length === 1) out.push(`BYDAY=${rule.nth}${rule.byday[0]}`);
+    else if (rule.bymonthday) out.push(`BYMONTHDAY=${rule.bymonthday}`);
   }
   if (rule.count) out.push(`COUNT=${Math.floor(rule.count)}`);
   else if (rule.until) out.push(`UNTIL=${rule.until.replace(/-/g, '')}`);
@@ -135,6 +144,7 @@ export function* occurrences(rule, start, { to = null, exdates = [] } = {}) {
   const s = parseDate(start);
   const sy = s.getUTCFullYear(); const sm = s.getUTCMonth() + 1; const sd = s.getUTCDate();
   let index = 0;
+  let lunarBase = null;
   const emit = function* (date) {
     if (date < start) return false;
     if (rule.until && date > rule.until) return true;
@@ -152,6 +162,18 @@ export function* occurrences(rule, start, { to = null, exdates = [] } = {}) {
       const monday = addDays(start, -((weekdayOf(start) + 6) % 7) + k * 7 * interval);
       const days = rule.byday?.length ? rule.byday : [WEEKDAYS[weekdayOf(start)]];
       dates = days.map((d) => addDays(monday, (WEEKDAYS.indexOf(d) + 6) % 7)).sort();
+    } else if (rule.lunar && (rule.freq === 'YEARLY' || rule.freq === 'MONTHLY')) {
+      const base = lunarBase ??= solarToLunar(start);
+      if (!base) return;
+      let date = null;
+      if (rule.freq === 'YEARLY') {
+        date = lunarToSolarClamped(base.year + k * interval, rule.bymonth || base.month, rule.bymonthday || base.day);
+      } else {
+        const total = base.month - 1 + k * interval;
+        date = lunarToSolarClamped(base.year + Math.floor(total / 12), (total % 12) + 1, rule.bymonthday || base.day);
+      }
+      if (!date) return; // 표의 끝(2050년)을 넘으면 멈춘다
+      dates = [date];
     } else if (rule.freq === 'MONTHLY') {
       const total = sm - 1 + k * interval;
       const y = sy + Math.floor(total / 12); const m = (total % 12) + 1;
@@ -161,7 +183,11 @@ export function* occurrences(rule, start, { to = null, exdates = [] } = {}) {
       else date = ymd(y, m, rule.bymonthday || sd);
       dates = date ? [date] : [];
     } else if (rule.freq === 'YEARLY') {
-      const date = ymd(sy + k * interval, sm, sd);
+      const y = sy + k * interval;
+      const month = rule.bymonth || sm;
+      const date = rule.nth && rule.byday?.length === 1
+        ? nthWeekday(y, month, WEEKDAYS.indexOf(rule.byday[0]), rule.nth)
+        : ymd(y, month, rule.bymonthday || sd);
       dates = date ? [date] : [];
     }
     for (const date of dates) {
@@ -228,9 +254,15 @@ export function describeRule(rule, start) {
     const head = iv === 1 ? '매월' : `${iv}개월마다`;
     if (rule.nth && rule.byday?.length === 1) text = `${head} ${nthName(rule.nth)} 주 ${WEEKDAY_NAMES[WEEKDAYS.indexOf(rule.byday[0])]}요일`;
     else if (rule.bymonthday === -1) text = `${head} 마지막 날`;
+    else if (rule.lunar) text = `${head} 음력 ${rule.bymonthday || solarToLunar(start)?.day || '?'}일`;
     else text = `${head} ${rule.bymonthday || s.getUTCDate()}일`;
+  } else if (rule.lunar) {
+    const l = solarToLunar(start);
+    text = `${iv === 1 ? '매년' : `${iv}년마다`} 음력 ${rule.bymonth || l?.month || '?'}월 ${rule.bymonthday || l?.day || '?'}일`;
+  } else if (rule.nth && rule.byday?.length === 1) {
+    text = `${iv === 1 ? '매년' : `${iv}년마다`} ${rule.bymonth || s.getUTCMonth() + 1}월 ${nthName(rule.nth)} 주 ${WEEKDAY_NAMES[WEEKDAYS.indexOf(rule.byday[0])]}요일`;
   } else {
-    text = `${iv === 1 ? '매년' : `${iv}년마다`} ${s.getUTCMonth() + 1}월 ${s.getUTCDate()}일`;
+    text = `${iv === 1 ? '매년' : `${iv}년마다`} ${rule.bymonth || s.getUTCMonth() + 1}월 ${rule.bymonthday || s.getUTCDate()}일`;
   }
   if (rule.count) text += `, ${rule.count}회`;
   else if (rule.until) text += `, ${dotDate(rule.until)}까지`;

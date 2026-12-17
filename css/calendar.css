@@ -29,9 +29,10 @@
 .cal-cell.today .cal-num { background: var(--brand); color: #fff; font-weight: 700; }
 .cal-hol { font-size: 10px; color: var(--cal-sun); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-chips { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.cal-chip:not(.bar) { border-left: 3px solid var(--brand); }
+.cal-chip:not(.bar) { border-left: 3px solid var(--c, var(--brand)); }
 .cal-chip { display: block; font-size: 11px; line-height: 16px; padding: 0 4px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); background: #eef5fd; }
-.cal-chip.bar { background: var(--brand); color: #fff; }
+.cal-chip[style]:not(.bar) { background: color-mix(in srgb, var(--c) 14%, #fff); }
+.cal-chip.bar { background: var(--c, var(--brand)); color: #fff; }
 .cal-chip.cont { opacity: .75; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .cal-chip-time { color: var(--brand); font-weight: 700; }
 .cal-more { font-size: 11px; color: var(--text-sub); padding-left: 4px; }
@@ -228,3 +229,37 @@
 .auth-nav .bell-pop button.btn:hover { text-decoration: none; color: var(--brand); }
 .auth-nav .bell { color: inherit; }
 .bell-pop [hidden], .board-alert-pop [hidden] { display: none !important; }
+
+/* 종합 게시판 달력 (2026-12-17): 하위 캘린더마다 색(--c), 범례로 켜고 끈다. 색만으로 구분하지 않게 이름 글자도 같이 보인다 */
+.cal-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.cal-legend-item { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); font: inherit; font-size: 13px; cursor: pointer; color: var(--text); }
+.cal-legend-item i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); flex: none; }
+.cal-legend-item.off { color: var(--text-sub); background: transparent; }
+.cal-legend-item.off i { background: transparent; box-shadow: inset 0 0 0 2px var(--c); }
+.cal-legend-item.off span, .cal-legend-item.off { text-decoration: line-through; }
+.cal-item.colored { border-left: 4px solid var(--c); padding-left: 8px; }
+.cal-what .cal-from { color: var(--c); font-weight: 700; }
+.cal-target { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 14px; }
+.cal-target select { min-height: 36px; }
+
+.cal-legend-note { align-self: center; font-size: 12px; color: var(--text-sub); }
+.cal-legend .btn { align-self: center; }
+.cal-mark { margin-left: 4px; }
+/* ☰ 서랍의 캘린더 목록 (휴대폰만 — PC는 위 범례) */
+.cal-drawer-cals { display: none; }
+@media (max-width: 760px) {
+  .cal-drawer-cals { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .cal-drawer-cals h2 { font-size: 13px; margin: 0; color: var(--text-sub); }
+  .cal-drawer-cals p { font-size: 12px; color: var(--text-sub); margin: 4px 0 0; }
+  .cal-check { display: flex; align-items: center; gap: 10px; min-height: 44px; border: none; background: transparent; font: inherit; font-size: 15px; text-align: left; cursor: pointer; color: var(--text); }
+  .cal-check i { flex: none; width: 20px; height: 20px; border-radius: 4px; background: var(--c); color: #fff; font-style: normal; font-size: 14px; line-height: 20px; text-align: center; }
+  .cal-check.off { color: var(--text-sub); }
+  .cal-check.off i { background: transparent; box-shadow: inset 0 0 0 2px var(--c); }
+  .cal-legend { flex-wrap: nowrap; overflow-x: auto; }
+  .cal-legend-item { flex: none; }
+  .cal-legend-note { flex: none; white-space: nowrap; }
+}
+/* 어두운 화면(밤바다)이 생기면 같은 순서의 밝힌 색 */
+.cal [style*="--c-l"] { --c: var(--c-l); }
+:root[data-theme="dark"] .cal [style*="--c-l"] { --c: var(--c-d); }
+:root[data-theme="dark"] .cal-chip.bar { color: #10202e; }

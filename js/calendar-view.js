@@ -7,6 +7,7 @@ import { holidayName } from './holidays.js';
 import {
   expandEvents, eventsOnDay, monthGrid, monthOf, shiftMonth, monthKey, parseMonthKey, weekDays, groupByDate, spanDays,
 } from './calendar-model.js';
+import { assignColors, CAL_COLORS_DARK, loadHidden, showAll, saveHidden, toggleHidden, writableTargets, defaultTarget } from './calendar-multi.js';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const MAX_CHIPS = 3;
@@ -30,7 +31,13 @@ export function calHref(slug, { v, m, d, from } = {}) {
   return `#/board/${encodeURIComponent(slug)}${qs ? `?${qs}` : ''}`;
 }
 const occHref = (o) => `#/post/${o.ev.postId}?on=${o.date}`;
-const writeHref = (slug, date) => `#/write?board=${encodeURIComponent(slug)}${date ? `&date=${date}` : ''}`;
+// 종합 게시판 달력(2026-12-17)이면 MULTI가 있다: 일정마다 하위 게시판 색, 쓰기는 어느 캘린더에 넣을지 고르는 글쓰기 화면으로
+let MULTI = null;
+const writeHref = (slug, date) => (MULTI
+  ? `#/write?board=${encodeURIComponent(MULTI.target)}&agg=${encodeURIComponent(slug)}${date ? `&date=${date}` : ''}`
+  : `#/write?board=${encodeURIComponent(slug)}${date ? `&date=${date}` : ''}`);
+const colorOf = (o) => MULTI?.colors[o.ev.post?.board] ?? null;
+const colorStyle = (o) => { const c = colorOf(o); return c ? ` style="--c-l:${c};--c-d:${MULTI.dark[o.ev.post.board]}"` : ''; };
 
 function timeText(o, date) {
   if (o.ev.allDay) return '하루 종일';
@@ -49,7 +56,9 @@ function itemHtml(o, date) {
   if (o.ev.location) meta.push(`📍 ${esc(o.ev.location)}`);
   if (o.ev.reminders.length) meta.push(`🔔 ${esc(remindLabel(o.ev.reminders[0], o.ev.allDay))}${o.ev.reminders.length > 1 ? ` 외 ${o.ev.reminders.length - 1}` : ''}`);
   if (o.ev.post?.author) meta.push(esc(o.ev.post.author));
-  return `<li><a class="cal-item${o.ev.allDay ? ' all-day' : ''}" href="${occHref(o)}">
+  // 색만으로 구분하지 않도록 종합 달력에서는 게시판 이름도 글자로 적는다
+  if (MULTI) meta.unshift(`<b class="cal-from">${esc(MULTI.names[o.ev.post?.board] ?? '')}</b>`);
+  return `<li><a class="cal-item${o.ev.allDay ? ' all-day' : ''}${MULTI ? ' colored' : ''}" href="${occHref(o)}"${colorStyle(o)}>
       <span class="cal-time">${timeText(o, date)}</span>
       <span class="cal-what"><strong>${esc(o.ev.post?.title ?? '(제목 없음)')}</strong>${meta.length ? `<small>${meta.join(' · ')}</small>` : ''}</span>
     </a></li>`;
@@ -67,7 +76,8 @@ function chipHtml(o, date) {
   const multi = spanDays(o.ev) > 0;
   // 칸이 좁아 시각은 title(마우스 올림)과 그날 목록에서 보이고, 칩에는 제목만 (시간 일정은 왼쪽 파란 줄)
   const time = o.ev.allDay ? '하루 종일' : o.ev.startTime;
-  return `<span class="cal-chip${multi || o.ev.allDay ? ' bar' : ''}${multi && date !== o.date ? ' cont' : ''}" title="${esc(`${time} ${o.ev.post?.title ?? ''}`)}">${esc(o.ev.post?.title ?? '')}</span>`;
+  const where = MULTI ? `[${MULTI.names[o.ev.post?.board] ?? ''}] ` : '';
+  return `<span class="cal-chip${multi || o.ev.allDay ? ' bar' : ''}${multi && date !== o.date ? ' cont' : ''}"${colorStyle(o)} title="${esc(`${where}${time} ${o.ev.post?.title ?? ''}`)}">${esc(o.ev.post?.title ?? '')}</span>`;
 }
 
 function monthHtml(expanded, { year, month, selected, today, slug }) {
@@ -116,9 +126,29 @@ function listHtml(expanded, { from, to, today, slug }) {
     </div>`;
 }
 
+function legendHtml(calendars, multi, hidden) {
+  return `<div class="cal-legend" role="group" aria-label="캘린더 켜고 끄기">${calendars.map((b) => {
+    const off = hidden.has(b.slug);
+    return `<button type="button" class="cal-legend-item${off ? ' off' : ''}" data-board="${esc(b.slug)}" aria-pressed="${off ? 'false' : 'true'}" style="--c-l:${multi.colors[b.slug]};--c-d:${multi.dark[b.slug]}" title="${esc(b.name)} 일정 ${off ? '켜기' : '끄기'}"><i aria-hidden="true"></i>${esc(b.name)}</button>`;
+  }).join('')}${hidden.size ? '<button type="button" class="btn btn-small" data-show-all>모두 보기</button>' : ''}${multi.others.length ? `<span class="cal-legend-note">${esc(multi.others.join(', '))} 글은 글 목록에서</span>` : ''}</div>`;
+}
+
 // 화면 그리기. ctx: { view, api, board, params, isCurrent, canWrite }
-export async function renderCalendar({ view, api, board, params, isCurrent, canWrite, toast }) {
+// 종합 게시판 달력이면 calendars(하위 캘린더 목록 [{slug,name}])와 writable(이 사람이 쓸 수 있는 게시판 목록)을 같이 준다
+export async function renderCalendar({ view, api, board, params, isCurrent, canWrite, toast, calendars = null, writable = [], others = [], preloaded = null }) {
   const slug = board.slug;
+  const allSlugs = calendars?.map((b) => b.slug) ?? [slug];
+  let hidden = new Set();
+  MULTI = null;
+  if (calendars?.length) {
+    hidden = loadHidden(slug, allSlugs);
+    const targets = writableTargets(calendars, writable);
+    MULTI = {
+      colors: assignColors(calendars), dark: assignColors(calendars, CAL_COLORS_DARK), others: others.map((b) => b.name), names: Object.fromEntries(calendars.map((b) => [b.slug, b.name])),
+      target: defaultTarget(slug, targets), canWrite: targets.length > 0,
+    };
+    canWrite = Boolean(canWrite) && MULTI.canWrite;
+  }
   const today = kstToday();
   const v = ['week', 'list'].includes(params.get('v')) ? params.get('v') : 'month';
   const sel = parseDate(params.get('d')) ? params.get('d') : null;
@@ -147,9 +177,10 @@ export async function renderCalendar({ view, api, board, params, isCurrent, canW
   }
 
   view.innerHTML = `<div class="cal" data-view="${v}"><p class="loading">일정을 불러오는 중…</p></div>`;
-  const events = await api.listEvents({ boards: [slug], from, to });
+  const events = preloaded ?? await api.listEvents({ boards: allSlugs, from, to });
   if (!isCurrent()) return slug;
-  const expanded = expandEvents(events, from, to);
+  if (events.length >= 1000) toast?.('일정이 많아 일부만 보여요. 달이나 켠 캘린더를 줄여 보세요.');
+  const expanded = expandEvents(events.filter((e) => !hidden.has(e.post?.board)), from, to);
 
   const tabs = [['month', '월'], ['week', '주'], ['list', '목록']].map(([key, label]) => `<a class="cal-tab${key === v ? ' on' : ''}" href="${calHref(slug, { v: key, d: key === 'week' ? selected : undefined })}"${key === v ? ' aria-current="page"' : ''}>${label}</a>`).join('');
   const bar = v === 'list' ? `<div class="cal-bar"><button type="button" class="cal-menu-btn" id="cal-menu" aria-label="메뉴 열기" aria-expanded="false">☰</button><strong class="cal-range">${title}</strong></div>` : `
@@ -174,12 +205,14 @@ export async function renderCalendar({ view, api, board, params, isCurrent, canW
     <div class="cal-head" id="cal-drawer">
       <h1 class="cal-title"><span aria-hidden="true">🗓️</span> ${esc(board.name)}</h1>
       <nav class="cal-tabs" aria-label="보기">${tabs}</nav>
+      ${MULTI ? `<div class="cal-drawer-cals"><h2>캘린더</h2>${calendars.map((b) => `<button type="button" class="cal-check${hidden.has(b.slug) ? ' off' : ''}" data-board="${esc(b.slug)}" role="checkbox" aria-checked="${hidden.has(b.slug) ? 'false' : 'true'}" style="--c-l:${MULTI.colors[b.slug]};--c-d:${MULTI.dark[b.slug]}"><i aria-hidden="true">${hidden.has(b.slug) ? '' : '✓'}</i>${esc(b.name)}</button>`).join('')}${hidden.size ? '<button type="button" class="btn btn-small" data-show-all>모두 보기</button>' : ''}<p>색은 메뉴 순서대로 정해져요. 알림은 각 캘린더 게시판의 🔔에서 켜요.</p></div>` : ''}
       <div class="cal-head-right">
         <a class="btn btn-small btn-ghost" href="#/board/${encodeURIComponent(slug)}?v=posts" title="날짜 없는 글·검색은 글 목록에서">글 목록</a>
         ${canWrite ? `<a class="btn btn-primary btn-small cal-write" href="${writeHref(slug, v === 'month' ? selected : null)}" id="cal-write">+ 일정 쓰기</a>` : ''}
       </div>
     </div>
     ${bar}
+    ${MULTI ? legendHtml(calendars, MULTI, hidden) : ''}
     ${body}
     ${canWrite ? `<a class="cal-fab" href="${writeHref(slug, v === 'month' ? selected : null)}" id="cal-fab" aria-label="일정 쓰기">+</a>` : ''}`;
   // 휴대폰: ☰를 누르면 보기·글 목록·알림이 오른쪽에서 나온다 (PC는 그대로 위쪽에 보임, CSS가 ☰를 숨김)
@@ -189,6 +222,16 @@ export async function renderCalendar({ view, api, board, params, isCurrent, canW
     calRoot.querySelector('#cal-scrim').hidden = !open;
     calRoot.querySelector('#cal-menu')?.setAttribute('aria-expanded', String(open));
   };
+  // 범례: 게시판 이름을 눌러 그 일정을 켜고 끈다 (기기에 기억, 다시 받지 않고 그린다)
+  // 범례(PC·휴대폰 줄)와 ☰ 서랍의 캘린더 목록이 같은 일을 한다
+  const onToggle = (e) => {
+    const btn = e.target.closest('[data-board], [data-show-all]');
+    if (!btn) return;
+    hidden = btn.hasAttribute('data-show-all') ? showAll() : toggleHidden(hidden, btn.dataset.board, allSlugs);
+    saveHidden(slug, hidden);
+    renderCalendar({ view, api, board, params, isCurrent, canWrite, toast, calendars, writable, others, preloaded: events });
+  };
+  for (const sel of ['.cal-legend', '.cal-drawer-cals']) calRoot.querySelector(sel)?.addEventListener('click', onToggle);
   calRoot.querySelector('#cal-menu')?.addEventListener('click', () => setDrawer(!calRoot.classList.contains('drawer-open')));
   calRoot.querySelector('#cal-scrim').addEventListener('click', () => setDrawer(false));
   calRoot.querySelector('#cal-drawer').addEventListener('keydown', (e) => { if (e.key === 'Escape') setDrawer(false); });

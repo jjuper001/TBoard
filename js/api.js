@@ -138,8 +138,22 @@ export function aggregateBoards(slug) {
   const out = [];
   const walk = (parent) => {
     for (const b of BOARDS.filter((x) => x.parent === parent)) {
-      // 문서 게시판의 글도 모은다 (R0030, 2026-12-13)
-      if (b.slug !== TRASH_BOARD && ['normal', 'docs'].includes(b.type ?? DEFAULT_BOARD_TYPE)) out.push(b.slug);
+      // 문서 게시판의 글도 모은다 (R0030, 2026-12-13). 캘린더 게시판의 일정 글도 모은다 (2026-12-17 기획 v1.8, 글 목록·검색에서 일정을 찾을 수 있게)
+      if (b.slug !== TRASH_BOARD && ['normal', 'docs', 'calendar'].includes(b.type ?? DEFAULT_BOARD_TYPE)) out.push(b.slug);
+      walk(b.slug);
+    }
+  };
+  walk(slug);
+  return out;
+}
+
+// 종합 게시판 아래(3단계까지)의 캘린더 게시판들 [{ slug, name, ... }] — 하나라도 있으면 종합 게시판을 달력으로 보인다 (2026-12-17 사용자 요청, 기획 v1.8)
+// BOARDS에는 이 사람이 볼 수 있는 게시판만 있어 못 보는 하위 캘린더는 들어오지 않는다
+export function aggregateCalendars(slug) {
+  const out = [];
+  const walk = (parent) => {
+    for (const b of BOARDS.filter((x) => x.parent === parent)) {
+      if (b.slug !== TRASH_BOARD && b.type === 'calendar') out.push(b);
       walk(b.slug);
     }
   };
