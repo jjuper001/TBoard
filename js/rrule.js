@@ -304,13 +304,13 @@ export function remindLabel(minutes, allDay) {
 }
 
 // 일정(DB 줄)에서 [fromMs, toMs] 사이에 울릴 알림 → [{ at, date, minutes }]
-// ev: { all_day, start_at, end_at, rrule, exdates, remind_minutes }
+// ev: { all_day, start_at, end_at, rrule, lunar, exdates, remind_minutes }
 export function dueReminders(ev, fromMs, toMs) {
   const mins = (ev.remind_minutes ?? []).filter((m) => Number.isFinite(m));
   if (!mins.length) return [];
   const { date: start, time } = kstParts(ev.start_at);
   const t = ev.all_day ? '00:00' : time;
-  const rule = parseRRule(ev.rrule);
+  const rule = parseRRule(ev.rrule, ev.lunar);
   const maxBefore = Math.max(...mins);
   const minBefore = Math.min(...mins);
   // 회차 시작이 [from + 최소, to + 최대] 안이어야 알림이 이 구간에 든다

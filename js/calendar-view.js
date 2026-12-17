@@ -273,13 +273,13 @@ export async function renderCalendar({ view, api, board, params, isCurrent, canW
 }
 
 // 연도 고르기 창: 한 번에 해를 고른다 (Esc·바깥 누름·닫기로 닫힘)
-const YEAR_MIN = 1990;
-const YEAR_MAX = 2050;
+// 보고 있는 해를 기준으로 과거 10개 · 앞으로 5개 (고른 해에서 다시 누르면 그 해 기준으로 다시 나온다)
+const YEARS_BEFORE = 10;
+const YEARS_AFTER = 5;
 function openYearPicker(current, onPick) {
   const prev = document.activeElement;
-  const first = Math.min(YEAR_MIN, current); const last = Math.max(YEAR_MAX, current);
   const years = [];
-  for (let y = first; y <= last; y += 1) years.push(y);
+  for (let y = current - YEARS_BEFORE; y <= current + YEARS_AFTER; y += 1) years.push(y);
   const wrap = document.createElement('div');
   wrap.className = 'cal-dialog-back';
   wrap.innerHTML = `<div class="cal-dialog cal-year-dialog" role="dialog" aria-modal="true" aria-label="연도 고르기">
