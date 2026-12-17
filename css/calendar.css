@@ -75,10 +75,14 @@
   .cal-head-right .btn-ghost { padding: 0 6px; }
   .cal-write { display: none; }
   .cal-split { grid-template-columns: 1fr; gap: 10px; }
-  .cal-cell { min-height: 52px; padding: 2px; align-items: center; }
-  .cal-chips, .cal-hol { display: none; }
-  .cal-dots { display: flex; gap: 2px; }
-  .cal-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--brand); }
+  /* 칸 안에 일정 제목을 보인다 (2026-12-17 사용자 요청): 종일·여러 날 일정은 색 띠, 시간 일정은 연한 바탕 + 왼쪽 줄 */
+  .cal-cell { min-height: 84px; padding: 2px 1px; align-items: stretch; gap: 1px; }
+  .cal-num { align-self: center; }
+  .cal-hol { display: block; font-size: 9px; line-height: 12px; text-align: center; color: var(--cal-sun); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-chip { font-size: 10px; line-height: 14px; padding: 0 2px; border-radius: 2px; }
+  .cal-chip:not(.bar) { border-left-width: 2px; }
+  .cal-more { font-size: 9px; padding-left: 2px; }
+  .cal-dots { display: none; }
   .cal-daylist { position: static; border: none; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 0; }
   .cal-fab { display: inline-flex; position: fixed; right: 18px; bottom: 22px; z-index: 50; width: 56px; height: 56px; border-radius: 50%; background: var(--brand); color: #fff; font-size: 30px; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(20, 60, 110, .35); }
 }
