@@ -4,7 +4,7 @@ import { ALERT_ITEMS, BOARDS, boardTypeInfo } from './api.js';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 let installPrompt = null; // 크롬이 주는 "앱 설치" 이벤트 (나중에 단추로 띄운다)
-const BANNER_KEY = 'jb-install-banner-closed'; // 설치 띠를 닫은 때 (30일 동안 안 보임)
+const INSTALLED_KEY = 'jb-installed'; // 이 기기에서 앱으로 설치한 적이 있음 (브라우저로 열어도 "설치됨"으로 보이게)
 
 // 알림을 받을 수 없는 까닭 (되면 '')
 export function pushUnsupported() {
@@ -17,8 +17,12 @@ export function pushUnsupported() {
   return '';
 }
 export function isStandalone() {
-  return Boolean(window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true);
+  const on = Boolean(window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true);
+  if (on) markInstalled();
+  return on;
 }
+function markInstalled() { try { localStorage.setItem(INSTALLED_KEY, '1'); } catch { /* 무시 */ } }
+function wasInstalled() { try { return localStorage.getItem(INSTALLED_KEY) === '1'; } catch { return false; } }
 const isAndroid = () => /Android/i.test(navigator.userAgent);
 const isSamsung = () => /SamsungBrowser/i.test(navigator.userAgent);
 
@@ -29,7 +33,7 @@ export function startPush() {
     installPrompt = e;
     document.dispatchEvent(new CustomEvent('jb-install-ready'));
   });
-  window.addEventListener('appinstalled', () => { installPrompt = null; document.dispatchEvent(new CustomEvent('jb-install-ready')); });
+  window.addEventListener('appinstalled', () => { markInstalled(); installPrompt = null; document.dispatchEvent(new CustomEvent('jb-install-ready')); });
   if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
   navigator.serviceWorker.register('sw.js', { scope: './' }).catch((err) => console.warn('서비스 워커 등록 실패', err));
   navigator.serviceWorker.addEventListener('message', (e) => {
@@ -164,8 +168,8 @@ async function runInstall() {
 // 회원 정보의 "📲 앱 설치" 칸
 export function mountInstall(box) {
   const draw = () => {
-    if (isStandalone()) {
-      box.innerHTML = '<h3 class="acc-sub">📲 앱 설치</h3><p class="hint" id="install-done">J-Board를 앱으로 열고 있어요.</p>';
+    if (isStandalone() || wasInstalled()) {
+      box.innerHTML = `<h3 class="acc-sub">📲 앱 설치</h3><p class="hint" id="install-done">${isStandalone() ? 'J-Board를 앱으로 열고 있어요.' : 'J-Board가 이 기기에 설치되어 있어요.'}</p>`;
       return;
     }
     box.innerHTML = `
@@ -177,33 +181,4 @@ export function mountInstall(box) {
   draw();
   document.addEventListener('jb-install-ready', draw);
   return () => document.removeEventListener('jb-install-ready', draw);
-}
-
-// 캘린더 게시판 위 설치 띠 (닫으면 30일 동안 안 보임). 앱으로 열었거나 PC(설치 이벤트도 없음)면 그리지 않는다
-export function installBannerHtml() {
-  if (isStandalone()) return '';
-  try { if (Date.now() - Number(localStorage.getItem(BANNER_KEY) || 0) < 30 * 86_400_000) return ''; } catch { /* 그대로 */ }
-  if (!installPrompt && !isAndroid()) return '';
-  return `<div class="install-banner" id="install-banner" role="region" aria-label="앱 설치">
-      <img src="img/icon-192.png" alt="" width="40" height="40">
-      <span><strong>J-Board를 홈 화면에 설치</strong><small>앱처럼 열리고, 일정 알림을 받을 수 있어요</small></span>
-      <button type="button" class="btn btn-primary btn-small" id="install-banner-btn">설치</button>
-      <button type="button" class="install-close" id="install-banner-close" aria-label="설치 안내 닫기">✕</button>
-    </div>`;
-}
-export function bindInstallBanner(root, toast) {
-  const bar = root.querySelector('#install-banner');
-  if (!bar) return;
-  bar.querySelector('#install-banner-close').addEventListener('click', () => {
-    try { localStorage.setItem(BANNER_KEY, String(Date.now())); } catch { /* 무시 */ }
-    bar.remove();
-  });
-  bar.querySelector('#install-banner-btn').addEventListener('click', async () => {
-    if (await runInstall()) { bar.remove(); return; }
-    const help = document.createElement('p');
-    help.className = 'install-help';
-    help.innerHTML = installHelp();
-    bar.after(help);
-    toast?.('브라우저 메뉴에서 홈 화면에 추가해 주세요.');
-  });
 }

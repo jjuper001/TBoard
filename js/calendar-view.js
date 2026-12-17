@@ -4,7 +4,6 @@
 // 일정 하나 = 글 하나 → 누르면 #/post/<글>?on=<회차 날짜>
 import { addDays, kstToday, describeRule, WEEKDAY_NAMES, weekdayOf, parseDate, remindLabel, dotDate } from './rrule.js';
 import { holidayName } from './holidays.js';
-import { installBannerHtml, bindInstallBanner } from './push.js';
 import {
   expandEvents, eventsOnDay, monthGrid, monthOf, shiftMonth, monthKey, parseMonthKey, weekDays, groupByDate, spanDays,
 } from './calendar-model.js';
@@ -170,7 +169,6 @@ export async function renderCalendar({ view, api, board, params, isCurrent, canW
     body = listHtml(expanded, { from, to, today, slug });
   }
   view.querySelector('.cal').innerHTML = `
-    ${installBannerHtml()}
     <div class="cal-head">
       <h1 class="cal-title"><span aria-hidden="true">🗓️</span> ${esc(board.name)}</h1>
       <nav class="cal-tabs" aria-label="보기">${tabs}</nav>
@@ -182,8 +180,6 @@ export async function renderCalendar({ view, api, board, params, isCurrent, canW
     ${bar}
     ${body}
     ${canWrite ? `<a class="cal-fab" href="${writeHref(slug, v === 'month' ? selected : null)}" id="cal-fab" aria-label="일정 쓰기">+</a>` : ''}`;
-
-  bindInstallBanner(view.querySelector('.cal'), toast);
   // 월 보기: 날짜를 누르면 다시 받지 않고 아래(옆) 목록만 바꾼다. 주소도 바꿔 두어 새로고침해도 그날 (방문 기록은 남기지 않음)
   if (v === 'month') {
     const root = view.querySelector('.cal');
