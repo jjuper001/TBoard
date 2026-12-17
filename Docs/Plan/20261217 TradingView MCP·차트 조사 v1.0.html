@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="ko" xml:lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>20261217 TradingView MCP·차트 조사 v1.0</title>
+  <style>
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+    <style>
+      html {
+        color: #1a1a1a;
+        background-color: #fdfdfd;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 36em;
+        padding-left: 50px;
+        padding-right: 50px;
+        padding-top: 50px;
+        padding-bottom: 50px;
+        hyphens: auto;
+        overflow-wrap: break-word;
+        text-rendering: optimizeLegibility;
+        font-kerning: normal;
+      }
+      @media (max-width: 600px) {
+        body {
+          font-size: 0.9em;
+          padding: 12px;
+        }
+        h1 {
+          font-size: 1.8em;
+        }
+      }
+      @media print {
+        html {
+          background-color: white;
+        }
+        body {
+          background-color: transparent;
+          color: black;
+          font-size: 12pt;
+        }
+        p, h2, h3 {
+          orphans: 3;
+          widows: 3;
+        }
+        h2, h3, h4 {
+          page-break-after: avoid;
+        }
+      }
+      p {
+        margin: 1em 0;
+      }
+      a {
+        color: #1a1a1a;
+      }
+      a:visited {
+        color: #1a1a1a;
+      }
+      img {
+        max-width: 100%;
+      }
+      h1, h2, h3, h4, h5, h6 {
+        margin-top: 1.4em;
+      }
+      h5, h6 {
+        font-size: 1em;
+        font-style: italic;
+      }
+      h6 {
+        font-weight: normal;
+      }
+      ol, ul {
+        padding-left: 1.7em;
+        margin-top: 1em;
+      }
+      li > ol, li > ul {
+        margin-top: 0;
+      }
+      blockquote {
+        margin: 1em 0 1em 1.7em;
+        padding-left: 1em;
+        border-left: 2px solid #e6e6e6;
+        color: #606060;
+      }
+      code {
+        font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+        font-size: 85%;
+        margin: 0;
+        hyphens: manual;
+      }
+      pre {
+        margin: 1em 0;
+        overflow: auto;
+      }
+      pre code {
+        padding: 0;
+        overflow: visible;
+        overflow-wrap: normal;
+      }
+      .sourceCode {
+       background-color: transparent;
+       overflow: visible;
+      }
+      hr {
+        background-color: #1a1a1a;
+        border: none;
+        height: 1px;
+        margin: 1em 0;
+      }
+      table {
+        margin: 1em 0;
+        border-collapse: collapse;
+        width: 100%;
+        overflow-x: auto;
+        display: block;
+        font-variant-numeric: lining-nums tabular-nums;
+      }
+      table caption {
+        margin-bottom: 0.75em;
+      }
+      tbody {
+        margin-top: 0.5em;
+        border-top: 1px solid #1a1a1a;
+        border-bottom: 1px solid #1a1a1a;
+      }
+      th {
+        border-top: 1px solid #1a1a1a;
+        padding: 0.25em 0.5em 0.25em 0.5em;
+      }
+      td {
+        padding: 0.125em 0.5em 0.25em 0.5em;
+      }
+      header {
+        margin-bottom: 4em;
+        text-align: center;
+      }
+      #TOC li {
+        list-style: none;
+      }
+      #TOC ul {
+        padding-left: 1.3em;
+      }
+      #TOC > ul {
+        padding-left: 0;
+      }
+      #TOC a:not(:hover) {
+        text-decoration: none;
+      }
+      code{white-space: pre-wrap;}
+      span.smallcaps{font-variant: small-caps;}
+      div.columns{display: flex; gap: min(4vw, 1.5em);}
+      div.column{flex: auto; overflow-x: auto;}
+      div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+      /* The extra [class] is a hack that increases specificity enough to
+         override a similar rule in reveal.js */
+      ul.task-list[class]{list-style: none;}
+      ul.task-list li input[type="checkbox"] {
+        font-size: inherit;
+        width: 0.8em;
+        margin: 0 0.8em 0.2em -1.6em;
+        vertical-align: middle;
+      }
+      .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+    </style>
+    <style>
+    :root{--bg:#fff;--fg:#1c1c1e;--mut:#666;--bd:#d8d8dc;--hd:#f1f3f6;--ac:#1a56c4}
+    @media (prefers-color-scheme:dark){:root{--bg:#161618;--fg:#e8e8ea;--mut:#a0a0a8;--bd:#3a3a40;--hd:#25252a;--ac:#7fb0ff}}
+    body{background:var(--bg);color:var(--fg);font:15px/1.65 -apple-system,"Noto Sans KR",sans-serif;max-width:1000px;margin:0 auto;padding:16px}
+    h1{font-size:1.5em}h2{margin-top:2em;border-bottom:2px solid var(--bd);padding-bottom:.2em}h3{margin-top:1.5em}
+    a{color:var(--ac)}table{display:block;overflow-x:auto;border-collapse:collapse;margin:.8em 0;font-size:13.5px}
+    th,td{border:1px solid var(--bd);padding:6px 9px;vertical-align:top;min-width:70px}th{background:var(--hd)}
+    code{background:var(--hd);padding:1px 4px;border-radius:3px}pre{background:var(--hd);padding:10px;overflow-x:auto}
+    blockquote{border-left:4px solid var(--ac);margin:1em 0;padding:.2em 1em;color:var(--mut)}
+    </style>
+</head>
+<body>
+<h1 id="tradingview-mcp차트-조사-ttrading-백테스팅-기획용">TradingView
+MCP·차트 조사 (TTrading 백테스팅 기획용)</h1>
+<ul>
+<li><strong>조사일:</strong> 2026-12-17 · <strong>조사:</strong>
+TResearch · <strong>요청:</strong> PM → 기획자 TServiceDesigner (기획서
+v1.1용)</li>
+<li><strong>앞선 조사:</strong>
+<code>20261217 TTrading 백테스팅 조사 v1.0 / v1.1</code> (데이터
+공급처·엔진은 거기에 있음. 여기서는 중복하지 않는다)</li>
+<li><strong>표기:</strong> <strong>[직접]</strong> = 이 세션에서 직접
+받아 보거나 실행해 확인 · <strong>[검색]</strong> = WebSearch 요약만
+근거(원문을 열지 못함) · <strong>미확인</strong> = 확인 못 함</li>
+<li><strong>이번 조사에서 막힌 곳(프록시 403):</strong>
+<code>www.tradingview.com</code>(약관·문서·블로그 전부),
+<code>scanner.tradingview.com</code>, <code>s3.tradingview.com</code>,
+<code>github.com</code>(웹·API), <code>cdnjs.cloudflare.com</code>,
+<code>unpkg.com</code>, <code>cdn.jsdelivr.net</code>. <strong>열린
+곳:</strong> <code>pypi.org</code>, <code>registry.npmjs.org</code>,
+<code>raw.githubusercontent.com</code>,
+<code>query1.finance.yahoo.com</code>. 그래서 TradingView 쪽 사실은
+대부분 <strong>[검색]</strong> 이고, 약관 원문은 못 읽었다. 환경 허용은
+사용자 승인이 필요해 요청하지 않았다.</li>
+</ul>
+<h2 id="0-한눈에-보는-결론">0. 한눈에 보는 결론</h2>
+<table>
+<thead>
+<tr class="header">
+<th>질문</th>
+<th>결론</th>
+<th>근거 수준</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>TradingView MCP가 있나?</td>
+<td><strong>있다.</strong> TradingView <strong>공식 MCP 서버</strong>가
+2026-09-16 공개 베타(유료 Essential 이상). 그 밖에 비공식 GitHub 서버가
+수십 개</td>
+<td>[검색] 공식 블로그·언론·해설 다수가 일치</td>
+</tr>
+<tr class="even">
+<td>MCP로 TradingView <strong>차트 기능을 우리 페이지에 쓸 수
+있나?</strong></td>
+<td><strong>불가.</strong> 공식 MCP는 "내 계정의 데이터를 내 AI에게"
+주는 도구이지, 차트 화면을 우리 서비스에 띄우는 기능이 아니다. 차트
+그리기·스크린샷은 공식에 없다고 보도됨. 비공식 서버는 <strong>내 PC의
+TradingView 데스크톱을 원격 조종</strong>하는 방식이라 서비스에 못
+쓴다</td>
+<td>[검색]</td>
+</tr>
+<tr class="odd">
+<td>TradingView의 <strong>수많은 종목 데이터를 가져올 수
+있나?</strong></td>
+<td><strong>제한적(개인 열람용)이고, 우리 서비스·자동 수집에는
+불가.</strong> 공식 데이터 API 없음. 공식 MCP는
+<strong>개인·비상업·자동매매 금지·일괄 다운로드 금지·재배포
+금지</strong>, 시세 지연. 비공식 도구는 약관 위반이고 계정 정지 위험.
+<strong>1분봉 과거는 요금제별 5천~4만 봉</strong>이 상한 → 정규장 기준
+약 13~103거래일</td>
+<td>[검색]</td>
+</tr>
+<tr class="even">
+<td>우리 페이지에 차트를 어떻게 보여 줄까?</td>
+<td><strong>Lightweight Charts(무료·오픈소스)</strong> 가 가장 맞다.
+우리 데이터·매수/매도 표시를 올릴 수 있고, SPY 1분봉 샘플로 <strong>직접
+동작 확인</strong>했다. 라이선스는 Apache-2.0 + <strong>TradingView
+표기·링크 의무</strong></td>
+<td>[직접] 샘플 실행, 라이선스는 npm 패키지 원문</td>
+</tr>
+<tr class="odd">
+<td>TradingView <strong>위젯</strong>(임베드)은?</td>
+<td><strong>우리 데이터를 올릴 수 없다</strong>(TradingView가 보여 주는
+자기 데이터만). 백테스트 결과 표시에는 부적합</td>
+<td>[검색] 공식 문서 요약</td>
+</tr>
+<tr class="even">
+<td><strong>Advanced Charts</strong>(Charting Library)는?</td>
+<td>우리 데이터 연결 가능(데이터피드를 직접 만든다). 단
+<strong>신청·심사</strong>가 필요하고 공식 안내상
+<strong>개인·취미·학습·시험용은 제공하지 않고 회사의 공개 웹
+서비스만</strong> 대상 → <strong>현재 개인 프로젝트로는
+어렵다</strong></td>
+<td>[검색]</td>
+</tr>
+<tr class="odd">
+<td>게시판(J-Board) 글에 넣기 쉬운 방법은?</td>
+<td><strong>정적 HTML 한 장(Lightweight Charts)</strong> 또는
+<strong>PNG 이미지(mplfinance)</strong>. J-Board <code>page</code> 형식
+글(HTML 원문, 격리 iframe, 30만 자, 관리자만)에 스크립트 포함 HTML이
+들어간다고 가이드에 적혀 있다. 단 <strong>실제 글에 올려 보지는
+않았다(미확인)</strong></td>
+<td>[직접] 가이드 읽음 / 게시 미확인</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>한 줄 권고(의견, TResearch 판단):</strong> 데이터는
+v1.0·v1.1에서 정리한 <strong>정식 공급처(또는 Yahoo 시험용)</strong> 로
+받고, 차트는 <strong>Lightweight Charts</strong>로 우리가 그린다.
+TradingView는 <strong>차트 라이브러리(무료 오픈소스)만 쓰고, TradingView
+데이터는 쓰지 않는다.</strong> 공식 MCP는 <strong>기획자·사용자가
+개인적으로 Claude에서 시세·스크리너를 물어보는 보조 도구</strong>로만 쓸
+수 있다.</p>
+</blockquote>
+<h2 id="1-tradingview-mcp-서버">1. TradingView MCP 서버</h2>
+<h3 id="1-1-공식-mcp">1-1. 공식 MCP</h3>
+<table>
+<thead>
+<tr class="header">
+<th>항목</th>
+<th>내용</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>있는가</td>
+<td><strong>있다.</strong> 2026-09-16 공개 베타 발표. 서버 주소
+<code>https://mcp.tradingview.com/mcp</code>, Claude·ChatGPT 등 MCP
+클라이언트에 커스텀 커넥터로 추가, 클로드 커넥터 디렉터리에도 등재</td>
+<td>[검색] <a
+href="https://www.tradingview.com/blog/en/tradingview-mcp-server-public-beta-60864/">TradingView
+블로그</a> · <a
+href="https://fxnewsgroup.com/forex-news/platforms/tradingview-introduces-tradingview-mcp-server/">FX
+News Group</a> · <a
+href="https://www.leaprate.com/forex/platforms/tradingview-launches-mcp-server-in-public-beta-connecting-platform-to-ai-assistants/">LeapRate</a></td>
+</tr>
+<tr class="even">
+<td>가입 조건</td>
+<td><strong>Essential 이상 유료 플랜</strong>(체험 계정 제외),
+TradingView 계정으로 로그인(API 키 없음)</td>
+<td>[검색] 위 출처 + <a
+href="https://www.tradingview.com/mcp/docs/">공식 문서</a> 요약</td>
+</tr>
+<tr class="odd">
+<td>하는 일</td>
+<td>시세·가격 이력, <strong>스크리너</strong>, 재무·뉴스·공시·경제
+캘린더, <strong>워치리스트·알림 관리</strong>, Pine Script(후속 블로그).
+도구 수는 출처마다 35~38개로 다름</td>
+<td>[검색] <a
+href="https://www.tradingview.com/blog/en/tradingview-mcp-pine-script-and-daily-limits-62532/">Pine
+Script·일일 한도 블로그</a></td>
+</tr>
+<tr class="even">
+<td>과거 봉</td>
+<td><code>get_ohlcv</code>: <strong>1회 최대 5,000행</strong>,
+<code>date_to</code>로 더 과거를 이어 받음. 문서에 "1m~4h 분봉은 데이터
+피드 때문에 <strong>수천 봉</strong>까지, 오래된 봉에 닿으면
+<code>history_truncated</code> 표시"</td>
+<td>[검색] 공식 문서 요약</td>
+</tr>
+<tr class="odd">
+<td>시세 지연</td>
+<td><strong>지연 시세</strong>(실시간 구독 계정도 MCP에서는 지연)</td>
+<td>[검색]</td>
+</tr>
+<tr class="even">
+<td>한도</td>
+<td>분당 약 100회 보고. <strong>2026-11-17부터 유료 플랜 일일 호출
+한도</strong></td>
+<td>[검색] 블로그 요약</td>
+</tr>
+<tr class="odd">
+<td><strong>쓰임새 제한</strong></td>
+<td>약관 27조: <strong>개인·비상업·본인이 직접 쓰는 AI
+클라이언트만</strong>, <strong>자동매매·주문 생성·알고리즘 의사결정에
+출력 사용 금지</strong>, 문서: 팀·타인에게 봇/앱으로 제공 금지, 블로그:
+<strong>공유·재판매·일괄 다운로드·AI 학습 금지</strong></td>
+<td>[검색] 약관 원문은 못 읽음</td>
+</tr>
+<tr class="even">
+<td>못 하는 것</td>
+<td>주문·잔고·포지션, 웹훅 알림 생성. 해설 글에 따르면 <strong>차트 그림
+그리기·차트 스크린샷·옵션 체인도 공식에는 없음</strong></td>
+<td>[검색] <a
+href="https://kagels-trading.com/blog/tradingview-mcp/">Kagel's 해설</a>
+한 곳 — 단일 출처</td>
+</tr>
+</tbody>
+</table>
+<p><strong>의견(TResearch):</strong> 공식 MCP는 "TradingView 차트를 우리
+앱에 가져다 쓰는 길"이 아니다. 우리 서비스(게시판 자동 글, 백테스트
+파이프라인)에 데이터를 공급하는 용도로 쓰면 약관 위반 소지가 크다.
+기획자 개인이 Claude에서 "이 종목 스크리너 돌려줘"처럼 <strong>조사
+보조</strong>로 쓰는 것은 약관 범위로 보인다(단 계정 유료, 정확한 범위는
+약관 원문 <strong>미확인</strong>).</p>
+<h3 id="1-2-비공식github-mcp-목록">1-2. 비공식(GitHub) MCP 목록</h3>
+<p>모두 <strong>TradingView 공식이 아니다.</strong> 별·최근
+커밋·라이선스는 GitHub 웹·API가 막혀 <strong>직접 확인하지
+못했다(미확인)</strong>. 아래 별 수는 검색 결과 스냅샷이다.</p>
+<table>
+<thead>
+<tr class="header">
+<th>저장소</th>
+<th>하는 일 · 데이터를 얻는 방식</th>
+<th>별/라이선스</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a
+href="https://github.com/atilaahmettaner/tradingview-mcp">atilaahmettaner/tradingview-mcp</a></td>
+<td>스크리너·기술적 분석·백테스트, 도구 39개.
+<strong><code>tradingview-screener</code> 라이브러리(비공식 웹
+호출)</strong> 사용</td>
+<td>MIT. 별 2.3k~5.4k(출처마다 다름)</td>
+<td>[검색]</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://github.com/albertorizzi/tradingview-mcp">albertorizzi/tradingview-mcp</a></td>
+<td>위 저장소 포크, 호스팅 판 제공</td>
+<td>미확인</td>
+<td>[검색]</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://github.com/ranjan98/tradingview-mcp">ranjan98/tradingview-mcp</a></td>
+<td>스크리너·기술 등급·OHLCV(최대 5,000봉)·백테스트·SMC/ICT·Pine 도구
+21개, "공식 공개 데이터 API 없고 비공식 엔드포인트를 감쌌다"고 스스로
+밝힘</td>
+<td>미확인</td>
+<td>[검색]</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://github.com/bidouilles/mcp-tradingview-server">bidouilles/mcp-tradingview-server</a></td>
+<td>지표·OHLCV, <code>tradingview_scraper</code> 사용. 마지막 갱신 약
+512일 전(오래됨)</td>
+<td>미확인</td>
+<td>[검색]</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://github.com/mikeh-22/tradingview-mcp">mikeh-22/tradingview-mcp</a></td>
+<td>로그인한 <strong>내부 HTTP 호출 + 웹소켓</strong>으로 과거 OHLCV,
+도커 이미지</td>
+<td>미확인</td>
+<td>[검색]</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://github.com/fiale-plus/tradingview-mcp-server">fiale-plus/tradingview-mcp-server</a></td>
+<td>비공식 스크리너 API용 MCP·CLI</td>
+<td>미확인</td>
+<td>[검색]</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://github.com/bedfir/tradingview-mcp">bedfir/tradingview-mcp</a></td>
+<td><strong>내 PC에서 실행 중인 TradingView 데스크톱</strong>을 Chrome
+DevTools(9222 포트)로 읽고 조종. TradingView 서버는 건드리지 않음. 내부
+비공개 API라 업데이트 때 깨질 수 있다고 경고</td>
+<td>미확인</td>
+<td>[검색]</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://github.com/JostQQ/tradingview-mcp">JostQQ/tradingview-mcp</a>
+· <a
+href="https://github.com/digitalleonard/tradingview-mcp">digitalleonard/tradingview-mcp</a>
+· <a
+href="https://github.com/tedorigawa001/TradingView-MCP">tedorigawa001/TradingView-MCP</a></td>
+<td>데스크톱 원격 조종형: <strong>차트 조작, 선 그리기, 지표 값 읽기,
+Pine Script 작성, 전략 테스터 결과 추출, 스크린샷</strong>(도구
+78~104개)</td>
+<td>미확인</td>
+<td>[검색]</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://github.com/ali-rajabpour/tradingview-mcp">ali-rajabpour/tradingview-mcp</a>
+· <a
+href="https://github.com/leeroyanesu/tradingview-mcp-server">leeroyanesu/tradingview-mcp-server</a></td>
+<td>Playwright로 <strong>차트 스냅샷(이미지)</strong> 캡처</td>
+<td>미확인</td>
+<td>[검색]</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://github.com/moeuu/tradingview-mcp">moeuu/tradingview-mcp</a></td>
+<td>로컬 분석·차트 렌더링 + 선택적 브라우저 작업</td>
+<td>미확인</td>
+<td>[검색]</td>
+</tr>
+</tbody>
+</table>
+<p><strong>데이터 얻는 방식으로 나누면 세 부류다.</strong></p>
+<table>
+<thead>
+<tr class="header">
+<th>부류</th>
+<th>예</th>
+<th>서비스에 쓸 수 있나 (의견)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>① 비공식 웹 호출(스크리너·웹소켓)</td>
+<td>atilaahmettaner, ranjan98, mikeh-22</td>
+<td>약관상 자동 수집 금지(3장). 개인 시험은 가능해도 <strong>서비스
+파이프라인에는 부적합</strong></td>
+</tr>
+<tr class="even">
+<td>② 내 PC의 데스크톱 원격 조종</td>
+<td>bedfir, JostQQ, digitalleonard</td>
+<td><strong>내 PC에 TradingView 데스크톱을 켜 둔 상태에서만</strong>
+동작. 서버·자동화 불가. 개인이 차트를 보며 Claude에게 분석시키는
+용도</td>
+</tr>
+<tr class="odd">
+<td>③ 브라우저로 스냅샷</td>
+<td>ali-rajabpour, leeroyanesu</td>
+<td>이미지만 나옴. 약관상 자동화 소지, 서비스 부적합</td>
+</tr>
+</tbody>
+</table>
+<p><strong>설치 확인:</strong> 직접 설치·실행은 못 했다. 이유 — ①
+TradingView 쪽 호스트가 프록시에 막혀 <strong>실행해도 데이터를 못
+받는다</strong>, ② 출처를 모르는 비공식 코드를 계정 정보와 함께 돌리는
+위험. 대신 PyPI 패키지 메타데이터만 <strong>[직접]</strong>
+확인했다.</p>
+<table>
+<thead>
+<tr class="header">
+<th>PyPI 패키지</th>
+<th>최신 버전·날짜</th>
+<th>라이선스</th>
+<th>의존</th>
+<th>메모</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>tradingview-mcp</code></td>
+<td>0.9.1 (2026-05-01)</td>
+<td>MIT</td>
+<td><code>mcp[cli]</code>, <code>tradingview-screener</code>,
+<code>tradingview-ta</code>, <code>feedparser</code></td>
+<td>저장소 주소는 <code>DEBARPAN2000/tradingview-mcp</code>(위
+atilaahmettaner와 <strong>같은 코드의 복사본인지 미확인</strong>)</td>
+</tr>
+<tr class="even">
+<td><code>tradingview-ta</code></td>
+<td>3.3.0 (<strong>2022-10-05</strong>)</td>
+<td>PyPI 표기 없음</td>
+<td>—</td>
+<td>비공식 기술분석 래퍼. <strong>4년 넘게 갱신 없음</strong></td>
+</tr>
+<tr class="odd">
+<td><code>tradingview-scraper</code></td>
+<td>0.4.21 (2026-09-18)</td>
+<td>MIT</td>
+<td>—</td>
+<td>비공식 스크래퍼</td>
+</tr>
+<tr class="even">
+<td><code>tvdatafeed-enhanced</code></td>
+<td>2.2.1 (2025-10-18)</td>
+<td>표기 없음</td>
+<td>—</td>
+<td>과거 봉 다운로더(3장)</td>
+</tr>
+<tr class="odd">
+<td><code>tradingview-datafeed</code></td>
+<td>2.1.1 (2024-03-16)</td>
+<td>MIT</td>
+<td>—</td>
+<td>원조 tvdatafeed 계열</td>
+</tr>
+</tbody>
+</table>
+<h2 id="2-tradingview-차트-기능을-우리-페이지에-쓰는-방법">2.
+TradingView 차트 기능을 우리 페이지에 쓰는 방법</h2>
+<table>
+<thead>
+<tr class="header">
+<th>방법</th>
+<th>우리 데이터(백테스트·매수/매도) 올리기</th>
+<th>비용·조건</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Lightweight Charts</strong> (오픈소스 JS)</td>
+<td><strong>가능.</strong> 캔들·선·막대 등 시리즈에 우리 배열을 넣고,
+<code>createSeriesMarkers</code>로 매수/매도 화살표·글자 표시.
+<strong>SPY 1분봉 샘플로 직접 확인</strong></td>
+<td><strong>무료, Apache-2.0.</strong> 단 <strong>TradingView 표기
+의무</strong>(아래). 최신 5.4.0(2026-12-09)</td>
+<td>[직접] npm 패키지·샘플 실행</td>
+</tr>
+<tr class="even">
+<td><strong>위젯(임베드 iframe/스크립트)</strong></td>
+<td><strong>불가.</strong> 위젯은 TradingView 호스팅이라 자기 데이터만
+보여 주고 우리 데이터를 연결할 수 없음. Pine Script도 위젯에는 못
+넣음</td>
+<td>무료지만 용도 제한적</td>
+<td>[검색] 공식 <a
+href="https://www.tradingview.com/widget-docs/faq/general/">위젯
+FAQ</a>·<a
+href="https://www.tradingview.com/charting-library-docs/latest/product-comparison/">제품
+비교</a></td>
+</tr>
+<tr class="odd">
+<td><strong>Advanced Charts</strong>(Charting Library)</td>
+<td><strong>가능.</strong> 단 시장 데이터는 제공하지 않아
+<strong>데이터피드를 직접 연결</strong>. 매수/매도 표시는 라이브러리
+기능으로 지원(상세 미확인)</td>
+<td><strong>신청·심사 필요.</strong> 공식 안내: 표기가 보이고
+<strong>공개 환경</strong>이어야 하며, <strong>개인·취미·학습·시험용은
+제공하지 않고 회사의 공개 웹 서비스만</strong></td>
+<td>[검색] <a
+href="https://www.tradingview.com/free-charting-libraries/">공식 무료
+신청 안내</a> · <a
+href="https://www.tradingview.com/charting-library-docs/latest/introduction/">문서</a></td>
+</tr>
+</tbody>
+</table>
+<h3
+id="lightweight-charts-라이선스표기-직접-확인-npm-패키지-lightweight-charts540의-licensereadmemd">Lightweight
+Charts 라이선스·표기 (직접 확인: npm 패키지
+<code>lightweight-charts@5.4.0</code>의
+<code>LICENSE</code>·<code>README.md</code>)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>항목</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>라이선스</td>
+<td><strong>Apache-2.0</strong> (패키지 <code>LICENSE</code> 원문 확인,
+npm 메타데이터도 Apache-2.0)</td>
+</tr>
+<tr class="even">
+<td>표기 의무 (README 원문)</td>
+<td>"You shall add the <em>attribution notice</em> from the NOTICE file
+and a link to <a
+href="https://www.tradingview.com/">https://www.tradingview.com/</a> to
+the page of your website or mobile application that is available to your
+users."</td>
+</tr>
+<tr class="odd">
+<td>쉬운 방법</td>
+<td>차트 옵션 <code>layout.attributionLogo</code>(기본 켜짐)로 차트 왼쪽
+아래에 TradingView 로고 링크가 나오면 <strong>링크 요건</strong>은
+충족(README). <strong>샘플에서 로고가 실제로 보였다.</strong></td>
+</tr>
+<tr class="even">
+<td>주의</td>
+<td>패키지에 <code>NOTICE</code> 파일은 <strong>들어 있지
+않았다</strong>(npm 패키지 내 확인). 표기 문구 원문은 GitHub 저장소의
+<code>NOTICE</code>에서 확인해야 하는데 GitHub가 막혀
+<strong>미확인</strong>. 로고 위젯을 없애는 PR(#2166)이 있으나
+<strong>병합 여부 미확인</strong>. 상업 이용 해석 문의(Discussion
+#2109)는 공식 답이 없다고 보도됨 [검색]</td>
+</tr>
+<tr class="odd">
+<td>우리 샘플 처리</td>
+<td>로고를 켜 두고, 페이지 아래에 "TradingView Lightweight Charts
+(Apache-2.0)" 링크 한 줄을 넣었다</td>
+</tr>
+</tbody>
+</table>
+<p><strong>동작 확인 방법:</strong> npm에서
+<code>lightweight-charts-5.4.0.tgz</code>를 받아 안의
+<code>lightweight-charts.standalone.production.js</code>(약 200KB)를
+HTML에 <strong>통째로 넣어(외부 주소 없이)</strong> SPY 1분봉 캔들 +
+60봉 이동평균 + 매수/매도 마커를 그렸다. 헤드리스 크롬(Playwright)으로
+열어 <strong>오류 없이 캔버스가 그려지는 것</strong>을 확인했다.</p>
+<h2
+id="3-tradingview에서-종목-데이터특히-1분봉-과거를-가져올-수-있나">3.
+TradingView에서 종목 데이터(특히 1분봉 과거)를 가져올 수 있나</h2>
+<table>
+<thead>
+<tr class="header">
+<th>방법</th>
+<th>가능 여부</th>
+<th>한도·위험</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>공식 데이터 API</strong></td>
+<td><strong>없다.</strong> TradingView는 "데이터 공급자가 아니다"라고
+밝히고(차트 라이브러리 안내), 원시 데이터 피드를 제공하지 않는다</td>
+<td>—</td>
+<td>[검색] <a
+href="https://www.tradingview.com/free-charting-libraries/">공식
+안내</a></td>
+</tr>
+<tr class="even">
+<td><strong>이용약관</strong></td>
+<td>콘텐츠·시장 데이터는 <strong>열람(디스플레이) 전용
+라이선스</strong>. <strong>로봇·스크래퍼·크롤러 등 자동 추출
+금지</strong>(사전 서면 동의 필요), 지원 문서는 "스크립트·API·화면
+긁기·데이터 마이닝·로봇 모두 금지, 모든 기능은 수동 사용용", 위반 시
+<strong>일시·영구 계정 정지</strong>. 거래소 계약상
+<strong>재배포·판매·대여 금지</strong></td>
+<td>약관 원문은 못 읽음</td>
+<td>[검색] <a href="https://www.tradingview.com/policies/">약관</a> · <a
+href="https://www.tradingview.com/support/solutions/43000674726-why-is-my-account-banned-due-to-suspicious-activity/">정지
+안내</a></td>
+</tr>
+<tr class="odd">
+<td><strong>비공식 도구 (tvdatafeed 계열)</strong></td>
+<td>기술적으로는 가능(1분봉 지원). <strong>한 번에 최대
+5,000봉</strong>, 문서화된 기간 지정(시작·끝 날짜) 없음, 비공식·웹소켓
+사용 → 약관 위반, 변경 시 깨짐, 로그인하면 계정 정지 위험</td>
+<td><strong>서비스·자동화에는 쓰지 말 것</strong></td>
+<td>[검색] <a
+href="https://github.com/dewkul/tvDatafeed">dewkul/tvDatafeed</a> · <a
+href="https://pypi.org/project/tvdatafeed-enhanced/">PyPI
+tvdatafeed-enhanced</a> 등. PyPI 메타데이터는 [직접]</td>
+</tr>
+<tr class="even">
+<td><strong>내보내기(CSV)</strong></td>
+<td>화면에 <strong>로드된 봉만</strong> 내보냄(왼쪽으로 스크롤해 더
+불러야 함). 무료(Basic)는 불가. 최소 요금제는 <strong>출처마다
+Essential/Plus로 다름(불일치)</strong></td>
+<td>아래 봉 수 상한이 그대로 한계. <strong>수동 사용용</strong></td>
+<td>[검색] <a
+href="https://blog.traderspost.io/article/tradingview-data-export">TradersPost</a>
+· <a
+href="https://mylinedchart.com/resources/articles/tradingview-data-window-csv-export-current-limits-and-practical-alternatives">mylinedchart</a></td>
+</tr>
+</tbody>
+</table>
+<p><strong>분봉 과거 깊이(공식 지원 문서 요약):</strong> 기본 5,000봉 →
+Essential·Plus 10,000 → Premium 20,000 → Ultimate 40,000봉. 지원 문서는
+"기술적 이유로 늘릴 수 없다"고 함 [검색] <a
+href="https://www.tradingview.com/support/solutions/43000480679-historical-intraday-data-bars-and-limits-explained/">TradingView
+지원</a>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>요금제</th>
+<th>1분봉 상한</th>
+<th>정규장 390봉/일 기준 거래일 수 (계산)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Basic</td>
+<td>5,000</td>
+<td>약 12.8일</td>
+</tr>
+<tr class="even">
+<td>Essential·Plus</td>
+<td>10,000</td>
+<td>약 25.6일</td>
+</tr>
+<tr class="odd">
+<td>Premium</td>
+<td>20,000</td>
+<td>약 51일</td>
+</tr>
+<tr class="even">
+<td>Ultimate</td>
+<td>40,000</td>
+<td>약 102일(약 5개월)</td>
+</tr>
+</tbody>
+</table>
+<p>→ 기획의 <strong>"S&amp;P 1분봉 수년치 스윙 백테스트"</strong> 는
+TradingView 데이터로 <strong>불가능</strong>하다(상한 약 5개월).
+데이터는 v1.0·v1.1의 정식 공급처로 받아야 한다.</p>
+<h2 id="4-백테스트-결과-차트-대안--spy-샘플로-직접-만들어-확인">4.
+백테스트 결과 차트 대안 — SPY 샘플로 직접 만들어 확인</h2>
+<p><strong>샘플 데이터:</strong> Yahoo 1분봉 SPY 최근 5거래일(1,951봉,
+2026-12-10~16)을 직접 받아, 20봉/60봉 이동평균 교차로
+<strong>시험용</strong> 매수 15회·매도 15회를 만들었다. <strong>전략이
+아니라 차트 시험용 신호</strong>다. 실행 환경: 파이썬 3.13, plotly
+7.2.0, mplfinance 0.12.10b0, quantstats 0.0.86, Playwright 헤드리스
+크롬.</p>
+<table>
+<thead>
+<tr class="header">
+<th>방법</th>
+<th>만든 결과 (직접 열어 확인)</th>
+<th>파일 크기</th>
+<th>매수/매도 표시</th>
+<th>J-Board 글·Docs에 넣기 (의견)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Lightweight Charts 정적 HTML</strong></td>
+<td>캔들+이동평균+마커 정상. 확대·이동·십자선 가능. <a
+href="data/spy-sample-lightweight-1d.html">샘플 열기</a> · <a
+href="data/spy-sample-lightweight-shot.png">화면 캡처(5일판)</a></td>
+<td>5일치 546KB, <strong>1일치 271KB(약 27만 자)</strong></td>
+<td>화살표+글자(<code>createSeriesMarkers</code>)</td>
+<td><strong>Docs HTML: 쉬움</strong>(외부 주소 불필요). <strong>J-Board
+<code>page</code> 글: 30만 자 한도에 근접</strong> → 데이터가 많으면
+분할·요약 필요. 스크립트 실행은 가이드상 격리 칸 안에서 됨 —
+<strong>실제 게시 미확인</strong></td>
+</tr>
+<tr class="even">
+<td><strong>plotly</strong> (<code>write_html</code>)</td>
+<td>캔들+마커 정상, 확대·툴팁 가능. <a
+href="data/spy-sample-plotly-cdn.html">샘플(CDN판)</a> · <a
+href="data/spy-sample-plotly-shot.png">화면 캡처</a></td>
+<td>라이브러리 포함 <strong>4.9MB</strong>, CDN판 120KB</td>
+<td>마커 점</td>
+<td>Docs HTML: 라이브러리 포함판은 너무 큼. CDN판은 <strong>보는 사람
+브라우저가 cdn.plot.ly에 접근해야</strong> 함(J-Board 격리 칸에서 외부
+스크립트가 허용되는지 <strong>미확인</strong>). 1분봉 수만 개는
+느려짐(미측정)</td>
+</tr>
+<tr class="odd">
+<td><strong>mplfinance</strong> (정적 이미지)</td>
+<td>캔들+마커 PNG 정상. <a
+href="data/spy-sample-mplfinance.html">샘플</a></td>
+<td>PNG 약 38KB</td>
+<td>삼각형 마커</td>
+<td><strong>가장 쉬움</strong>: 이미지라 게시판 첨부·본문
+<code>&lt;img&gt;</code> 모두 가능, 스크립트 불필요. 확대·상호작용 없음.
+한글 글꼴은 시스템에 없어 제목을 영어로 썼음</td>
+</tr>
+<tr class="even">
+<td><strong>quantstats</strong> (성과 보고서 HTML)</td>
+<td>일별 수익률로 보고서 생성 성공(샘플은 5일치라 통계 의미 없음). <a
+href="data/spy-sample-quantstats.html">샘플</a></td>
+<td>321KB</td>
+<td>해당 없음(캔들 차트 아님: 누적수익·낙폭·월별 수익 등)</td>
+<td>Docs HTML: 쉬움(한 파일). <strong>성과 요약용이며 가격 차트+매매
+표시 용도가 아님.</strong> 벤치마크 다운로드는 외부 접속 필요해
+껐다</td>
+</tr>
+<tr class="odd">
+<td><strong>vectorbt 내장 플롯</strong></td>
+<td><strong>미실행</strong>(v1.0 조사에서 vectorbt 설치·실행은 확인했고
+내장 플롯은 plotly 기반으로 알려져 있음 — 이번에 새로 시험하지 않음,
+<strong>미확인</strong>)</td>
+<td>—</td>
+<td><code>Portfolio.plot()</code>·<code>trades.plot()</code> 등</td>
+<td>plotly와 같은 한계(크기·CDN) 예상</td>
+</tr>
+</tbody>
+</table>
+<p><strong>실제로 겪은 점 (Lightweight Charts):</strong></p>
+<ul>
+<li>시간 축은 <strong>UTC로 표시</strong>된다. 뉴욕 시간으로 보이게
+하려면 시각에 미국 동부 오프셋을 더해 넣어야 한다(샘플은 UTC 그대로라
+정규장이 14:30~21:00으로 보임).</li>
+<li>같은 시각에 마커가 여러 개면 글자가 겹친다(샘플의 "매수/매도" 글자).
+줄이거나 화살표만 쓰는 편이 낫다.</li>
+<li>마커 시각이 캔들 시각과 맞지 않으면 조용히 사라진다는 보고가 있다
+[검색].</li>
+<li>CDN(<code>unpkg</code>·<code>jsdelivr</code>)이 이 세션에서 막혀
+있어 <strong>패키지를 npm에서 받아 파일 안에 넣는 방식</strong>으로
+만들었다. 서비스에서도 같은 방식이면 외부 주소에 의존하지 않는다.</li>
+</ul>
+<h2 id="5-uiux-관점-기획서에-반영할-점">5. UI·UX 관점: 기획서에 반영할
+점</h2>
+<p>이번 조사는 앱 조사가 아니라 라이브러리 조사라 스토어 스크린샷은
+없다. 대신 직접 만든 샘플 화면을 근거로 한다.</p>
+<table>
+<thead>
+<tr class="header">
+<th>구분</th>
+<th>내용</th>
+<th>기획서에 반영 (의견, TResearch 판단)</th>
+<th>주의점</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>사실 [직접]</td>
+<td>샘플에서 캔들 위에 <strong>초록 위화살표(매수)·빨강
+아래화살표(매도)</strong> 와 이동평균 선이 한 화면에 보이고, 오른쪽에
+현재가 라벨이 붙는다</td>
+<td>결과 화면의 기본: "가격 차트 + 매매 마커 + 지표 선" 한 장</td>
+<td>신호가 몰리면 글자가 겹침 → 마커는 화살표만, 글자는 마우스 올릴
+때만</td>
+</tr>
+<tr class="even">
+<td>사실 [직접]</td>
+<td>1분봉 5일치(1,951봉)도 한 화면에 그려지고 확대·이동이 가능</td>
+<td>수년치는 <strong>일봉 요약 → 눌러서 해당 구간 1분봉</strong> 2단
+구조 권장</td>
+<td>1분봉 수십만 개를 한 번에 올리면 파일이 커진다(1일 271KB)</td>
+</tr>
+<tr class="odd">
+<td>의견</td>
+<td>게시판 글 본문에는 <strong>정적 이미지(mplfinance PNG)</strong> 가
+가장 안전, 자세히 볼 사람에게는 <strong>Docs HTML 링크(Lightweight
+Charts)</strong></td>
+<td>글에는 이미지 + "인터랙티브 차트 열기" 링크</td>
+<td>J-Board <code>page</code> 글에 직접 넣는 방법은 게시 시험 후
+확정</td>
+</tr>
+<tr class="even">
+<td>의견</td>
+<td>차트 위에 성과 요약(수익률·최대낙폭)은 quantstats 같은 별도
+표/보고서로 분리하는 편이 보기 쉬움</td>
+<td>결과 화면 = 상단 성과 카드 + 차트 + 거래 목록</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h2 id="6-미확인-목록">6. 미확인 목록</h2>
+<ul>
+<li>TradingView 약관·MCP 문서·지원 문서의 <strong>원문</strong>(프록시
+차단): 27조 문구, 도구 전체 목록, 일일 한도 수치 — 모두 검색 요약</li>
+<li>비공식 MCP 저장소의 <strong>별·최근 커밋·라이선스</strong>(GitHub
+차단) — <code>atilaahmettaner</code>만 검색에서 MIT 확인</li>
+<li>비공식 MCP <strong>직접 설치·실행</strong>(TradingView 호스트 차단 +
+출처 불명 코드 위험으로 하지 않음)</li>
+<li>Lightweight Charts <code>NOTICE</code> 원문, PR #2166 병합 여부</li>
+<li>Advanced Charts 신청 조건 <strong>전체 체크리스트</strong>, 개인이
+받을 수 있는 길 여부</li>
+<li>J-Board <code>page</code> 글에 <strong>실제로</strong> 올렸을 때
+동작(스크립트·외부 주소), plotly CDN판 동작</li>
+<li>CSV 내보내기 최소 요금제(출처 불일치)</li>
+<li>vectorbt 내장 플롯 직접 시험</li>
+</ul>
+<h2 id="7-기존-결정과-충돌할-수-있는-점">7. 기존 결정과 충돌할 수 있는
+점</h2>
+<ul>
+<li>TTrading 규칙(사실·출처만, 투자 권유·예측 안 함)과는 충돌 없음.</li>
+<li><strong>자동 예약 글(TSchedule)에 TradingView 데이터를 쓰는 안은
+약관과 충돌 소지</strong>(자동 수집·재배포 금지). 데이터는 v1.0·v1.1의
+정식 공급처(또는 약관이 허용하는 출처)로 해야 한다.</li>
+<li>기획서에서 "TradingView 차트를 그대로 임베드"로 쓰려면
+<strong>위젯은 우리 데이터를 못 올려 안 되고</strong>, Advanced Charts는
+심사가 필요하다 → <strong>Lightweight Charts로 대체</strong>를
+권한다.</li>
+</ul>
+<h2 id="8-근거-링크-조사일-2026-12-17">8. 근거 링크 (조사일
+2026-12-17)</h2>
+<p><strong>직접 확인:</strong> <a
+href="https://www.npmjs.com/package/lightweight-charts">npm
+lightweight-charts</a>(`registry.npmjs.org`에서 받은 5.4.0 패키지의
+LICENSE·README) · PyPI JSON(<code>tradingview-mcp</code>,
+<code>tradingview-ta</code>, <code>tradingview-scraper</code>,
+<code>tvdatafeed-enhanced</code>, <code>tradingview-datafeed</code>) ·
+Yahoo 1분봉 차트 API · 샘플 4종과 화면 캡처(위 4장 링크) · J-Board <a
+href="https://github.com/jjuper001/TTT001/blob/main/tboard-guide.md">tboard-guide.md</a>
+3-2절(<code>page</code> 형식)</p>
+<p><strong>검색 요약(원문 미열람):</strong> <a
+href="https://www.tradingview.com/blog/en/tradingview-mcp-server-public-beta-60864/">TradingView
+블로그: MCP 공개 베타</a> · <a
+href="https://www.tradingview.com/mcp/docs/">MCP 공식 문서</a> · <a
+href="https://www.tradingview.com/blog/en/tradingview-mcp-pine-script-and-daily-limits-62532/">MCP
+Pine Script·일일 한도</a> · <a
+href="https://www.financemagnates.com/forex/tradingview-adds-mcp-as-retail-brokers-adopt-ai-trading-tools/">Finance
+Magnates</a> · <a
+href="https://kagels-trading.com/blog/tradingview-mcp/">Kagel's: 공식 vs
+비공식</a> · <a href="https://www.tradingview.com/policies/">TradingView
+약관</a> · <a
+href="https://www.tradingview.com/support/solutions/43000480679-historical-intraday-data-bars-and-limits-explained/">분봉
+한도 지원 문서</a> · <a
+href="https://www.tradingview.com/free-charting-libraries/">무료 차트
+라이브러리 안내</a> · <a
+href="https://www.tradingview.com/widget-docs/faq/general/">위젯 FAQ</a>
+· <a
+href="https://tradingview.github.io/lightweight-charts/tutorials/how_to/series-markers">Lightweight
+Charts 마커 튜토리얼</a> · <a
+href="https://github.com/tradingview/lightweight-charts/discussions/2109">Lightweight
+Charts 표기 논의 #2109</a> · <a
+href="https://github.com/tradingview/lightweight-charts/pull/2166">PR
+#2166</a> · 비공식 MCP 저장소들(1-2장 표의 링크)</p>
+</body>
+</html>
