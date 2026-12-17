@@ -1,0 +1,876 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TTrading 백테스팅 기획서</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="TTrading이 S&P 500(SPY) 1분봉으로 스윙 백테스팅을 시작하기 위한 한국어 기획서. 오픈소스 도구 선택(vectorbt와 대안), 1분봉 데이터 출처와 저장 구조, 일봉 신호와 1분봉 체결 로직, 수수료·슬리피지, 누수·과최적화 방지, 워크포워드, 성과 보고 형식, 결과를 차트로 보여 주는 방법과 화면 예시, TradingView MCP를 쓸 수 있는지에 대한 판단, 환경 준비, 단계별 계획과 정해 주실 것을 담았다. 퀀트 백테스트 설계서, 실행 계획.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+img{max-width:100%}[hidden]{display:none!important}
+body{margin:0}
+/* 배치: 한 단 문서. 위에 결론 카드, 아래로 절마다 표·흐름 그림. 색은 J-Board 기획서와 같은 바다 파랑, 근거 단계는 색 배지로 구분 */
+:root{
+  --bg:#ffffff; --surface:#ffffff; --soft:#f4f8fc; --ink:#22304a; --muted:#5e6d83; --line:#e3eaf2; --line2:#c9d4e1;
+  --brand:#2474c4; --brand-dark:#1b5ea3; --brand-soft:#e6f2fe;
+  --ok:#0f8a8a; --ok-soft:#dff4f2; --warn:#b4570b; --warn-soft:#fbeadb; --no:#6b7480; --no-soft:#eef0f3; --bad:#c43030; --bad-soft:#fde8e8;
+  --code-bg:#f1f5fa; --code-ink:#1d3557; --up:#d1343a; --down:#2474c4;
+  --font:'Noto Sans KR',system-ui,-apple-system,'Malgun Gothic',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,'D2Coding',Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1622; --surface:#172131; --soft:#1b2738; --ink:#e6edf6; --muted:#a3b1c4; --line:#2a3850; --line2:#3a4b66;
+  --brand:#5ea3e8; --brand-dark:#8cc0f2; --brand-soft:#16314f;
+  --ok:#4fc9c0; --ok-soft:#123a38; --warn:#eaa15a; --warn-soft:#3a2914; --no:#a3aab4; --no-soft:#262e3a; --bad:#ff8a8a; --bad-soft:#402020;
+  --code-bg:#131c2a; --code-ink:#cfe0f5; --up:#f06a6a; --down:#5ea3e8; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1622; --surface:#172131; --soft:#1b2738; --ink:#e6edf6; --muted:#a3b1c4; --line:#2a3850; --line2:#3a4b66;
+  --brand:#5ea3e8; --brand-dark:#8cc0f2; --brand-soft:#16314f;
+  --ok:#4fc9c0; --ok-soft:#123a38; --warn:#eaa15a; --warn-soft:#3a2914; --no:#a3aab4; --no-soft:#262e3a; --bad:#ff8a8a; --bad-soft:#402020;
+  --code-bg:#131c2a; --code-ink:#cfe0f5; --up:#f06a6a; --down:#5ea3e8; color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.7;overflow-x:clip;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:980px;margin:0 auto}
+header{padding-block:40px 28px;border-bottom:3px solid var(--brand)}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border:1px solid var(--line2);border-radius:99px;margin:0 6px 6px 0;color:var(--muted)}
+.tag.main{background:var(--brand);border-color:var(--brand);color:#fff}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.15;margin:12px 0 12px;font-weight:900;text-wrap:balance}
+header p{margin:0 0 6px;color:var(--muted);max-width:68ch}
+h2{font-size:24px;line-height:1.35;margin:56px 0 10px;padding-top:8px;font-weight:900;text-wrap:balance}
+h3{font-size:18px;margin:28px 0 8px;font-weight:700}
+p{margin:0 0 12px;max-width:72ch}
+ul,ol{margin:0 0 12px;padding-left:22px;max-width:72ch}
+li{margin:3px 0}
+.muted{color:var(--muted)}
+small,.small{font-size:13px;color:var(--muted)}
+a{color:var(--brand)}
+.nav{display:flex;gap:6px;overflow-x:auto;padding:12px 0;border-bottom:1px solid var(--line);position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5}
+.nav a{flex:none;font-size:14px;color:var(--ink);text-decoration:none;padding:6px 12px;border:1px solid var(--line);border-radius:99px}
+.nav a:hover,.nav a:focus-visible{border-color:var(--brand);color:var(--brand)}
+html{scroll-padding-top:72px}
+.verdict{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,168px),1fr));gap:12px;margin:24px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card h3{margin:0 0 4px;font-size:14px;color:var(--muted);font-weight:700}
+.card .big{font-size:22px;font-weight:900;color:var(--brand);line-height:1.25;margin-bottom:6px}
+.card p{margin:0;font-size:14.5px;color:var(--muted)}
+.note{border-left:4px solid var(--brand);background:var(--brand-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+.note.warn{border-color:var(--warn);background:var(--warn-soft)}
+.note p:last-child,.note ul:last-child{margin-bottom:0}
+.scroll{overflow-x:auto}
+.scroll>table{min-width:600px}
+th:first-child,td:first-child{min-width:5.5em}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0 18px}
+th,td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+th{font-size:14px;color:var(--muted);font-weight:700;background:var(--soft);white-space:nowrap}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.b{display:inline-block;font-size:12.5px;font-weight:700;padding:1px 9px;border-radius:99px;white-space:nowrap}
+.b.run{background:var(--ok-soft);color:var(--ok)}
+.b.sum{background:var(--warn-soft);color:var(--warn)}
+.b.unk{background:var(--no-soft);color:var(--no)}
+.b.plan{background:var(--brand-soft);color:var(--brand)}
+.b.pick{background:var(--brand);color:#fff}
+.b.bad{background:var(--bad-soft);color:var(--bad)}
+code,pre{font-family:var(--mono);font-size:13.5px}
+code{background:var(--code-bg);color:var(--code-ink);padding:1px 5px;border-radius:4px}
+pre{background:var(--code-bg);color:var(--code-ink);padding:14px 16px;border-radius:8px;overflow-x:auto;line-height:1.55;margin:10px 0 18px;border:1px solid var(--line)}
+pre code{background:none;padding:0}
+/* 흐름 그림 */
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:14px 0 6px;padding:0;list-style:none;max-width:none}
+.flow li{flex:1 1 140px;border:1px solid var(--line2);border-radius:8px;padding:10px 12px;background:var(--surface);position:relative;margin:0}
+.flow li b{display:block;font-size:15px}
+.flow li span{font-size:13px;color:var(--muted)}
+.flow li .n{font-family:var(--mono);font-size:12px;color:var(--brand);font-weight:600}
+/* 시간선 */
+.tl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:14px 0 6px;border:1px solid var(--line2);border-radius:10px;overflow:hidden}
+.tl>div{padding:12px 14px;border-right:1px solid var(--line)}
+.tl>div:last-child{border-right:0}
+.tl .t{font-family:var(--mono);font-size:12.5px;color:var(--brand);font-weight:600}
+.tl b{display:block;margin:2px 0}
+.tl span{font-size:13.5px;color:var(--muted)}
+.tl .mid{background:var(--soft)}
+@media (max-width:640px){.tl{grid-template-columns:1fr}.tl>div{border-right:0;border-bottom:1px solid var(--line)}.tl>div:last-child{border-bottom:0}}
+/* 워크포워드 막대 */
+.wf{display:grid;gap:6px;margin:14px 0 6px;font-size:12.5px}
+.wf .row{display:grid;grid-template-columns:56px repeat(10,minmax(0,1fr));gap:2px;align-items:center}
+.wf .row>span:first-child{color:var(--muted);font-family:var(--mono)}
+.wf i{display:block;height:18px;border-radius:3px;background:var(--no-soft)}
+.wf i.tr{background:var(--brand)}.wf i.te{background:var(--ok)}.wf i.ho{background:var(--warn)}
+.wf .yr{color:var(--muted);text-align:center;font-family:var(--mono);font-size:11px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted);margin-bottom:14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+/* 보고서 목업 */
+.rep{border:1px solid var(--line2);border-radius:12px;padding:18px;background:var(--surface);margin:14px 0;box-shadow:0 10px 24px -18px rgba(20,40,80,.45)}
+.rep h4{margin:0 0 2px;font-size:17px}
+.rep .sub{font-size:13px;color:var(--muted);margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:10px 0}
+.kpis div{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kpis span{display:block;font-size:12px;color:var(--muted)}
+.kpis b{font-size:18px;font-variant-numeric:tabular-nums}
+.rep svg{width:100%;height:auto;display:block;margin:8px 0}
+.rep svg .ax{stroke:var(--line2);stroke-width:1;fill:none}
+.rep svg .s1{stroke:var(--brand);stroke-width:2;fill:none}
+.rep svg .s2{stroke:var(--no);stroke-width:1.5;fill:none;stroke-dasharray:4 3}
+.rep svg text{fill:var(--muted);font-size:11px;font-family:var(--font)}
+.chk{list-style:none;padding:0;margin:8px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:4px 14px;font-size:13.5px;max-width:none}
+.chk li::before{content:"✓ ";color:var(--ok);font-weight:700}
+.ex{font-size:12px;font-weight:700;color:var(--warn);border:1px dashed var(--warn);border-radius:6px;padding:1px 8px;display:inline-block;margin-bottom:8px}
+.decide{counter-reset:d;display:grid;gap:12px;margin:14px 0}
+.decide>div{border:1px solid var(--line);border-radius:10px;padding:14px 16px 12px 52px;position:relative}
+.decide>div::before{counter-increment:d;content:counter(d);position:absolute;left:14px;top:14px;width:26px;height:26px;border-radius:50%;background:var(--brand);color:#fff;font-weight:700;display:grid;place-items:center;font-size:14px}
+.decide h3{margin:0 0 4px;font-size:16.5px}
+.decide p{margin:0 0 4px;font-size:15px}
+/* v1.1: 차트 화면 예시, 판정 배지 */
+.chg{border:1px dashed var(--line2);border-radius:8px;padding:8px 12px;font-size:14px;margin-top:10px!important;color:var(--ink)!important}
+.nw{display:inline-block;font-size:11px;font-weight:700;color:var(--brand);border:1px solid var(--brand);border-radius:99px;padding:0 7px;vertical-align:2px;margin-left:4px}
+.card.new{border-color:var(--brand)}
+.card.new .big{font-size:19px}
+.rep.cv svg{margin:2px 0 4px}
+.rep.cv .sv>svg{min-width:560px}
+.rep svg .g{stroke:var(--line);stroke-width:1}
+.rep svg .yt{text-anchor:start;font-variant-numeric:tabular-nums}
+.rep svg .xt{text-anchor:middle}
+.rep svg .c.up,.post svg .c.up{fill:var(--up)}.rep svg .c.dn,.post svg .c.dn{fill:var(--down)}
+.rep svg .w{stroke-width:1.2}.rep svg .w.up,.post svg .w.up{stroke:var(--up)}.rep svg .w.dn,.post svg .w.dn{stroke:var(--down)}
+.rep svg .ma{stroke:var(--muted);stroke-width:1.6;fill:none}
+.rep svg .mk{fill:var(--ink);stroke:var(--surface);stroke-width:2;paint-order:stroke}
+.rep svg .hold{fill:var(--brand-soft)}
+.rep svg .cross{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
+.rep svg .tip rect{fill:var(--surface);stroke:var(--line2);stroke-width:1}
+.rep svg .tip text{fill:var(--muted);font-size:11.5px}
+.rep svg .tip .tb{fill:var(--ink);font-weight:700;font-size:12.5px}
+.rep svg .logo rect{fill:var(--soft);stroke:var(--line2);stroke-width:1}
+.rep svg .logo text{fill:var(--ink);font-weight:900;font-size:11px;text-anchor:middle}
+.rep svg .end{fill:var(--brand);stroke:var(--surface);stroke-width:2}
+.rep svg .lab{fill:var(--ink);font-size:12px;font-weight:700}
+.rep svg .lab2{fill:var(--muted);font-size:11.5px}
+.rep svg .dd{fill:var(--warn-soft);stroke:var(--warn);stroke-width:1.5}
+.rep svg .ddp{fill:var(--warn);stroke:var(--surface);stroke-width:2}
+.rep svg .lv{stroke-width:1;stroke-dasharray:5 4;fill:none}
+.rep svg .lv.en{stroke:var(--muted)}.rep svg .lv.tk{stroke:var(--ok)}.rep svg .lv.st{stroke:var(--warn)}
+.ph{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;margin:18px 0 4px;padding-top:10px;border-top:1px solid var(--line);font-size:14.5px}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:7px;overflow:hidden;font-size:12.5px}
+.seg i{font-style:normal;padding:2px 10px;color:var(--muted)}
+.seg i.on{background:var(--brand);color:#fff;font-weight:700}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);margin:2px 0 4px}
+.lg .sw{display:inline-block;width:10px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.lg .sw.up{background:var(--up)}.lg .sw.dn{background:var(--down)}.lg .sw.hold{background:var(--brand-soft);border:1px solid var(--line2)}
+.lg .ln{display:inline-block;width:16px;height:0;border-top:2px solid var(--muted);margin-right:5px;vertical-align:4px}
+.lg .tri{color:var(--ink);margin-right:4px;font-size:11px}
+table.tr{font-size:13.5px;margin:4px 0 6px}
+table.tr tr.sel td{background:var(--brand-soft);font-weight:700}
+.post{max-width:400px;border:1px solid var(--line2);border-radius:14px;padding:16px;background:var(--surface);margin:14px 0;box-shadow:0 10px 24px -18px rgba(20,40,80,.45)}
+.post h4{margin:0 0 2px;font-size:16px;line-height:1.35}
+.post .sub{font-size:12.5px;color:var(--muted);margin-bottom:8px}
+.post table.mini{font-size:13px;margin:6px 0 10px}
+.post table.mini td{padding:5px 6px}
+.post figure{margin:0 0 10px;border:1px solid var(--line);border-radius:8px;padding:6px 6px 4px}
+.post figure svg{width:100%;height:auto;display:block}
+.post figcaption{font-size:12px;color:var(--muted);padding:2px 2px 0}
+.post .lnk{color:var(--brand);font-weight:700;font-size:14px;margin:4px 0 8px}
+.post svg .g{stroke:var(--line);stroke-width:1}.post svg .ax{stroke:var(--line2);stroke-width:1;fill:none}
+.post svg text{fill:var(--muted);font-size:13px;font-family:var(--font)}
+.post svg .xt{text-anchor:middle}
+.post svg .w{stroke-width:1.2}
+.post svg .ma{stroke:var(--muted);stroke-width:1.6;fill:none}
+.post svg .mk{fill:var(--ink);stroke:var(--surface);stroke-width:2;paint-order:stroke}
+.post svg .logo{display:none}
+.post svg .s1{stroke:var(--brand);stroke-width:2;fill:none}.post svg .s2{stroke:var(--no);stroke-width:1.5;fill:none;stroke-dasharray:4 3}
+.post svg .end{fill:var(--brand);stroke:var(--surface);stroke-width:2}
+.post svg .lab{fill:var(--ink);font-weight:700}
+.post svg .dd{fill:var(--warn-soft);stroke:var(--warn);stroke-width:1.5}.post svg .ddp{fill:var(--warn);stroke:var(--surface);stroke-width:2}
+.v{display:inline-block;font-weight:900;font-size:15px;padding:3px 14px;border-radius:6px;border:2px solid;white-space:nowrap}
+.v.sm{font-size:12.5px;padding:0 8px;border-width:1.5px;margin-right:4px}
+.v.ok{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
+.v.mid{color:var(--warn);border-color:var(--warn);background:var(--warn-soft)}
+.v.no{color:var(--bad);border-color:var(--bad);background:var(--bad-soft)}
+.vd{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin:16px 0 8px}
+.vd>div{border:1px solid var(--line2);border-radius:10px;padding:16px 18px}
+.vd h3{margin:10px 0 6px;font-size:17px;line-height:1.4;text-wrap:balance}
+.vd p{font-size:15px}
+.vd .alt{border-top:1px solid var(--line);padding-top:10px;margin:10px 0 0}
+footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="tag main">TTrading</span><span class="tag">백테스팅기획서</span><span class="tag">v1.1</span><span class="tag">2026-12-17</span>
+  <h1>S&amp;P 1분봉 스윙 백테스팅 기획서</h1>
+  <p>TTrading이 S&amp;P 500부터 시작해 종목을 늘려 가며 1분봉 기준 스윙 백테스팅을 하기 위한 실행 계획입니다. 어떤 오픈소스를 쓰고, 데이터를 어디서 받고, 로직을 어떻게 넣고, 결과를 차트로 어떻게 보여 주고, 환경을 어떻게 준비하는지 순서대로 적었습니다.</p>
+  <p class="chg"><b>v1.1에서 더한 것.</b> <a href="#chart">5장 차트로 보여 주기</a>(화면 예시 포함), <a href="#tv">6장 TradingView MCP 판단</a>, <a href="#period">3-6 봉 단위별로 가져올 수 있는 기간</a>, 정해 주실 것 ⑩~⑭. 뒤 장 번호가 두 칸씩 밀렸습니다(환경 5→7, 단계 6→8, 위험 7→9, 정해 주실 것 8→10). v1.0의 ①~⑨는 그대로입니다.</p>
+  <p class="small">기획: TServiceDesigner · 근거 조사: TResearch 「TTrading 백테스팅 조사」 「TradingView MCP·차트 조사」 · 이 문서는 과거 자료로 규칙을 시험하는 방법을 다룹니다. 투자 권유나 수익 예측은 담지 않습니다.</p>
+</header>
+
+<nav class="nav" aria-label="목차">
+  <a href="#sum">결론</a><a href="#scope">1 목표·범위</a><a href="#tool">2 오픈소스</a><a href="#data">3 데이터</a><a href="#logic">4 로직</a><a href="#chart">5 차트</a><a href="#tv">6 TradingView</a><a href="#env">7 환경</a><a href="#plan">8 단계</a><a href="#risk">9 위험·한계</a><a href="#decide">10 정해 주실 것</a><a href="#src">근거</a>
+</nav>
+
+<section id="sum">
+<h2>결론 먼저</h2>
+<div class="verdict">
+  <div class="card"><h3>1단계 대상</h3><div class="big">SPY 한 종목</div><p>미국 정규장 1분봉. 롤오버가 없어 가장 단순합니다. 선물(ES)과 구성 종목은 뒤 단계.</p></div>
+  <div class="card"><h3>오픈소스</h3><div class="big">vectorbt</div><p>저장은 Parquet + DuckDB, 보고서는 quantstats. 후보 전략 재검증용 대안은 nautilus_trader.</p></div>
+  <div class="card"><h3>데이터</h3><div class="big">두 갈래</div><p>지금은 Yahoo 무료 1분봉(최근 약 30일)으로 틀을 만들고 매일 쌓습니다. 수년치는 유료 자료가 필요합니다.</p></div>
+  <div class="card"><h3>로직의 뼈대</h3><div class="big">일봉 신호 · 1분봉 체결</div><p>마감 뒤 완성된 일봉으로 판단하고, 다음 거래일 1분봉에서 사고팝니다. 손절·익절도 1분봉으로 확인.</p></div>
+  <div class="card new"><h3>차트 <span class="nw">v1.1</span></h3><div class="big">Lightweight Charts</div><p>눌러 보는 전체 보고서는 이 무료 라이브러리로, 게시판 글에는 그림 석 장. 가격·매매 표시, 자산, 낙폭, 기간별 수익.</p></div>
+  <div class="card new"><h3>TradingView MCP <span class="nw">v1.1</span></h3><div class="big">차트 불가 · 데이터 제한적</div><p>대화 중 조회용 도구라 우리 보고서의 차트·자료 공급원으로는 쓸 수 없습니다. 차트는 TradingView의 무료 라이브러리로 직접 그립니다.</p></div>
+  <div class="card"><h3>돌릴 곳</h3><div class="big">TTrading 클라우드 세션</div><p>코드는 <code>claude/TTrading</code>의 <code>backtest/</code>, 데이터는 따로 둔 데이터 브랜치에 보관합니다.</p></div>
+</div>
+<div class="note warn">
+  <p><b>가장 큰 걸림돌은 데이터입니다.</b> 1분봉 수년치를 무료로 받는 확실한 길은 조사에서 찾지 못했습니다. 유료 공급처의 가격과 약관은 조사 세션에서 사이트가 막혀 검색 요약으로만 확인했습니다(보강 조사 뒤에도 같음). 구매 전 공식 페이지 확인이 필요합니다. <a href="#decide">정해 주실 것 ③</a></p>
+</div>
+<div class="note">
+  <p><b>봉 단위별로 무료로 받을 수 있는 기간(Yahoo, 직접 받아 확인).</b> 1분봉은 최근 약 30일, 1시간봉은 최근 730일(약 2년), 일봉은 SPY 1993년부터. TradingView는 가장 비싼 요금제도 1분봉 약 5개월이 상한입니다. 공급처별 표는 <a href="#period">3-6</a>.</p>
+</div>
+<p class="small">근거 표기: <span class="b run">실행 확인</span> TResearch가 직접 받아 보거나 돌려 본 것 · <span class="b sum">검색 요약</span> 원문을 열지 못하고 검색 요약만 본 것 · <span class="b unk">미확인</span> · <span class="b plan">기획 판단</span> 조사 결과를 바탕으로 기획자가 정한 안</p>
+</section>
+
+<section id="scope">
+<h2>1. 목표와 범위</h2>
+<p><b>목표.</b> 사고파는 규칙을 과거 1분봉에 적용해, 비용을 뺀 뒤에도 규칙이 버티는지와 얼마나 흔들리는지를 같은 틀로 반복해서 확인합니다. 결과는 "과거에 이랬다"는 기록이며 앞으로의 수익을 뜻하지 않습니다.</p>
+<h3>말의 뜻</h3>
+<div class="scroll"><table>
+<tr><th>말</th><th>이 기획서에서의 뜻</th></tr>
+<tr><td>스윙</td><td>한 번 사면 이틀에서 몇 주 보유하는 매매. 하루 안에 끝내는 매매(데이 트레이딩)는 1단계 범위 밖.</td></tr>
+<tr><td>1분봉 기준</td><td>가장 잘게 가진 자료가 1분봉이라는 뜻. 판단은 1분봉을 묶어 만든 일봉(또는 60분봉)으로 하고, 실제 사고파는 가격과 손절·익절 확인을 1분봉으로 합니다.</td></tr>
+<tr><td>왜 1분봉인가</td><td>일봉만 있으면 하루 안에서 고가와 저가 중 무엇이 먼저 왔는지 알 수 없어 손절·익절 순서를 추측해야 합니다. 1분봉이면 그 순서가 자료에 있습니다. 같은 규칙도 일봉 처리와 분봉 처리의 거래 수가 다르게 나온 사례가 있습니다. <span class="b sum">검색 요약</span></td></tr>
+</table></div>
+
+<h3>단계별 대상</h3>
+<div class="scroll"><table>
+<tr><th>단계</th><th>대상</th><th>이유</th></tr>
+<tr><td><span class="b pick">1단계</span></td><td><b>SPY</b>(S&amp;P 500 ETF) 한 종목, 미국 정규장(동부 09:30~16:00), 매수만(공매도·레버리지 없음)</td><td>S&amp;P 500 지수 자체는 거래할 수 없습니다. SPY는 롤오버가 없고 데이터 공급처가 가장 많습니다. 틀(저장 → 묶기 → 신호 → 체결 → 지표)을 먼저 검증합니다.</td></tr>
+<tr><td>2단계</td><td>ETF·대형주 몇 종목 추가(예: QQQ, IWM, 대형주 5~10개)</td><td>종목 추가 절차와 여러 종목 동시 계산을 확인합니다. 종목은 사용자가 정합니다.</td></tr>
+<tr><td>3단계</td><td>ES·MES 선물, S&amp;P 500 구성 종목</td><td>선물은 야간 거래·롤오버 규칙이, 구성 종목은 시점별 구성 목록(탈락 종목 포함)과 큰 저장 공간이 필요합니다.</td></tr>
+</table></div>
+<p class="small">SPY로 신호를 만들고 ES로 체결하는 식으로 두 상품을 섞으면 거래소·시간대 차이 때문에 결과가 실제보다 좋게 나온다는 경고가 있습니다. <span class="b sum">검색 요약</span> 한 번의 시험에서는 신호와 체결을 같은 상품으로 합니다.</p>
+
+<h3>종목이 늘어나는 구조</h3>
+<ul>
+  <li>종목은 설정 파일 <code>config/symbols.yaml</code>에 한 줄로 적습니다. 코드에 종목 이름을 직접 쓰지 않습니다.</li>
+  <li>데이터는 <code>symbol=SPY/year=2026/</code>처럼 종목·연도 폴더로 나눠 저장합니다. 종목을 더해도 기존 파일은 그대로입니다.</li>
+  <li>전략은 종목을 모르는 함수로 만듭니다(가격 표를 받아 신호를 돌려줌). 같은 전략을 어느 종목에도 돌립니다.</li>
+  <li>자산 종류(ETF·주식·선물·코인)마다 다른 것은 거래 시간 달력과 비용뿐이므로 <code>symbols.yaml</code>의 칸(<code>calendar</code>, <code>cost_profile</code>)으로 뺍니다.</li>
+</ul>
+</section>
+
+<section id="tool">
+<h2>2. 오픈소스 선택</h2>
+<div class="scroll"><table>
+<tr><th>도구</th><th>판정</th><th>방식</th><th>이유</th><th>근거</th></tr>
+<tr><td><b>vectorbt</b> 1.2.2<br><span class="small">2026-11-28 릴리스</span></td><td><span class="b pick">추천</span></td><td>배열 계산(numba)</td><td>1분봉 98만 봉(10년치 크기)에서 이동평균 조합 20개가 9~17초. 종목을 열로 늘려 한 번에 계산합니다. 수수료·슬리피지 옵션이 있습니다. 파이썬 3.11~3.14. 라이선스는 Apache 2.0 + Commons Clause(아래 참고).</td><td><span class="b run">실행 확인</span></td></tr>
+<tr><td><b>nautilus_trader</b> 1.231.0</td><td><span class="b plan">대안 · 재검증용</span></td><td>사건 순서 처리(Rust 코어)</td><td>주문 종류·부분 체결 등 체결을 현실에 가깝게 흉내 냅니다. 배우기 어렵고 파이썬 3.12 이상. vectorbt에서 살아남은 후보만 다시 돌려 보는 용도. LGPL-3.0 이상. 파이썬 3.13에 설치됨(설치 후 약 583MB), 전략 실행은 시험 전.</td><td><span class="b run">실행 확인</span>(설치·라이선스)</td></tr>
+<tr><td>Lean(QuantConnect)</td><td>대안</td><td>사건 순서 처리(C# 엔진)</td><td>분할·배당 자동 보정, 수천 종목 설계. Docker가 필요하고 미국 주식 분봉 데이터는 유료라는 요약. 엔진 라이선스와 로컬 무료 실행 여부 <span class="b unk">미확인</span></td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td>backtesting.py 0.6.6</td><td>대조용</td><td>단순 사건 처리</td><td>배우기 쉽지만 한 종목 중심. AGPL-3.0. 우리 계산이 맞는지 간단한 전략으로 맞대 보는 용도로만.</td><td><span class="b run">실행 확인</span>(버전)</td></tr>
+<tr><td>backtrader</td><td><span class="b bad">쓰지 않음</span></td><td>사건 순서 처리</td><td>한국어 자료는 많지만 2023-04 이후 릴리스가 없고 1분봉 대량 처리에 느리다는 평가.</td><td><span class="b run">실행 확인</span>(날짜)</td></tr>
+<tr><td>zipline-reloaded · bt · hftbacktest</td><td><span class="b bad">쓰지 않음</span></td><td>—</td><td>zipline은 데이터 묶음 절차가 무겁고, bt는 월 단위 자산 배분용, hftbacktest는 호가 단위용이라 1분봉 스윙과 맞지 않습니다.</td><td><span class="b sum">검색 요약</span></td></tr>
+</table></div>
+
+<h3>함께 쓰는 것</h3>
+<div class="scroll"><table>
+<tr><th>역할</th><th>도구</th><th>메모</th></tr>
+<tr><td>저장</td><td>Parquet(pyarrow, zstd 압축)</td><td>실제 SPY 1분봉에서 봉 하나에 약 24바이트. 정규장 한 종목 1년 약 2.3MB, 10년 약 23MB <span class="b run">실행 확인</span>(7일치 실측에서 어림)</td></tr>
+<tr><td>조회·묶기</td><td>DuckDB, pandas</td><td>Parquet에서 일봉 집계 약 0.7초 <span class="b run">실행 확인</span></td></tr>
+<tr><td>거래 달력</td><td>exchange_calendars</td><td>4.13.4, Apache-2.0. 2026년 뉴욕 거래일 251일, 반일 11-27·12-24(13:00 마감), 서머타임 전후 개장 시각이 맞게 나옴 <span class="b run">실행 확인</span></td></tr>
+<tr><td>성과 지표</td><td>quantstats 0.0.86</td><td>Apache-2.0. CAGR·MDD·샤프 등 표준 계산. 보정 샤프와 워크포워드는 직접 작성.</td></tr>
+<tr><td>차트(눌러 보는 보고서)</td><td>Lightweight Charts 5.4.0</td><td>Apache-2.0, TradingView 표기 의무. 우리 데이터와 매수·매도 표시를 올려 SPY 1분봉으로 그려 봄 <span class="b run">실행 확인</span>. 5장.</td></tr>
+<tr><td>차트(그림 파일)</td><td>mplfinance 0.12.10b0</td><td>게시판 글에 넣는 PNG. 약 38KB <span class="b run">실행 확인</span>. 5장.</td></tr>
+<tr><td>시험</td><td>pytest</td><td>누수 시험을 자동으로 돌립니다(4-5).</td></tr>
+</table></div>
+
+<div class="note">
+  <p><b>vectorbt를 고른 대가 두 가지.</b></p>
+  <ul>
+    <li><b>누수 실수.</b> 배열 방식은 "신호를 한 칸 뒤로 미는 일"을 개발자가 직접 해야 해서 빠뜨리면 미래 정보가 샙니다. 4-5의 자동 누수 시험을 통과해야만 결과를 인정합니다.</li>
+    <li><b>라이선스.</b> wheel 안의 원문이 "Apache 2.0 with Commons Clause"입니다 <span class="b run">실행 확인</span>. 개인·내부 연구에는 지장이 없어 보이지만, 이 도구의 기능이 값어치의 대부분인 것을 돈을 받고 남에게 제공하는 일은 허용되지 않습니다. 백테스트 결과를 유료 서비스로 만들 계획이 생기면 그때 도구를 다시 고릅니다(법률 자문은 아님).</li>
+  </ul>
+</div>
+
+<h3>커뮤니티에서 반복되는 말 <span class="b sum">검색 요약</span></h3>
+<p class="small">레딧·X·해커뉴스 원문은 조사 세션에서 열지 못해, 검색 요약에 반복해서 나온 의견만 옮깁니다.</p>
+<div class="scroll"><table>
+<tr><th>의견</th><th>이 기획서에 반영한 곳</th></tr>
+<tr><td>"vectorbt는 빠른 탐색, backtrader는 체결 현실감, nautilus는 운영급"이라는 구도가 비교 글에 반복됨</td><td>탐색은 vectorbt, 재검증은 nautilus_trader</td></tr>
+<tr><td>체결 가격과 주식 수 반올림을 맞추면 backtrader와 vectorbt 결과가 센트 단위로 같았다는 사례</td><td>도구보다 체결 규칙이 결과를 정함 → 4-2에서 규칙을 먼저 고정</td></tr>
+<tr><td>vectorbt 저장소에 "수수료 유무에 따라 신호 계산 결과가 달라짐" 같은 이슈 보고(2024)</td><td>손으로 계산한 작은 예제와 맞대 본 뒤 씀(8장 2단계 완료 기준)</td></tr>
+<tr><td>여러 해 분봉을 한꺼번에 올리면 메모리가 모자라 죽는다는 경험담. 구간을 나누거나 자료형을 줄여 해결</td><td>연도별 파일, 종목이 늘면 종목·구간 단위로 나눠 계산</td></tr>
+<tr><td>backtrader는 새 프로젝트에 권하지 않는다는 쪽과 쓸 만하다는 쪽으로 갈림</td><td>쓰지 않음(릴리스가 멈춤)</td></tr>
+<tr><td>과거 1분봉 공급처로 Polygon 언급이 많고, Databento는 쓴 만큼 내는 방식이라 비싸다는 사람도 있음. Alpaca 무료는 연구용으로 얕다는 비판</td><td>3-1 표</td></tr>
+</table></div>
+<p class="small">"1분봉 저장 → 묶기 → 신호 → 보고서"가 한곳에 다 있는 공개 저장소는 조사에서 찾지 못했습니다. 조각(vectorbt 예제, 스윙 규칙 모음, 구성 목록)만 있어, 7장의 구조로 직접 조립합니다. 도구끼리 같은 조건에서 견준 통제된 속도 비교도 없었습니다. 위 속도는 TResearch가 직접 잰 값입니다.</p>
+</section>
+
+<section id="data">
+<h2>3. 데이터</h2>
+<h3>3-1. 출처 비교</h3>
+<p>가격·기간·약관은 대부분 <span class="b sum">검색 요약</span>입니다. 조사 세션에서 공급처 사이트가 막혀 공식 페이지를 열지 못했습니다.</p>
+<div class="scroll"><table>
+<tr><th>출처</th><th>1분봉 기간</th><th>비용</th><th>받는 방법</th><th>쓸 곳</th><th>근거</th></tr>
+<tr><td><b>Yahoo Finance</b></td><td>요청당 8일, 최근 약 30일 안</td><td>무료(비공식)</td><td>차트 API. TTrading 환경에 이미 허용된 주소. 최근 7거래일 실측: 정규장 하루 390봉이 모두 옴, 빠진 봉 0</td><td><span class="b pick">지금</span> 틀 만들기, 매일 쌓기</td><td><span class="b run">실행 확인</span></td></tr>
+<tr><td><b>FirstRate Data</b></td><td>SPY 2000년~, ES 2008년~</td><td>한 번 구매. 묶음 약 299달러라는 2차 출처, SPY 단품 가격 <span class="b unk">미확인</span>. 이후 갱신은 한 종목 연 약 99달러</td><td>CSV 파일 내려받기. 비보정 / 분할 보정 / 분할·배당 보정 세 가지 제공</td><td><span class="b plan">수년치 1순위 후보</span></td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td><b>Databento</b></td><td>선물 2010년대~. 정확한 기간 <span class="b unk">미확인</span></td><td>쓴 만큼. 새 가입 125달러 무료 크레딧(6개월, 카드 등록 필요). 비용 조회는 무료</td><td>파이썬 API. 연속 선물 기호 제공. 미국 주식 1분봉 묶음도 있음(SPY 시작 연도 <span class="b unk">미확인</span>)</td><td>무료 크레딧으로 견적부터. 3단계 ES 1순위 후보</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td>Alpaca</td><td>2016년~라는 표기</td><td>무료(IEX 거래소분만) / 유료 월 99달러</td><td>API(계정 필요)</td><td>무료분은 빠진 봉이 많아 본 시험에는 부적합</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td>Polygon(Massive)</td><td>무료 2년</td><td>무료는 분당 5회 호출</td><td>API</td><td>2년치로 충분할 때의 차선</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td>Alpha Vantage</td><td>2000-01부터 월 단위로 요청</td><td>무료 키는 하루 25회. 무료로 분봉 이력이 되는지는 글마다 달라 <span class="b unk">미확인</span></td><td>API(키 필요)</td><td>무료로 되면 차선. 수백 번 호출이라 며칠 걸림</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td>Dukascopy USA500</td><td>길다는 제3자 표기</td><td>무료 내보내기</td><td>파일·도구</td><td>지수 CFD 시세라 SPY와 가격·거래량이 다름. 배율 오류 보고도 있어 본 자료로는 쓰지 않음</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td>Tiingo · Hugging Face 공개 묶음</td><td><span class="b unk">미확인</span></td><td>무료</td><td>API · 파일</td><td>Tiingo는 IEX 거래소분만. 공개 묶음은 출처·라이선스 불명이라 쓰지 않음</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td>한국투자증권 · 키움 API</td><td colspan="4">미국 분봉을 과거 며칠까지 주는지 확인하지 못했습니다. 증권사 API는 보통 과거 분봉이 짧아 수년치 원본보다는 최근치 보충용으로 봅니다.</td><td><span class="b unk">미확인</span></td></tr>
+<tr><td>TradingView<br><span class="small">화면 내보내기 · 공식 MCP · 비공식 도구</span></td><td>요금제별 5천~4만 봉(정규장 약 13~102거래일)</td><td>유료 요금제</td><td>공식 데이터 API 없음. 화면에 불러온 봉을 손으로 내보내거나 대화 중 조회</td><td><span class="b bad">쓰지 않음</span> 수년치가 안 되고, 자동 수집·일괄 다운로드·재배포 금지라는 약관 요약. 6장</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td>Kibot · IB · Kaggle · Twelve Data · EODHD · FMP</td><td colspan="4">조사에서 확인하지 못했습니다.</td><td><span class="b unk">미확인</span></td></tr>
+</table></div>
+
+<h3>3-2. 받는 순서 <span class="b plan">기획 판단</span></h3>
+<ol>
+  <li><b>오늘부터, 무료.</b> Yahoo에서 SPY 1분봉 최근치를 받아 틀을 만듭니다. 같은 수집을 매 거래일 한 번 돌려 쌓습니다. 한 번에 8일치가 오므로 며칠 빠져도 메워집니다. 한 달이면 약 20거래일, 1년이면 약 250거래일이 쌓입니다.</li>
+  <li><b>수년치, 유료(사용자 결정 뒤).</b> 워크포워드에는 최소 5년, 권장 10년이 필요합니다. 스윙은 거래가 드물어 짧은 기간으로는 거래 수가 모자랍니다. 순서는 ① Databento에 가입해 무료 비용 조회로 SPY 1분봉 견적을 봅니다(무료 크레딧 안에 들어오면 그것으로 받음). ② 기간이 모자라거나 크레딧을 넘으면 FirstRate Data의 SPY 분할·배당 보정본을 한 번 구매합니다. 어느 쪽이든 공식 가격·약관을 먼저 확인하고, 받은 파일은 TTrading이 같은 저장 구조로 바꿉니다.</li>
+  <li><b>두 자료의 이음매 확인.</b> 유료 자료와 Yahoo 누적분이 겹치는 날짜에서 가격이 맞는지 견줍니다. Yahoo 1분봉 응답에는 수정 종가가 없어 보정 여부를 알 수 없습니다 <span class="b run">실행 확인</span>. 그래서 Yahoo 누적분은 비보정으로 보고, 배당락·분할 날짜를 따로 받아 <code>catalog.json</code>에 적어 둡니다.</li>
+</ol>
+
+<h3>3-3. 저장 구조</h3>
+<pre><code>data/                          ← 작업 폴더(깃에 넣지 않음, 데이터 브랜치에서 내려받아 채움)
+  raw/yahoo/SPY/2026-12-17.json     받은 그대로(다시 만들 수 있게 보관)
+  raw/firstrate/SPY/…               구매 파일 원본
+  bars_1m/symbol=SPY/year=2026/part.parquet    정리된 1분봉(본 자료)
+  bars_1d/symbol=SPY/part.parquet              1분봉에서 만든 일봉(언제든 다시 만듦)
+  catalog.json                      종목별: 공급처, 받은 날, 기간, 행 수, 수정주가 여부, 빠진 봉 수</code></pre>
+<div class="scroll"><table>
+<tr><th>1분봉 칸</th><th>내용</th></tr>
+<tr><td><code>ts</code></td><td>봉이 시작한 시각, UTC. 계산할 때만 미국 동부 시간으로 바꿉니다(서머타임 오류 방지).</td></tr>
+<tr><td><code>open high low close volume</code></td><td>공급처가 준 값 그대로. 보간으로 지어낸 봉은 넣지 않습니다.</td></tr>
+<tr><td><code>session</code></td><td><code>regular</code> / <code>pre</code> / <code>post</code>. 1단계는 <code>regular</code>만 받고 씁니다. 시간외는 봉이 2.3배이고 절반 넘게 거래량이 0이었습니다 <span class="b run">실행 확인</span>.</td></tr>
+<tr><td><code>source</code>, <code>fetched_at</code></td><td>어디서 언제 받았는지. 수정주가는 시간이 지나면 값이 바뀌므로 받은 날을 남깁니다.</td></tr>
+</table></div>
+<p><b>검증(받을 때마다 자동).</b> 거래 달력과 견줘 날짜별 봉 수(정규장 390개, 반일은 210개)를 세고, 16:00에 붙어 오는 봉과 분 경계가 아닌 시각의 마지막 봉(덜 끝난 봉)은 버립니다. 실측에서 둘 다 나왔습니다 <span class="b run">실행 확인</span>. 빠진 봉·중복·거래량 0·시가=고가=저가=종가인 봉의 수를 <code>catalog.json</code>에 적습니다. 빠진 봉이 정한 한도(처음 값: 하루 5개)를 넘는 날은 보고서에 표시합니다.</p>
+
+<h3>3-4. 어디에 보관하나 <span class="b plan">기획 판단</span></h3>
+<p>클라우드 세션의 파일은 세션이 끝나면 사라집니다. 그래서 정리된 Parquet을 저장소의 별도 브랜치 <code>data/TTrading</code>(코드와 이어지지 않은 브랜치)에 올려 두고, 세션을 시작할 때 내려받습니다.</p>
+<ul>
+  <li>SPY 정규장 10년치는 약 23MB로 어림합니다(실제 7일치 실측에서 <span class="b run">실행 확인</span>). 연도별 파일 하나가 2~3MB라 깃으로 감당됩니다.</li>
+  <li>종목이 수십 개를 넘으면(수 GB) 깃 대신 GitHub 릴리스 첨부 파일이나 외부 저장소로 옮깁니다. 500종목 10년은 약 12GB 어림이라 그때는 사용자 PC나 클라우드 저장소가 필요합니다.</li>
+  <li>TTT001은 비공개 저장소입니다. 유료 자료는 재배포 금지가 보통이므로 공개 저장소·개발 서버·게시판에 원자료를 올리지 않습니다.</li>
+</ul>
+
+<h3>3-5. 종목 추가 방법</h3>
+<pre><code># 1) config/symbols.yaml 에 한 줄 추가
+- symbol: QQQ
+  asset: etf
+  calendar: XNYS          # 거래 달력
+  cost_profile: us_etf    # config/costs.yaml 의 비용 묶음
+  sources: [yahoo]        # 수년치를 사면 firstrate 추가
+
+# 2) 받기 → 검증 → 일봉 만들기
+python -m tbt fetch --symbol QQQ
+python -m tbt validate --symbol QQQ
+python -m tbt build --symbol QQQ
+
+# 3) 데이터 브랜치에 올리기
+python -m tbt data push</code></pre>
+
+<h3 id="period">3-6. 봉 단위별로 가져올 수 있는 기간 <span class="nw">v1.1</span></h3>
+<p>"1분봉은 언제까지, 시간봉은 언제까지, 일봉은 언제까지 받을 수 있나"에 대한 표입니다. Yahoo는 조사 세션이 2026-12-17에 직접 받아 가장 오래된 날짜를 확인했고, 나머지 공급처는 사이트가 막혀 <span class="b sum">검색 요약</span>입니다.</p>
+<div class="scroll"><table>
+<tr><th>공급처</th><th>1분봉</th><th>1시간봉</th><th>일봉</th><th>한 번에 받는 양 · 한도</th><th>비용</th><th>근거</th></tr>
+<tr><td><b>Yahoo</b> · SPY</td><td><b>최근 약 30일</b><br><span class="small">한 번에 8일씩</span></td><td><b>최근 730일(약 2년)</b><br><span class="small">700일에 3,430봉</span></td><td><b>1993-01-29부터</b><br><span class="small">8,529봉</span></td><td>일봉·1시간봉은 기간을 지정하면 한 번에 전부. 730일 밖의 1시간봉, 30일 밖의 1분봉은 오류.</td><td>무료(비공식)</td><td><span class="b run">실행 확인</span></td></tr>
+<tr><td><b>Yahoo</b> · ES 선물(<code>ES=F</code>)</td><td>최근 약 30일<br><span class="small">7일에 8,875봉</span></td><td>최근 730일<br><span class="small">700일에 14,248봉</span></td><td>2000-09-18부터<br><span class="small">6,670봉</span></td><td>SPY와 같음. 거의 24시간 거래라 봉이 많음.</td><td>무료(비공식)</td><td><span class="b run">실행 확인</span></td></tr>
+<tr><td><b>Yahoo</b> · S&amp;P 500 지수(<code>^GSPC</code>)</td><td>최근 약 30일</td><td>최근 730일</td><td>1950-01-03부터<br><span class="small">19,362봉</span></td><td>지수는 거래할 수 없어 참고용.</td><td>무료(비공식)</td><td><span class="b run">실행 확인</span></td></tr>
+<tr><td><b>FirstRate Data</b></td><td>SPY 2000-01-03부터 · ES 연속 2008-01-02부터</td><td>제공(세부 <span class="b unk">미확인</span>)</td><td>제공</td><td>한 번 사서 파일로 받음. 호출 한도 없음. 무료 샘플 2주치.</td><td>유료(가격 <span class="b unk">미확인</span>)</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td><b>Databento</b></td><td>ES 2010-06-06부터 · SPY 시작일 <span class="b unk">미확인</span></td><td>제공</td><td>제공</td><td>받은 양만큼 과금.</td><td>유료(새 가입 크레딧 125달러)</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td>Alpaca</td><td>2016년부터</td><td>같음</td><td>같음</td><td>무료 분당 200회. 무료분이 한 거래소(IEX)만인지 설명이 엇갈림. 선물 없음.</td><td>무료 / 월 99달러</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td>Polygon(Massive)</td><td>무료 2년</td><td>같음</td><td>같음</td><td>무료 분당 5회.</td><td>무료 / 유료(더 김, 기간 <span class="b unk">미확인</span>)</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td>Tiingo</td><td>2017년부터(IEX 거래분만)</td><td>제공</td><td>수십 년(시작일 <span class="b unk">미확인</span>)</td><td>무료 시간당 50회·하루 1,000회. 개인·내부용.</td><td>무료 / 유료</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td>Stooq</td><td>없음(5분봉부터)</td><td>일괄 파일(<span class="b unk">미확인</span>)</td><td>종목별 CSV</td><td>2027-01-01부터 무료 이력 제공을 중단한다는 공지 요약.</td><td>무료</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td><b>TradingView</b><br><span class="small">화면 내보내기</span></td><td>5천~4만 봉<br><span class="small">정규장 약 13~102거래일</span></td><td>같은 봉 수 상한<br><span class="small">연수 <span class="b unk">미확인</span></span></td><td>같은 봉 수 상한<br><span class="small">5천 봉이면 약 20년</span></td><td>화면에 불러온 봉만 손으로 내보냄. 자동 수집 금지.</td><td>유료 요금제</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td>TradingView 공식 MCP</td><td>수천 봉까지</td><td>수천 봉까지(1분~4시간봉 공통)</td><td>더 길게 가능</td><td>한 번에 5,000행. 개인 대화용, 일괄 다운로드 금지.</td><td>유료(Essential 이상)</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td>키움 REST API(미국 주식)</td><td>최근 최대 800봉이라는 개발자 실측(공식 아님)</td><td>60분봉 제공. 기간 <span class="b unk">미확인</span></td><td><span class="b unk">미확인</span></td><td>차트 초당 20회(비공식 정리).</td><td>계좌 개설 뒤 무료</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td>한국투자증권 Open API(해외 주식)</td><td colspan="3">미국 봉의 과거 기간은 <span class="b unk">미확인</span>. "1개월까지"라는 신뢰도 낮은 글 하나뿐.</td><td>호출 한도 수치 <span class="b unk">미확인</span></td><td>계좌 개설 뒤 무료</td><td><span class="b unk">미확인</span></td></tr>
+</table></div>
+<div class="note">
+  <p><b>읽는 법</b> <span class="b plan">기획 판단</span></p>
+  <ul>
+    <li><b>1분봉 수년치는 유료뿐입니다.</b> 무료는 Yahoo 30일, Polygon 2년까지. SPY는 FirstRate(2000년~)나 Alpaca(2016년~), ES는 FirstRate(2008년~)나 Databento(2010년~)가 후보입니다. 정해 주실 것 ③은 그대로입니다.</li>
+    <li><b>1시간봉은 따로 받을 필요가 없습니다.</b> 1분봉을 받아 묶으면 같은 기간의 1시간봉이 나옵니다. 1분봉이 없는 과거는 Yahoo 1시간봉으로 약 2년까지 볼 수 있지만, 한 시간 안의 손절·익절 순서는 알 수 없습니다.</li>
+    <li><b>일봉은 Yahoo로 충분합니다.</b> SPY 1993년부터 30년 넘게 무료입니다. 일봉의 수정주가 처리는 <span class="b unk">미확인</span>이라 쓰기 전에 배당락·분할 날짜에서 확인합니다.</li>
+    <li><b>그래서 일봉 예비 시험이 가능합니다.</b> 이 기획의 신호는 일봉으로 만듭니다(4-2). 장중 손절·익절이 없는 전략은 "다음 거래일 시가 체결"을 일봉만으로 계산할 수 있어, 유료 자료를 사기 전에 30년치로 워크포워드와 평가 틀을 먼저 검증할 수 있습니다. 1분봉 체결 결과와는 섞지 않고 따로 표시합니다. <a href="#decide">정해 주실 것 ⑭</a></li>
+  </ul>
+</div>
+</section>
+
+<section id="logic">
+<h2>4. 로직</h2>
+<h3>4-1. 전체 흐름</h3>
+<ol class="flow">
+  <li><span class="n">fetch</span><b>받기</b><span>공급처 → raw</span></li>
+  <li><span class="n">validate</span><b>검증</b><span>달력 대조, 빠진 봉</span></li>
+  <li><span class="n">build</span><b>묶기</b><span>1분봉 → 일봉·60분봉</span></li>
+  <li><span class="n">signal</span><b>신호</b><span>완성된 봉으로 판단</span></li>
+  <li><span class="n">simulate</span><b>체결</b><span>1분봉에서 사고팔기, 비용</span></li>
+  <li><span class="n">evaluate</span><b>평가</b><span>지표, 워크포워드</span></li>
+  <li><span class="n">report</span><b>보고</b><span>HTML, 게시판 글</span></li>
+</ol>
+
+<h3>4-2. 1분봉에서 스윙 판단까지</h3>
+<div class="tl">
+  <div><span class="t">D일 09:30~16:00</span><b>1분봉이 쌓임</b><span>이 시간에는 판단하지 않습니다. 그날 일봉의 고가·저가·종가는 아직 모르는 값입니다.</span></div>
+  <div class="mid"><span class="t">D일 16:00 마감 뒤</span><b>일봉 완성 → 신호 계산</b><span>D일까지의 완성된 일봉만으로 "내일 산다 / 판다 / 그대로"를 정합니다.</span></div>
+  <div><span class="t">D+1일 09:30~</span><b>1분봉에서 체결</b><span>첫 1분봉 시가에 사고팝니다. 보유 중에는 매 1분봉으로 손절·익절을 확인합니다.</span></div>
+</div>
+<div class="scroll"><table>
+<tr><th>규칙</th><th>처음 값 <span class="b plan">기획 판단</span></th><th>이유</th></tr>
+<tr><td>일봉 만들기</td><td>정규장 1분봉만 묶음. 시가=첫 봉 시가, 종가=마지막 봉 종가, 고가·저가=최대·최소. 날짜 경계는 거래 달력.</td><td>달력 없이 "하루 단위"로 자르면 서머타임·반일 거래일에 봉이 어긋납니다.</td></tr>
+<tr><td>신호에 쓰는 봉</td><td>완성된 봉만. 지표는 한 칸 뒤로 밀어(<code>shift(1)</code>) 다음 거래일에 적용.</td><td>마감 전 일봉을 쓰는 것이 가장 흔한 누수입니다. <span class="b sum">검색 요약</span></td></tr>
+<tr><td>사는 가격</td><td>신호 다음 거래일 09:30 봉의 시가. 보수적 옵션: 09:31 봉 시가.</td><td>같은 봉 종가에 사고파는 가정은 금지. 개장 가격을 실제로 못 받는 경우를 옵션으로 확인.</td></tr>
+<tr><td>손절·익절</td><td>보유 중 1분봉의 저가가 손절가 이하면 손절가에, 고가가 익절가 이상이면 익절가에 체결. 봉이 손절가보다 아래에서 열리면 그 시가에 체결.</td><td>갭으로 넘어간 손절을 손절가에 팔았다고 치면 결과가 좋아집니다.</td></tr>
+<tr><td>한 봉에서 둘 다 닿으면</td><td>손절이 먼저라고 봅니다.</td><td>1분 안의 순서는 알 수 없으므로 불리한 쪽을 택합니다.</td></tr>
+<tr><td>보유 기한</td><td>전략이 정한 거래일 수가 지나면 다음 거래일 시가에 정리.</td><td>스윙 범위(이틀~몇 주)를 벗어나지 않게.</td></tr>
+<tr><td>포지션 크기</td><td>1단계는 전액 매수 또는 전액 현금. 공매도·레버리지·분할 매수 없음.</td><td>틀 검증이 먼저입니다.</td></tr>
+<tr><td>배당·분할</td><td>신호와 체결 모두 같은 공급처의 수정주가를 씁니다. 받은 날을 기록.</td><td>보정 기준이 섞이면 가짜 급등락이 생깁니다. <span class="b sum">검색 요약</span></td></tr>
+<tr><td>빠진 봉</td><td>채우지 않습니다. 체결하려는 봉이 없으면 다음에 있는 봉에서 체결.</td><td>지어낸 가격에 체결하지 않기 위해.</td></tr>
+</table></div>
+
+<h3>4-3. 전략을 붙이는 틀</h3>
+<p>전략은 파일 하나, 함수 하나입니다. 엔진은 전략이 무엇인지 모르고, 전략은 종목과 비용을 모릅니다.</p>
+<pre><code># backtest/src/tbt/strategies/ma_trend.py
+NAME = "ma_trend"
+PARAMS = {"fast": [10, 20, 50], "slow": [100, 150, 200]}   # 탐색할 값. 조합 수가 시도 횟수로 기록됨
+
+def signals(daily, params):
+    """daily: 완성된 일봉 표(open, high, low, close, volume). 미래 행은 엔진이 주지 않는다.
+    돌려주는 것: 날짜별 enter(참/거짓), exit(참/거짓), 그리고 선택 사항 stop_pct, take_pct, max_hold_days.
+    D일 행의 값은 'D일 마감 뒤 내린 결정'이며, 엔진이 D+1 거래일 1분봉에서 체결한다."""
+    fast = daily.close.rolling(params["fast"]).mean()
+    slow = daily.close.rolling(params["slow"]).mean()
+    return {"enter": fast > slow, "exit": fast < slow}</code></pre>
+<div class="scroll"><table>
+<tr><th>예시 전략(구조 설명용)</th><th>판단(일봉)</th><th>체결(1분봉)</th><th>보여 주려는 것</th></tr>
+<tr><td><code>ma_trend</code> 이동평균 추세</td><td>짧은 이동평균이 긴 이동평균 위면 보유, 아래면 현금</td><td>다음 거래일 첫 봉 시가</td><td>가장 단순한 길. 손절 없이 신호만으로 들고 나기.</td></tr>
+<tr><td><code>rsi_pullback</code> 눌림 뒤 반등</td><td>긴 이동평균 위에 있으면서 단기 RSI가 낮으면 매수</td><td>다음 거래일 첫 봉 시가에 사고, 1분봉으로 손절(%)·익절(%) 확인, 보유 기한 5거래일</td><td>1분봉이 꼭 필요한 길. 장중 손절·익절과 기한 정리.</td></tr>
+</table></div>
+<p class="small">두 전략은 틀이 도는지 보이기 위한 본보기이며 추천 전략이 아닙니다. 실제로 시험할 전략은 사용자가 정합니다.</p>
+<p><b>엔진 쪽 구현.</b> 전략이 돌려준 날짜별 결정을 엔진이 1분봉 시각표 위에 옮기고(다음 거래일 첫 봉 자리에 표시), vectorbt의 신호 기반 포트폴리오 계산에 1분봉 시가·고가·저가·종가, 손절·익절 비율, 수수료·슬리피지를 넘깁니다. 4-2의 규칙(갭 손절, 한 봉에서 둘 다 닿을 때 손절 우선)이 설치한 버전의 기본 동작과 같은지는 작은 손계산 예제로 맞대 본 뒤 씁니다. 다르면 그 부분만 직접 계산합니다.</p>
+
+<h3>4-4. 수수료와 슬리피지</h3>
+<div class="scroll"><table>
+<tr><th>항목</th><th>처음 값 <span class="b plan">기획 판단</span></th><th>메모</th></tr>
+<tr><td>수수료</td><td>거래대금의 0.10% (살 때·팔 때 각각)</td><td>증권사마다 다릅니다. 사용자가 쓰는 증권사의 미국 주식 수수료로 바꿉니다. <code>config/costs.yaml</code></td></tr>
+<tr><td>슬리피지</td><td>0.02% (각각)</td><td>SPY는 호가 간격이 좁지만 개장 직후에는 벌어집니다.</td></tr>
+<tr><td>민감도 표</td><td>수수료+슬리피지 합계 0% / 0.05% / 0.12% / 0.30%로 같은 시험을 네 번</td><td>비용을 조금 올렸을 때 무너지는 규칙을 걸러 냅니다. 보고서에 항상 넣습니다.</td></tr>
+<tr><td>넣지 않는 것</td><td>환전 비용, 세금, 배당세</td><td>1단계 범위 밖. 보고서에 "미반영"으로 적습니다.</td></tr>
+</table></div>
+<p class="small">3단계 ES 선물은 비율이 아니라 계약당 금액과 틱 단위 슬리피지로 따로 잡습니다.</p>
+
+<h3>4-5. 누수 방지</h3>
+<div class="scroll"><table>
+<tr><th>함정</th><th>막는 방법</th><th>자동 시험</th></tr>
+<tr><td>마감 전 일봉 사용</td><td>엔진이 전략에 완성된 일봉만 넘김</td><td rowspan="2"><b>자르기 시험.</b> 자료를 임의 날짜에서 잘라 다시 돌려도 그 날짜 이전의 신호·체결이 하나도 바뀌지 않아야 합니다.</td></tr>
+<tr><td>지표를 뒤로 안 밈</td><td>결정은 D일, 체결은 D+1일로 엔진이 고정</td></tr>
+<tr><td>같은 봉 종가 체결</td><td>체결 가격은 항상 다음 봉 시가 이후</td><td>모든 체결 시각 &gt; 결정 시각인지 검사</td></tr>
+<tr><td>시간대·서머타임</td><td>저장은 UTC, 달력으로 변환</td><td>3월·11월 서머타임 전환 주간에 하루 봉 수가 390개인지 검사</td></tr>
+<tr><td>전체 기간으로 정규화·최적화</td><td>파라미터는 학습 구간에서만 고름(4-6)</td><td>워크포워드 코드가 검증 구간 자료를 학습에 넘기지 않는지 검사</td></tr>
+<tr><td>지금의 구성 종목만 사용(3단계)</td><td>시점별 구성 목록 사용. 후보: 깃허브 <code>fja05680/sp500</code>(무료, 정확도 검증 자료 없음), FirstRate 판매 상품. 쓰기 전 표본을 공식 변경 공지와 대조</td><td>—</td></tr>
+</table></div>
+<p>누수 시험을 통과하지 못한 실행은 보고서를 만들지 않습니다.</p>
+
+<h3>4-6. 과최적화 방지와 워크포워드</h3>
+<div class="wf" role="img" aria-label="10년 자료의 워크포워드 구간 그림. 학습 3년 뒤 검증 1년을 1년씩 밀어 여섯 번 반복하고 마지막 1년은 끝까지 보지 않는 보류 구간으로 둔다.">
+  <div class="row"><span></span><span class="yr">1</span><span class="yr">2</span><span class="yr">3</span><span class="yr">4</span><span class="yr">5</span><span class="yr">6</span><span class="yr">7</span><span class="yr">8</span><span class="yr">9</span><span class="yr">10년</span></div>
+  <div class="row"><span>1회</span><i class="tr"></i><i class="tr"></i><i class="tr"></i><i class="te"></i><i></i><i></i><i></i><i></i><i></i><i class="ho"></i></div>
+  <div class="row"><span>2회</span><i></i><i class="tr"></i><i class="tr"></i><i class="tr"></i><i class="te"></i><i></i><i></i><i></i><i></i><i class="ho"></i></div>
+  <div class="row"><span>3회</span><i></i><i></i><i class="tr"></i><i class="tr"></i><i class="tr"></i><i class="te"></i><i></i><i></i><i></i><i class="ho"></i></div>
+  <div class="row"><span>4회</span><i></i><i></i><i></i><i class="tr"></i><i class="tr"></i><i class="tr"></i><i class="te"></i><i></i><i></i><i class="ho"></i></div>
+  <div class="row"><span>5회</span><i></i><i></i><i></i><i></i><i class="tr"></i><i class="tr"></i><i class="tr"></i><i class="te"></i><i></i><i class="ho"></i></div>
+  <div class="row"><span>6회</span><i></i><i></i><i></i><i></i><i></i><i class="tr"></i><i class="tr"></i><i class="tr"></i><i class="te"></i><i class="ho"></i></div>
+</div>
+<div class="legend"><span><i style="background:var(--brand)"></i>학습(파라미터 고르기)</span><span><i style="background:var(--ok)"></i>검증(고른 값으로 돌려 보기)</span><span><i style="background:var(--warn)"></i>보류(마지막에 한 번만 봄)</span></div>
+<ul>
+  <li><b>워크포워드.</b> 학습 3년에서 고른 파라미터를 바로 다음 1년에 적용하고, 1년씩 밀어 반복합니다. 검증 구간만 이어 붙인 결과가 그 전략의 성적입니다. 학습과 검증 사이에는 최대 보유 기한만큼 간격을 둡니다.</li>
+  <li><b>보류 구간.</b> 가장 최근 1년은 전략을 다 정한 뒤 한 번만 돌립니다. 보고 나서 전략을 고치면 그 구간은 더는 보류 구간이 아니라고 기록합니다.</li>
+  <li><b>자료가 짧을 때.</b> Yahoo 누적분만 있는 동안은 워크포워드를 하지 않고 "틀 점검용 결과"라고만 표시합니다. 2년치면 학습 12개월·검증 3개월로 줄여 돌리되 거래 수 부족을 함께 적습니다.</li>
+  <li><b>시도 횟수 기록.</b> 돌린 조합 수를 <code>runs/registry.csv</code>에 전부 남기고, 보고서에 "몇 개 중 고른 것인지"를 적습니다. 많이 돌릴수록 가장 좋은 샤프는 우연히 커지므로 시도 횟수를 반영한 보정 샤프(Deflated Sharpe)를 같이 적습니다. <span class="b sum">검색 요약</span></li>
+  <li><b>고원 확인.</b> 고른 값의 이웃 값에서도 결과가 비슷한지 봅니다. 한 점에서만 좋으면 "민감"으로 표시합니다.</li>
+  <li><b>탐색 크기 제한.</b> 전략 하나에 파라미터 3개 이하, 조합 50개 이하로 시작합니다.</li>
+  <li><b>거래 수.</b> 검증 구간 합계 거래가 30번 미만이면 "표본 부족"으로 표시하고 지표를 결론으로 쓰지 않습니다.</li>
+</ul>
+
+<h3>4-7. 성과 지표</h3>
+<div class="scroll"><table>
+<tr><th>지표</th><th>뜻</th><th>볼 점</th></tr>
+<tr><td>연복리 수익률(CAGR)</td><td>해마다 같은 비율로 불었다면 몇 %인가</td><td>비용을 뺀 값만. SPY를 그냥 들고 있었을 때와 나란히.</td></tr>
+<tr><td>최대 낙폭(MDD)과 회복 기간</td><td>고점에서 가장 많이 빠진 폭, 다시 올라오기까지 걸린 날</td><td>스윙은 보유 중 낙폭이 큽니다.</td></tr>
+<tr><td>샤프 · 소르티노 · 보정 샤프</td><td>흔들림 대비 수익</td><td>일 수익률 기준, 252일로 연환산. 보정 샤프는 시도 횟수 반영.</td></tr>
+<tr><td>거래 수 · 승률 · 손익비 · 평균 보유일</td><td>매매의 모양</td><td>거래 수가 적으면 나머지 숫자의 뜻이 약합니다.</td></tr>
+<tr><td>시장 노출 비율</td><td>전체 기간 중 주식을 들고 있던 시간</td><td>노출이 절반이면 단순 보유와 수익만 견주는 것은 공평하지 않습니다.</td></tr>
+<tr><td>비용 민감도</td><td>비용 네 단계에서의 CAGR·MDD</td><td>4-4의 표.</td></tr>
+<tr><td>구간별 결과</td><td>워크포워드 검증 구간마다의 수익·낙폭</td><td>한두 구간이 전체를 끌어올린 것인지.</td></tr>
+</table></div>
+
+<h3>4-8. 결과 보고 형식</h3>
+<p>실행 한 번마다 HTML 보고서 하나를 만들어 <code>claude/TTrading</code>의 <code>backtest/reports/</code>에 남기고, J-Board에는 요약 글을 올립니다. 아래는 보고서에 꼭 들어가는 내용이고, 차트를 넣은 화면과 그리는 도구는 <a href="#chart">5장</a>에 있습니다.</p>
+<div class="rep" aria-label="결과 보고서 예시 화면">
+  <span class="ex">예시 화면 · 숫자는 자리 표시용이며 실제 결과가 아님</span>
+  <h4>[백테스트] SPY · rsi_pullback · 워크포워드</h4>
+  <div class="sub">실행 20270115-03 · 자료 2016-01-04 ~ 2025-12-31(FirstRate, 수정주가, 받은 날 2027-01-10) · 비용 0.12% · 조합 27개 중 선택</div>
+  <div class="kpis">
+    <div><span>연복리 수익률</span><b>0.0%</b></div>
+    <div><span>SPY 단순 보유</span><b>0.0%</b></div>
+    <div><span>최대 낙폭</span><b>−0.0%</b></div>
+    <div><span>샤프 / 보정 샤프</span><b>0.00 / 0.00</b></div>
+    <div><span>거래 수</span><b>000</b></div>
+    <div><span>시장 노출</span><b>00%</b></div>
+  </div>
+  <svg viewBox="0 0 600 170" role="img" aria-label="전략과 SPY 단순 보유의 자산 곡선 자리. 예시 선.">
+    <line class="ax" x1="40" y1="10" x2="40" y2="140"/><line class="ax" x1="40" y1="140" x2="590" y2="140"/>
+    <polyline class="s2" points="40,120 95,112 150,118 205,100 260,104 315,84 370,96 425,70 480,62 535,74 590,48"/>
+    <polyline class="s1" points="40,120 95,116 150,110 205,104 260,96 315,92 370,86 425,78 480,74 535,66 590,58"/>
+    <text x="40" y="158">검증 1회</text><text x="150" y="158">2회</text><text x="260" y="158">3회</text><text x="370" y="158">4회</text><text x="480" y="158">5회</text><text x="552" y="158">6회</text>
+    <text x="470" y="20">실선 전략 · 점선 SPY 보유</text>
+  </svg>
+  <ul class="chk">
+    <li>완성된 일봉만 사용</li><li>다음 거래일 체결</li><li>자르기 시험 통과</li><li>비용 반영, 민감도 표 포함</li><li>수정주가 기준 일치</li><li>시도 횟수 27 기록</li>
+  </ul>
+  <div class="sub" style="margin:8px 0 0">미반영: 환전 비용, 세금. 빠진 봉이 한도를 넘은 날 0일. 과거 자료로 규칙을 시험한 결과이며 앞으로의 수익을 뜻하지 않습니다. 투자 권유가 아닙니다.</div>
+</div>
+<div class="scroll"><table>
+<tr><th>보고서에 꼭 들어가는 것</th><th>이유</th></tr>
+<tr><td>자료 출처·기간·받은 날·수정주가 여부</td><td>같은 시험을 다시 만들 수 있게</td></tr>
+<tr><td>전략 이름·파라미터·코드 커밋 번호</td><td>〃</td></tr>
+<tr><td>비용 가정과 민감도 표</td><td>4-4</td></tr>
+<tr><td>4-7의 지표, 단순 보유와의 비교, 구간별 결과</td><td>한 숫자만 보지 않게</td></tr>
+<tr><td>그림 네 가지(가격·매매 표시, 자산 곡선, 낙폭, 기간별 수익)와 거래 목록</td><td>어디서 사고팔았는지, 어느 시기에 벌고 잃었는지 눈으로 확인(5장)</td></tr>
+<tr><td>시도 횟수, 표본 부족·민감 표시</td><td>4-6</td></tr>
+<tr><td>점검표(위 예시의 ✓ 여섯 줄)와 미반영 항목</td><td>읽는 사람이 한계를 바로 알게</td></tr>
+<tr><td>맺음 문구 두 줄</td><td>TTrading 규칙(투자 권유·가격 예측 금지)</td></tr>
+</table></div>
+<p><b>J-Board에 올리는 방법</b> <span class="b plan">기획 판단</span>: "경제" 게시판(<code>trading</code>, 비공개)에 제목 <code>[백테스트] 종목 · 전략 · 날짜</code>로 요약 글을 올립니다. 본문은 위 예시 화면의 내용(숫자 표, 점검표, 맺음 문구)에 그림 석 장을 더한 것이고(5-5), 눌러 보는 전체 보고서는 비공개 링크로 따로 둡니다(5-3). 지금 TTrading 규칙은 "하루 한 글"이라 그대로는 올릴 수 없습니다. <a href="#decide">정해 주실 것 ⑥</a></p>
+</section>
+
+<section id="chart">
+<h2>5. 차트로 보여 주기</h2>
+<p>숫자 표만으로는 "언제 사고 언제 팔았는지", "어느 시기에 벌고 잃었는지"가 보이지 않습니다. 실행 한 번마다 아래 네 가지 그림을 같은 틀로 만듭니다. 조사에서 SPY 1분봉 샘플로 실제로 그려 본 방법만 추천안에 넣었습니다.</p>
+
+<h3>5-1. 보여 줄 그림 네 가지</h3>
+<div class="scroll"><table>
+<tr><th>그림</th><th>알려 주는 것</th><th>그리는 방식 <span class="b plan">기획 판단</span></th></tr>
+<tr><td><b>① 가격 차트 + 매수·매도 표시</b></td><td>규칙이 실제로 어디서 사고팔았는지. 누수·체결 오류를 눈으로 잡는 데도 씁니다.</td><td>캔들 위에 매수는 봉 아래 ▲, 매도는 봉 위 ▼. 판단에 쓴 지표 선(이동평균 등)을 같이 그립니다.</td></tr>
+<tr><td><b>② 자산 곡선</b></td><td>비용을 뺀 뒤 자산이 어떻게 변했는지, SPY를 그냥 들고 있었을 때와 견줘서.</td><td>시작을 100으로 맞춘 선 두 개(전략 실선, SPY 보유 점선). 워크포워드는 검증 구간만 이어 붙입니다.</td></tr>
+<tr><td><b>③ 낙폭</b></td><td>고점에서 얼마나, 얼마나 오래 빠져 있었는지.</td><td>0에서 아래로 내려가는 면적 그림. 자산 곡선과 가로축을 맞춰 바로 아래에 둡니다.</td></tr>
+<tr><td><b>④ 기간별 수익</b></td><td>한두 달(또는 한두 구간)이 전체를 끌어올린 것인지.</td><td>달마다 막대 하나. 워크포워드 실행은 검증 구간마다 막대 하나를 더합니다.</td></tr>
+</table></div>
+<p class="small">가격과 자산은 단위가 다르므로 한 그림에 축 두 개로 겹치지 않고, 가로축만 맞춘 그림 여러 장으로 나눕니다.</p>
+
+<h3>5-2. 그리는 도구</h3>
+<div class="scroll"><table>
+<tr><th>도구</th><th>판정</th><th>우리 데이터 + 매매 표시</th><th>파일 크기(SPY 샘플)</th><th>메모</th><th>근거</th></tr>
+<tr><td><b>Lightweight Charts</b> 5.4.0<br><span class="small">TradingView가 만든 오픈소스, 2026-12-09</span></td><td><span class="b pick">추천 · 눌러 보는 차트</span></td><td>가능. 캔들·선·막대에 우리 배열을 넣고 매수·매도 화살표를 붙임. 확대·이동·십자선.</td><td class="num">1분봉 1일치 271KB<br>5일치 546KB<br><span class="small">(라이브러리 약 200KB 포함)</span></td><td>무료, Apache-2.0. 라이브러리를 파일 안에 넣으면 외부 주소 없이 한 파일로 열림. TradingView 표기·링크 의무(5-6).</td><td><span class="b run">실행 확인</span></td></tr>
+<tr><td><b>mplfinance</b> 0.12.10b0<br><span class="small">정적 그림(PNG)</span></td><td><span class="b pick">추천 · 게시판 글용 그림</span></td><td>가능. 캔들 + 세모 표시.</td><td class="num">PNG 약 38KB</td><td>그림 파일이라 어디에나 들어감. 확대 없음. 조사 환경에는 한글 글꼴이 없어 제목이 영어였음 → 한글 글꼴을 함께 깔거나 글자는 글 본문에 씁니다.</td><td><span class="b run">실행 확인</span></td></tr>
+<tr><td><b>quantstats</b> 0.0.86<br><span class="small">성과 보고서 HTML</span></td><td><span class="b plan">부록</span></td><td>해당 없음(가격 차트가 아님). 누적 수익·낙폭·월별 수익 표와 그림.</td><td class="num">321KB</td><td>이미 지표 계산에 쓰는 도구. 보고서 한 장이 통째로 나와 ②③④의 검산용 부록으로 붙입니다.</td><td><span class="b run">실행 확인</span></td></tr>
+<tr><td>plotly 7.2.0</td><td>대안</td><td>가능. 캔들 + 점 표시, 확대·툴팁.</td><td class="num">라이브러리 포함 4.9MB<br>CDN판 120KB</td><td>포함판은 너무 크고, CDN판은 보는 쪽 브라우저가 외부 주소에 닿아야 함. 1분봉 수만 개에서의 속도는 재지 않음.</td><td><span class="b run">실행 확인</span></td></tr>
+<tr><td>vectorbt 내장 그림</td><td>대안</td><td>가능하다고 알려짐(plotly 기반)</td><td class="num"><span class="b unk">미확인</span></td><td>이번 조사에서 돌려 보지 않음. plotly와 같은 한계가 예상됩니다.</td><td><span class="b unk">미확인</span></td></tr>
+<tr><td>TradingView 위젯(임베드)</td><td><span class="b bad">쓰지 않음</span></td><td><b>불가.</b> TradingView가 가진 시세만 보여 주고 우리 데이터·매매 표시를 올릴 수 없음.</td><td class="num">—</td><td>무료지만 백테스트 결과 표시에는 맞지 않습니다.</td><td><span class="b sum">검색 요약</span></td></tr>
+<tr><td>TradingView Advanced Charts</td><td><span class="b bad">쓰지 않음</span></td><td>가능(데이터 연결을 직접 만듦)</td><td class="num">—</td><td>신청·심사가 필요하고, 공식 안내상 개인·취미·시험용에는 제공하지 않고 회사의 공개 웹 서비스만 대상.</td><td><span class="b sum">검색 요약</span></td></tr>
+</table></div>
+<div class="note">
+  <p><b>추천 조합</b> <span class="b plan">기획 판단</span></p>
+  <ul>
+    <li><b>눌러 보는 전체 보고서</b>는 Lightweight Charts로 한 파일. ①~④를 모두 이 라이브러리의 캔들·선·면적·막대로 그립니다.</li>
+    <li><b>게시판 글</b>에는 스크립트 없는 그림(PNG) 석 장. 같은 실행에서 같은 숫자로 만듭니다.</li>
+    <li><b>quantstats 보고서</b>는 부록으로 저장소에 남깁니다.</li>
+  </ul>
+</div>
+
+<h3>5-3. 어디에 보여 주나</h3>
+<div class="scroll"><table>
+<tr><th>곳</th><th>누가 볼 수 있나</th><th>넣는 것</th><th>판정 <span class="b plan">기획 판단</span></th></tr>
+<tr><td><b>J-Board "경제" 게시판 글</b></td><td>비공개 게시판을 볼 수 있는 회원</td><td>숫자 표 + 그림 석 장(가격·매매 / 자산·낙폭 / 기간별 수익) + 전체 보고서 링크 + 맺음 문구</td><td><span class="b pick">추천 · 요약</span> 매번 올림</td></tr>
+<tr><td><b>claude.ai 아티팩트</b></td><td>사용자만(공유하기 전에는 비공개 링크)</td><td>눌러 보는 전체 보고서 한 파일. 이 기획서를 보시는 것과 같은 방식.</td><td><span class="b pick">추천 · 자세히</span> 실행마다 같은 주소를 갱신하거나 실행별로 새로 게시</td></tr>
+<tr><td><b>저장소 <code>backtest/reports/</code></b></td><td>비공개 저장소</td><td>전체 보고서 HTML, 그림 PNG, quantstats 부록의 원본</td><td>보관용. GitHub 화면에서는 HTML이 그려지지 않아 바로 보기에는 불편합니다.</td></tr>
+<tr><td><b>개발 서버 <code>Docs/</code></b></td><td>주소를 아는 누구나(공개 사이트)</td><td>이 기획서 같은 설명 문서</td><td><b>결과 차트는 올리지 않음.</b> 캔들 차트 파일 안에는 1분봉 원자료가 그대로 들어가고, 유료 자료는 재배포 금지가 보통입니다(3-4, 9장).</td></tr>
+</table></div>
+<p class="small">J-Board의 HTML 원문 글(<code>page</code> 형식)은 격리된 칸 안에서 스크립트가 돌고 30만 자까지라고 가이드에 적혀 있습니다 <span class="b run">실행 확인</span>(가이드 읽음). Lightweight Charts는 1분봉 1일치만으로 약 27만 자라 한도에 거의 닿고, 가이드도 스크립트 없는 HTML을 권합니다. 눌러 보는 차트를 글 안에 직접 넣는 것은 실제로 올려 본 적이 없어 <span class="b unk">미확인</span>입니다. 그래서 글에는 그림, 자세한 것은 링크로 나눕니다. 그림을 글에 넣는 방법(본문에 넣기 또는 첨부)은 TTrading이 TBoard에 확인합니다.</p>
+
+<h3>5-4. 화면 예시: 눌러 보는 전체 보고서</h3>
+<div class="rep cv" aria-label="전체 보고서 화면 예시">
+  <span class="ex">예시 화면 · 선과 숫자는 자리 표시용이며 실제 결과가 아님</span>
+  <h4>[백테스트] SPY · rsi_pullback · 워크포워드</h4>
+  <div class="sub">실행 20270115-03 · 비용 0.12% · 조합 27개 중 선택 · 시각은 미국 동부</div>
+  <div class="kpis">
+    <div><span>연복리 수익률</span><b>0.0%</b></div>
+    <div><span>SPY 단순 보유</span><b>0.0%</b></div>
+    <div><span>최대 낙폭</span><b>−0.0%</b></div>
+    <div><span>샤프 / 보정 샤프</span><b>0.00 / 0.00</b></div>
+    <div><span>거래 수</span><b>000</b></div>
+    <div><span>시장 노출</span><b>00%</b></div>
+  </div>
+
+  <div class="ph"><b>① 가격과 매매</b><span class="seg" aria-hidden="true"><i class="on">일봉</i><i>60분봉</i></span></div>
+  <div class="lg"><span><i class="sw up"></i>오른 봉</span><span><i class="sw dn"></i>내린 봉</span><span><i class="ln ma"></i>이동평균</span><span><b class="tri">▲</b>매수</span><span><b class="tri">▼</b>매도</span><span><i class="sw hold"></i>선택한 거래의 보유 기간</span></div>
+  <div class="scroll sv"><svg viewBox="0 0 640 238" role="img" aria-label="가격 차트 예시. 일봉 캔들 위에 이동평균 선, 매수는 봉 아래 위쪽 세모, 매도는 봉 위 아래쪽 세모로 표시하고 선택한 거래의 보유 구간을 띠로 칠했다. 왼쪽 아래에 차트 라이브러리 표기 로고 자리."><rect class="hold" x="219.2" y="8" width="86.4" height="206"/><line class="g" x1="8" y1="147.7" x2="584" y2="147.7"/><text class="yt" x="592" y="151.7">100.00</text><line class="g" x1="8" y1="78.2" x2="584" y2="78.2"/><text class="yt" x="592" y="82.2">104.00</text><line class="ax" x1="584" y1="8" x2="584" y2="214"/><line class="ax" x1="8" y1="214" x2="584" y2="214"/><line class="w dn" x1="12.8" y1="143.4" x2="12.8" y2="154.8"/><rect class="c dn" x="9.8" y="147.7" width="6.0" height="2.8"/><line class="w up" x1="22.4" y1="135.5" x2="22.4" y2="159.3"/><rect class="c up" x="19.4" y="138.7" width="6.0" height="11.8"/><line class="w dn" x1="32.0" y1="131.9" x2="32.0" y2="144.6"/><rect class="c dn" x="29.0" y="138.7" width="6.0" height="2.2"/><line class="w dn" x1="41.6" y1="131.9" x2="41.6" y2="159.0"/><rect class="c dn" x="38.6" y="140.9" width="6.0" height="4.0"/><line class="w dn" x1="51.2" y1="134.7" x2="51.2" y2="162.2"/><rect class="c dn" x="48.2" y="144.9" width="6.0" height="15.7"/><line class="w dn" x1="60.8" y1="150.6" x2="60.8" y2="166.6"/><rect class="c dn" x="57.8" y="160.6" width="6.0" height="2.0"/><line class="w up" x1="70.4" y1="126.2" x2="70.4" y2="179.9"/><rect class="c up" x="67.4" y="139.4" width="6.0" height="23.1"/><line class="w up" x1="80.0" y1="126.7" x2="80.0" y2="144.6"/><rect class="c up" x="77.0" y="129.2" width="6.0" height="10.2"/><line class="w up" x1="89.6" y1="99.1" x2="89.6" y2="136.1"/><rect class="c up" x="86.6" y="107.0" width="6.0" height="22.1"/><line class="w up" x1="99.2" y1="92.2" x2="99.2" y2="108.2"/><rect class="c up" x="96.2" y="100.0" width="6.0" height="7.0"/><line class="w up" x1="108.8" y1="88.4" x2="108.8" y2="103.1"/><rect class="c up" x="105.8" y="90.1" width="6.0" height="9.9"/><line class="w up" x1="118.4" y1="72.8" x2="118.4" y2="94.6"/><rect class="c up" x="115.4" y="84.3" width="6.0" height="5.8"/><line class="w dn" x1="128.0" y1="80.6" x2="128.0" y2="119.1"/><rect class="c dn" x="125.0" y="84.3" width="6.0" height="30.9"/><line class="w up" x1="137.6" y1="85.2" x2="137.6" y2="124.3"/><rect class="c up" x="134.6" y="96.4" width="6.0" height="18.8"/><line class="w up" x1="147.2" y1="77.4" x2="147.2" y2="100.2"/><rect class="c up" x="144.2" y="84.3" width="6.0" height="12.1"/><line class="w up" x1="156.8" y1="57.9" x2="156.8" y2="88.9"/><rect class="c up" x="153.8" y="72.2" width="6.0" height="12.0"/><line class="w dn" x1="166.4" y1="66.1" x2="166.4" y2="116.7"/><rect class="c dn" x="163.4" y="72.2" width="6.0" height="31.6"/><line class="w dn" x1="176.0" y1="102.5" x2="176.0" y2="143.0"/><rect class="c dn" x="173.0" y="103.8" width="6.0" height="32.0"/><line class="w dn" x1="185.6" y1="126.7" x2="185.6" y2="162.0"/><rect class="c dn" x="182.6" y="135.8" width="6.0" height="15.0"/><line class="w dn" x1="195.2" y1="147.0" x2="195.2" y2="158.8"/><rect class="c dn" x="192.2" y="150.9" width="6.0" height="6.9"/><line class="w up" x1="204.8" y1="147.6" x2="204.8" y2="162.2"/><rect class="c up" x="201.8" y="149.8" width="6.0" height="7.9"/><line class="w up" x1="214.4" y1="147.8" x2="214.4" y2="157.8"/><rect class="c up" x="211.4" y="148.6" width="6.0" height="1.2"/><line class="w up" x1="224.0" y1="132.0" x2="224.0" y2="151.5"/><rect class="c up" x="221.0" y="136.6" width="6.0" height="12.0"/><line class="w dn" x1="233.6" y1="129.3" x2="233.6" y2="147.0"/><rect class="c dn" x="230.6" y="136.6" width="6.0" height="10.3"/><line class="w up" x1="243.2" y1="132.7" x2="243.2" y2="153.4"/><rect class="c up" x="240.2" y="138.9" width="6.0" height="8.0"/><line class="w up" x1="252.8" y1="118.9" x2="252.8" y2="142.0"/><rect class="c up" x="249.8" y="129.2" width="6.0" height="9.7"/><line class="w dn" x1="262.4" y1="119.5" x2="262.4" y2="140.8"/><rect class="c dn" x="259.4" y="129.2" width="6.0" height="10.7"/><line class="w up" x1="272.0" y1="103.7" x2="272.0" y2="141.9"/><rect class="c up" x="269.0" y="104.8" width="6.0" height="35.1"/><line class="w up" x1="281.6" y1="81.7" x2="281.6" y2="112.1"/><rect class="c up" x="278.6" y="91.7" width="6.0" height="13.0"/><line class="w up" x1="291.2" y1="56.8" x2="291.2" y2="100.8"/><rect class="c up" x="288.2" y="66.0" width="6.0" height="25.8"/><line class="w dn" x1="300.8" y1="60.2" x2="300.8" y2="80.8"/><rect class="c dn" x="297.8" y="66.0" width="6.0" height="10.2"/><line class="w dn" x1="310.4" y1="68.0" x2="310.4" y2="94.9"/><rect class="c dn" x="307.4" y="76.2" width="6.0" height="12.5"/><line class="w dn" x1="320.0" y1="86.3" x2="320.0" y2="94.4"/><rect class="c dn" x="317.0" y="88.7" width="6.0" height="4.6"/><line class="w up" x1="329.6" y1="92.2" x2="329.6" y2="97.5"/><rect class="c up" x="326.6" y="93.3" width="6.0" height="1.2"/><line class="w up" x1="339.2" y1="77.5" x2="339.2" y2="95.3"/><rect class="c up" x="336.2" y="78.7" width="6.0" height="14.6"/><line class="w up" x1="348.8" y1="67.5" x2="348.8" y2="78.7"/><rect class="c up" x="345.8" y="71.6" width="6.0" height="7.1"/><line class="w dn" x1="358.4" y1="66.1" x2="358.4" y2="82.5"/><rect class="c dn" x="355.4" y="71.6" width="6.0" height="6.7"/><line class="w dn" x1="368.0" y1="63.8" x2="368.0" y2="97.6"/><rect class="c dn" x="365.0" y="78.4" width="6.0" height="16.9"/><line class="w dn" x1="377.6" y1="92.2" x2="377.6" y2="106.0"/><rect class="c dn" x="374.6" y="95.2" width="6.0" height="8.1"/><line class="w up" x1="387.2" y1="77.2" x2="387.2" y2="109.9"/><rect class="c up" x="384.2" y="77.3" width="6.0" height="26.1"/><line class="w dn" x1="396.8" y1="74.8" x2="396.8" y2="93.9"/><rect class="c dn" x="393.8" y="77.3" width="6.0" height="13.9"/><line class="w up" x1="406.4" y1="70.9" x2="406.4" y2="109.6"/><rect class="c up" x="403.4" y="84.2" width="6.0" height="7.0"/><line class="w up" x1="416.0" y1="65.4" x2="416.0" y2="85.9"/><rect class="c up" x="413.0" y="73.6" width="6.0" height="10.6"/><line class="w dn" x1="425.6" y1="70.7" x2="425.6" y2="102.8"/><rect class="c dn" x="422.6" y="73.6" width="6.0" height="27.5"/><line class="w up" x1="435.2" y1="94.9" x2="435.2" y2="105.8"/><rect class="c up" x="432.2" y="98.0" width="6.0" height="3.1"/><line class="w up" x1="444.8" y1="68.1" x2="444.8" y2="101.7"/><rect class="c up" x="441.8" y="70.2" width="6.0" height="27.8"/><line class="w dn" x1="454.4" y1="52.5" x2="454.4" y2="110.7"/><rect class="c dn" x="451.4" y="70.2" width="6.0" height="38.0"/><line class="w dn" x1="464.0" y1="104.3" x2="464.0" y2="113.1"/><rect class="c dn" x="461.0" y="108.2" width="6.0" height="4.2"/><line class="w up" x1="473.6" y1="110.7" x2="473.6" y2="112.8"/><rect class="c up" x="470.6" y="112.3" width="6.0" height="1.2"/><line class="w dn" x1="483.2" y1="92.9" x2="483.2" y2="129.5"/><rect class="c dn" x="480.2" y="112.3" width="6.0" height="13.8"/><line class="w up" x1="492.8" y1="107.2" x2="492.8" y2="134.3"/><rect class="c up" x="489.8" y="114.4" width="6.0" height="11.7"/><line class="w up" x1="502.4" y1="113.0" x2="502.4" y2="121.1"/><rect class="c up" x="499.4" y="113.5" width="6.0" height="1.2"/><line class="w dn" x1="512.0" y1="107.4" x2="512.0" y2="150.3"/><rect class="c dn" x="509.0" y="113.5" width="6.0" height="26.4"/><line class="w up" x1="521.6" y1="109.9" x2="521.6" y2="142.4"/><rect class="c up" x="518.6" y="121.9" width="6.0" height="18.0"/><line class="w up" x1="531.2" y1="104.4" x2="531.2" y2="126.3"/><rect class="c up" x="528.2" y="106.8" width="6.0" height="15.1"/><line class="w up" x1="540.8" y1="78.3" x2="540.8" y2="125.9"/><rect class="c up" x="537.8" y="86.2" width="6.0" height="20.6"/><line class="w up" x1="550.4" y1="47.5" x2="550.4" y2="96.6"/><rect class="c up" x="547.4" y="55.5" width="6.0" height="30.7"/><line class="w up" x1="560.0" y1="41.0" x2="560.0" y2="66.4"/><rect class="c up" x="557.0" y="46.0" width="6.0" height="9.5"/><line class="w up" x1="569.6" y1="40.1" x2="569.6" y2="54.8"/><rect class="c up" x="566.6" y="41.4" width="6.0" height="4.6"/><line class="w dn" x1="579.2" y1="40.3" x2="579.2" y2="66.9"/><rect class="c dn" x="576.2" y="41.4" width="6.0" height="24.1"/><polyline class="ma" points="99.2,137.4 108.8,131.3 118.4,125.9 128.0,123.3 137.6,118.5 147.2,110.9 156.8,101.8 166.4,98.3 176.0,98.9 185.6,103.3 195.2,109.1 204.8,115.1 214.4,121.5 224.0,123.6 233.6,128.7 243.2,134.1 252.8,139.8 262.4,143.4 272.0,140.3 281.6,134.4 291.2,125.2 300.8,117.9 310.4,111.9 320.0,107.6 329.6,102.2 339.2,96.2 348.8,90.4 358.4,84.3 368.0,83.3 377.6,84.5 387.2,85.6 396.8,87.1 406.4,86.7 416.0,84.7 425.6,85.5 435.2,87.4 444.8,87.2 454.4,90.2 464.0,91.9 473.6,92.8 483.2,97.7 492.8,100.0 502.4,103.0 512.0,109.6 521.6,111.7 531.2,112.6 540.8,114.2 550.4,108.9 560.0,102.2 569.6,95.2 579.2,89.1"/><path class="mk" d="M89.6,143.1 l5.5,9.5 h-11 z"/><path class="mk" d="M156.8,50.9 l5.5,-9.5 h-11 z"/><path class="mk" d="M224.0,158.5 l5.5,9.5 h-11 z"/><path class="mk" d="M300.8,53.2 l5.5,-9.5 h-11 z"/><path class="mk" d="M368.0,104.6 l5.5,9.5 h-11 z"/><path class="mk" d="M406.4,63.9 l5.5,-9.5 h-11 z"/><path class="mk" d="M473.6,119.8 l5.5,9.5 h-11 z"/><path class="mk" d="M550.4,40.5 l5.5,-9.5 h-11 z"/><line class="cross" x1="300.8" y1="8" x2="300.8" y2="214"/><g class="tip"><rect x="128.8" y="14" width="160" height="62" rx="6"/><text x="138.8" y="32" class="tb">▼ 매도 · 익절</text><text x="138.8" y="49">00-00 10:42 (미국 동부)</text><text x="138.8" y="66">체결가 000.00 · 보유 6일</text></g><text class="xt" x="51.2" y="230">1주</text><text class="xt" x="166.4" y="230">3주</text><text class="xt" x="281.6" y="230">5주</text><text class="xt" x="396.8" y="230">7주</text><text class="xt" x="512.0" y="230">9주</text><g class="logo"><rect x="14" y="184" width="34" height="18" rx="4"/><text x="31" y="197">TV</text></g></svg></div>
+
+  <div class="ph"><b>② 자산 곡선</b><span class="small">시작 = 100</span></div>
+  <div class="scroll sv"><svg viewBox="0 0 640 146" role="img" aria-label="자산 곡선 예시. 전략은 실선, SPY 단순 보유는 점선. 시작을 100으로 맞춤."><line class="g" x1="8" y1="122.7" x2="584" y2="122.7"/><text class="yt" x="592" y="126.7">100</text><line class="g" x1="8" y1="101.8" x2="584" y2="101.8"/><text class="yt" x="592" y="105.8">110</text><line class="g" x1="8" y1="80.8" x2="584" y2="80.8"/><text class="yt" x="592" y="84.8">120</text><line class="g" x1="8" y1="59.9" x2="584" y2="59.9"/><text class="yt" x="592" y="63.9">130</text><line class="g" x1="8" y1="39.0" x2="584" y2="39.0"/><text class="yt" x="592" y="43.0">140</text><line class="g" x1="8" y1="18.1" x2="584" y2="18.1"/><text class="yt" x="592" y="22.1">150</text><line class="ax" x1="584" y1="8" x2="584" y2="138"/><polyline class="s2" points="8.0,122.7 12.8,125.6 17.6,124.5 22.4,121.8 27.2,123.0 32.0,126.1 36.8,126.1 41.6,124.8 46.4,121.9 51.2,124.8 56.0,127.8 60.8,125.9 65.6,124.6 70.4,120.6 75.2,118.0 80.0,118.0 84.8,118.6 89.6,111.8 94.4,112.4 99.2,114.3 104.0,117.1 108.8,116.7 113.6,116.1 118.4,116.9 123.2,116.8 128.0,116.0 132.8,114.0 137.6,111.0 142.4,110.2 147.2,114.8 152.0,112.8 156.8,116.4 161.6,116.6 166.4,120.3 171.2,120.1 176.0,121.9 180.8,121.2 185.6,112.7 190.4,112.6 195.2,110.3 200.0,113.6 204.8,114.2 209.6,112.3 214.4,112.3 219.2,111.2 224.0,110.7 228.8,113.2 233.6,111.6 238.4,113.5 243.2,108.5 248.0,109.6 252.8,107.6 257.6,107.5 262.4,104.7 267.2,106.2 272.0,103.3 276.8,103.4 281.6,99.8 286.4,97.9 291.2,97.3 296.0,99.3 300.8,97.0 305.6,95.5 310.4,90.6 315.2,91.5 320.0,89.7 324.8,88.1 329.6,87.0 334.4,86.2 339.2,85.5 344.0,87.1 348.8,89.8 353.6,90.8 358.4,88.9 363.2,84.3 368.0,81.2 372.8,77.8 377.6,75.3 382.4,72.9 387.2,72.1 392.0,69.5 396.8,63.7 401.6,64.6 406.4,66.6 411.2,60.1 416.0,59.1 420.8,55.7 425.6,52.6 430.4,56.2 435.2,47.9 440.0,41.6 444.8,40.8 449.6,37.9 454.4,37.2 459.2,40.1 464.0,40.3 468.8,38.8 473.6,34.6 478.4,31.8 483.2,31.4 488.0,26.3 492.8,28.8 497.6,25.7 502.4,21.3 507.2,22.2 512.0,28.6 516.8,31.6 521.6,30.5 526.4,28.4 531.2,22.5 536.0,26.0 540.8,25.7 545.6,23.1 550.4,23.5 555.2,32.0 560.0,28.8 564.8,20.2 569.6,16.2 574.4,19.4 579.2,20.7 584.0,19.6"/><polyline class="s1" points="8.0,122.7 12.8,125.2 17.6,124.0 22.4,121.5 27.2,122.4 32.0,125.1 36.8,125.0 41.6,123.7 46.4,120.9 51.2,123.4 56.0,126.1 60.8,124.2 65.6,122.9 70.4,119.2 75.2,116.6 80.0,116.6 84.8,116.6 89.6,116.6 94.4,116.6 99.2,116.6 104.0,116.6 108.8,116.6 113.6,116.6 118.4,116.6 123.2,116.6 128.0,116.6 132.8,116.6 137.6,116.6 142.4,116.6 147.2,116.6 152.0,116.6 156.8,119.6 161.6,119.7 166.4,122.8 171.2,122.5 176.0,124.0 180.8,123.2 185.6,115.5 190.4,115.4 195.2,113.1 200.0,115.9 204.8,116.3 209.6,114.5 214.4,114.4 219.2,113.3 224.0,112.7 228.8,114.8 233.6,113.2 238.4,114.9 243.2,110.2 248.0,111.1 252.8,109.2 257.6,108.9 262.4,106.3 267.2,107.5 272.0,104.7 276.8,104.7 281.6,101.3 286.4,99.5 291.2,98.8 296.0,100.5 300.8,100.5 305.6,100.5 310.4,100.5 315.2,100.5 320.0,100.5 324.8,100.5 329.6,100.5 334.4,100.5 339.2,100.5 344.0,100.5 348.8,100.5 353.6,100.5 358.4,100.5 363.2,100.5 368.0,100.5 372.8,97.5 377.6,95.3 382.4,93.2 387.2,92.4 392.0,90.1 396.8,85.1 401.6,85.7 406.4,87.2 411.2,81.7 416.0,80.7 420.8,77.7 425.6,75.0 430.4,77.8 435.2,70.8 440.0,65.5 444.8,64.6 449.6,62.1 454.4,61.3 459.2,63.6 464.0,63.5 468.8,62.1 473.6,58.5 478.4,56.0 483.2,55.5 488.0,51.1 492.8,53.0 497.6,50.3 502.4,46.5 507.2,47.1 512.0,52.2 516.8,52.2 521.6,52.2 526.4,52.2 531.2,52.2 536.0,52.2 540.8,52.2 545.6,52.2 550.4,52.2 555.2,52.2 560.0,52.2 564.8,52.2 569.6,52.2 574.4,52.2 579.2,52.2 584.0,52.2"/><circle class="end" cx="584.0" cy="52.2" r="4"/><text class="lab" x="576" y="68.2" text-anchor="end">전략</text><text class="lab2" x="576" y="11.6" text-anchor="end">SPY 보유</text></svg></div>
+  <div class="ph"><b>③ 낙폭</b></div>
+  <div class="scroll sv"><svg viewBox="0 0 640 104" role="img" aria-label="낙폭 예시. 0에서 아래로 내려가는 면적 그림, 가장 깊은 곳에 최대 낙폭 표시."><line class="ax" x1="8" y1="16" x2="584" y2="16"/><line class="ax" x1="584" y1="10" x2="584" y2="96"/><text class="yt" x="592" y="20.0">0%</text><text class="yt" x="592" y="54.1">-2%</text><line class="g" x1="8" y1="50.1" x2="584" y2="50.1"/><text class="yt" x="592" y="71.2">-3%</text><line class="g" x1="8" y1="67.2" x2="584" y2="67.2"/><path class="dd" d="M8.0,16 L8.0,16.0 L12.8,36.3 L17.6,27.2 L22.4,16.0 L27.2,23.2 L32.0,45.4 L36.8,44.3 L41.6,33.5 L46.4,16.0 L51.2,36.2 L56.0,57.5 L60.8,42.6 L65.6,31.8 L70.4,16.0 L75.2,16.0 L80.0,16.0 L84.8,16.0 L89.6,16.0 L94.4,16.0 L99.2,16.0 L104.0,16.0 L108.8,16.0 L113.6,16.0 L118.4,16.0 L123.2,16.0 L128.0,16.0 L132.8,16.0 L137.6,16.0 L142.4,16.0 L147.2,16.0 L152.0,16.0 L156.8,39.9 L161.6,40.8 L166.4,65.4 L171.2,63.2 L176.0,74.9 L180.8,68.9 L185.6,16.0 L190.4,16.0 L195.2,16.0 L200.0,38.1 L204.8,41.2 L209.6,26.9 L214.4,26.4 L219.2,17.3 L224.0,16.0 L228.8,32.3 L233.6,19.8 L238.4,32.5 L243.2,16.0 L248.0,23.1 L252.8,16.0 L257.6,16.0 L262.4,16.0 L267.2,24.9 L272.0,16.0 L276.8,16.0 L281.6,16.0 L286.4,16.0 L291.2,16.0 L296.0,28.1 L300.8,28.1 L305.6,28.1 L310.4,28.1 L315.2,28.1 L320.0,28.1 L324.8,28.1 L329.6,28.1 L334.4,28.1 L339.2,28.1 L344.0,28.1 L348.8,28.1 L353.6,28.1 L358.4,28.1 L363.2,28.1 L368.0,28.1 L372.8,16.0 L377.6,16.0 L382.4,16.0 L387.2,16.0 L392.0,16.0 L396.8,16.0 L401.6,19.8 L406.4,30.3 L411.2,16.0 L416.0,16.0 L420.8,16.0 L425.6,16.0 L430.4,34.7 L435.2,16.0 L440.0,16.0 L444.8,16.0 L449.6,16.0 L454.4,16.0 L459.2,30.1 L464.0,29.9 L468.8,20.8 L473.6,16.0 L478.4,16.0 L483.2,16.0 L488.0,16.0 L492.8,27.8 L497.6,16.0 L502.4,16.0 L507.2,19.1 L512.0,49.8 L516.8,49.8 L521.6,49.8 L526.4,49.8 L531.2,49.8 L536.0,49.8 L540.8,49.8 L545.6,49.8 L550.4,49.8 L555.2,49.8 L560.0,49.8 L564.8,49.8 L569.6,49.8 L574.4,49.8 L579.2,49.8 L584.0,49.8 L584.0,16 Z"/><circle class="ddp" cx="176.0" cy="74.9" r="4"/><text class="lab" x="184.0" y="78.9" text-anchor="start">최대 낙폭</text></svg></div>
+  <div class="ph"><b>④ 기간별 수익</b><span class="seg" aria-hidden="true"><i class="on">월</i><i>검증 구간</i></span></div>
+  <div class="scroll sv"><svg viewBox="0 0 640 138" role="img" aria-label="기간별 수익 예시. 달마다 막대 하나, 0 위는 이익 아래는 손실."><line class="ax" x1="8" y1="63.0" x2="584" y2="63.0"/><line class="ax" x1="584" y1="10" x2="584" y2="116"/><line class="g" x1="8" y1="100.7" x2="584" y2="100.7"/><text class="yt" x="592" y="104.7">-4%</text><line class="g" x1="8" y1="81.8" x2="584" y2="81.8"/><text class="yt" x="592" y="85.8">-2%</text><line class="g" x1="8" y1="44.2" x2="584" y2="44.2"/><text class="yt" x="592" y="48.2">+2%</text><line class="g" x1="8" y1="25.3" x2="584" y2="25.3"/><text class="yt" x="592" y="29.3">+4%</text><text class="yt" x="592" y="67.0">0%</text><rect class="c dn" x="18.6" y="64.0" width="26.9" height="17.8" rx="2"/><text class="xt" x="32.0" y="132">1월</text><rect class="c dn" x="66.6" y="64.0" width="26.9" height="16.9" rx="2"/><text class="xt" x="80.0" y="132">2월</text><rect class="c up" x="114.6" y="43.2" width="26.9" height="18.8" rx="2"/><text class="xt" x="128.0" y="132">3월</text><rect class="c dn" x="162.6" y="64.0" width="26.9" height="40.5" rx="2"/><text class="xt" x="176.0" y="132">4월</text><rect class="c up" x="210.6" y="60.2" width="26.9" height="1.8" rx="2"/><text class="xt" x="224.0" y="132">5월</text><rect class="c dn" x="258.6" y="64.0" width="26.9" height="40.5" rx="2"/><text class="xt" x="272.0" y="132">6월</text><rect class="c up" x="306.6" y="34.7" width="26.9" height="27.3" rx="2"/><text class="xt" x="320.0" y="132">7월</text><rect class="c up" x="354.6" y="53.6" width="26.9" height="8.4" rx="2"/><text class="xt" x="368.0" y="132">8월</text><rect class="c up" x="402.6" y="29.1" width="26.9" height="32.9" rx="2"/><text class="xt" x="416.0" y="132">9월</text><rect class="c dn" x="450.6" y="64.0" width="26.9" height="3.7" rx="2"/><text class="xt" x="464.0" y="132">10월</text><rect class="c up" x="498.6" y="48.9" width="26.9" height="13.1" rx="2"/><text class="xt" x="512.0" y="132">11월</text><rect class="c up" x="546.6" y="63.0" width="26.9" height="1.0" rx="2"/><text class="xt" x="560.0" y="132">12월</text></svg></div>
+
+  <div class="ph"><b>⑤ 거래 목록</b><span class="small">줄을 누르면 그 거래의 1분봉이 아래에 열림</span></div>
+  <div class="scroll"><table class="tr">
+    <tr><th>#</th><th>산 날·시각</th><th>판 날·시각</th><th>보유</th><th>끝난 이유</th><th>손익</th></tr>
+    <tr><td class="num">1</td><td class="num">00-00 09:30</td><td class="num">00-00 09:30</td><td class="num">5일</td><td>보유 기한</td><td class="num">+0.0%</td></tr>
+    <tr class="sel"><td class="num">2</td><td class="num">00-00 09:30</td><td class="num">00-00 10:42</td><td class="num">6일</td><td>익절</td><td class="num">+0.0%</td></tr>
+    <tr><td class="num">3</td><td class="num">00-00 09:30</td><td class="num">00-00 13:05</td><td class="num">3일</td><td>손절</td><td class="num">−0.0%</td></tr>
+    <tr><td class="num">4</td><td class="num">00-00 09:30</td><td class="num">00-00 09:30</td><td class="num">5일</td><td>보유 기한</td><td class="num">+0.0%</td></tr>
+  </table></div>
+  <div class="ph"><b>거래 2의 1분봉</b><span class="small">산 가격 · 손절가 · 익절가</span></div>
+  <div class="scroll sv"><svg viewBox="0 0 640 178" role="img" aria-label="거래 하나의 1분봉 예시. 산 가격, 손절가, 익절가 가로선과 1분봉 가격 선, 살 때 위쪽 세모, 팔 때 아래쪽 세모."><line class="ax" x1="584" y1="8" x2="584" y2="156"/><line class="lv tk" x1="8" y1="21.1" x2="584" y2="21.1"/><text class="lab2" x="578" y="16.1" text-anchor="end">익절가</text><line class="lv en" x1="8" y1="89.4" x2="584" y2="89.4"/><text class="lab2" x="578" y="84.4" text-anchor="end">산 가격</text><line class="lv st" x1="8" y1="123.5" x2="584" y2="123.5"/><text class="lab2" x="578" y="118.5" text-anchor="end">손절가</text><polyline class="s1" points="8.0,101.9 11.9,101.8 15.8,97.5 19.7,101.1 23.6,97.8 27.5,98.9 31.4,100.1 35.2,93.4 39.1,93.1 43.0,93.5 46.9,91.0 50.8,87.2 54.7,87.5 58.6,85.6 62.5,89.4 66.4,90.9 70.3,92.8 74.2,97.8 78.1,103.5 82.0,109.7 85.8,110.7 89.7,111.6 93.6,112.0 97.5,110.9 101.4,115.0 105.3,114.4 109.2,112.8 113.1,109.3 117.0,111.6 120.9,112.2 124.8,118.7 128.7,119.7 132.6,126.8 136.4,131.1 140.3,126.4 144.2,133.5 148.1,129.9 152.0,127.9 155.9,128.3 159.8,125.8 163.7,123.2 167.6,118.6 171.5,118.7 175.4,120.0 179.3,121.4 183.2,124.2 187.0,123.5 190.9,125.6 194.8,121.0 198.7,126.9 202.6,130.0 206.5,132.7 210.4,139.3 214.3,131.8 218.2,139.6 222.1,139.8 226.0,140.9 229.9,134.3 233.8,140.6 237.6,136.0 241.5,137.8 245.4,137.6 249.3,139.2 253.2,136.1 257.1,139.4 261.0,138.9 264.9,136.9 268.8,129.5 272.7,137.4 276.6,131.1 280.5,127.0 284.4,127.9 288.2,126.0 292.1,126.9 296.0,120.2 299.9,118.7 303.8,118.7 307.7,118.7 311.6,118.7 315.5,118.5 319.4,120.9 323.3,112.7 327.2,118.8 331.1,131.0 335.0,130.6 338.8,130.4 342.7,128.3 346.6,128.2 350.5,128.0 354.4,126.0 358.3,121.7 362.2,122.5 366.1,123.1 370.0,115.4 373.9,112.7 377.8,115.4 381.7,106.3 385.6,102.7 389.4,104.0 393.3,107.5 397.2,105.6 401.1,107.8 405.0,110.8 408.9,114.7 412.8,115.8 416.7,111.0 420.6,111.8 424.5,116.2 428.4,113.0 432.3,112.0 436.2,108.2 440.0,103.0 443.9,102.8 447.8,102.6 451.7,101.9 455.6,105.3 459.5,102.1 463.4,96.3 467.3,94.9 471.2,94.9 475.1,95.1 479.0,97.1 482.9,99.2 486.8,99.9 490.6,102.2 494.5,103.0 498.4,107.9 502.3,105.8 506.2,104.9 510.1,108.2 514.0,115.7"/><path class="mk" d="M62.5,96.4 l5.5,9.5 h-11 z"/><path class="mk" d="M514.0,108.7 l5.5,-9.5 h-11 z"/><text class="xt" style="text-anchor:start" x="8.0" y="172">D+1 09:30</text><text class="xt" style="text-anchor:middle" x="261.0" y="172">… 보유 중 …</text><text class="xt" style="text-anchor:end" x="514.0" y="172">D+7 10:42</text></svg></div>
+  <div class="sub" style="margin:10px 0 0">차트: TradingView Lightweight Charts (Apache-2.0) · 과거 자료로 규칙을 시험한 결과이며 앞으로의 수익을 뜻하지 않습니다. 투자 권유가 아닙니다.</div>
+</div>
+
+<div class="scroll"><table>
+<tr><th>화면 규칙</th><th>처음 값 <span class="b plan">기획 판단</span></th><th>근거</th></tr>
+<tr><td>순서</td><td>성과 카드 → 가격·매매 → 자산 → 낙폭 → 기간별 수익 → 거래 목록. 요약이 먼저, 자세한 것이 아래.</td><td>조사 문서의 UI 의견(성과 요약은 차트와 나눠 위에)</td></tr>
+<tr><td>두 단계 보기</td><td>전체 기간은 일봉으로 그리고, 거래를 누르면 그 거래 기간의 1분봉을 따로 엽니다. 1분봉 상세는 한 보고서에 최근 20건까지만 싣습니다.</td><td>1분봉은 하루치만으로 파일이 약 70KB 늘어남 <span class="b run">실행 확인</span>(271KB에서 라이브러리 약 200KB를 뺀 어림). 수년치 1분봉을 한 파일에 넣을 수 없습니다.</td></tr>
+<tr><td>매수·매도 표시</td><td>세모만 그리고 글자는 마우스를 올리거나 눌렀을 때만. 색이 아니라 모양과 자리(아래 ▲ / 위 ▼)로 구분.</td><td>샘플에서 "매수/매도" 글자가 몰린 곳에서 서로 겹침 <span class="b run">실행 확인</span></td></tr>
+<tr><td>시각</td><td>미국 동부 시간으로 표시하고 화면에 그렇게 적습니다.</td><td>라이브러리는 UTC로 그려 그대로 두면 정규장이 14:30~21:00으로 보임 <span class="b run">실행 확인</span></td></tr>
+<tr><td>표시 자리 맞추기</td><td>매매 표시의 시각은 반드시 봉의 시각과 같은 값으로 넣고, 넣은 표시 수와 거래 수가 같은지 보고서 생성 때 검사합니다.</td><td>시각이 봉과 어긋나면 표시가 조용히 사라진다는 보고 <span class="b sum">검색 요약</span></td></tr>
+<tr><td>봉 색</td><td>오른 봉 빨강, 내린 봉 파랑(국내 증권 앱에서 익숙한 색). 손익 막대도 같은 색.</td><td>국내 관례에 따른 기획 판단. 조사 샘플은 라이브러리 기본색(초록·빨강)이었습니다. <a href="#decide">정해 주실 것 ⑫</a></td></tr>
+<tr><td>표기</td><td>차트 왼쪽 아래 TradingView 로고를 켜 두고, 보고서 맨 아래에 라이브러리 이름과 라이선스를 적습니다.</td><td>5-6</td></tr>
+</table></div>
+
+<h3>5-5. 화면 예시: 게시판 글</h3>
+<div class="post" aria-label="게시판 글 화면 예시">
+  <span class="ex">예시 화면 · 숫자는 자리 표시용</span>
+  <h4>[백테스트] SPY · rsi_pullback · 2027-01-15</h4>
+  <div class="sub">경제 게시판 · TTrading</div>
+  <table class="mini">
+    <tr><td>연복리 수익률</td><td class="num">0.0%</td><td>SPY 보유</td><td class="num">0.0%</td></tr>
+    <tr><td>최대 낙폭</td><td class="num">−0.0%</td><td>거래 수</td><td class="num">000</td></tr>
+  </table>
+  <figure><svg viewBox="0 0 640 238" role="img" aria-label="가격 차트 예시. 일봉 캔들 위에 이동평균 선, 매수는 봉 아래 위쪽 세모, 매도는 봉 위 아래쪽 세모로 표시하고 선택한 거래의 보유 구간을 띠로 칠했다. 왼쪽 아래에 차트 라이브러리 표기 로고 자리."><line class="g" x1="8" y1="147.7" x2="584" y2="147.7"/><text class="yt" x="592" y="151.7">100.00</text><line class="g" x1="8" y1="78.2" x2="584" y2="78.2"/><text class="yt" x="592" y="82.2">104.00</text><line class="ax" x1="584" y1="8" x2="584" y2="214"/><line class="ax" x1="8" y1="214" x2="584" y2="214"/><line class="w dn" x1="12.8" y1="143.4" x2="12.8" y2="154.8"/><rect class="c dn" x="9.8" y="147.7" width="6.0" height="2.8"/><line class="w up" x1="22.4" y1="135.5" x2="22.4" y2="159.3"/><rect class="c up" x="19.4" y="138.7" width="6.0" height="11.8"/><line class="w dn" x1="32.0" y1="131.9" x2="32.0" y2="144.6"/><rect class="c dn" x="29.0" y="138.7" width="6.0" height="2.2"/><line class="w dn" x1="41.6" y1="131.9" x2="41.6" y2="159.0"/><rect class="c dn" x="38.6" y="140.9" width="6.0" height="4.0"/><line class="w dn" x1="51.2" y1="134.7" x2="51.2" y2="162.2"/><rect class="c dn" x="48.2" y="144.9" width="6.0" height="15.7"/><line class="w dn" x1="60.8" y1="150.6" x2="60.8" y2="166.6"/><rect class="c dn" x="57.8" y="160.6" width="6.0" height="2.0"/><line class="w up" x1="70.4" y1="126.2" x2="70.4" y2="179.9"/><rect class="c up" x="67.4" y="139.4" width="6.0" height="23.1"/><line class="w up" x1="80.0" y1="126.7" x2="80.0" y2="144.6"/><rect class="c up" x="77.0" y="129.2" width="6.0" height="10.2"/><line class="w up" x1="89.6" y1="99.1" x2="89.6" y2="136.1"/><rect class="c up" x="86.6" y="107.0" width="6.0" height="22.1"/><line class="w up" x1="99.2" y1="92.2" x2="99.2" y2="108.2"/><rect class="c up" x="96.2" y="100.0" width="6.0" height="7.0"/><line class="w up" x1="108.8" y1="88.4" x2="108.8" y2="103.1"/><rect class="c up" x="105.8" y="90.1" width="6.0" height="9.9"/><line class="w up" x1="118.4" y1="72.8" x2="118.4" y2="94.6"/><rect class="c up" x="115.4" y="84.3" width="6.0" height="5.8"/><line class="w dn" x1="128.0" y1="80.6" x2="128.0" y2="119.1"/><rect class="c dn" x="125.0" y="84.3" width="6.0" height="30.9"/><line class="w up" x1="137.6" y1="85.2" x2="137.6" y2="124.3"/><rect class="c up" x="134.6" y="96.4" width="6.0" height="18.8"/><line class="w up" x1="147.2" y1="77.4" x2="147.2" y2="100.2"/><rect class="c up" x="144.2" y="84.3" width="6.0" height="12.1"/><line class="w up" x1="156.8" y1="57.9" x2="156.8" y2="88.9"/><rect class="c up" x="153.8" y="72.2" width="6.0" height="12.0"/><line class="w dn" x1="166.4" y1="66.1" x2="166.4" y2="116.7"/><rect class="c dn" x="163.4" y="72.2" width="6.0" height="31.6"/><line class="w dn" x1="176.0" y1="102.5" x2="176.0" y2="143.0"/><rect class="c dn" x="173.0" y="103.8" width="6.0" height="32.0"/><line class="w dn" x1="185.6" y1="126.7" x2="185.6" y2="162.0"/><rect class="c dn" x="182.6" y="135.8" width="6.0" height="15.0"/><line class="w dn" x1="195.2" y1="147.0" x2="195.2" y2="158.8"/><rect class="c dn" x="192.2" y="150.9" width="6.0" height="6.9"/><line class="w up" x1="204.8" y1="147.6" x2="204.8" y2="162.2"/><rect class="c up" x="201.8" y="149.8" width="6.0" height="7.9"/><line class="w up" x1="214.4" y1="147.8" x2="214.4" y2="157.8"/><rect class="c up" x="211.4" y="148.6" width="6.0" height="1.2"/><line class="w up" x1="224.0" y1="132.0" x2="224.0" y2="151.5"/><rect class="c up" x="221.0" y="136.6" width="6.0" height="12.0"/><line class="w dn" x1="233.6" y1="129.3" x2="233.6" y2="147.0"/><rect class="c dn" x="230.6" y="136.6" width="6.0" height="10.3"/><line class="w up" x1="243.2" y1="132.7" x2="243.2" y2="153.4"/><rect class="c up" x="240.2" y="138.9" width="6.0" height="8.0"/><line class="w up" x1="252.8" y1="118.9" x2="252.8" y2="142.0"/><rect class="c up" x="249.8" y="129.2" width="6.0" height="9.7"/><line class="w dn" x1="262.4" y1="119.5" x2="262.4" y2="140.8"/><rect class="c dn" x="259.4" y="129.2" width="6.0" height="10.7"/><line class="w up" x1="272.0" y1="103.7" x2="272.0" y2="141.9"/><rect class="c up" x="269.0" y="104.8" width="6.0" height="35.1"/><line class="w up" x1="281.6" y1="81.7" x2="281.6" y2="112.1"/><rect class="c up" x="278.6" y="91.7" width="6.0" height="13.0"/><line class="w up" x1="291.2" y1="56.8" x2="291.2" y2="100.8"/><rect class="c up" x="288.2" y="66.0" width="6.0" height="25.8"/><line class="w dn" x1="300.8" y1="60.2" x2="300.8" y2="80.8"/><rect class="c dn" x="297.8" y="66.0" width="6.0" height="10.2"/><line class="w dn" x1="310.4" y1="68.0" x2="310.4" y2="94.9"/><rect class="c dn" x="307.4" y="76.2" width="6.0" height="12.5"/><line class="w dn" x1="320.0" y1="86.3" x2="320.0" y2="94.4"/><rect class="c dn" x="317.0" y="88.7" width="6.0" height="4.6"/><line class="w up" x1="329.6" y1="92.2" x2="329.6" y2="97.5"/><rect class="c up" x="326.6" y="93.3" width="6.0" height="1.2"/><line class="w up" x1="339.2" y1="77.5" x2="339.2" y2="95.3"/><rect class="c up" x="336.2" y="78.7" width="6.0" height="14.6"/><line class="w up" x1="348.8" y1="67.5" x2="348.8" y2="78.7"/><rect class="c up" x="345.8" y="71.6" width="6.0" height="7.1"/><line class="w dn" x1="358.4" y1="66.1" x2="358.4" y2="82.5"/><rect class="c dn" x="355.4" y="71.6" width="6.0" height="6.7"/><line class="w dn" x1="368.0" y1="63.8" x2="368.0" y2="97.6"/><rect class="c dn" x="365.0" y="78.4" width="6.0" height="16.9"/><line class="w dn" x1="377.6" y1="92.2" x2="377.6" y2="106.0"/><rect class="c dn" x="374.6" y="95.2" width="6.0" height="8.1"/><line class="w up" x1="387.2" y1="77.2" x2="387.2" y2="109.9"/><rect class="c up" x="384.2" y="77.3" width="6.0" height="26.1"/><line class="w dn" x1="396.8" y1="74.8" x2="396.8" y2="93.9"/><rect class="c dn" x="393.8" y="77.3" width="6.0" height="13.9"/><line class="w up" x1="406.4" y1="70.9" x2="406.4" y2="109.6"/><rect class="c up" x="403.4" y="84.2" width="6.0" height="7.0"/><line class="w up" x1="416.0" y1="65.4" x2="416.0" y2="85.9"/><rect class="c up" x="413.0" y="73.6" width="6.0" height="10.6"/><line class="w dn" x1="425.6" y1="70.7" x2="425.6" y2="102.8"/><rect class="c dn" x="422.6" y="73.6" width="6.0" height="27.5"/><line class="w up" x1="435.2" y1="94.9" x2="435.2" y2="105.8"/><rect class="c up" x="432.2" y="98.0" width="6.0" height="3.1"/><line class="w up" x1="444.8" y1="68.1" x2="444.8" y2="101.7"/><rect class="c up" x="441.8" y="70.2" width="6.0" height="27.8"/><line class="w dn" x1="454.4" y1="52.5" x2="454.4" y2="110.7"/><rect class="c dn" x="451.4" y="70.2" width="6.0" height="38.0"/><line class="w dn" x1="464.0" y1="104.3" x2="464.0" y2="113.1"/><rect class="c dn" x="461.0" y="108.2" width="6.0" height="4.2"/><line class="w up" x1="473.6" y1="110.7" x2="473.6" y2="112.8"/><rect class="c up" x="470.6" y="112.3" width="6.0" height="1.2"/><line class="w dn" x1="483.2" y1="92.9" x2="483.2" y2="129.5"/><rect class="c dn" x="480.2" y="112.3" width="6.0" height="13.8"/><line class="w up" x1="492.8" y1="107.2" x2="492.8" y2="134.3"/><rect class="c up" x="489.8" y="114.4" width="6.0" height="11.7"/><line class="w up" x1="502.4" y1="113.0" x2="502.4" y2="121.1"/><rect class="c up" x="499.4" y="113.5" width="6.0" height="1.2"/><line class="w dn" x1="512.0" y1="107.4" x2="512.0" y2="150.3"/><rect class="c dn" x="509.0" y="113.5" width="6.0" height="26.4"/><line class="w up" x1="521.6" y1="109.9" x2="521.6" y2="142.4"/><rect class="c up" x="518.6" y="121.9" width="6.0" height="18.0"/><line class="w up" x1="531.2" y1="104.4" x2="531.2" y2="126.3"/><rect class="c up" x="528.2" y="106.8" width="6.0" height="15.1"/><line class="w up" x1="540.8" y1="78.3" x2="540.8" y2="125.9"/><rect class="c up" x="537.8" y="86.2" width="6.0" height="20.6"/><line class="w up" x1="550.4" y1="47.5" x2="550.4" y2="96.6"/><rect class="c up" x="547.4" y="55.5" width="6.0" height="30.7"/><line class="w up" x1="560.0" y1="41.0" x2="560.0" y2="66.4"/><rect class="c up" x="557.0" y="46.0" width="6.0" height="9.5"/><line class="w up" x1="569.6" y1="40.1" x2="569.6" y2="54.8"/><rect class="c up" x="566.6" y="41.4" width="6.0" height="4.6"/><line class="w dn" x1="579.2" y1="40.3" x2="579.2" y2="66.9"/><rect class="c dn" x="576.2" y="41.4" width="6.0" height="24.1"/><polyline class="ma" points="99.2,137.4 108.8,131.3 118.4,125.9 128.0,123.3 137.6,118.5 147.2,110.9 156.8,101.8 166.4,98.3 176.0,98.9 185.6,103.3 195.2,109.1 204.8,115.1 214.4,121.5 224.0,123.6 233.6,128.7 243.2,134.1 252.8,139.8 262.4,143.4 272.0,140.3 281.6,134.4 291.2,125.2 300.8,117.9 310.4,111.9 320.0,107.6 329.6,102.2 339.2,96.2 348.8,90.4 358.4,84.3 368.0,83.3 377.6,84.5 387.2,85.6 396.8,87.1 406.4,86.7 416.0,84.7 425.6,85.5 435.2,87.4 444.8,87.2 454.4,90.2 464.0,91.9 473.6,92.8 483.2,97.7 492.8,100.0 502.4,103.0 512.0,109.6 521.6,111.7 531.2,112.6 540.8,114.2 550.4,108.9 560.0,102.2 569.6,95.2 579.2,89.1"/><path class="mk" d="M89.6,143.1 l5.5,9.5 h-11 z"/><path class="mk" d="M156.8,50.9 l5.5,-9.5 h-11 z"/><path class="mk" d="M224.0,158.5 l5.5,9.5 h-11 z"/><path class="mk" d="M300.8,53.2 l5.5,-9.5 h-11 z"/><path class="mk" d="M368.0,104.6 l5.5,9.5 h-11 z"/><path class="mk" d="M406.4,63.9 l5.5,-9.5 h-11 z"/><path class="mk" d="M473.6,119.8 l5.5,9.5 h-11 z"/><path class="mk" d="M550.4,40.5 l5.5,-9.5 h-11 z"/><text class="xt" x="51.2" y="230">1주</text><text class="xt" x="166.4" y="230">3주</text><text class="xt" x="281.6" y="230">5주</text><text class="xt" x="396.8" y="230">7주</text><text class="xt" x="512.0" y="230">9주</text><g class="logo"><rect x="14" y="184" width="34" height="18" rx="4"/><text x="31" y="197">TV</text></g></svg><figcaption>그림 1. 가격과 매수(▲)·매도(▼)</figcaption></figure>
+  <figure><svg viewBox="0 0 640 146" role="img" aria-label="자산 곡선 예시. 전략은 실선, SPY 단순 보유는 점선. 시작을 100으로 맞춤."><line class="g" x1="8" y1="122.7" x2="584" y2="122.7"/><text class="yt" x="592" y="126.7">100</text><line class="g" x1="8" y1="101.8" x2="584" y2="101.8"/><text class="yt" x="592" y="105.8">110</text><line class="g" x1="8" y1="80.8" x2="584" y2="80.8"/><text class="yt" x="592" y="84.8">120</text><line class="g" x1="8" y1="59.9" x2="584" y2="59.9"/><text class="yt" x="592" y="63.9">130</text><line class="g" x1="8" y1="39.0" x2="584" y2="39.0"/><text class="yt" x="592" y="43.0">140</text><line class="g" x1="8" y1="18.1" x2="584" y2="18.1"/><text class="yt" x="592" y="22.1">150</text><line class="ax" x1="584" y1="8" x2="584" y2="138"/><polyline class="s2" points="8.0,122.7 12.8,125.6 17.6,124.5 22.4,121.8 27.2,123.0 32.0,126.1 36.8,126.1 41.6,124.8 46.4,121.9 51.2,124.8 56.0,127.8 60.8,125.9 65.6,124.6 70.4,120.6 75.2,118.0 80.0,118.0 84.8,118.6 89.6,111.8 94.4,112.4 99.2,114.3 104.0,117.1 108.8,116.7 113.6,116.1 118.4,116.9 123.2,116.8 128.0,116.0 132.8,114.0 137.6,111.0 142.4,110.2 147.2,114.8 152.0,112.8 156.8,116.4 161.6,116.6 166.4,120.3 171.2,120.1 176.0,121.9 180.8,121.2 185.6,112.7 190.4,112.6 195.2,110.3 200.0,113.6 204.8,114.2 209.6,112.3 214.4,112.3 219.2,111.2 224.0,110.7 228.8,113.2 233.6,111.6 238.4,113.5 243.2,108.5 248.0,109.6 252.8,107.6 257.6,107.5 262.4,104.7 267.2,106.2 272.0,103.3 276.8,103.4 281.6,99.8 286.4,97.9 291.2,97.3 296.0,99.3 300.8,97.0 305.6,95.5 310.4,90.6 315.2,91.5 320.0,89.7 324.8,88.1 329.6,87.0 334.4,86.2 339.2,85.5 344.0,87.1 348.8,89.8 353.6,90.8 358.4,88.9 363.2,84.3 368.0,81.2 372.8,77.8 377.6,75.3 382.4,72.9 387.2,72.1 392.0,69.5 396.8,63.7 401.6,64.6 406.4,66.6 411.2,60.1 416.0,59.1 420.8,55.7 425.6,52.6 430.4,56.2 435.2,47.9 440.0,41.6 444.8,40.8 449.6,37.9 454.4,37.2 459.2,40.1 464.0,40.3 468.8,38.8 473.6,34.6 478.4,31.8 483.2,31.4 488.0,26.3 492.8,28.8 497.6,25.7 502.4,21.3 507.2,22.2 512.0,28.6 516.8,31.6 521.6,30.5 526.4,28.4 531.2,22.5 536.0,26.0 540.8,25.7 545.6,23.1 550.4,23.5 555.2,32.0 560.0,28.8 564.8,20.2 569.6,16.2 574.4,19.4 579.2,20.7 584.0,19.6"/><polyline class="s1" points="8.0,122.7 12.8,125.2 17.6,124.0 22.4,121.5 27.2,122.4 32.0,125.1 36.8,125.0 41.6,123.7 46.4,120.9 51.2,123.4 56.0,126.1 60.8,124.2 65.6,122.9 70.4,119.2 75.2,116.6 80.0,116.6 84.8,116.6 89.6,116.6 94.4,116.6 99.2,116.6 104.0,116.6 108.8,116.6 113.6,116.6 118.4,116.6 123.2,116.6 128.0,116.6 132.8,116.6 137.6,116.6 142.4,116.6 147.2,116.6 152.0,116.6 156.8,119.6 161.6,119.7 166.4,122.8 171.2,122.5 176.0,124.0 180.8,123.2 185.6,115.5 190.4,115.4 195.2,113.1 200.0,115.9 204.8,116.3 209.6,114.5 214.4,114.4 219.2,113.3 224.0,112.7 228.8,114.8 233.6,113.2 238.4,114.9 243.2,110.2 248.0,111.1 252.8,109.2 257.6,108.9 262.4,106.3 267.2,107.5 272.0,104.7 276.8,104.7 281.6,101.3 286.4,99.5 291.2,98.8 296.0,100.5 300.8,100.5 305.6,100.5 310.4,100.5 315.2,100.5 320.0,100.5 324.8,100.5 329.6,100.5 334.4,100.5 339.2,100.5 344.0,100.5 348.8,100.5 353.6,100.5 358.4,100.5 363.2,100.5 368.0,100.5 372.8,97.5 377.6,95.3 382.4,93.2 387.2,92.4 392.0,90.1 396.8,85.1 401.6,85.7 406.4,87.2 411.2,81.7 416.0,80.7 420.8,77.7 425.6,75.0 430.4,77.8 435.2,70.8 440.0,65.5 444.8,64.6 449.6,62.1 454.4,61.3 459.2,63.6 464.0,63.5 468.8,62.1 473.6,58.5 478.4,56.0 483.2,55.5 488.0,51.1 492.8,53.0 497.6,50.3 502.4,46.5 507.2,47.1 512.0,52.2 516.8,52.2 521.6,52.2 526.4,52.2 531.2,52.2 536.0,52.2 540.8,52.2 545.6,52.2 550.4,52.2 555.2,52.2 560.0,52.2 564.8,52.2 569.6,52.2 574.4,52.2 579.2,52.2 584.0,52.2"/><circle class="end" cx="584.0" cy="52.2" r="4"/><text class="lab" x="576" y="68.2" text-anchor="end">전략</text><text class="lab2" x="576" y="11.6" text-anchor="end">SPY 보유</text></svg><svg viewBox="0 0 640 104" role="img" aria-label="낙폭 예시. 0에서 아래로 내려가는 면적 그림, 가장 깊은 곳에 최대 낙폭 표시."><line class="ax" x1="8" y1="16" x2="584" y2="16"/><line class="ax" x1="584" y1="10" x2="584" y2="96"/><text class="yt" x="592" y="20.0">0%</text><text class="yt" x="592" y="54.1">-2%</text><line class="g" x1="8" y1="50.1" x2="584" y2="50.1"/><text class="yt" x="592" y="71.2">-3%</text><line class="g" x1="8" y1="67.2" x2="584" y2="67.2"/><path class="dd" d="M8.0,16 L8.0,16.0 L12.8,36.3 L17.6,27.2 L22.4,16.0 L27.2,23.2 L32.0,45.4 L36.8,44.3 L41.6,33.5 L46.4,16.0 L51.2,36.2 L56.0,57.5 L60.8,42.6 L65.6,31.8 L70.4,16.0 L75.2,16.0 L80.0,16.0 L84.8,16.0 L89.6,16.0 L94.4,16.0 L99.2,16.0 L104.0,16.0 L108.8,16.0 L113.6,16.0 L118.4,16.0 L123.2,16.0 L128.0,16.0 L132.8,16.0 L137.6,16.0 L142.4,16.0 L147.2,16.0 L152.0,16.0 L156.8,39.9 L161.6,40.8 L166.4,65.4 L171.2,63.2 L176.0,74.9 L180.8,68.9 L185.6,16.0 L190.4,16.0 L195.2,16.0 L200.0,38.1 L204.8,41.2 L209.6,26.9 L214.4,26.4 L219.2,17.3 L224.0,16.0 L228.8,32.3 L233.6,19.8 L238.4,32.5 L243.2,16.0 L248.0,23.1 L252.8,16.0 L257.6,16.0 L262.4,16.0 L267.2,24.9 L272.0,16.0 L276.8,16.0 L281.6,16.0 L286.4,16.0 L291.2,16.0 L296.0,28.1 L300.8,28.1 L305.6,28.1 L310.4,28.1 L315.2,28.1 L320.0,28.1 L324.8,28.1 L329.6,28.1 L334.4,28.1 L339.2,28.1 L344.0,28.1 L348.8,28.1 L353.6,28.1 L358.4,28.1 L363.2,28.1 L368.0,28.1 L372.8,16.0 L377.6,16.0 L382.4,16.0 L387.2,16.0 L392.0,16.0 L396.8,16.0 L401.6,19.8 L406.4,30.3 L411.2,16.0 L416.0,16.0 L420.8,16.0 L425.6,16.0 L430.4,34.7 L435.2,16.0 L440.0,16.0 L444.8,16.0 L449.6,16.0 L454.4,16.0 L459.2,30.1 L464.0,29.9 L468.8,20.8 L473.6,16.0 L478.4,16.0 L483.2,16.0 L488.0,16.0 L492.8,27.8 L497.6,16.0 L502.4,16.0 L507.2,19.1 L512.0,49.8 L516.8,49.8 L521.6,49.8 L526.4,49.8 L531.2,49.8 L536.0,49.8 L540.8,49.8 L545.6,49.8 L550.4,49.8 L555.2,49.8 L560.0,49.8 L564.8,49.8 L569.6,49.8 L574.4,49.8 L579.2,49.8 L584.0,49.8 L584.0,16 Z"/><circle class="ddp" cx="176.0" cy="74.9" r="4"/><text class="lab" x="184.0" y="78.9" text-anchor="start">최대 낙폭</text></svg><figcaption>그림 2. 자산 곡선(위)과 낙폭(아래)</figcaption></figure>
+  <figure><svg viewBox="0 0 640 138" role="img" aria-label="기간별 수익 예시. 달마다 막대 하나, 0 위는 이익 아래는 손실."><line class="ax" x1="8" y1="63.0" x2="584" y2="63.0"/><line class="ax" x1="584" y1="10" x2="584" y2="116"/><line class="g" x1="8" y1="100.7" x2="584" y2="100.7"/><text class="yt" x="592" y="104.7">-4%</text><line class="g" x1="8" y1="81.8" x2="584" y2="81.8"/><text class="yt" x="592" y="85.8">-2%</text><line class="g" x1="8" y1="44.2" x2="584" y2="44.2"/><text class="yt" x="592" y="48.2">+2%</text><line class="g" x1="8" y1="25.3" x2="584" y2="25.3"/><text class="yt" x="592" y="29.3">+4%</text><text class="yt" x="592" y="67.0">0%</text><rect class="c dn" x="18.6" y="64.0" width="26.9" height="17.8" rx="2"/><text class="xt" x="32.0" y="132">1월</text><rect class="c dn" x="66.6" y="64.0" width="26.9" height="16.9" rx="2"/><text class="xt" x="80.0" y="132">2월</text><rect class="c up" x="114.6" y="43.2" width="26.9" height="18.8" rx="2"/><text class="xt" x="128.0" y="132">3월</text><rect class="c dn" x="162.6" y="64.0" width="26.9" height="40.5" rx="2"/><text class="xt" x="176.0" y="132">4월</text><rect class="c up" x="210.6" y="60.2" width="26.9" height="1.8" rx="2"/><text class="xt" x="224.0" y="132">5월</text><rect class="c dn" x="258.6" y="64.0" width="26.9" height="40.5" rx="2"/><text class="xt" x="272.0" y="132">6월</text><rect class="c up" x="306.6" y="34.7" width="26.9" height="27.3" rx="2"/><text class="xt" x="320.0" y="132">7월</text><rect class="c up" x="354.6" y="53.6" width="26.9" height="8.4" rx="2"/><text class="xt" x="368.0" y="132">8월</text><rect class="c up" x="402.6" y="29.1" width="26.9" height="32.9" rx="2"/><text class="xt" x="416.0" y="132">9월</text><rect class="c dn" x="450.6" y="64.0" width="26.9" height="3.7" rx="2"/><text class="xt" x="464.0" y="132">10월</text><rect class="c up" x="498.6" y="48.9" width="26.9" height="13.1" rx="2"/><text class="xt" x="512.0" y="132">11월</text><rect class="c up" x="546.6" y="63.0" width="26.9" height="1.0" rx="2"/><text class="xt" x="560.0" y="132">12월</text></svg><figcaption>그림 3. 달별 수익</figcaption></figure>
+  <p class="lnk">▸ 눌러 보는 전체 보고서 열기</p>
+  <div class="sub">미반영: 환전 비용, 세금. 과거 자료로 규칙을 시험한 결과이며 앞으로의 수익을 뜻하지 않습니다. 투자 권유가 아닙니다.</div>
+</div>
+<p class="small">글의 그림은 확대가 안 되는 그림 파일입니다. 그림 속 글자는 최소로 하고(조사 환경에 한글 글꼴이 없었음), 설명은 그림 아래 글로 씁니다.</p>
+
+<h3>5-6. 만드는 방법과 지킬 것</h3>
+<div class="scroll"><table>
+<tr><th>항목</th><th>내용</th><th>근거</th></tr>
+<tr><td>라이브러리 넣기</td><td>npm 패키지 <code>lightweight-charts@5.4.0</code> 안의 <code>lightweight-charts.standalone.production.js</code>(약 200KB)를 <code>backtest/vendor/</code>에 두고, 보고서를 만들 때 HTML 안에 통째로 넣습니다. 외부 주소에 기대지 않아 어디서 열어도 같습니다.</td><td><span class="b run">실행 확인</span> 조사 세션이 이 방식으로 SPY 차트를 그림</td></tr>
+<tr><td>표기 의무</td><td>라이브러리 안내문은 NOTICE 파일의 표기와 tradingview.com 링크를 사용자에게 보이는 페이지에 넣으라고 요구합니다. 차트의 로고 옵션(기본 켜짐)을 켜 두면 링크 요건이 충족된다고 안내문에 적혀 있습니다. 로고를 끄지 않습니다.</td><td><span class="b run">실행 확인</span>(패키지 안내문) · NOTICE 원문은 <span class="b unk">미확인</span></td></tr>
+<tr><td>그림 파일</td><td>같은 실행의 같은 표에서 mplfinance·matplotlib으로 PNG 석 장을 만듭니다. 폭 1,200px 안팎, 한 장 100KB 이하를 목표로 합니다.</td><td>샘플 PNG 약 38KB <span class="b run">실행 확인</span></td></tr>
+<tr><td>원자료 보호</td><td>캔들이 든 보고서 파일은 1분봉·일봉 원자료를 담고 있습니다. 비공개 게시판·아티팩트·비공개 저장소에만 두고 공개 주소에 올리지 않습니다.</td><td>3-4의 보관 원칙</td></tr>
+<tr><td>코드 위치</td><td><code>src/tbt/report/charts_lw.py</code>(눌러 보는 보고서), <code>charts_png.py</code>(그림), <code>html.py</code>(조립). 명령은 그대로 <code>python -m tbt report --run …</code> 하나.</td><td>7-2</td></tr>
+</table></div>
+</section>
+
+<section id="tv">
+<h2>6. TradingView MCP 판단</h2>
+<p>질문 두 가지에 먼저 답합니다. TradingView 쪽 사실은 조사 세션에서 사이트가 막혀 대부분 <span class="b sum">검색 요약</span>이고, 약관 원문은 읽지 못했습니다.</p>
+<div class="vd">
+  <div>
+    <span class="v no">불가</span>
+    <h3>TradingView MCP로 TradingView 차트 기능을 우리 필요에 맞게 쓸 수 있나</h3>
+    <p>공식 MCP는 내 TradingView 계정의 시세·스크리너·알림을 내 AI 대화에 연결하는 도구입니다. 차트 화면을 우리 보고서나 게시판에 띄우는 기능이 아니고, 차트 그리기·화면 캡처도 공식에는 없다고 전해집니다. 비공식 MCP 가운데 차트를 조종하는 것은 내 PC에 켜 둔 TradingView 프로그램을 원격으로 움직이는 방식이라 자동 보고서에는 쓸 수 없습니다.</p>
+    <p class="alt"><b>대신:</b> TradingView가 무료로 공개한 차트 라이브러리 <b>Lightweight Charts</b>로 TradingView와 같은 모양의 차트를 우리 데이터로 직접 그립니다(5장). 이쪽은 <span class="v ok sm">가능</span>이고 샘플로 확인했습니다.</p>
+  </div>
+  <div>
+    <span class="v mid">제한적</span>
+    <h3>TradingView의 수많은 종목 데이터를 가져올 수 있나</h3>
+    <p>사용자가 Claude 대화에서 "이 종목 시세·재무 보여 줘, 스크리너 돌려 줘"처럼 <b>직접 물어보는 용도로는 가능</b>합니다(유료 요금제 필요, 지연 시세). 그러나 <b>백테스트 자료로 내려받아 쌓거나, 예약 작업이 자동으로 받아 게시판에 올리는 용도로는 불가</b>입니다. 공식 데이터 API가 없고, 약관이 자동 수집·일괄 다운로드·재배포·자동매매 판단에 쓰는 것을 금지한다고 요약됩니다. 1분봉 과거도 요금제별 5천~4만 봉이 상한이라 수년치가 되지 않습니다.</p>
+    <p class="alt"><b>대신:</b> 데이터는 3장의 공급처(지금은 Yahoo 누적, 수년치는 Databento·FirstRate)에서 받습니다.</p>
+  </div>
+</div>
+
+<h3>6-1. 공식 TradingView MCP <span class="b sum">검색 요약</span></h3>
+<div class="scroll"><table>
+<tr><th>항목</th><th>내용</th></tr>
+<tr><td>있는가</td><td>있습니다. 2026-09-16 공개 베타. Claude 등에 커넥터로 추가하고 TradingView 계정으로 로그인합니다(API 키 없음).</td></tr>
+<tr><td>비용</td><td>Essential 이상 유료 요금제(체험 계정 제외). 2026-11-17부터 유료 요금제에도 하루 호출 한도가 있다는 요약. 한도 수치는 <span class="b unk">미확인</span>.</td></tr>
+<tr><td>되는 것</td><td>시세와 가격 이력, 스크리너, 재무·뉴스·공시·경제 일정, 관심 종목·알림 관리, Pine Script. 도구 수는 출처마다 35~38개.</td></tr>
+<tr><td>과거 봉</td><td>한 번에 최대 5,000행, 더 과거는 이어서 요청. 분봉(1분~4시간)은 수천 봉까지만이고 오래된 봉에 닿으면 잘렸다는 표시가 온다는 문서 요약.</td></tr>
+<tr><td>시세</td><td>지연 시세(실시간 구독 계정도 MCP에서는 지연).</td></tr>
+<tr><td>안 되는 것</td><td>주문·잔고·포지션. 차트 그리기·차트 화면 캡처·옵션 체인도 없다는 해설(출처 한 곳).</td></tr>
+<tr><td>쓰임새 제한</td><td>개인·비상업, 본인이 직접 쓰는 AI 대화에서만. 자동매매·주문 생성·알고리즘 판단에 쓰는 것, 팀이나 남에게 봇·앱으로 제공하는 것, 공유·재판매·일괄 다운로드·AI 학습은 금지라는 요약. 약관 원문은 <span class="b unk">미확인</span>.</td></tr>
+</table></div>
+
+<h3>6-2. 비공식 MCP(GitHub) <span class="b sum">검색 요약</span></h3>
+<p>TradingView가 만든 것이 아닌 서버가 수십 개 있습니다. 데이터를 얻는 방식으로 나누면 세 부류이고, 셋 다 우리 파이프라인에는 맞지 않습니다. 별 수·최근 갱신·라이선스는 GitHub이 막혀 대부분 <span class="b unk">미확인</span>이고, 직접 설치해 돌려 보지도 않았습니다(출처를 모르는 코드를 계정 정보와 함께 돌리는 위험).</p>
+<div class="scroll"><table>
+<tr><th>부류</th><th>예</th><th>방식</th><th>우리에게 <span class="b plan">기획 판단</span></th></tr>
+<tr><td>비공식 웹 호출</td><td><code>atilaahmettaner/tradingview-mcp</code>(MIT) 등</td><td>TradingView 웹의 비공개 주소(스크리너·웹소켓)를 감싸 스크리너·지표·과거 봉(최대 5,000봉)을 줌</td><td><span class="v no sm">불가</span> 약관이 금지하는 자동 추출에 해당. 주소가 바뀌면 깨지고, 로그인해 쓰면 계정 정지 위험.</td></tr>
+<tr><td>내 PC 프로그램 원격 조종</td><td><code>bedfir/tradingview-mcp</code> 등</td><td>내 PC에서 실행 중인 TradingView 데스크톱을 개발자 도구 포트로 읽고 조종(차트 조작, 선 긋기, 전략 테스터 결과 읽기, 화면 캡처)</td><td><span class="v mid sm">제한적</span> 사용자가 자기 PC에서 차트를 보며 Claude에게 물어보는 개인 용도로만. 클라우드 세션·예약 작업에서는 동작하지 않음. 내부 비공개 구조라 업데이트 때 깨질 수 있음.</td></tr>
+<tr><td>브라우저로 화면 캡처</td><td><code>ali-rajabpour/tradingview-mcp</code> 등</td><td>자동 브라우저로 차트 그림만 찍어 옴</td><td><span class="v no sm">불가</span> 그림만 나오고 우리 매매 표시를 올릴 수 없음. 자동화라 약관 소지.</td></tr>
+</table></div>
+
+<h3>6-3. TradingView에서 데이터를 받는 길 <span class="b sum">검색 요약</span></h3>
+<div class="scroll"><table>
+<tr><th>길</th><th>판정</th><th>한도·위험</th></tr>
+<tr><td>공식 데이터 API</td><td><span class="v no sm">불가</span></td><td>없습니다. TradingView는 스스로 데이터 공급자가 아니라고 밝히고 원시 데이터를 팔지 않습니다.</td></tr>
+<tr><td>공식 MCP</td><td><span class="v mid sm">제한적</span></td><td>대화 중 조회용. 6-1의 제한(개인·비상업·일괄 다운로드 금지·지연 시세).</td></tr>
+<tr><td>화면에서 CSV 내보내기</td><td><span class="v mid sm">제한적</span></td><td>유료 요금제에서 화면에 불러온 봉만 손으로 내보냄. 아래 봉 수 상한이 그대로 한계. 최소 요금제는 출처마다 달라 <span class="b unk">미확인</span>.</td></tr>
+<tr><td>비공식 다운로더(tvdatafeed 계열)</td><td><span class="v no sm">불가</span></td><td>기술적으로는 1분봉도 받지만 한 번에 5,000봉, 약관 위반, 계정 정지 위험, 예고 없이 깨짐.</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>요금제</th><th>1분봉 과거 상한</th><th>정규장 하루 390봉으로 나누면</th></tr>
+<tr><td>Basic(무료)</td><td class="num">5,000봉</td><td class="num">약 13거래일</td></tr>
+<tr><td>Essential · Plus</td><td class="num">10,000봉</td><td class="num">약 26거래일</td></tr>
+<tr><td>Premium</td><td class="num">20,000봉</td><td class="num">약 51거래일</td></tr>
+<tr><td>Ultimate</td><td class="num">40,000봉</td><td class="num">약 102거래일(약 5개월)</td></tr>
+</table></div>
+<p class="small">상한은 TradingView 지원 문서의 요약이고 "기술적 이유로 늘릴 수 없다"고 적혀 있다고 합니다. 가장 비싼 요금제도 약 5개월이라, 최소 5년이 필요한 워크포워드(4-6)에는 쓸 수 없습니다. 무료로 최근 약 30일을 주는 Yahoo와 견줘도 이점이 작습니다.</p>
+
+<h3>6-4. 그래서 이렇게 씁니다 <span class="b plan">기획 판단</span></h3>
+<div class="scroll"><table>
+<tr><th>TradingView의 것</th><th>우리 쓰임</th></tr>
+<tr><td><b>Lightweight Charts</b>(오픈소스 차트 라이브러리)</td><td><span class="v ok sm">씀</span> 백테스트 결과 차트(5장). 표기 의무만 지킵니다.</td></tr>
+<tr><td>공식 MCP</td><td>파이프라인에는 쓰지 않음. 사용자가 Claude 대화에서 종목을 살펴보는 개인 보조 도구로 쓰고 싶으실 때만 유료 가입. 지금은 가입하지 않는 쪽을 추천합니다. <a href="#decide">정해 주실 것 ⑬</a></td></tr>
+<tr><td>비공식 MCP·다운로더</td><td>쓰지 않음.</td></tr>
+<tr><td>위젯 · Advanced Charts</td><td>쓰지 않음(5-2).</td></tr>
+<tr><td>TradingView의 시세 데이터</td><td>백테스트·게시판 글의 자료로 쓰지 않음. TTrading의 매일 글과 예약 작업도 같습니다.</td></tr>
+</table></div>
+</section>
+
+<section id="env">
+<h2>7. 환경 준비</h2>
+<h3>7-1. 어디서 돌리나</h3>
+<div class="scroll"><table>
+<tr><th>곳</th><th>판정</th><th>좋은 점</th><th>한계</th></tr>
+<tr><td><b>TTrading 클라우드 세션</b></td><td><span class="b pick">추천</span></td><td>바로 쓸 수 있음. 4코어·15GB에서 10년치 1분봉 한 종목이 수 초~십수 초 <span class="b run">실행 확인</span>. Yahoo 주소가 이미 허용됨.</td><td>세션이 끝나면 파일이 사라짐(데이터 브랜치로 해결). 허용된 주소만 접속. 수백 종목은 디스크와 메모리 때문에 나눠 계산해야 함.</td></tr>
+<tr><td>사용자 PC</td><td>대안</td><td>큰 자료를 오래 보관. 구매 파일을 받은 곳에서 바로 변환.</td><td>켜 두어야 하고, 세션과 연결하려면 Remote Control 설정이 필요.</td></tr>
+<tr><td>GitHub Actions</td><td>대안</td><td>매일 수집을 저장소 안에서 자동 실행.</td><td>예약 작업은 TSchedule이 관리한다는 지금 규칙과 겹침.</td></tr>
+</table></div>
+
+<h3>7-2. 폴더 구조 (<code>claude/TTrading</code>)</h3>
+<pre><code>CLAUDE.md
+docs/ttrading-work-log.md
+backtest/
+  README.md                 실행 순서 요약
+  requirements.txt          버전 고정
+  config/
+    symbols.yaml            종목 목록(달력, 비용 묶음, 공급처)
+    costs.yaml              수수료·슬리피지 묶음과 민감도 단계
+    run.yaml                기간, 워크포워드 길이, 빠진 봉 한도
+  src/tbt/
+    data/      fetch_yahoo.py · import_files.py · validate.py · store.py
+    bars/      calendar.py · resample.py
+    strategies/ base.py · ma_trend.py · rsi_pullback.py
+    engine/    simulate.py · costs.py
+    eval/      metrics.py · walkforward.py · deflated_sharpe.py
+    report/    html.py · charts_lw.py · charts_png.py · tboard_post.py
+    __main__.py              python -m tbt fetch | validate | build | run | walk | report | data
+  vendor/      lightweight-charts.standalone.production.js   (5.4.0, 보고서 HTML 안에 넣는 차트 라이브러리)
+  tests/       test_no_lookahead.py · test_fills.py · test_calendar.py · test_chart_markers.py
+  runs/registry.csv          돌린 실행 전부(시도 횟수의 근거)
+  reports/                   실행별 HTML 보고서, 그림 PNG, quantstats 부록
+data/                        .gitignore — 데이터 브랜치(data/TTrading)에서 내려받음</code></pre>
+
+<h3>7-3. 설치</h3>
+<pre><code>python --version                      # 3.12 이상 (조사 세션은 3.13에서 확인)
+cd backtest
+pip install -r requirements.txt
+#   vectorbt==1.2.2  duckdb  pyarrow  pandas  numpy
+#   exchange_calendars==4.13.4  quantstats==0.0.86  pyyaml  pytest
+#   mplfinance==0.12.10b0  matplotlib          (게시판 글용 그림. 한글 글꼴 파일도 함께 준비)
+pytest -q                             # 누수·체결·달력 시험</code></pre>
+<p>설치가 끝나면 같은 명령을 환경의 준비 스크립트로 저장해 다음 세션부터 자동으로 깔리게 합니다(사용자 승인 필요). API 키가 필요한 공급처를 쓰게 되면 키는 환경의 비밀 값으로 넣고 저장소에는 넣지 않습니다.</p>
+
+<h3>7-4. 실행 순서</h3>
+<pre><code>python -m tbt data pull                          # 데이터 브랜치에서 Parquet 내려받기
+python -m tbt fetch --symbol SPY                 # 새 1분봉 받기(Yahoo)
+python -m tbt validate --symbol SPY              # 달력 대조, 빠진 봉 세기
+python -m tbt build --symbol SPY                 # 일봉 만들기
+pytest -q                                        # 통과해야 다음으로
+python -m tbt run  --symbol SPY --strategy ma_trend      # 한 번 돌리기
+python -m tbt walk --symbol SPY --strategy rsi_pullback  # 워크포워드
+python -m tbt report --run 20270115-03           # 눌러 보는 보고서 HTML, 그림 PNG 석 장, 게시판 글 초안
+python -m tbt data push                          # 새로 받은 자료 올리기</code></pre>
+
+<h3>7-5. 반복 실행</h3>
+<div class="scroll"><table>
+<tr><th>무엇을</th><th>언제</th><th>누가</th></tr>
+<tr><td>1분봉 수집·검증·올리기(<code>fetch → validate → build → data push</code>)</td><td>미국 장 마감 뒤, 한국 시간 화~토 오전 7시쯤. 한 번에 8일치가 와서 며칠 빠져도 메워짐.</td><td>TSchedule이 예약, TTrading 세션이 실행. 매일 아침 글 작업과 묶을 수 있음.</td></tr>
+<tr><td>백테스트 실행</td><td>사용자가 전략·종목을 정해 요청할 때</td><td>TTrading</td></tr>
+<tr><td>워크포워드 다시 돌리기</td><td>자료가 한 구간(1년) 늘었을 때, 또는 요청 시</td><td>TTrading</td></tr>
+</table></div>
+</section>
+
+<section id="plan">
+<h2>8. 단계별 진행 계획</h2>
+<div class="scroll"><table>
+<tr><th>단계</th><th>할 일</th><th>완료 기준</th><th>막는 것</th></tr>
+<tr><td><b>0. 준비</b></td><td>TTrading 규칙파일에 백테스팅 역할 추가, <code>backtest/</code> 뼈대, 설치, vectorbt 1.x 함수 인자 확인</td><td><code>pip install</code>과 빈 <code>pytest</code>가 통과. 준비 스크립트 저장.</td><td>정해 주실 것 ①②⑤⑨</td></tr>
+<tr><td><b>1. 데이터 틀</b></td><td>Yahoo SPY 1분봉 받기, 달력 검증, Parquet 저장, 일봉 만들기, 데이터 브랜치 올리고 내려받기</td><td>최근 거래일들의 봉 수가 달력과 맞고(빠진 봉 수가 기록됨), 새 세션에서 <code>data pull</code>만으로 같은 자료가 복원됨.</td><td>없음(바로 시작 가능)</td></tr>
+<tr><td><b>2. 엔진과 본보기 전략</b></td><td><code>simulate</code>, 비용, 본보기 전략 2개, 누수·체결 시험</td><td>손으로 계산한 작은 예제(거래 3~5건)와 엔진 결과가 일치. 자르기 시험 통과. 같은 입력이면 같은 결과.</td><td>없음</td></tr>
+<tr><td><b>3. 보고서와 차트</b></td><td>지표, 비용 민감도, 눌러 보는 보고서(Lightweight Charts), 그림 PNG 석 장, 게시판 글 초안. 그림을 글에 넣는 방법을 TBoard에 확인</td><td>누적된 Yahoo 자료로 보고서 한 장이 나오고 "틀 점검용"으로 표시됨. 4-8의 필수 항목과 5-1의 그림 네 가지가 모두 있음. 매매 표시 수 = 거래 수 검사 통과. 한 파일로 열리고 외부 주소를 부르지 않음.</td><td>정해 주실 것 ⑥⑩⑪⑫</td></tr>
+<tr><td><b>3-1. 일봉 예비 시험</b> <span class="nw">v1.1</span></td><td>Yahoo 일봉(SPY 1993년~)으로 장중 손절이 없는 전략(예: <code>ma_trend</code>)의 워크포워드를 먼저 돌려 4~5단계의 평가 코드를 미리 검증</td><td>일봉 30년치로 구간별 결과가 든 보고서가 나오고 "일봉 체결 · 예비"로 표시됨.</td><td>정해 주실 것 ⑭</td></tr>
+<tr><td><b>4. 수년치 자료</b></td><td>Databento 견적 → 받기 또는 FirstRate 구매, 변환, Yahoo 누적분과 이음매 확인</td><td>5년 이상 자료가 검증을 통과하고 겹치는 날짜의 가격 차이가 기록됨.</td><td>정해 주실 것 ③④</td></tr>
+<tr><td><b>5. 워크포워드</b></td><td>워크포워드, 보정 샤프, 시도 횟수 기록, 보류 구간</td><td>본보기 전략으로 구간별 결과가 든 보고서가 나오고, 학습에 검증 자료가 들어가지 않는 시험 통과.</td><td>4단계</td></tr>
+<tr><td><b>6. 종목 늘리기</b></td><td>ETF·대형주 추가, 여러 종목 동시 실행</td><td>종목 추가가 3-5의 세 명령으로 끝나고, 종목별·합산 보고서가 나옴.</td><td>종목 목록(사용자)</td></tr>
+<tr><td><b>7. 선물·구성 종목</b></td><td>ES 롤 규칙, 선물 비용, 시점별 구성 목록, 필요하면 nautilus_trader 재검증</td><td>별도 기획 보강 뒤 정함.</td><td>추가 조사, 저장 공간</td></tr>
+</table></div>
+<p class="small">1~3단계는 무료 자료만으로 진행할 수 있어 데이터 결정을 기다리지 않습니다.</p>
+</section>
+
+<section id="risk">
+<h2>9. 위험과 한계</h2>
+<div class="scroll"><table>
+<tr><th>위험</th><th>내용</th><th>대응</th></tr>
+<tr><td><b>데이터 약관</b></td><td>Yahoo 차트 API는 비공식이고 약관은 <span class="b unk">미확인</span>. 유료 자료는 재배포 금지가 보통. FirstRate·Databento의 개인 백테스트 허용 문구도 <span class="b unk">미확인</span>.</td><td>개인 연구에만 쓰고 원자료를 공개 저장소·개발 서버·게시판에 올리지 않음. 구매 전 약관 확인.</td></tr>
+<tr><td><b>데이터 비용</b></td><td>수년치는 유료. 가격은 검색 요약뿐. 종목이 늘면 비용도 늘어남.</td><td>1단계는 SPY 한 종목만 구매. 사기 전 공식 가격 확인.</td></tr>
+<tr><td><b>Yahoo 자료 품질</b></td><td>한도가 공개되지 않았고(429 사례), 1분봉의 수정 여부를 알 수 없음. 7일 실측은 온전했지만 긴 기간 품질은 모름.</td><td>틀 만들기와 누적용으로만. 본 시험은 구매 자료로. 검증 숫자를 매일 기록.</td></tr>
+<tr><td><b>네트워크 제한</b></td><td>클라우드 환경은 허용된 주소만 접속. 조사 세션에서 공급처 대부분이 막힘.</td><td>공급처가 정해지면 그 주소 하나만 환경에 허용 요청(사용자 승인). 파일 구매형은 사용자가 받아 전달.</td></tr>
+<tr><td><b>디스크·세션</b></td><td>세션 파일은 사라지고 여유 공간은 약 60GB. 500종목 10년은 약 12GB 어림.</td><td>데이터 브랜치에 보관. 수십 종목을 넘으면 보관 위치를 다시 정함.</td></tr>
+<tr><td><b>누수·과최적화</b></td><td>배열 방식은 실수하기 쉽고, 여러 번 돌리면 우연히 좋은 결과가 나옴.</td><td>자동 누수 시험, 워크포워드, 시도 횟수 기록, 보정 샤프, 보류 구간.</td></tr>
+<tr><td><b>백테스트의 한계</b></td><td>실제 체결(호가 잔량, 개장 경매, 주문 거부)을 다 담지 못함. 환전·세금 미반영.</td><td>보고서에 미반영 항목을 적고, 비용 민감도를 항상 함께 봄.</td></tr>
+<tr><td><b>글의 오해</b></td><td>결과 글이 수익 예측이나 권유로 읽힐 수 있음.</td><td>정해진 맺음 문구, "사라·팔라" 표현 금지, 비공개 게시판에만.</td></tr>
+<tr><td><b>차트 표기 의무</b></td><td>Lightweight Charts는 TradingView 표기와 링크를 요구. NOTICE 원문은 <span class="b unk">미확인</span>, 상업 이용 해석에 공식 답이 없다는 보도.</td><td>로고를 켜 두고 보고서 아래에 이름·라이선스를 적음. 개인 연구로만 사용.</td></tr>
+<tr><td><b>차트 속 원자료</b></td><td>캔들 차트 파일에는 1분봉·일봉 값이 그대로 들어 있어, 공개 주소에 올리면 원자료를 다시 배포하는 셈이 됨.</td><td>비공개 게시판·아티팩트·비공개 저장소에만. 개발 서버 <code>Docs/</code>에는 결과 차트를 올리지 않음.</td></tr>
+<tr><td><b>차트 크기</b></td><td>1분봉은 하루치만으로 약 70KB. 게시판 HTML 글은 30만 자 한도.</td><td>일봉 전체 + 거래별 1분봉(최근 20건)의 두 단계. 글에는 그림만.</td></tr>
+<tr><td><b>TradingView 약관</b></td><td>자동 수집·일괄 다운로드·재배포·자동매매 판단 사용 금지, 위반 시 계정 정지라는 요약. 원문 <span class="b unk">미확인</span>.</td><td>TradingView의 시세 데이터와 비공식 도구를 파이프라인에 쓰지 않음(6-4).</td></tr>
+<tr><td><b>도구</b></td><td>vectorbt는 Commons Clause가 붙어 유료 서비스로 제공할 수 없음. 1.x 버전의 함수 인자는 시작 때 문서로 확인 필요. 계산 오차 이슈 보고가 있음.</td><td>개인 연구로만 사용. 버전 고정. 손계산 예제와 맞대기.</td></tr>
+</table></div>
+</section>
+
+<section id="decide">
+<h2>10. 정해 주실 것</h2>
+<div class="decide">
+  <div><h3>1단계 대상: SPY 한 종목, 정규장만</h3><p><b>추천.</b> 롤오버가 없고 공급처가 많아 틀 검증에 가장 단순합니다.</p><p class="small">다른 안: ES 선물부터(야간 포함, 롤 규칙과 선물 비용을 먼저 만들어야 함).</p></div>
+  <div><h3>도구: vectorbt + Parquet·DuckDB</h3><p><b>추천.</b> 1분봉·여러 종목·여러 파라미터에 빠릅니다. nautilus_trader는 후보 전략 재검증이 필요해질 때 붙입니다.</p></div>
+  <div><h3>수년치 데이터: 살지, 어디서, 예산</h3><p><b>추천.</b> 먼저 Databento에 가입해 무료 크레딧(125달러, 카드 등록 필요)으로 SPY 1분봉 견적을 보고, 모자라면 FirstRate Data에서 SPY를 한 번 구매합니다. 그 전까지는 Yahoo 무료분을 매일 쌓으며 1~3단계를 진행합니다.</p><p class="small">가입·결제는 사용자가 하셔야 하고, 가격·약관은 공식 페이지 확인이 필요합니다. 사지 않으면 워크포워드는 자료가 쌓일 때까지(최소 2년) 미룹니다.</p></div>
+  <div><h3>데이터 보관: 저장소의 데이터 브랜치</h3><p><b>추천.</b> <code>data/TTrading</code> 브랜치에 연도별 Parquet. SPY 10년이 약 23MB 어림이라 가능합니다. 수십 종목을 넘으면 다시 정합니다.</p></div>
+  <div><h3>돌릴 곳: TTrading 클라우드 세션</h3><p><b>추천.</b> 준비 스크립트 저장과, 공급처가 정해졌을 때 주소 한 곳 허용에 승인이 필요합니다.</p></div>
+  <div><h3>결과 보고: "경제" 게시판에 [백테스트] 글 + 저장소에 전체 보고서</h3><p><b>추천.</b> 비공개 게시판이라 맞습니다. TTrading 규칙의 "하루 한 글"에 "[백테스트] 글은 따로"를 더해야 합니다.</p><p class="small">다른 안: 저장소 보고서만 남기고 게시판에는 올리지 않음.</p></div>
+  <div><h3>비용 처음 값: 수수료 0.10% + 슬리피지 0.02%</h3><p>쓰시는 증권사의 미국 주식 수수료를 알려 주시면 그 값으로 바꿉니다.</p></div>
+  <div><h3>매일 수집 예약</h3><p><b>추천.</b> 한국 시간 화~토 오전 7시쯤 TSchedule 예약으로 Yahoo 1분봉을 쌓습니다. 빨리 시작할수록 무료 자료가 길어집니다.</p></div>
+  <div><h3>TTrading 규칙파일에 백테스팅 역할 추가</h3><p>지금 역할은 일일 특이사항 정리뿐입니다. 백테스팅, <code>backtest/</code> 폴더, 보고 규칙을 규칙파일에 적어야 TTrading이 시작할 수 있습니다.</p></div>
+  <div><h3>차트 도구: Lightweight Charts + 그림(PNG) <span class="nw">v1.1</span></h3><p><b>추천.</b> 눌러 보는 전체 보고서는 Lightweight Charts(무료, 표기 의무), 게시판 글에는 mplfinance 그림 석 장, quantstats 보고서는 부록. 셋 다 SPY 샘플로 동작을 확인했습니다.</p><p class="small">다른 안: plotly(파일이 4.9MB이거나 외부 주소에 의존).</p></div>
+  <div><h3>차트를 보여 줄 곳 <span class="nw">v1.1</span></h3><p><b>추천.</b> "경제" 게시판 글에는 그림과 숫자 표, 눌러 보는 전체 보고서는 claude.ai 아티팩트(비공개 링크)와 비공개 저장소에. 개발 서버 <code>Docs/</code>는 공개 주소라 결과 차트를 올리지 않습니다.</p><p class="small">다른 안 ① 개발 서버 <code>Docs/Trading/</code>에도 올림: 주소만 알면 누구나 보게 되고, 유료 자료로 만든 차트는 약관상 못 올릴 수 있습니다. ② 게시판 글 안에 눌러 보는 차트를 직접 넣음: 30만 자 한도와 실제 동작을 TBoard가 먼저 시험해야 합니다.</p></div>
+  <div><h3>봉 색: 오른 봉 빨강 · 내린 봉 파랑 <span class="nw">v1.1</span></h3><p><b>추천.</b> 국내 증권 앱에서 익숙한 색입니다. 매수·매도는 색이 아니라 세모 모양과 자리로 구분합니다.</p><p class="small">다른 안: 오른 봉 초록 · 내린 봉 빨강(미국식, TradingView 기본색).</p></div>
+  <div><h3>TradingView: 차트 라이브러리만 쓰고, 데이터·MCP는 파이프라인에 쓰지 않음 <span class="nw">v1.1</span></h3><p><b>추천.</b> 공식 MCP는 사용자가 Claude 대화에서 종목을 살펴보는 개인 보조 도구로는 쓸 수 있지만 유료(Essential 이상)이고, 백테스트에는 도움이 되지 않습니다. 지금은 가입하지 않습니다.</p><p class="small">다른 안: 개인 조회용으로 가입해 써 봄(가입·결제는 사용자, 약관 원문 확인 필요). 비공식 MCP·다운로더는 어느 경우에도 쓰지 않는 것을 권합니다.</p></div>
+  <div><h3>일봉 예비 시험을 먼저 할지 <span class="nw">v1.1</span></h3><p><b>추천.</b> Yahoo 일봉은 SPY 1993년부터 무료로 받아집니다. 유료 1분봉을 사기 전에, 장중 손절이 없는 전략을 일봉만으로 워크포워드까지 돌려 평가 틀을 먼저 검증합니다. 결과는 "일봉 체결 · 예비"로 표시하고 1분봉 결과와 섞지 않습니다.</p><p class="small">하지 않으면: 워크포워드 코드는 유료 자료가 올 때까지 실제 자료로 검증하지 못합니다.</p></div>
+</div>
+</section>
+
+<section id="src">
+<h2>근거와 미확인</h2>
+<ul>
+  <li>근거 조사: TResearch 「20261217 TTrading 백테스팅 조사」 v1.0과 보강 v1.1 (<code>claude/TResearch</code> <code>docs/research/</code>, 조사일 2026-12-17). <a href="https://jjuper001.github.io/TBoard/Docs/Plan/20261217%20TTrading%20%EB%B0%B1%ED%85%8C%EC%8A%A4%ED%8C%85%20%EC%A1%B0%EC%82%AC%20v1.1.html">조사 문서 v1.1 열기</a></li>
+  <li>v1.1 근거 조사: TResearch 「20261217 TradingView MCP·차트 조사」 v1.0과 v1.1(봉 단위별 과거 이력 표 추가). <a href="https://jjuper001.github.io/TBoard/Docs/Plan/20261217%20TradingView%20MCP%C2%B7%EC%B0%A8%ED%8A%B8%20%EC%A1%B0%EC%82%AC%20v1.1.html">조사 문서 열기</a>. 화면 예시(5-4, 5-5)는 조사 세션이 만든 SPY 샘플 화면(캔들 + 이동평균 + 매수·매도 표시, 오른쪽 가격 눈금, 왼쪽 아래 로고)을 근거로 그렸고, 스토어 스크린샷은 쓰지 않았습니다.</li>
+  <li>v1.1에서 실행으로 확인한 것: Lightweight Charts 5.4.0의 라이선스·안내문(npm 패키지)과 SPY 1분봉 샘플 그리기, plotly·mplfinance·quantstats 샘플과 파일 크기, Yahoo의 1분봉·1시간봉·일봉 실제 과거 범위, J-Board 가이드의 <code>page</code> 형식 설명.</li>
+  <li>v1.1에서 검색 요약만 본 것: TradingView 공식 MCP의 기능·요금·제한, 약관, 요금제별 봉 수 상한, 비공식 MCP 목록, 위젯·Advanced Charts 조건, Yahoo 밖 공급처의 봉 단위별 기간.</li>
+  <li>v1.1 미확인: TradingView 약관·MCP 문서 원문과 하루 호출 한도, 비공식 MCP의 별·갱신·라이선스와 실제 동작, Lightweight Charts NOTICE 원문, J-Board 글에 그림·스크립트 차트를 실제로 올렸을 때의 동작, vectorbt 내장 그림, Yahoo 일봉의 수정주가 처리, Databento의 SPY 시작일, 한국투자·키움의 미국 과거 봉 기간.</li>
+  <li>실행으로 확인한 것: 도구 버전·날짜(PyPI), 라이선스 원문(wheel 안 파일), Yahoo 1분봉 한도와 7거래일 실측, 거래 달력, 저장 크기, 설치, 계산 속도(속도는 합성 자료 기준).</li>
+  <li>검색 요약만 본 것: 유료 공급처의 가격·기간·보정 방식, Databento 무료 크레딧, 도구 평판과 커뮤니티 의견, 누수·과최적화 관련 글(Bailey·López de Prado 2014 보정 샤프 등).</li>
+  <li>미확인: 공급처 공식 가격과 약관, Databento의 SPY 1분봉 시작 연도, Lean 라이선스, 한국 증권사 API의 미국 분봉 기간·한도, 시점별 구성 목록의 정확도, 국내의 미국 1분봉 스윙 백테스트 직접 후기, 레딧·X·해커뉴스 원문. 공급처 사이트가 조사 세션에서 막혀 있어, 구매 전 사용자 쪽에서 공식 페이지를 확인해야 합니다.</li>
+  <li>기획 판단: 대상·도구 선택, 체결 규칙의 처음 값, 비용 처음 값, 워크포워드 길이, 폴더 구조, 보관 위치, 단계 계획, 차트 조합과 보여 줄 곳, 화면 순서·봉 색·두 단계 보기, 일봉 예비 시험. 조사 결과에 기획자가 더한 안이며 사용자가 바꿀 수 있습니다.</li>
+</ul>
+</section>
+
+<footer>TTrading 백테스팅기획서 v1.1 · 2026-12-17 · TServiceDesigner · 과거 자료 시험 방법에 관한 문서이며 투자 권유가 아닙니다.</footer>
+</div>
+</body>
+</html>
