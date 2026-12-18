@@ -1,6 +1,6 @@
 {
-  "versionCode": 144,
-  "versionName": "0.1.44",
+  "versionCode": 145,
+  "versionName": "0.1.45",
   "apkUrl": "J-Photo.apk",
-  "notes": "네이버 지도 키 연결: 지도 탭에서 네이버 지도 위에 숫자 핀 표시"
+  "notes": "네이버 지도 키 연결, 폴더 보기(폴더 안 사진 조회·그 폴더만 분석·사진 위치 지도), 지도에서 사진을 골라 폴더로 옮기기"
 }
