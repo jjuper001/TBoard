@@ -218,6 +218,7 @@
 .push-devices li, .push-boards li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .push-devices span, .push-boards a { display: flex; flex-direction: column; }
 .push-devices small, .push-boards small { color: var(--text-sub); font-size: 12px; }
+.push-boards .pub-switch { margin-left: 8px; }
 .push-boards a { flex: 1; color: var(--text); }
 @media (max-width: 640px) { .board-alert-pop { position: fixed; left: 12px; right: 12px; top: var(--bell-top, 72px); width: auto; max-height: calc(100vh - var(--bell-top, 72px) - 16px); overflow-y: auto; } .bell-pop { position: fixed; left: 12px; right: 12px; top: var(--bell-top, 72px); width: auto; max-height: calc(100vh - var(--bell-top, 72px) - 16px); overflow-y: auto; } .bell-pop .bell-list { max-height: 50vh; } }
 /* 알림함은 상단 메뉴(.auth-nav) 안에 열리므로 메뉴 글자 모양(작은 글씨·그림자·밑줄)을 물려받지 않게 */
