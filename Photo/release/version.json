@@ -1,6 +1,6 @@
 {
-  "versionCode": 140,
-  "versionName": "0.1.40",
+  "versionCode": 141,
+  "versionName": "0.1.41",
   "apkUrl": "J-Photo.apk",
-  "notes": "하단 탭 3개(정리하기·찾기·올리기)와 새 홈, 안전한 복사·휴지통, 동영상 옮기기, 정리할 폴더 설정, 소셜미디어에 올리기"
+  "notes": "정리할 폴더: DCIM 안에 직접 만든 주제 폴더(마라톤·운동·맛집 등)는 처음부터 켜짐"
 }
