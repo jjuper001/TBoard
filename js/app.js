@@ -26,7 +26,7 @@ import { mountEventBox, ruleChanged, askScope, undoBar, eventCardHtml } from './
 import { validateEvent, planEdit, planDelete, scopeChoices, spanDays } from './calendar-model.js';
 import { isOccurrence, addDays, parseDate, WEEKDAY_NAMES, weekdayOf } from './rrule.js';
 import { startPush, mountPushSettings, mountInstall, disablePush } from './push.js';
-import { bellHtml, bindBell, boardAlertButtonHtml, bindBoardAlert } from './notify-ui.js';
+import { bellHtml, bindBell } from './notify-ui.js';
 
 const view = document.getElementById('view');
 // 하단 문구: 번호는 js/version.js 한 곳에서만 관리한다
@@ -332,6 +332,12 @@ function renderSidebar(stats, activeBoard) {
     </li>`;
   // 모아 보기 방식(R0010 뒤): 채팅·오락실 게시판의 숫자는 모아 보는 수 (채팅 = 볼 수 있는 채팅방 수, 오락실 = 오락실 글 수)
   const coll = stats?.collections ?? null;
+  // 종합 게시판의 하위가 모두 캘린더면 메뉴에서 캘린더 아이콘으로 보이고 하위 메뉴는 펼치지 않는다 (2026-12-18 사용자 요청: 캘린더 고르기는 화면의 ☰ 서랍)
+  const calendarOnlyAggregate = (b) => {
+    if ((b.type ?? DEFAULT_BOARD_TYPE) !== 'aggregate') return false;
+    const kids = BOARDS.filter((c) => c.parent === b.slug);
+    return kids.length > 0 && kids.every((k) => (k.type ?? DEFAULT_BOARD_TYPE) === 'calendar' && !BOARDS.some((g) => g.parent === k.slug));
+  };
   const info = (b) => {
     const collected = isCollectionBoard(b.slug);
     const chat = b.kind === 'chat' || (collected && b.slug === CHAT_BOARD);
@@ -339,7 +345,7 @@ function renderSidebar(stats, activeBoard) {
     const type = b.type ?? DEFAULT_BOARD_TYPE;
     const count = !stats ? '' : collected ? (coll?.[b.slug] ?? '') : chat ? rooms[b.slug] ?? 0
       : type === 'folder' || type === 'docs' ? '' : type === 'aggregate' ? aggregateBoards(b.slug).reduce((n, x) => n + (Number(counts[x]) || 0), 0) : counts[b.slug] ?? 0;
-    const extra = [`depth-${b.depth}`, type !== DEFAULT_BOARD_TYPE ? `type-${type}` : '', b.isPrivate ? 'private' : '', chat ? 'chat' : '', b.slug === ARCADE_BOARD && !chat ? 'arcade' : '', b.slug === TRASH_BOARD ? 'trash' : '',
+    const extra = [`depth-${b.depth}`, type !== DEFAULT_BOARD_TYPE ? `type-${calendarOnlyAggregate(b) ? 'calendar' : type}` : '', b.isPrivate ? 'private' : '', chat ? 'chat' : '', b.slug === ARCADE_BOARD && !chat ? 'arcade' : '', b.slug === TRASH_BOARD ? 'trash' : '',
       // 일반 게시판도 이름 앞에 아이콘 📝 (2026-12-13 사용자 요청)
       type === DEFAULT_BOARD_TYPE && !chat && b.slug !== ARCADE_BOARD && b.slug !== TRASH_BOARD ? 'plain' : ''].join(' ').replace(/\s+/g, ' ').trim();
     return { count, extra };
@@ -353,7 +359,7 @@ function renderSidebar(stats, activeBoard) {
   phonePopHtml = new Map();
   const node = (b) => {
     const { count, extra: base } = info(b);
-    const kids = BOARDS.filter((c) => c.parent === b.slug);
+    const kids = calendarOnlyAggregate(b) ? [] : BOARDS.filter((c) => c.parent === b.slug);
     const isClosed = kids.length > 0 && closed.has(b.slug);
     const sub = !kids.length ? '' : `${phone ? '' : `
       <button type="button" class="menu-toggle" data-menu-toggle="${esc(b.slug)}" aria-expanded="${isClosed ? 'false' : 'true'}" aria-label="${esc(b.name)} 하위 게시판 ${isClosed ? '펼치기' : '접기'}" title="하위 게시판 ${isClosed ? '펼치기' : '접기'}">${isClosed ? '▸' : '▾'}</button>`}
@@ -3246,7 +3252,6 @@ async function render() {
     else if (name === 'admin') active = await renderAdmin(params, isCurrent);
     else if (home && (!me || (!params.get('q') && !params.get('page')))) active = renderHome();
     else active = await renderList(name === 'board' ? arg ?? 'all' : 'all', params, isCurrent, { home });
-    if (name === 'board' && arg && isCurrent()) await addBoardAlert(arg, params, isCurrent);
   } catch (err) {
     if (isCurrent()) {
       view.innerHTML = `
@@ -3264,20 +3269,6 @@ async function render() {
   renderAuthNav(navUser);
   renderSidebar(await statsPromise, active);
   if (isCurrent()) window.scrollTo(0, 0);
-}
-
-// 게시판 제목 옆 알림 단추 (R0032, 기획 v1.7): 회원 + 일반·문서·캘린더 게시판. ?alerts=1로 오면 판을 바로 연다 (내 정보 → 알림에서 누를 때)
-async function addBoardAlert(slug, params, isCurrent) {
-  if (!api.calendarReady()) return;
-  const board = BOARDS.find((b) => b.slug === slug);
-  const title = view.querySelector('.board-title, .cal-title');
-  if (!board || !title || title.querySelector('#board-alert')) return;
-  const html = boardAlertButtonHtml(board, {});
-  if (!html || !(await api.currentUser())) return;
-  const alerts = await api.boardAlerts();
-  if (!isCurrent()) return;
-  title.insertAdjacentHTML('beforeend', boardAlertButtonHtml(board, alerts));
-  bindBoardAlert(title.querySelector('#board-alert-wrap'), { api, board, alerts, toast, open: params.get('alerts') === '1' });
 }
 
 // 휴대폰: 아래로 내리면 위쪽 게시판 메뉴 줄을 숨기고, 위로 올리면 다시 보인다 (인스타처럼, 기획 3-4의 4)

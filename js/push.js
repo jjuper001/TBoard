@@ -122,10 +122,12 @@ export async function mountPushSettings(box, { api, toast }) {
       const set = alerts[b.slug] ?? new Set();
       const items = alertItemsFor(b.type ?? 'normal');
       const isOn = items.some((i) => set.has(i));
-      return `<li data-slug="${esc(b.slug)}"><a href="#/board/${encodeURIComponent(b.slug)}?alerts=1">${esc(boardTypeInfo(b.type).icon ?? '')} ${esc(b.name)}<small>${items.map((i) => esc(ALERT_ITEMS[i].label)).join(' · ')}</small></a>
-        <button type="button" class="pub-switch" role="switch" data-board="${esc(b.slug)}" aria-checked="${isOn}" aria-label="${esc(b.name)} 알림 ${isOn ? '켜짐' : '꺼짐'}"><span class="pub-track" aria-hidden="true"><span class="pub-knob"></span></span></button></li>`;
+      const multi = items.length > 1;
+      return `<li data-slug="${esc(b.slug)}"><a href="#/board/${encodeURIComponent(b.slug)}">${esc(boardTypeInfo(b.type).icon ?? '')} ${esc(b.name)}${multi ? '' : `<small>${items.map((i) => esc(ALERT_ITEMS[i].label)).join(' · ')}</small>`}</a>
+        <button type="button" class="pub-switch" role="switch" data-board="${esc(b.slug)}" aria-checked="${isOn}" aria-label="${esc(b.name)} 알림 ${isOn ? '켜짐' : '꺼짐'}"><span class="pub-track" aria-hidden="true"><span class="pub-knob"></span></span></button>
+        ${multi ? `<div class="push-items">${items.map((i) => `<label class="alert-item"><input type="checkbox" data-board-item="${esc(b.slug)}" value="${i}"${set.has(i) ? ' checked' : ''}><span><strong>${esc(ALERT_ITEMS[i].label)}</strong><small>${esc(ALERT_ITEMS[i].hint)}</small></span></label>`).join('')}</div>` : ''}</li>`;
     }).join('')}</ul>` : '<p class="hint" id="push-no-board">알림을 켤 수 있는 게시판이 없어요.</p>'}
-    <p class="hint">게시판마다 켜면 그 게시판의 알림 항목이 모두 켜져요 (기본은 꺼짐, 내가 쓴 글은 알리지 않아요). 항목을 나눠 고르려면 게시판 제목 옆 🔕 단추를 쓰세요.</p>
+    <p class="hint">게시판마다 켜면 그 게시판의 알림 항목이 모두 켜져요 (기본은 꺼짐, 내가 쓴 글은 알리지 않아요). 항목이 여러 개인 게시판(캘린더)은 아래 체크로 나눠 고를 수 있어요.</p>
     <p class="hint">💬 댓글 · 💭 채팅 알림은 다음 단계예요. 알림이 늦거나 안 오면: ① 주소창 왼쪽 아이콘 › 권한 › 알림 허용 ② 폰 설정 › 배터리 › J-Board(또는 크롬) 절전 제외. 알림은 설정한 시각 즈음에 와요(폰이 절전 중이면 조금 늦을 수 있어요). 로그아웃하면 이 기기 알림은 꺼져요.</p>`;
   const redraw = () => mountPushSettings(box, { api, toast });
   box.querySelector('#push-toggle')?.addEventListener('click', async (e) => {
@@ -149,8 +151,24 @@ export async function mountPushSettings(box, { api, toast }) {
     } catch (err) { toast(err.message); }
     setTimeout(() => { btn.disabled = false; }, 3000);
   });
+  box.querySelector('#push-boards')?.addEventListener('change', async (e) => {
+    const cb = e.target.closest('[data-board-item]');
+    if (!cb) return;
+    const slug = cb.dataset.boardItem;
+    const b = BOARDS.find((x) => x.slug === slug);
+    cb.disabled = true;
+    try {
+      await api.setBoardAlert(slug, cb.value, cb.checked);
+      const any = [...box.querySelectorAll(`[data-board-item="${slug}"]`)].some((c) => c.checked);
+      const sw = box.querySelector(`.pub-switch[data-board="${slug}"]`);
+      sw?.setAttribute('aria-checked', String(any));
+      sw?.setAttribute('aria-label', `${b?.name ?? slug} 알림 ${any ? '켜짐' : '꺼짐'}`);
+      toast(`${ALERT_ITEMS[cb.value].label} 알림을 ${cb.checked ? '켰어요' : '껐어요'}.`);
+    } catch (err) { cb.checked = !cb.checked; toast(err.message); }
+    cb.disabled = false;
+  });
   box.querySelector('#push-boards')?.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-board]');
+    const btn = e.target.closest('.pub-switch[data-board]');
     if (!btn) return;
     const slug = btn.dataset.board;
     const b = BOARDS.find((x) => x.slug === slug);
@@ -158,6 +176,7 @@ export async function mountPushSettings(box, { api, toast }) {
     btn.disabled = true;
     try {
       for (const i of alertItemsFor(b?.type ?? 'normal')) await api.setBoardAlert(slug, i, turnOn);
+      box.querySelectorAll(`[data-board-item="${slug}"]`).forEach((c) => { c.checked = turnOn; });
       btn.setAttribute('aria-checked', String(turnOn));
       btn.setAttribute('aria-label', `${b?.name ?? slug} 알림 ${turnOn ? '켜짐' : '꺼짐'}`);
       toast(`${b?.name ?? slug} 알림을 ${turnOn ? '켰어요' : '껐어요'}.`);

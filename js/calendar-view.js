@@ -4,11 +4,13 @@
 // 일정 하나 = 글 하나 → 누르면 #/post/<글>?on=<회차 날짜>
 import { addDays, kstToday, describeRule, WEEKDAY_NAMES, weekdayOf, parseDate, remindLabel, dotDate } from './rrule.js';
 import { holidayName } from './holidays.js';
+import { attachSwipe, playEnter } from './calendar-swipe.js';
 import {
   expandEvents, eventsOnDay, monthGrid, monthOf, shiftMonth, monthKey, parseMonthKey, weekDays, groupByDate, spanDays,
 } from './calendar-model.js';
 import { assignColors, CAL_COLORS_DARK, loadHidden, showAll, saveHidden, toggleHidden, writableTargets, defaultTarget } from './calendar-multi.js';
 
+let keepDrawer = false; // 캘린더를 켜고 끈 뒤 다시 그릴 때 ☰ 창을 이어서 연다
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const MAX_CHIPS = 3;
 const LIST_DAYS = 60;
@@ -126,12 +128,6 @@ function listHtml(expanded, { from, to, today, slug }) {
     </div>`;
 }
 
-function legendHtml(calendars, multi, hidden) {
-  return `<div class="cal-legend" role="group" aria-label="캘린더 켜고 끄기">${calendars.map((b) => {
-    const off = hidden.has(b.slug);
-    return `<button type="button" class="cal-legend-item${off ? ' off' : ''}" data-board="${esc(b.slug)}" aria-pressed="${off ? 'false' : 'true'}" style="--c-l:${multi.colors[b.slug]};--c-d:${multi.dark[b.slug]}" title="${esc(b.name)} 일정 ${off ? '켜기' : '끄기'}"><i aria-hidden="true"></i>${esc(b.name)}</button>`;
-  }).join('')}${hidden.size ? '<button type="button" class="btn btn-small" data-show-all>모두 보기</button>' : ''}${multi.others.length ? `<span class="cal-legend-note">${esc(multi.others.join(', '))} 글은 글 목록에서</span>` : ''}</div>`;
-}
 
 // 화면 그리기. ctx: { view, api, board, params, isCurrent, canWrite }
 // 종합 게시판 달력이면 calendars(하위 캘린더 목록 [{slug,name}])와 writable(이 사람이 쓸 수 있는 게시판 목록)을 같이 준다
@@ -205,19 +201,27 @@ export async function renderCalendar({ view, api, board, params, isCurrent, canW
     <div class="cal-head" id="cal-drawer">
       <h1 class="cal-title"><span aria-hidden="true">🗓️</span> ${esc(board.name)}</h1>
       <nav class="cal-tabs" aria-label="보기">${tabs}</nav>
-      ${MULTI ? `<div class="cal-drawer-cals"><h2>캘린더</h2>${calendars.map((b) => `<button type="button" class="cal-check${hidden.has(b.slug) ? ' off' : ''}" data-board="${esc(b.slug)}" role="checkbox" aria-checked="${hidden.has(b.slug) ? 'false' : 'true'}" style="--c-l:${MULTI.colors[b.slug]};--c-d:${MULTI.dark[b.slug]}"><i aria-hidden="true">${hidden.has(b.slug) ? '' : '✓'}</i>${esc(b.name)}</button>`).join('')}${hidden.size ? '<button type="button" class="btn btn-small" data-show-all>모두 보기</button>' : ''}<p>색은 메뉴 순서대로 정해져요. 알림은 각 캘린더 게시판의 🔔에서 켜요.</p></div>` : ''}
+      ${MULTI ? `<div class="cal-drawer-cals"><h2>캘린더</h2>${calendars.map((b) => `<button type="button" class="cal-check${hidden.has(b.slug) ? ' off' : ''}" data-board="${esc(b.slug)}" role="checkbox" aria-checked="${hidden.has(b.slug) ? 'false' : 'true'}" style="--c-l:${MULTI.colors[b.slug]};--c-d:${MULTI.dark[b.slug]}"><i aria-hidden="true">${hidden.has(b.slug) ? '' : '✓'}</i>${esc(b.name)}</button>`).join('')}${hidden.size ? '<button type="button" class="btn btn-small" data-show-all>모두 보기</button>' : ''}${MULTI.others.length ? `<p class="cal-legend-note">${esc(MULTI.others.join(', '))} 글은 글 목록에서</p>` : ''}<p>색은 메뉴 순서대로 정해져요. 알림은 회원 정보 › 알림 설정에서 켜요.</p></div>` : ''}
       <div class="cal-head-right">
         <a class="btn btn-small btn-ghost" href="#/board/${encodeURIComponent(slug)}?v=posts" title="날짜 없는 글·검색은 글 목록에서">글 목록</a>
         ${canWrite ? `<a class="btn btn-primary btn-small cal-write" href="${writeHref(slug, v === 'month' ? selected : null)}" id="cal-write">+ 일정 쓰기</a>` : ''}
       </div>
     </div>
     ${bar}
-    ${MULTI ? legendHtml(calendars, MULTI, hidden) : ''}
     ${body}
     ${canWrite ? `<a class="cal-fab" href="${writeHref(slug, v === 'month' ? selected : null)}" id="cal-fab" aria-label="일정 쓰기">+</a>` : ''}`;
   // 휴대폰: ☰를 누르면 보기·글 목록·알림이 오른쪽에서 나온다 (PC는 그대로 위쪽에 보임, CSS가 ☰를 숨김)
   const calRoot = view.querySelector('.cal');
+  calRoot.classList.toggle('multi', !!MULTI);
+  const reopen = keepDrawer; keepDrawer = false; // 종합 달력: PC에도 ☰ (캘린더 고르기 창)
   const setDrawer = (open) => {
+    // PC: ☰ 바로 아래에 창으로 띄운다 (휴대폰은 오른쪽 서랍)
+    const panel = calRoot.querySelector('.cal-drawer-cals');
+    const btn = calRoot.querySelector('#cal-menu');
+    if (open && panel && btn && !window.matchMedia?.('(max-width: 760px)').matches) {
+      const r = btn.getBoundingClientRect();
+      panel.style.top = `${Math.round(r.bottom + 6)}px`; panel.style.left = `${Math.max(8, Math.round(r.left))}px`;
+    }
     calRoot.classList.toggle('drawer-open', open);
     calRoot.querySelector('#cal-scrim').hidden = !open;
     calRoot.querySelector('#cal-menu')?.setAttribute('aria-expanded', String(open));
@@ -229,9 +233,11 @@ export async function renderCalendar({ view, api, board, params, isCurrent, canW
     if (!btn) return;
     hidden = btn.hasAttribute('data-show-all') ? showAll() : toggleHidden(hidden, btn.dataset.board, allSlugs);
     saveHidden(slug, hidden);
+    keepDrawer = true; // 고른 뒤에도 창을 열어 둔다 (여러 개를 이어서 고름)
     renderCalendar({ view, api, board, params, isCurrent, canWrite, toast, calendars, writable, others, preloaded: events });
   };
-  for (const sel of ['.cal-legend', '.cal-drawer-cals']) calRoot.querySelector(sel)?.addEventListener('click', onToggle);
+  for (const sel of ['.cal-drawer-cals']) calRoot.querySelector(sel)?.addEventListener('click', onToggle);
+  if (reopen && MULTI) setDrawer(true);
   calRoot.querySelector('#cal-menu')?.addEventListener('click', () => setDrawer(!calRoot.classList.contains('drawer-open')));
   calRoot.querySelector('#cal-scrim').addEventListener('click', () => setDrawer(false));
   calRoot.querySelector('#cal-drawer').addEventListener('keydown', (e) => { if (e.key === 'Escape') setDrawer(false); });
@@ -253,16 +259,12 @@ export async function renderCalendar({ view, api, board, params, isCurrent, canW
       history.replaceState(null, '', calHref(slug, { m: monthKey(mk.year, mk.month), d: date }));
       if (window.matchMedia?.('(max-width: 760px)').matches) root.querySelector('#cal-daylist').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     });
-    // 휴대폰: 옆으로 밀어 지난달·다음 달
-    let sx = null; let sy = 0;
-    const grid = root.querySelector('.cal-month');
-    grid.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
-    grid.addEventListener('touchend', (e) => {
-      if (sx === null) return;
-      const dx = e.changedTouches[0].clientX - sx; const dy = e.changedTouches[0].clientY - sy;
-      sx = null;
-      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) location.hash = dx < 0 ? next : prev;
-    }, { passive: true });
+    // 옆으로 밀어 지난달·다음 달 (끄는 동안 손가락을 따라 움직이고 놓으면 미끄러져 넘어감)
+    attachSwipe(root.querySelector('.cal-month'), (dir) => { location.hash = dir === 'next' ? next : prev; });
+    playEnter(root.querySelector('.cal-month'));
+  } else if (v === 'week') {
+    attachSwipe(view.querySelector('.cal-week'), (dir) => { location.hash = dir === 'next' ? next : prev; });
+    playEnter(view.querySelector('.cal-week'));
   }
   // 월 보기: 연도를 누르면 연도 고르기 창 → 고른 해의 같은 달로
   calRoot.querySelector('#cal-year')?.addEventListener('click', () => {

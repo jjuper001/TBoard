@@ -190,12 +190,6 @@
 .bell-row time { color: var(--text-sub); font-size: 11px; white-space: nowrap; }
 
 /* 게시판 제목 옆 알림 단추 (기획 v1.7) */
-.board-alert-wrap { position: relative; display: inline-block; margin-left: 6px; vertical-align: middle; font-size: 14px; font-weight: 400; }
-.board-alert { border: 1px solid var(--line-strong); background: var(--surface); border-radius: 999px; width: 34px; height: 30px; cursor: pointer; font-size: 15px; line-height: 1; }
-.board-alert.on { border-color: var(--brand); background: var(--brand-soft); }
-.board-alert-pop { position: absolute; z-index: 1150; left: 0; top: calc(100% + 6px); width: min(320px, calc(100vw - 32px)); background: #fff; border: 1px solid var(--line-strong); border-radius: 10px; padding: 12px 14px; box-shadow: 0 10px 28px rgba(20, 40, 70, .22); }
-.board-alert-pop h3 { margin: 0 0 2px; font-size: 15px; }
-.board-alert-pop .hint { margin: 0 0 8px; font-size: 12px; }
 .alert-item { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
 .alert-item span { display: flex; flex-direction: column; }
 .alert-item small { color: var(--text-sub); font-size: 12px; }
@@ -248,6 +242,19 @@
 .cal-mark { margin-left: 4px; }
 /* ☰ 서랍의 캘린더 목록 (휴대폰만 — PC는 위 범례) */
 .cal-drawer-cals { display: none; }
+/* PC: 종합 달력의 ☰ → 바로 아래 캘린더 고르기 창 */
+@media (min-width: 761px) {
+  .cal.multi .cal-menu-btn { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; border: none; background: none; font-size: 22px; color: var(--text); cursor: pointer; border-radius: 50%; }
+  .cal.multi .cal-menu-btn:hover { background: var(--brand-soft); }
+  .cal.multi.drawer-open .cal-scrim { display: block; position: fixed; inset: 0; z-index: 1190; background: transparent; }
+  .cal.multi.drawer-open .cal-drawer-cals { display: flex; flex-direction: column; gap: 6px; position: fixed; z-index: 1200; width: 280px; max-height: 70vh; overflow-y: auto; padding: 12px 14px; background: #fff; border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 10px 28px rgba(20, 40, 70, .22); }
+  .cal-drawer-cals h2 { font-size: 13px; margin: 0; color: var(--text-sub); }
+  .cal-drawer-cals p { font-size: 12px; color: var(--text-sub); margin: 4px 0 0; }
+  .cal-check { display: flex; align-items: center; gap: 10px; min-height: 36px; border: none; background: transparent; font: inherit; font-size: 14px; text-align: left; cursor: pointer; color: var(--text); }
+  .cal-check i { flex: none; width: 18px; height: 18px; border-radius: 4px; background: var(--c); color: #fff; font-style: normal; font-size: 13px; line-height: 18px; text-align: center; }
+  .cal-check.off { color: var(--text-sub); }
+  .cal-check.off i { background: transparent; box-shadow: inset 0 0 0 2px var(--c); }
+}
 @media (max-width: 760px) {
   .cal-drawer-cals { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
   .cal-drawer-cals h2 { font-size: 13px; margin: 0; color: var(--text-sub); }
@@ -266,7 +273,7 @@
 :root[data-theme="dark"] .cal-chip.bar { color: #10202e; }
 
 /* 연도 고르기 창 */
-.cal-year { all: unset; cursor: pointer; font: inherit; font-weight: 700; padding: 2px 6px; border-radius: 6px; border-bottom: 2px dotted var(--brand, #2474c4); }
+.cal-year { all: unset; cursor: pointer; font: inherit; font-weight: 700; padding: 2px 6px; border-radius: 6px; }
 .cal-year:hover, .cal-year:focus-visible { background: rgba(36, 116, 196, .12); }
 .cal-year-dialog { width: min(420px, 100%); }
 .cal-year-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 2px; }
@@ -274,3 +281,7 @@
 .cal-year-item:hover { background: rgba(36, 116, 196, .1); }
 .cal-year-item.on { background: var(--brand, #2474c4); border-color: var(--brand, #2474c4); color: #fff; font-weight: 700; }
 @media (max-width: 480px) { .cal-year-grid { grid-template-columns: repeat(3, 1fr); } }
+
+/* 회원 정보 › 알림: 캘린더 게시판 항목별 체크 */
+.push-boards li { flex-wrap: wrap; }
+.push-items { flex-basis: 100%; padding: 2px 0 6px 28px; }
