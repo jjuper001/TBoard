@@ -210,7 +210,7 @@ export async function renderCalendar({ view, api, board, params, isCurrent, canW
     ${bar}
     ${body}
     ${canWrite ? `<a class="cal-fab" href="${writeHref(slug, v === 'month' ? selected : null)}" id="cal-fab" aria-label="일정 쓰기">+</a>` : ''}`;
-  // 휴대폰: ☰를 누르면 보기·글 목록·알림이 오른쪽에서 나온다 (PC는 그대로 위쪽에 보임, CSS가 ☰를 숨김)
+  // 휴대폰: ☰를 누르면 보기·글 목록·알림이 왼쪽에서 나온다 (PC는 그대로 위쪽에 보임, CSS가 ☰를 숨김)
   const calRoot = view.querySelector('.cal');
   calRoot.classList.toggle('multi', !!MULTI);
   const reopen = keepDrawer; keepDrawer = false; // 종합 달력: PC에도 ☰ (캘린더 고르기 창)
