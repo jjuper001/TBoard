@@ -288,7 +288,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   // 차트 버전. 이 한 줄에서만 관리하고 화면 하단 문구가 이 값을 읽는다. 형식은 메인.가운데.끝자리 (J-Board 와 같은 기준, 사용자 지시 2026-12-20).
   //  - 끝자리: 개발 서버 배포 때 chart/build_site.py 가 올린다 (TTrading)  - 가운데: 운영 서버 배포 때 TSystem 이 올리고 끝자리는 0
   //  - 메인: 사용자가 올려 달라고 할 때만.  아래 한 줄의 모양(따옴표·세미콜론 포함)을 바꾸지 않는다. 배포 도구가 이 줄을 글자로 찾아 고친다.
-  var VERSION = '0.1.3';
+  var VERSION = '0.1.4';
   document.getElementById('ver').textContent = '트레이딩 차트 v' + VERSION;
 
   // ── 설정: 자료 폴더와 Supabase. 페이지에서 window.TCHART_CONFIG 로 바꿀 수 있다 ──
@@ -359,8 +359,8 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     ['priceChannelLine', '가격 채널', 3, '<path d="M2 12 14 3M4 15 16 6M6 18 18 9"/>'],
     ['fibonacciLine', '피보나치', 2, '<path d="M3 4h14M3 8h14M3 11h14M3 16h14"/>']
   ];
-  var IND_MAIN = [['MA', '이동평균', [5, 20, 60, 120]], ['EMA', '지수이동평균', [12, 26, 60]], ['BOLL', '볼린저 밴드'], ['SAR', '파라볼릭 SAR']];
-  var IND_SUB = [['VOL', '거래량'], ['MACD', 'MACD'], ['RSI', 'RSI'], ['KDJ', '스토캐스틱(KDJ)'], ['OBV', 'OBV'], ['CCI', 'CCI'], ['DMI', 'DMI'], ['WR', '윌리엄스 %R']];
+  var IND_MAIN = [['MA', '이동평균', [5, 20, 60, 120]], ['EMA', '지수이동평균', [12, 26, 60]], ['BOLL', '볼린저 밴드'], ['SAR', '파라볼릭 SAR'], ['HHLL', '최고가·최저가']];
+  var IND_SUB = [['VOL', '거래량'], ['MACD', 'MACD'], ['RSI', 'RSI'], ['ATR', 'ATR'], ['KDJ', '스토캐스틱(KDJ)'], ['OBV', 'OBV'], ['CCI', 'CCI'], ['DMI', 'DMI'], ['WR', '윌리엄스 %R']];
   // 지표 설정값의 기본값과 이름. step 이 있으면 소수를 받는다(없으면 1 이상의 정수)
   var IND_PARAMS = {
     MA: { def: [5, 20, 60, 120], labels: ['기간 1', '기간 2', '기간 3', '기간 4'] },
@@ -374,7 +374,9 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     OBV: { def: [30], labels: ['평균 기간'] },
     CCI: { def: [20], labels: ['기간'] },
     DMI: { def: [14, 6], labels: ['기간', 'ADX 평균'] },
-    WR: { def: [6, 10, 14], labels: ['기간 1', '기간 2', '기간 3'] }
+    WR: { def: [6, 10, 14], labels: ['기간 1', '기간 2', '기간 3'] },
+    HHLL: { def: [20], labels: ['기간'] },
+    ATR: { def: [14], labels: ['기간'] }
   };
   function indParams(name) {
     var d = IND_PARAMS[name], s = state.indParams[name];
@@ -855,6 +857,36 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
       return list.map(function (k) { var v = m[dayKey(k.timestamp)]; if (v !== undefined) last = v; return last ? pick(last) : {}; });
     };
   }
+  // ── 직접 만든 보조지표 (사용자 지시 2026-12-20) ──
+  // 최고가·최저가: 지금 봉을 포함한 최근 N봉의 가장 높은 고가(HH)와 가장 낮은 저가(LL)
+  K.registerIndicator({ name: 'HHLL', shortName: 'HH/LL', series: 'price', calcParams: [20],
+    figures: [{ key: 'hh', title: 'HH: ', type: 'line' }, { key: 'll', title: 'LL: ', type: 'line' }],
+    calc: function (list, ind) {
+      var n = Math.max(1, Math.round(ind.calcParams[0])), hi = [], lo = [], out = [];   // hi·lo = 창 안에서 후보가 되는 봉 번호 (앞이 최고·최저)
+      for (var i = 0; i < list.length; i++) {
+        while (hi.length && list[hi[hi.length - 1]].high <= list[i].high) hi.pop();
+        while (lo.length && list[lo[lo.length - 1]].low >= list[i].low) lo.pop();
+        hi.push(i); lo.push(i);
+        if (hi[0] <= i - n) hi.shift();
+        if (lo[0] <= i - n) lo.shift();
+        out.push(i >= n - 1 ? { hh: list[hi[0]].high, ll: list[lo[0]].low } : {});
+      }
+      return out;
+    } });
+  // ATR(평균 실제 범위): 실제 범위 = max(고가-저가, |고가-앞 종가|, |저가-앞 종가|), 와일더 방식 평균
+  K.registerIndicator({ name: 'ATR', shortName: 'ATR', calcParams: [14], precision: 2,
+    figures: [{ key: 'atr', title: 'ATR: ', type: 'line' }],
+    calc: function (list, ind) {
+      var n = Math.max(1, Math.round(ind.calcParams[0])), out = [], sum = 0, atr = null;
+      for (var i = 0; i < list.length; i++) {
+        var d = list[i], pc = i ? list[i - 1].close : d.close;
+        var tr = Math.max(d.high - d.low, Math.abs(d.high - pc), Math.abs(d.low - pc));
+        if (i < n) { sum += tr; atr = i === n - 1 ? sum / n : null; }
+        else atr = (atr * (n - 1) + tr) / n;
+        out.push(atr == null ? {} : { atr: atr });
+      }
+      return out;
+    } });
   K.registerIndicator({ name: 'BT_EQ', shortName: '자산 (시작=100)', precision: 1,
     figures: [{ key: 's', title: '전략: ', type: 'line' }, { key: 'b', title: '단순 보유: ', type: 'line' }],
     calc: stepCalc(function (v) { return { s: v[0], b: v[1] }; }) });
