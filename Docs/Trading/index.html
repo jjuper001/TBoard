@@ -66,7 +66,7 @@ select{background:var(--panel);border:1px solid var(--line);border-radius:6px;pa
 .rail .swatch{display:flex;flex-direction:column;align-items:center;gap:2px;width:58px;padding:5px 2px 4px;font-size:10.5px;color:var(--muted);cursor:pointer;line-height:1.2}
 input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line);border-radius:4px;background:var(--panel);cursor:pointer}
 .rail button .chip{width:18px;height:18px;border-radius:5px;border:1px solid var(--line)}
-.pop{position:fixed;left:8px;top:8px;z-index:20;display:grid;grid-template-columns:repeat(5,28px);gap:7px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.pop{position:fixed;left:8px;top:8px;z-index:60;display:grid;grid-template-columns:repeat(5,28px);gap:7px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
 .pop .sw{width:28px;height:28px;padding:0;border-radius:50%;border:2px solid var(--panel);outline:1px solid var(--line);cursor:pointer}
 .pop .sw[aria-pressed="true"]{outline:2px solid var(--fg)}
 .pop .pal{grid-column:1/-1;position:relative;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:transparent;border-radius:6px;padding:5px 6px;cursor:pointer;font-size:12.5px}
@@ -99,8 +99,19 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
 .indchip button.x{padding:3px 9px 3px 5px;font-weight:400}
 .indchip button:hover{background:var(--panel)}
 .indchip.sel{box-shadow:0 0 0 2px var(--accent)}
+.mback{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;width:min(720px,100%);max-height:min(640px,calc(100vh - 32px));display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.mhead{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
+.mhead b{font-size:15px}
+.mhead button{border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:var(--muted);padding:2px 8px}
+.mbody{padding:12px 14px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.mbody .icpanel{max-height:none;border:0;padding:0}
+#ind-add-view{display:flex;flex-direction:column;gap:8px}
+.mfoot{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;border-top:1px solid var(--line)}
+.mfoot button{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 14px;cursor:pointer}
+.mfoot button.primary{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:600}
+.mfoot #ind-del{color:var(--down);margin-right:auto}
 #ind-search{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);max-width:340px}
-#ind-picker{max-height:230px}
 .indgroup{display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px;margin-top:6px}
 .indgroup b{font-size:12px;color:var(--muted);font-weight:600;min-width:52px}
 .icrow input[type=text]{font:inherit;font-size:12px;width:150px;padding:2px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg)}
@@ -211,6 +222,9 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
       <button type="button" id="z-in" aria-label="확대">+</button>
       <button type="button" id="z-now">최근으로</button>
     </div>
+    <div class="seg" role="group" aria-label="보조지표">
+      <button type="button" id="ind-add-btn" aria-haspopup="dialog" title="보조지표를 더하거나, 켜 둔 지표의 설정을 바꿉니다">＋ 지표</button>
+    </div>
     <div class="seg" role="group" aria-label="실시간" id="live-seg" hidden>
       <button type="button" id="live-btn" aria-pressed="false" title="업비트에서 직접 받아 실시간으로 봅니다">실시간(업비트)</button>
     </div>
@@ -261,15 +275,23 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     </div>
   </div>
 
-  <div class="inds">
-    <span class="label">보조지표</span>
-    <div class="chips" id="ind-list"></div>
-    <div class="chips"><button type="button" id="ind-add-btn" aria-pressed="false" aria-controls="ind-picker">＋ 지표 추가</button></div>
-    <div class="icpanel" id="ind-picker" hidden>
-      <input type="search" id="ind-search" placeholder="지표 이름으로 찾기 (예: RSI, 이동평균, 거래량)" aria-label="지표 찾기">
-      <div id="ind-groups"></div>
+  <div class="mback" id="ind-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ind-modal-title">
+      <div class="mhead"><b id="ind-modal-title">지표 추가</b><button type="button" id="ind-modal-close" aria-label="닫기">×</button></div>
+      <div class="mbody">
+        <div id="ind-add-view">
+          <div class="icrow" id="ind-on-row"><b>켜 둔 지표</b><div class="chips" id="ind-list"></div></div>
+          <input type="search" id="ind-search" placeholder="지표 이름으로 찾기 (예: RSI, 이동평균, 거래량)" aria-label="지표 찾기">
+          <div id="ind-groups"></div>
+        </div>
+        <div class="icpanel" id="ind-edit" hidden></div>
+      </div>
+      <div class="mfoot">
+        <button type="button" id="ind-back" hidden>＋ 다른 지표 추가</button>
+        <button type="button" id="ind-del" hidden>이 지표 지우기</button>
+        <button type="button" id="ind-done" class="primary">닫기</button>
+      </div>
     </div>
-    <div class="icpanel" id="ind-edit" hidden></div>
   </div>
 
   <section class="btbox" id="bt-box" aria-label="백테스팅 결과" hidden>
@@ -351,7 +373,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   // 차트 버전. 이 한 줄에서만 관리하고 화면 하단 문구가 이 값을 읽는다. 형식은 메인.가운데.끝자리 (J-Board 와 같은 기준, 사용자 지시 2026-12-20).
   //  - 끝자리: 개발 서버 배포 때 chart/build_site.py 가 올린다 (TTrading)  - 가운데: 운영 서버 배포 때 TSystem 이 올리고 끝자리는 0
   //  - 메인: 사용자가 올려 달라고 할 때만.  아래 한 줄의 모양(따옴표·세미콜론 포함)을 바꾸지 않는다. 배포 도구가 이 줄을 글자로 찾아 고친다.
-  var VERSION = '0.1.6';
+  var VERSION = '0.1.7';
   document.getElementById('ver').textContent = '트레이딩 차트 v' + VERSION;
 
   // ── 설정: 자료 폴더와 Supabase. 페이지에서 window.TCHART_CONFIG 로 바꿀 수 있다 ──
@@ -847,7 +869,16 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
         bar: { upColor: up, downColor: down, noChangeColor: muted, upBorderColor: up, downBorderColor: down, noChangeBorderColor: muted, upWickColor: up, downWickColor: down, noChangeWickColor: muted },
         priceMark: { last: { upColor: up, downColor: down, noChangeColor: muted } }
       },
-      indicator: { bars: [{ upColor: up + 'b0', downColor: down + 'b0', noChangeColor: muted }] }
+      indicator: { bars: [{ upColor: up + 'b0', downColor: down + 'b0', noChangeColor: muted }],
+        // 지표 범례 끝에 설정(톱니바퀴)·끄기(×) 단추 (사용자 지시 2026-12-20)
+        tooltip: { features: [
+          { id: 'ind_edit', position: 'right', marginLeft: 8, marginTop: 3, marginRight: 0, marginBottom: 0, paddingLeft: 1, paddingTop: 1, paddingRight: 1, paddingBottom: 1,
+            size: 14, color: muted, activeColor: cssVar('--accent'), backgroundColor: 'transparent', activeBackgroundColor: cssVar('--accent-soft'), borderRadius: 3,
+            type: 'path', content: { style: 'stroke', lineWidth: 1.2, path: 'M9.10 7.00 C9.10 8.16 8.16 9.10 7.00 9.10 C5.84 9.10 4.90 8.16 4.90 7.00 C4.90 5.84 5.84 4.90 7.00 4.90 C8.16 4.90 9.10 5.84 9.10 7.00 Z M11.20 7.00 C11.20 9.32 9.32 11.20 7.00 11.20 C4.68 11.20 2.80 9.32 2.80 7.00 C2.80 4.68 4.68 2.80 7.00 2.80 C9.32 2.80 11.20 4.68 11.20 7.00 Z M11.20 7.00 L13.30 7.00 M9.97 9.97 L11.45 11.45 M7.00 11.20 L7.00 13.30 M4.03 9.97 L2.55 11.45 M2.80 7.00 L0.70 7.00 M4.03 4.03 L2.55 2.55 M7.00 2.80 L7.00 0.70 M9.97 4.03 L11.45 2.55' } },
+          { id: 'ind_del', position: 'right', marginLeft: 6, marginTop: 3, marginRight: 0, marginBottom: 0, paddingLeft: 1, paddingTop: 1, paddingRight: 1, paddingBottom: 1,
+            size: 14, color: muted, activeColor: down, backgroundColor: 'transparent', activeBackgroundColor: cssVar('--accent-soft'), borderRadius: 3,
+            type: 'path', content: { style: 'stroke', lineWidth: 1.5, path: 'M3 3 L11 11 M11 3 L3 11' } }
+        ] } }
     });
     applyNarrow();
   }
@@ -952,10 +983,12 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   });
   K.registerIndicator({ name: 'BT_EQ', shortName: '자산 (시작=100)', precision: 1,
     figures: [{ key: 's', title: '전략: ', type: 'line' }, { key: 'b', title: '단순 보유: ', type: 'line' }],
+    createTooltipDataSource: function () { return { features: [] }; },
     calc: stepCalc(function (v) { return { s: v[0], b: v[1] }; }) });
   K.registerIndicator({ name: 'BT_DD', shortName: '낙폭 %', precision: 2,
-    figures: [{ key: 'd', title: '낙폭: ', type: 'line' }], calc: stepCalc(function (v) { return { d: v[2] }; }) });
+    figures: [{ key: 'd', title: '낙폭: ', type: 'line' }], createTooltipDataSource: function () { return { features: [] }; }, calc: stepCalc(function (v) { return { d: v[2] }; }) });
   K.registerIndicator({ name: 'BT_PLOT', shortName: '전략 지표', series: 'price', figures: [],
+    createTooltipDataSource: function () { return { features: [] }; },
     calc: function (list, ind) {
       var maps = (ind.extendData || {}).maps || [], last = [];
       return list.map(function (k) {
@@ -1097,29 +1130,44 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   function addInd(name) {
     var it = { id: 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: name };
     state.inds.push(it); saveState(); mountInd(it);
-    indSel = it.id; renderInds(); fitPanes();
+    renderInds(); fitPanes();
+    openIndModal('edit', it.id);   // 더한 뒤 바로 그 지표의 설정을 보여 준다
   }
   function removeInd(id) {
     chart.removeIndicator({ id: id });
     state.inds = state.inds.filter(function (x) { return x.id !== id; });
-    if (indSel === id) indSel = null;
+    if (indSel === id) { indSel = null; if (!$('ind-modal').hidden) openIndModal('add'); }
     saveState(); renderInds(); fitPanes();
   }
   function renderInds() {
     var box = $('ind-list');
     box.textContent = '';
-    if (!state.inds.length) { var none = document.createElement('span'); none.className = 'label'; none.textContent = '켜 둔 지표 없음'; box.appendChild(none); }
+    $('ind-on-row').hidden = !state.inds.length;
     state.inds.forEach(function (it) {
       var chip = document.createElement('span'), b = document.createElement('button'), x = document.createElement('button');
       chip.className = 'indchip' + (it.id === indSel ? ' sel' : '');
       b.type = 'button'; b.id = 'ind-chip-' + it.id; b.textContent = indTitle(it); b.title = '설정값과 선 색 바꾸기';
-      b.addEventListener('click', function () { indSel = indSel === it.id ? null : it.id; renderInds(); });
+      b.addEventListener('click', function () { openIndModal('edit', it.id); });
       x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.title = '이 지표 끄기'; x.setAttribute('aria-label', indTitle(it) + ' 끄기');
       x.addEventListener('click', function () { removeInd(it.id); });
       chip.appendChild(b); chip.appendChild(x); box.appendChild(chip);
     });
     buildIndEdit();
+    if (!$('ind-modal').hidden && !indSel) buildPicker();
   }
+  // 지표 창: 'add' = 켜 둔 지표 목록과 지표 고르기, 'edit' = 지표 하나의 설정값과 선 색
+  function openIndModal(mode, id) {
+    var it = mode === 'edit' && indOf(id);
+    indSel = it ? it.id : null;
+    $('ind-modal').hidden = false;
+    $('ind-modal-title').textContent = it ? IND_BY[it.n].t + ' 설정' : '지표 추가';
+    $('ind-add-view').hidden = !!it;
+    $('ind-del').hidden = $('ind-back').hidden = !it;
+    if (!it) { $('ind-search').value = ''; }
+    renderInds();
+    if (!it && window.innerWidth > 640) $('ind-search').focus();
+  }
+  function closeIndModal() { colorPop.close(); indSel = null; $('ind-modal').hidden = true; }
   // 고른 지표 하나의 설정값과 선 색
   function buildIndEdit() {
     var box = $('ind-edit'), it = indSel && indOf(indSel);
@@ -1173,7 +1221,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     }
     inputs.forEach(function (inp) {
       inp.addEventListener('change', commit);
-      inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });
+      inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); else if (e.key === 'Escape') closeIndModal(); });
     });
     if (m.def.length) {
       var reset = document.createElement('button');
@@ -1229,7 +1277,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
         var b = document.createElement('button'), n = state.inds.filter(function (x) { return x.n === m.n; }).length;
         b.type = 'button'; b.id = 'ind-pick-' + m.n; b.textContent = m.t + (n ? ' (' + n + ')' : '');
         b.title = (m.main ? '가격 위에 겹쳐 그립니다' : '아래 칸에 따로 그립니다') + (n ? '. 이미 ' + n + '개 켜져 있습니다 (하나 더 추가됩니다)' : '');
-        b.addEventListener('click', function () { addInd(m.n); buildPicker(); });
+        b.addEventListener('click', function () { addInd(m.n); });
         row.appendChild(b);
       });
       box.appendChild(row);
@@ -1678,14 +1726,21 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
   new MutationObserver(applyTheme).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
-  $('ind-add-btn').addEventListener('click', function () {
-    var box = $('ind-picker'), open = box.hidden;
-    if (open) { $('ind-search').value = ''; buildPicker(); }
-    box.hidden = !open; this.setAttribute('aria-pressed', open ? 'true' : 'false');
-    if (open) $('ind-search').focus();
+  $('ind-add-btn').addEventListener('click', function () { barOpen(false); openIndModal('add'); });
+  $('ind-modal-close').addEventListener('click', closeIndModal);
+  $('ind-done').addEventListener('click', closeIndModal);
+  $('ind-back').addEventListener('click', function () { openIndModal('add'); });
+  $('ind-del').addEventListener('click', function () { if (indSel) removeInd(indSel); });
+  $('ind-modal').addEventListener('pointerdown', function (e) { if (e.target === this) closeIndModal(); });   // 바깥을 누르면 닫는다
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('ind-modal').hidden && $('color-pop').hidden) closeIndModal(); });
+  // 범례 끝의 단추: 톱니바퀴 = 그 지표의 설정 창, × = 그 지표 끄기
+  chart.subscribeAction('onIndicatorTooltipFeatureClick', function (d) {
+    var id = d && d.indicator && d.indicator.id;
+    if (!id || !indOf(id)) return;
+    if (d.feature.id === 'ind_del') removeInd(id); else openIndModal('edit', id);
   });
   $('ind-search').addEventListener('input', buildPicker);
-  $('ind-search').addEventListener('keydown', function (e) { e.stopPropagation(); });
+  $('ind-search').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Escape') closeIndModal(); });
 
   buildRail();
   applyTheme();
