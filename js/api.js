@@ -434,7 +434,8 @@ export function validatePost({ board, title, content, contentFormat = 'text' }) 
   const html = String(content ?? '').trim();
   const visible = htmlToText(html).replace(/\s+/g, '');
   const hasMedia = /<(img|iframe|hr)\b|data-type="math/i.test(html);
-  if (!visible && !hasMedia) throw new Error('내용을(를) 입력해 주세요.');
+  // 본문 없이 제목만 있어도 등록된다 (2026-12-18 사용자 요청). DB는 빈 글자를 막으므로 빈 문단을 넣는다
+  if (!visible && !hasMedia) return { ...row, content: '<p></p>', content_format: 'html' };
   if (htmlToText(html).replace(/\n/g, '').length > LIMITS.content) throw new Error(`내용은(는) ${LIMITS.content}자 이하로 입력해 주세요.`);
   if (countImages(html) > LIMITS.images) throw new Error(`사진은 글 하나에 ${LIMITS.images}장까지 넣을 수 있어요.`);
   if (html.length > LIMITS.contentHtml) throw new Error('내용이 너무 길어요. 표나 서식을 조금 줄여 주세요.');
@@ -1492,6 +1493,49 @@ export function createApi(client, { now = () => new Date() } = {}) {
         .order('start_at')
         .limit(1000);
       return unwrap(res).map((r) => ({ ...eventFromRow(r), post: Array.isArray(r.post) ? r.post[0] : r.post }));
+    },
+
+    // J-Photo 블로그 글 (R0035): 글 하나의 사진 글 정보 + 사진 칸 + 서명 주소. 사진 글이 아니거나 R0035 전이면 null
+    async getPhotoTrip(postId) {
+      const id = Number(postId);
+      const head = await client.from('tboard_photo_posts')
+        .select('visibility, style, event_name, thoughts, story, story_at, ready').eq('post_id', id).maybeSingle();
+      if (head.error || !head.data) return null;
+      const rows = await client.from('tboard_photo_items')
+        .select('seq, taken_at, lat, lng, loc_kind, place, memo, path').eq('post_id', id).order('seq');
+      const items = rows.error ? [] : rows.data ?? [];
+      return { ...head.data, items };
+    },
+
+    // 사진 글의 사진 서명 주소 → Map(경로 → 주소 또는 null). 글을 볼 수 있는 사람만 서버 정책을 통과한다
+    async photoUrls(paths) {
+      const out = new Map();
+      const list = [...new Set(paths ?? [])].filter(Boolean);
+      if (!list.length) return out;
+      try {
+        const res = await client.storage.from('tboard-photo-trips').createSignedUrls(list, 3600);
+        for (const r of res.error ? [] : res.data ?? []) if (r && !r.error && r.signedUrl) out.set(r.path, r.signedUrl);
+      } catch { /* 자리 표시만 보인다 */ }
+      for (const p of list) if (!out.has(p)) out.set(p, null);
+      return out;
+    },
+
+    // 내 가족 (R0035): 내가 가족으로 정한 회원이 내 "가족" 공개 글을 본다
+    async familyList() {
+      const rows = unwrap(await client.rpc('family_list'));
+      return (rows ?? []).map((r) => ({ id: r.user_id, name: r.name }));
+    },
+    async familyFind(name) {
+      const q = String(name ?? '').trim();
+      if (!q) throw new Error('찾을 닉네임을 입력해 주세요.');
+      const rows = unwrap(await client.rpc('family_find', { p_name: q }));
+      return (rows ?? []).map((r) => ({ id: r.user_id, name: r.name }));
+    },
+    async familyAdd(memberId) {
+      unwrap(await client.rpc('family_add', { p_member: memberId }));
+    },
+    async familyRemove(memberId) {
+      unwrap(await client.rpc('family_remove', { p_member: memberId }));
     },
 
     // 글 하나의 일정 (없거나 R0032 전이면 null)

@@ -7,7 +7,7 @@ import {
 } from './api.js';
 import { renderDocsBoard, openDocsPicker, closeDocFullscreen, docLink } from './docs-view.js';
 import { docsFullPath, cleanDocsPath, listDocs, cachedDocDates, fetchDocDates, DOC_KINDS, docExt, docTitle } from './docs-board.js';
-import { SUPABASE_URL, SUPABASE_KEY, DOCS_CHAT_ID } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, DOCS_CHAT_ID, NAVER_MAP_CLIENT_ID } from './config.js';
 import { renderRich } from './rich-view.js';
 import { roomState } from './chat-rich.js';
 import { liveStatusHtml, mountChatPanel, roomBadge, watchRooms } from './chat-panel.js';
@@ -21,6 +21,7 @@ import { buildCarousel, youtubeBlock, feedPieces } from './media-carousel.js';
 import { loadPreview, fillPreview } from './link-preview.js';
 import { addInlineLinkCards, inlineLinkTargets } from './inline-links.js';
 import { renderCalendar, calHref } from './calendar-view.js';
+import { photoTripHtml, mountRouteMap } from './photo-trip.js';
 import { writableTargets, defaultTarget, rememberTarget } from './calendar-multi.js';
 import { mountEventBox, ruleChanged, askScope, undoBar, eventCardHtml } from './calendar-form.js';
 import { validateEvent, planEdit, planDelete, scopeChoices, spanDays } from './calendar-model.js';
@@ -1214,6 +1215,7 @@ async function renderPost(id, isCurrent) {
   } catch { /* 무시 */ }
 
   const [post, user, ev] = await Promise.all([api.getPost(id, { countView }), api.currentUser(), api.getEvent(id).catch(() => null)]);
+  const trip = post.board === 'jphoto' ? await api.getPhotoTrip(id).catch(() => null) : null; // J-Photo 블로그 글 (R0035)
   try { sessionStorage.setItem(seenKey, '1'); } catch { /* 무시 */ }
   // 캘린더 일정 (R0032): 반복 일정은 어느 회차에서 들어왔는지(?on=날짜)를 카드에 보인다
   const onParam = parseRoute().params.get('on');
@@ -1320,6 +1322,7 @@ async function renderPost(id, isCurrent) {
       </div>
       ${ev && !post.inTrash ? eventCardHtml(ev, { on }) : ''}
       ${arcadeBox(post)}
+      ${trip ? photoTripHtml(trip, { mapOn: !!NAVER_MAP_CLIENT_ID }) : ''}
       ${shownContent === null ? '' : post.isPage ? '<div class="post-body post-page" id="post-body"><p class="loading">HTML 글을 불러오는 중…</p></div>' : `<div class="post-body" id="post-body">${post.content_format === 'html' ? '' : esc(shownContent)}</div>`}
       <div class="post-actions">
         <div>
@@ -1379,6 +1382,19 @@ async function renderPost(id, isCurrent) {
   }
 
   // 편집기로 쓴 글(html)은 정화한 뒤에 그린다. 옛 글(text)은 위에서 이스케이프해 넣은 그대로다
+  if (trip) {
+    api.photoUrls(trip.items.map((it) => it.path)).then((urls) => {
+      if (!isCurrent()) return;
+      view.querySelectorAll('[data-photo-path]').forEach((box) => {
+        const url = urls.get(box.dataset.photoPath);
+        if (!url) return;
+        const img = document.createElement('img');
+        img.src = url; img.alt = ''; img.loading = 'lazy';
+        box.prepend(img);
+      });
+    });
+    mountRouteMap(view.querySelector('#trip-map'), trip.items, NAVER_MAP_CLIENT_ID);
+  }
   if (post.content_format === 'html' && shownContent !== null) renderRich(view.querySelector('#post-body'), shownContent);
   // J-Board 버전 2 (기획 1·2장): 주소만 있는 글은 큰 링크 카드, 유튜브 주소만 있는 글은 바로 재생 칸,
   const postBody = view.querySelector('#post-body');
@@ -2322,6 +2338,39 @@ async function renderSignup(params, isCurrent) {
 }
 
 // 회원 정보 (2026-12-16 사용자 요청): 상단 이름을 누르면 온다. 이메일·닉네임을 보이고, "비밀번호"를 누르면 변경 칸이 열린다. 회원만
+// 내 가족 목록 (R0035): 함수가 없으면(R0035 전) 칸 전체를 숨긴다
+function mountFamily(root, isCurrent) {
+  const box = root.querySelector('#acc-family');
+  if (!box) return;
+  const list = box.querySelector('#family-list');
+  const found = box.querySelector('#family-found');
+  const err = box.querySelector('#family-error');
+  const item = (m, label, act) => `<li>${esc(m.name)} <button class="btn btn-small" type="button" data-${act}="${esc(m.id)}">${label}</button></li>`;
+  const refresh = async () => {
+    const rows = await api.familyList();
+    if (!isCurrent()) return;
+    list.innerHTML = rows.length ? rows.map((m) => item(m, '빼기', 'fam-del')).join('') : '<li class="hint">아직 없어요.</li>';
+  };
+  refresh().catch(() => { box.hidden = true; });
+  const run = async (fn) => {
+    err.textContent = '';
+    try { await fn(); } catch (e) { err.textContent = e.message; }
+  };
+  box.querySelector('#family-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    run(async () => {
+      const rows = await api.familyFind(box.querySelector('#family-q').value);
+      found.innerHTML = rows.length ? rows.map((m) => item(m, '넣기', 'fam-add')).join('') : '<li class="hint">그 닉네임의 회원이 없어요.</li>';
+    });
+  });
+  box.addEventListener('click', (e) => {
+    const add = e.target.closest('[data-fam-add]');
+    const del = e.target.closest('[data-fam-del]');
+    if (add) run(async () => { await api.familyAdd(add.dataset.famAdd); found.innerHTML = ''; await refresh(); });
+    else if (del) run(async () => { await api.familyRemove(del.dataset.famDel); await refresh(); });
+  });
+}
+
 async function renderAccount(isCurrent) {
   const user = await api.currentUser();
   if (!isCurrent()) return 'all';
@@ -2359,6 +2408,7 @@ async function renderAccount(isCurrent) {
         </div>
       </form>
       ${api.calendarReady() ? '<section class="acc-section" id="acc-push"></section>' : ''}
+      <section class="acc-section" id="acc-family"><h3>내 가족</h3><p class="hint">여기에 넣은 회원은 "가족"으로 공개한 내 J-Photo 글을 볼 수 있어요.</p><ul class="family-list" id="family-list"></ul><form class="family-find" id="family-form"><input class="input" id="family-q" maxlength="30" placeholder="닉네임으로 찾기" aria-label="가족으로 넣을 회원 닉네임"><button class="btn" type="submit">찾기</button></form><ul class="family-list" id="family-found"></ul><p class="error" id="family-error" role="alert"></p></section>
       <section class="acc-section" id="acc-install"></section>
     </div>`;
   // 알림 설정 (R0032 뒤)·앱 설치. #/account?s=push로 오면 알림 설정으로 내려간다
@@ -2368,6 +2418,7 @@ async function renderAccount(isCurrent) {
       if (isCurrent() && parseRoute().params.get('s') === 'push') pushBox.scrollIntoView({ block: 'start' });
     }).catch((err) => { pushBox.innerHTML = `<p class="error">${esc(err.message)}</p>`; });
   }
+  mountFamily(view, isCurrent);
   const stopInstall = mountInstall(view.querySelector('#acc-install'));
   const prevCleanup = editorCleanup;
   editorCleanup = () => { stopInstall(); prevCleanup?.(); };

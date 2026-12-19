@@ -241,19 +241,24 @@
 .cal-legend .btn { align-self: center; }
 .cal-mark { margin-left: 4px; }
 /* ☰ 서랍의 캘린더 목록 (휴대폰만 — PC는 위 범례) */
-.cal-drawer-cals { display: none; }
-/* PC: 종합 달력의 ☰ → 바로 아래 캘린더 고르기 창 */
+/* PC: ☰ → 바로 아래 창 (월·주·목록 보기 + 종합 달력이면 캘린더 고르기). 휴대폰은 오른쪽 서랍 안에 그대로 흐른다 */
+.cal-pop { display: none; }
 @media (min-width: 761px) {
-  .cal.multi .cal-menu-btn { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; border: none; background: none; font-size: 22px; color: var(--text); cursor: pointer; border-radius: 50%; }
-  .cal.multi .cal-menu-btn:hover { background: var(--brand-soft); }
-  .cal.multi.drawer-open .cal-scrim { display: block; position: fixed; inset: 0; z-index: 1190; background: transparent; }
-  .cal.multi.drawer-open .cal-drawer-cals { display: flex; flex-direction: column; gap: 6px; position: fixed; z-index: 1200; width: 280px; max-height: 70vh; overflow-y: auto; padding: 12px 14px; background: #fff; border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 10px 28px rgba(20, 40, 70, .22); }
+  .cal .cal-menu-btn { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; border: none; background: none; font-size: 22px; color: var(--text); cursor: pointer; border-radius: 50%; }
+  .cal .cal-menu-btn:hover { background: var(--brand-soft); }
+  .cal.drawer-open .cal-scrim { display: block; position: fixed; inset: 0; z-index: 1190; background: transparent; }
+  .cal.drawer-open .cal-pop { display: flex; flex-direction: column; gap: 10px; position: fixed; z-index: 1200; width: 280px; max-height: 70vh; overflow-y: auto; padding: 12px 14px; background: #fff; border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 10px 28px rgba(20, 40, 70, .22); }
+  .cal-pop .cal-tabs { display: flex; }
+  .cal-pop .cal-tab { flex: 1; text-align: center; padding: 8px 0; }
+  .cal-drawer-cals { display: flex; flex-direction: column; gap: 6px; }
   .cal-drawer-cals h2 { font-size: 13px; margin: 0; color: var(--text-sub); }
   .cal-drawer-cals p { font-size: 12px; color: var(--text-sub); margin: 4px 0 0; }
   .cal-check { display: flex; align-items: center; gap: 10px; min-height: 36px; border: none; background: transparent; font: inherit; font-size: 14px; text-align: left; cursor: pointer; color: var(--text); }
   .cal-check i { flex: none; width: 18px; height: 18px; border-radius: 4px; background: var(--c); color: #fff; font-style: normal; font-size: 13px; line-height: 18px; text-align: center; }
   .cal-check.off { color: var(--text-sub); }
   .cal-check.off i { background: transparent; box-shadow: inset 0 0 0 2px var(--c); }
+}
+@media (max-width: 760px) { .cal-pop { display: contents; } }
 }
 @media (max-width: 760px) {
   .cal-drawer-cals { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -285,3 +290,8 @@
 /* 회원 정보 › 알림: 캘린더 게시판 항목별 체크 */
 .push-boards li { flex-wrap: wrap; }
 .push-items { flex-basis: 100%; padding: 2px 0 6px 28px; }
+
+/* 월 보기: 13개월을 옆으로 이어 두고 밀면 한 달씩 넘어간다 (2026-12-18) */
+.cal-months { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; min-width: 0; }
+.cal-months::-webkit-scrollbar { display: none; }
+.cal-months > .cal-month { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; box-sizing: border-box; }

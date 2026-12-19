@@ -13,3 +13,7 @@ export const SUPABASE_KEY = 'sb_publishable_GSOK-65ySg4CLnEKQeIstQ_Eh0pviMT';
 export const DOCS_SOURCE = { owner: 'jjuper001', repo: 'TBoard', branch: 'main', base: 'Docs' };
 // 문서 게시판 목록 아래에 붙는 채팅방 번호 ("Claude Chat", 사용자 지시 2026-12-05)
 export const DOCS_CHAT_ID = 33;
+
+// J-Photo 블로그 글의 이동 경로 지도 (네이버 지도 JavaScript API). 사용자가 발급한 공개 Client ID를 넣는다
+// (네이버 클라우드 콘솔에서 "Web 서비스 URL"에 J-Board 주소 등록). 비어 있으면 지도 칸은 숨긴다
+export const NAVER_MAP_CLIENT_ID = '';
