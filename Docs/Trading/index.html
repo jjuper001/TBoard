@@ -94,6 +94,17 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
 .chips button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 
 .icpanel{flex:1 1 100%;display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-height:140px;overflow:auto}
+.indchip{display:inline-flex;border:1px solid var(--accent);background:var(--accent-soft);border-radius:999px;overflow:hidden}
+.indchip button{border:0;background:transparent;color:var(--accent);font-weight:600;font-size:13px;padding:3px 4px 3px 11px;cursor:pointer;white-space:nowrap;border-radius:0}
+.indchip button.x{padding:3px 9px 3px 5px;font-weight:400}
+.indchip button:hover{background:var(--panel)}
+.indchip.sel{box-shadow:0 0 0 2px var(--accent)}
+#ind-search{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);max-width:340px}
+#ind-picker{max-height:230px}
+.indgroup{display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px;margin-top:6px}
+.indgroup b{font-size:12px;color:var(--muted);font-weight:600;min-width:52px}
+.icrow input[type=text]{font:inherit;font-size:12px;width:150px;padding:2px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg)}
+.icrow input.bad{border-color:var(--down)}
 .icrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .icrow b{font-weight:600;min-width:86px}
 .icrow input[type=number]{font:inherit;font-size:12px;width:58px;padding:2px 4px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg)}
@@ -251,13 +262,14 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   </div>
 
   <div class="inds">
-    <span class="label">가격 위에 겹치기</span>
-    <div class="chips" id="ind-main"></div>
-    <span class="label">아래 칸에 따로</span>
-    <div class="chips" id="ind-sub"></div>
-    <div class="chips"><button type="button" id="ind-param-btn" aria-pressed="false" aria-controls="ind-params">지표 설정</button><button type="button" id="ind-color-btn" aria-pressed="false" aria-controls="ind-colors">지표 색 바꾸기</button></div>
-    <div class="icpanel" id="ind-params" hidden></div>
-    <div class="icpanel" id="ind-colors" hidden></div>
+    <span class="label">보조지표</span>
+    <div class="chips" id="ind-list"></div>
+    <div class="chips"><button type="button" id="ind-add-btn" aria-pressed="false" aria-controls="ind-picker">＋ 지표 추가</button></div>
+    <div class="icpanel" id="ind-picker" hidden>
+      <input type="search" id="ind-search" placeholder="지표 이름으로 찾기 (예: RSI, 이동평균, 거래량)" aria-label="지표 찾기">
+      <div id="ind-groups"></div>
+    </div>
+    <div class="icpanel" id="ind-edit" hidden></div>
   </div>
 
   <section class="btbox" id="bt-box" aria-label="백테스팅 결과" hidden>
@@ -288,7 +300,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   // 차트 버전. 이 한 줄에서만 관리하고 화면 하단 문구가 이 값을 읽는다. 형식은 메인.가운데.끝자리 (J-Board 와 같은 기준, 사용자 지시 2026-12-20).
   //  - 끝자리: 개발 서버 배포 때 chart/build_site.py 가 올린다 (TTrading)  - 가운데: 운영 서버 배포 때 TSystem 이 올리고 끝자리는 0
   //  - 메인: 사용자가 올려 달라고 할 때만.  아래 한 줄의 모양(따옴표·세미콜론 포함)을 바꾸지 않는다. 배포 도구가 이 줄을 글자로 찾아 고친다.
-  var VERSION = '0.1.4';
+  var VERSION = '0.1.5';
   document.getElementById('ver').textContent = '트레이딩 차트 v' + VERSION;
 
   // ── 설정: 자료 폴더와 Supabase. 페이지에서 window.TCHART_CONFIG 로 바꿀 수 있다 ──
@@ -359,29 +371,44 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     ['priceChannelLine', '가격 채널', 3, '<path d="M2 12 14 3M4 15 16 6M6 18 18 9"/>'],
     ['fibonacciLine', '피보나치', 2, '<path d="M3 4h14M3 8h14M3 11h14M3 16h14"/>']
   ];
-  var IND_MAIN = [['MA', '이동평균', [5, 20, 60, 120]], ['EMA', '지수이동평균', [12, 26, 60]], ['BOLL', '볼린저 밴드'], ['SAR', '파라볼릭 SAR'], ['HHLL', '최고가·최저가']];
-  var IND_SUB = [['VOL', '거래량'], ['MACD', 'MACD'], ['RSI', 'RSI'], ['ATR', 'ATR'], ['KDJ', '스토캐스틱(KDJ)'], ['OBV', 'OBV'], ['CCI', 'CCI'], ['DMI', 'DMI'], ['WR', '윌리엄스 %R']];
-  // 지표 설정값의 기본값과 이름. step 이 있으면 소수를 받는다(없으면 1 이상의 정수)
-  var IND_PARAMS = {
-    MA: { def: [5, 20, 60, 120], labels: ['기간 1', '기간 2', '기간 3', '기간 4'] },
-    EMA: { def: [12, 26, 60], labels: ['기간 1', '기간 2', '기간 3'] },
-    BOLL: { def: [20, 2], labels: ['기간', '표준편차 배수'], step: [null, 0.1] },
-    SAR: { def: [2, 2, 20], labels: ['시작 가속(%)', '가속 증가(%)', '최대 가속(%)'], step: [0.1, 0.1, 1] },
-    VOL: { def: [5, 10, 20], labels: ['평균 1', '평균 2', '평균 3'] },
-    MACD: { def: [12, 26, 9], labels: ['빠른 평균', '느린 평균', '신호선'] },
-    RSI: { def: [6, 12, 24], labels: ['기간 1', '기간 2', '기간 3'] },
-    KDJ: { def: [9, 3, 3], labels: ['기간', 'K 평균', 'D 평균'] },
-    OBV: { def: [30], labels: ['평균 기간'] },
-    CCI: { def: [20], labels: ['기간'] },
-    DMI: { def: [14, 6], labels: ['기간', 'ADX 평균'] },
-    WR: { def: [6, 10, 14], labels: ['기간 1', '기간 2', '기간 3'] },
-    HHLL: { def: [20], labels: ['기간'] },
-    ATR: { def: [14], labels: ['기간'] }
-  };
-  function indParams(name) {
-    var d = IND_PARAMS[name], s = state.indParams[name];
-    return d && Array.isArray(s) && s.length === d.def.length ? s.slice() : (d ? d.def.slice() : null);
-  }
+  // ── 보조지표 목록 (사용자 결정 2026-12-20: 단추 줄 대신 "지표 추가" 창에서 고르고, 같은 지표를 여러 개 켤 수 있다) ──
+  // n = 차트 라이브러리의 지표 이름, t = 화면 이름, g = 분류, main = 가격 위에 겹쳐 그림, def = 기본 설정값,
+  // lab = 값 이름(여러 개면 번호가 붙는다) 또는 labels = 값마다의 이름, step = 소수를 받는 값의 단위, list = 값 개수를 바꿀 수 있음(쉼표로 적는다)
+  var IND_LIST = [
+    { n: 'MA', t: '이동평균', g: '추세', main: 1, def: [5, 20, 60, 120], lab: '기간', list: 1 },
+    { n: 'EMA', t: '지수이동평균', g: '추세', main: 1, def: [12, 26, 60], lab: '기간', list: 1 },
+    { n: 'SMA', t: '평활이동평균(SMA)', g: '추세', main: 1, def: [12, 2], labels: ['기간', '가중'] },
+    { n: 'BBI', t: '다중 이동평균(BBI)', g: '추세', main: 1, def: [3, 6, 12, 24], lab: '기간' },
+    { n: 'SAR', t: '파라볼릭 SAR', g: '추세', main: 1, def: [2, 2, 20], labels: ['시작 가속(%)', '가속 증가(%)', '최대 가속(%)'], step: [0.1, 0.1, 1] },
+    { n: 'AVP', t: '평균가(AVP)', g: '추세', main: 1, def: [] },
+    { n: 'DMI', t: 'DMI', g: '추세', def: [14, 6], labels: ['기간', 'ADX 평균'] },
+    { n: 'DMA', t: 'DMA', g: '추세', def: [10, 50, 10], labels: ['짧은 평균', '긴 평균', '차이 평균'] },
+    { n: 'TRIX', t: 'TRIX', g: '추세', def: [12, 9], labels: ['기간', '신호선'] },
+    { n: 'BOLL', t: '볼린저 밴드', g: '변동성', main: 1, def: [20, 2], labels: ['기간', '표준편차 배수'], step: [null, 0.1] },
+    { n: 'HHLL', t: '최고가·최저가', g: '변동성', main: 1, def: [20], labels: ['기간'] },
+    { n: 'ATR', t: 'ATR', g: '변동성', def: [14], labels: ['기간'] },
+    { n: 'MACD', t: 'MACD', g: '모멘텀', def: [12, 26, 9], labels: ['빠른 평균', '느린 평균', '신호선'] },
+    { n: 'RSI', t: 'RSI', g: '모멘텀', def: [6, 12, 24], lab: '기간', list: 1 },
+    { n: 'KDJ', t: '스토캐스틱(KDJ)', g: '모멘텀', def: [9, 3, 3], labels: ['기간', 'K 평균', 'D 평균'] },
+    { n: 'CCI', t: 'CCI', g: '모멘텀', def: [20], labels: ['기간'] },
+    { n: 'WR', t: '윌리엄스 %R', g: '모멘텀', def: [6, 10, 14], lab: '기간', list: 1 },
+    { n: 'ROC', t: '변화율(ROC)', g: '모멘텀', def: [12, 6], labels: ['기간', '평균'] },
+    { n: 'MTM', t: '모멘텀(MTM)', g: '모멘텀', def: [12, 6], labels: ['기간', '평균'] },
+    { n: 'BIAS', t: '이격도(BIAS)', g: '모멘텀', def: [6, 12, 24], lab: '기간', list: 1 },
+    { n: 'PSY', t: '심리선(PSY)', g: '모멘텀', def: [12, 6], labels: ['기간', '평균'] },
+    { n: 'AO', t: '어썸 오실레이터(AO)', g: '모멘텀', def: [5, 34], labels: ['짧은 기간', '긴 기간'] },
+    { n: 'BRAR', t: 'BRAR', g: '모멘텀', def: [26], labels: ['기간'] },
+    { n: 'CR', t: 'CR', g: '모멘텀', def: [26, 10, 20, 40, 60], labels: ['기간', '평균 1', '평균 2', '평균 3', '평균 4'] },
+    { n: 'VOL', t: '거래량', g: '거래량', def: [5, 10, 20], lab: '평균', list: 1 },
+    { n: 'OBV', t: 'OBV', g: '거래량', def: [30], labels: ['평균 기간'] },
+    { n: 'VR', t: '거래량 비율(VR)', g: '거래량', def: [26, 6], labels: ['기간', '평균'] },
+    { n: 'EMV', t: 'EMV', g: '거래량', def: [14, 9], labels: ['기간', '평균'] },
+    { n: 'PVT', t: '가격·거래량 추세(PVT)', g: '거래량', def: [] }
+  ];
+  var IND_GROUPS = ['추세', '변동성', '모멘텀', '거래량'];
+  var IND_BY = {};
+  IND_LIST.forEach(function (m) { IND_BY[m.n] = m; });
+  function indLabel(meta, i) { return meta.labels ? meta.labels[i] : (meta.lab || '값') + (meta.def.length > 1 || meta.list ? ' ' + (i + 1) : ''); }
   var PERIOD_DIV = { day: 1, week: 5, month: 21 };
   // 봉 주기. 분·시간 봉은 실시간 출처(업비트)에만 있다. unit = 업비트 분봉 단위, ms = 봉 길이
   var PERIODS = {
@@ -400,10 +427,19 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   };
   var state = store.get('tchart:state', null) || {};
   if (!PERIODS[state.period]) state.period = 'day';
-  if (!state.ind) state.ind = { MA: true, VOL: true };
+  // 켜 둔 지표: [{id, n(지표 이름), p(설정값, 기본값이면 없음), c(선 색, 기본색이면 없음)}]. 같은 지표를 여러 개 둘 수 있다
+  if (!Array.isArray(state.inds)) {   // 예전 방식(지표 이름마다 하나: ind·indParams·indColors)에서 옮긴다
+    var oldInd = state.ind || { MA: true, VOL: true }, oldP = state.indParams || {}, oldC = state.indColors || {};
+    state.inds = IND_LIST.filter(function (m) { return oldInd[m.n]; }).map(function (m, i) {
+      var it = { id: 'm' + i, n: m.n };
+      if (Array.isArray(oldP[m.n])) it.p = oldP[m.n];
+      if (Array.isArray(oldC[m.n])) it.c = oldC[m.n];
+      return it;
+    });
+  }
+  state.inds = state.inds.filter(function (it) { return it && IND_BY[it.n]; });
+  delete state.ind; delete state.indParams; delete state.indColors;
   delete state.colors;   // 캔들 색 바꾸기는 없앴다 (초록·빨강만)
-  if (!state.indColors) state.indColors = {};
-  if (!state.indParams) state.indParams = {};   // 지표 설정값: {지표 이름: [값, …]} (사용자 지시 2026-12-20)
   function saveState() { store.set('tchart:state', state); }
 
   function showMsg(t) { $('msg').textContent = t || ''; $('msg').hidden = !t; }
@@ -992,6 +1028,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     bt.equity.forEach(function (r) { eq[r[0]] = [r[1] / base * 100, r[2] / base * 100, r[3]]; });
     chart.createIndicator({ name: 'BT_EQ', extendData: { map: eq } });
     chart.createIndicator({ name: 'BT_DD', extendData: { map: eq } });
+    fitPanes();
   }
   function pickBacktest(file) {
     state.bt = file || ''; saveState();
@@ -1003,129 +1040,178 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   }
 
   // ── 보조지표 ──
-  function setIndicator(def, isMain, on) {
-    if (on) {
-      var v = { name: def[0] };
-      var cp = indParams(def[0]);
-      if (cp) v.calcParams = cp;
-      if (isMain) v.paneId = 'candle_pane';
-      chart.createIndicator(v, isMain);
-      applyIndColors(def[0]);
-    } else {
-      chart.removeIndicator({ name: def[0] });
-    }
-    if (!$('ind-colors').hidden) buildColorPanel();
-    if (!$('ind-params').hidden) buildParamPanel();
+  var indSel = null;   // 설정 칸을 열어 둔 지표의 id
+  function indOf(id) { for (var i = 0; i < state.inds.length; i++) if (state.inds[i].id === id) return state.inds[i]; return null; }
+  function indVals(it) { var m = IND_BY[it.n]; return Array.isArray(it.p) && it.p.length ? it.p.slice() : m.def.slice(); }
+  function indTitle(it) { var v = indVals(it); return IND_BY[it.n].t + (v.length ? ' ' + v.join('·') : ''); }
+  function lineFigures(id) {
+    var ind = chart.getIndicators({ id: id })[0];
+    return ind ? (ind.figures || []).filter(function (f) { return f.type === 'line'; }) : [];
   }
-  // 지표 설정값: 켜 둔 지표마다 값을 고치는 칸. 고치면 바로 차트에 반영하고 이 브라우저에 저장한다
-  function applyIndParams(name, vals) {
-    chart.overrideIndicator({ name: name, calcParams: vals });
-    applyIndColors(name);
-    if (!$('ind-colors').hidden) buildColorPanel();
+  function defaultLineColors() { return chart.getStyles().indicator.lines.map(function (l) { return l.color; }); }
+  function setIndColors(id, colors) {   // 막대 색은 캔들 색을 따른다. 선만 바꾼다
+    chart.overrideIndicator({ id: id, styles: { lines: colors.map(function (c) { return { style: 'solid', smooth: false, size: 1, dashedValue: [2, 2], color: c }; }) } });
   }
-  function buildParamPanel() {
-    var box = $('ind-params'), any = false;
+  // 아래 칸이 많아져도 가격 칸이 눌리지 않게, 아래 칸들의 높이를 합쳐서 차트 높이의 45%를 넘지 않게 나눈다
+  function fitPanes() {
+    var ids = {}, list = [];
+    chart.getIndicators().forEach(function (x) { if (x.paneId !== 'candle_pane' && !ids[x.paneId]) { ids[x.paneId] = 1; list.push(x.paneId); } });
+    if (!list.length) return;
+    var h = Math.max(48, Math.min(110, Math.floor($('chart').clientHeight * 0.45 / list.length)));
+    list.forEach(function (id) { chart.setPaneOptions({ id: id, height: h }); });
+  }
+  function mountInd(it) {
+    var m = IND_BY[it.n], v = { name: it.n, id: it.id }, vals = indVals(it);
+    if (vals.length) v.calcParams = vals;
+    if (m.main) v.paneId = 'candle_pane';
+    chart.createIndicator(v, !!m.main);
+    if (it.c) setIndColors(it.id, it.c);
+  }
+  function addInd(name) {
+    var it = { id: 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: name };
+    state.inds.push(it); saveState(); mountInd(it);
+    indSel = it.id; renderInds(); fitPanes();
+  }
+  function removeInd(id) {
+    chart.removeIndicator({ id: id });
+    state.inds = state.inds.filter(function (x) { return x.id !== id; });
+    if (indSel === id) indSel = null;
+    saveState(); renderInds(); fitPanes();
+  }
+  function renderInds() {
+    var box = $('ind-list');
     box.textContent = '';
-    IND_MAIN.concat(IND_SUB).forEach(function (def) {
-      var name = def[0], meta = IND_PARAMS[name];
-      if (!state.ind[name] || !meta) return;
-      any = true;
-      var row = document.createElement('div'), title = document.createElement('b'), vals = indParams(name), inputs = [];
-      row.className = 'icrow'; title.textContent = def[1]; row.appendChild(title);
-      function commit() {
-        var ok = true, next = inputs.map(function (inp, i) {
-          var step = meta.step && meta.step[i], v = Number(inp.value);
-          var good = inp.value !== '' && isFinite(v) && v > 0 && v <= 1000 && (step || v === Math.round(v));
+    if (!state.inds.length) { var none = document.createElement('span'); none.className = 'label'; none.textContent = '켜 둔 지표 없음'; box.appendChild(none); }
+    state.inds.forEach(function (it) {
+      var chip = document.createElement('span'), b = document.createElement('button'), x = document.createElement('button');
+      chip.className = 'indchip' + (it.id === indSel ? ' sel' : '');
+      b.type = 'button'; b.id = 'ind-chip-' + it.id; b.textContent = indTitle(it); b.title = '설정값과 선 색 바꾸기';
+      b.addEventListener('click', function () { indSel = indSel === it.id ? null : it.id; renderInds(); });
+      x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.title = '이 지표 끄기'; x.setAttribute('aria-label', indTitle(it) + ' 끄기');
+      x.addEventListener('click', function () { removeInd(it.id); });
+      chip.appendChild(b); chip.appendChild(x); box.appendChild(chip);
+    });
+    buildIndEdit();
+  }
+  // 고른 지표 하나의 설정값과 선 색
+  function buildIndEdit() {
+    var box = $('ind-edit'), it = indSel && indOf(indSel);
+    colorPop.close();
+    box.textContent = '';
+    box.hidden = !it;
+    if (!it) return;
+    var m = IND_BY[it.n], vals = indVals(it), inputs = [];
+    var row = document.createElement('div'), title = document.createElement('b');
+    row.className = 'icrow'; title.textContent = m.t; row.appendChild(title);
+    function apply(next) {
+      if (JSON.stringify(next) === JSON.stringify(m.def)) delete it.p; else it.p = next;
+      delete it.c;   // 선 개수가 달라질 수 있어 색은 기본으로 돌린다 (값만 바꾼 경우에는 아래에서 다시 입힌다)
+      saveState();
+      chart.overrideIndicator({ id: it.id, calcParams: next });
+    }
+    function okNum(v, step) { return isFinite(v) && v > 0 && v <= 1000 && (step || v === Math.round(v)); }
+    function commit() {
+      var keep = it.c, next, ok = true;
+      if (m.list) {
+        next = inputs[0].value.split(/[\s,·]+/).filter(function (s) { return s !== ''; }).map(Number);
+        ok = next.length >= 1 && next.length <= 8 && next.every(function (v) { return okNum(v); });
+        inputs[0].classList.toggle('bad', !ok);
+      } else {
+        next = inputs.map(function (inp, i) {
+          var v = Number(inp.value), good = inp.value !== '' && okNum(v, m.step && m.step[i]);
           inp.classList.toggle('bad', !good);
           if (!good) ok = false;
           return v;
         });
-        if (!ok) return;
-        if (JSON.stringify(next) === JSON.stringify(meta.def)) delete state.indParams[name]; else state.indParams[name] = next;
-        saveState(); applyIndParams(name, next);
       }
-      meta.labels.forEach(function (text, i) {
-        var lab = document.createElement('label'), t2 = document.createElement('span'), inp = document.createElement('input');
-        var step = meta.step && meta.step[i];
-        t2.textContent = text;
-        inp.type = 'number'; inp.id = 'ip-' + name + '-' + i; inp.min = step || 1; inp.max = 1000; inp.step = step || 1; inp.value = vals[i];
-        inp.setAttribute('aria-label', def[1] + ' ' + text);
-        inp.addEventListener('change', commit);
-        inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });
-        inputs.push(inp); lab.appendChild(t2); lab.appendChild(inp); row.appendChild(lab);
+      if (!ok) return;
+      var same = next.length === indVals(it).length;
+      apply(next);
+      if (same && keep) { it.c = keep; saveState(); setIndColors(it.id, keep); }
+      renderInds();
+    }
+    if (m.list) {
+      var lab = document.createElement('label'), sp = document.createElement('span'), inp = document.createElement('input');
+      sp.textContent = (m.lab || '값') + ' (쉼표로 구분, 1~8개)';
+      inp.type = 'text'; inp.id = 'ip-' + it.id + '-0'; inp.value = vals.join(', '); inp.setAttribute('aria-label', m.t + ' ' + (m.lab || '값'));
+      inputs.push(inp); lab.appendChild(sp); lab.appendChild(inp); row.appendChild(lab);
+    } else {
+      vals.forEach(function (v, i) {
+        var lab = document.createElement('label'), sp = document.createElement('span'), inp = document.createElement('input'), step = m.step && m.step[i];
+        sp.textContent = indLabel(m, i);
+        inp.type = 'number'; inp.id = 'ip-' + it.id + '-' + i; inp.min = step || 1; inp.max = 1000; inp.step = step || 1; inp.value = v;
+        inp.setAttribute('aria-label', m.t + ' ' + indLabel(m, i));
+        inputs.push(inp); lab.appendChild(sp); lab.appendChild(inp); row.appendChild(lab);
       });
-      var reset = document.createElement('button');
-      reset.type = 'button'; reset.className = 'reset'; reset.id = 'ip-reset-' + name; reset.textContent = '기본값으로';
-      reset.addEventListener('click', function () {
-        delete state.indParams[name]; saveState();
-        applyIndParams(name, meta.def.slice()); buildParamPanel();
-      });
-      row.appendChild(reset); box.appendChild(row);
+    }
+    inputs.forEach(function (inp) {
+      inp.addEventListener('change', commit);
+      inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });
     });
-    if (!any) box.textContent = '켜 둔 지표가 없습니다. 지표를 켜면 여기서 기간 같은 설정값을 바꿀 수 있습니다.';
-  }
-  // 지표 선 색: 지표마다 선 순서대로 저장한다 (막대 색은 캔들 색을 따른다)
-  function lineFigures(name) {
-    var ind = chart.getIndicators({ name: name })[0];
-    return ind ? (ind.figures || []).filter(function (f) { return f.type === 'line'; }) : [];
-  }
-  function defaultLineColors() { return chart.getStyles().indicator.lines.map(function (l) { return l.color; }); }
-  function setIndColors(name, colors) {
-    chart.overrideIndicator({ name: name, styles: { lines: colors.map(function (c) { return { style: 'solid', smooth: false, size: 1, dashedValue: [2, 2], color: c }; }) } });
-  }
-  function applyIndColors(name) { if (state.indColors[name]) setIndColors(name, state.indColors[name]); }
-  function buildColorPanel() {
-    var box = $('ind-colors'), defs = defaultLineColors(), any = false;
-    box.textContent = '';
-    IND_MAIN.concat(IND_SUB).forEach(function (def) {
-      var name = def[0], figs = state.ind[name] ? lineFigures(name) : [];
-      if (!figs.length) return;
-      any = true;
-      var row = document.createElement('div'), title = document.createElement('b');
-      var colors = figs.map(function (f, i) { return (state.indColors[name] || [])[i] || defs[i % defs.length]; });
-      row.className = 'icrow'; title.textContent = def[1]; row.appendChild(title);
+    if (m.def.length) {
+      var reset = document.createElement('button');
+      reset.type = 'button'; reset.className = 'reset'; reset.id = 'ip-reset'; reset.textContent = '기본값으로';
+      reset.addEventListener('click', function () { apply(m.def.slice()); renderInds(); });
+      row.appendChild(reset);
+    } else {
+      var no = document.createElement('span'); no.className = 'label'; no.textContent = '바꿀 설정값이 없는 지표입니다'; row.appendChild(no);
+    }
+    box.appendChild(row);
+    // 선 색
+    var figs = lineFigures(it.id), defs = defaultLineColors();
+    if (figs.length) {
+      var crow = document.createElement('div'), ct = document.createElement('b');
+      var colors = figs.map(function (f, i) { return (it.c || [])[i] || defs[i % defs.length]; });
+      crow.className = 'icrow'; ct.textContent = '선 색'; crow.appendChild(ct);
       figs.forEach(function (f, i) {
-        var lab = document.createElement('label'), sw = document.createElement('button'), t = document.createElement('span');
+        var lab = document.createElement('label'), sw = document.createElement('button'), t2 = document.createElement('span');
         var text = String(f.title || f.key || '').replace(/[:\s]+$/, '');
-        sw.type = 'button'; sw.className = 'icsw'; sw.id = 'ic-' + name + '-' + i;
-        sw.style.background = colors[i]; sw.setAttribute('aria-label', def[1] + ' ' + text + ' 색');
+        sw.type = 'button'; sw.className = 'icsw'; sw.id = 'ic-' + it.id + '-' + i;
+        sw.style.background = colors[i]; sw.setAttribute('aria-label', m.t + ' ' + text + ' 색');
         sw.setAttribute('aria-haspopup', 'dialog'); sw.setAttribute('aria-expanded', 'false');
-        t.textContent = text;
+        t2.textContent = text;
         sw.addEventListener('click', function () {
           colorPop.toggle(sw, colors[i], function (c) {
             colors[i] = c; sw.style.background = c;
-            state.indColors[name] = colors.slice(); saveState(); applyIndColors(name);
+            it.c = colors.slice(); saveState(); setIndColors(it.id, it.c);
           });
         });
-        lab.appendChild(sw); lab.appendChild(t); row.appendChild(lab);
+        lab.appendChild(sw); lab.appendChild(t2); crow.appendChild(lab);
       });
-      var reset = document.createElement('button');
-      reset.type = 'button'; reset.className = 'reset'; reset.id = 'ic-reset-' + name; reset.textContent = '기본색으로';
-      reset.addEventListener('click', function () {
-        colorPop.close(); delete state.indColors[name]; saveState();
-        setIndColors(name, figs.map(function (f, i) { return defs[i % defs.length]; }));
-        buildColorPanel();
+      var creset = document.createElement('button');
+      creset.type = 'button'; creset.className = 'reset'; creset.id = 'ic-reset'; creset.textContent = '기본색으로';
+      creset.addEventListener('click', function () {
+        delete it.c; saveState();
+        setIndColors(it.id, figs.map(function (f, i) { return defs[i % defs.length]; }));
+        buildIndEdit();
       });
-      row.appendChild(reset); box.appendChild(row);
+      crow.appendChild(creset); box.appendChild(crow);
+    }
+  }
+  // 지표 추가 창: 분류별 목록과 이름 찾기
+  function buildPicker() {
+    var box = $('ind-groups'), q = $('ind-search').value.trim().toLowerCase(), any = false;
+    box.textContent = '';
+    IND_GROUPS.forEach(function (g) {
+      var items = IND_LIST.filter(function (m) { return m.g === g && (!q || (m.n + ' ' + m.t).toLowerCase().indexOf(q) >= 0); });
+      if (!items.length) return;
+      any = true;
+      var row = document.createElement('div'), h = document.createElement('b');
+      row.className = 'indgroup chips'; h.textContent = g; row.appendChild(h);
+      items.forEach(function (m) {
+        var b = document.createElement('button'), n = state.inds.filter(function (x) { return x.n === m.n; }).length;
+        b.type = 'button'; b.id = 'ind-pick-' + m.n; b.textContent = m.t + (n ? ' (' + n + ')' : '');
+        b.title = (m.main ? '가격 위에 겹쳐 그립니다' : '아래 칸에 따로 그립니다') + (n ? '. 이미 ' + n + '개 켜져 있습니다 (하나 더 추가됩니다)' : '');
+        b.addEventListener('click', function () { addInd(m.n); buildPicker(); });
+        row.appendChild(b);
+      });
+      box.appendChild(row);
     });
-    if (!any) box.textContent = '선으로 그리는 지표가 켜져 있지 않습니다. 이동평균, 볼린저, MACD, RSI 같은 지표를 켜면 선 색을 고를 수 있습니다.';
+    if (!any) { var none = document.createElement('span'); none.className = 'label'; none.textContent = '찾는 이름의 지표가 없습니다'; box.appendChild(none); }
   }
   function buildIndicators() {
-    [[IND_MAIN, 'ind-main', true], [IND_SUB, 'ind-sub', false]].forEach(function (g) {
-      g[0].forEach(function (def) {
-        var b = document.createElement('button');
-        b.type = 'button'; b.id = 'ind-' + def[0]; b.textContent = def[1];
-        b.setAttribute('aria-pressed', state.ind[def[0]] ? 'true' : 'false');
-        b.addEventListener('click', function () {
-          var on = !state.ind[def[0]];
-          if (on) state.ind[def[0]] = true; else delete state.ind[def[0]];
-          b.setAttribute('aria-pressed', on ? 'true' : 'false');
-          setIndicator(def, g[2], on); saveState();
-        });
-        $(g[1]).appendChild(b);
-        if (state.ind[def[0]]) setIndicator(def, g[2], true);
-      });
-    });
+    state.inds.forEach(mountInd);
+    renderInds(); fitPanes();
   }
 
   // ── 그리기 ──
@@ -1560,21 +1646,19 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) { chart.removeOverlay({ id: selectedId }); e.preventDefault(); }
   });
 
-  if (window.ResizeObserver) new ResizeObserver(function () { chart.resize(); }).observe($('chart'));
+  if (window.ResizeObserver) new ResizeObserver(function () { chart.resize(); fitPanes(); }).observe($('chart'));
   else window.addEventListener('resize', function () { chart.resize(); });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
   new MutationObserver(applyTheme).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
-  $('ind-param-btn').addEventListener('click', function () {
-    var box = $('ind-params'), open = box.hidden;
-    if (open) buildParamPanel();
+  $('ind-add-btn').addEventListener('click', function () {
+    var box = $('ind-picker'), open = box.hidden;
+    if (open) { $('ind-search').value = ''; buildPicker(); }
     box.hidden = !open; this.setAttribute('aria-pressed', open ? 'true' : 'false');
+    if (open) $('ind-search').focus();
   });
-  $('ind-color-btn').addEventListener('click', function () {
-    var box = $('ind-colors'), open = box.hidden;
-    if (open) buildColorPanel();
-    box.hidden = !open; this.setAttribute('aria-pressed', open ? 'true' : 'false');
-  });
+  $('ind-search').addEventListener('input', buildPicker);
+  $('ind-search').addEventListener('keydown', function (e) { e.stopPropagation(); });
 
   buildRail();
   applyTheme();
