@@ -1,6 +1,6 @@
 {
-  "versionCode": 145,
-  "versionName": "0.1.45",
+  "versionCode": 146,
+  "versionName": "0.1.46",
   "apkUrl": "J-Photo.apk",
-  "notes": "네이버 지도 키 연결, 폴더 보기(폴더 안 사진 조회·그 폴더만 분석·사진 위치 지도), 지도에서 사진을 골라 폴더로 옮기기"
+  "notes": "네이버 지도가 회색 빈 칸으로 나오던 문제 고침 (지도 칸 높이)"
 }
