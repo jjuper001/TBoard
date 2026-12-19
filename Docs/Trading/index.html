@@ -103,6 +103,12 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
 .app > *{min-width:0;max-width:100%}
 .pick2{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;flex:0 1 420px}
 .pick2 label{flex:none}
+.pick2.sets{flex:0 1 auto;flex-wrap:wrap}
+.pick2.sets select{width:auto;min-width:110px;max-width:200px}
+.pick2.sets .seg{flex:none}
+.setedit{display:inline-flex;align-items:center;gap:6px}
+.setedit input{font:inherit;font-size:13px;padding:4px 8px;width:150px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
+#set-note{white-space:nowrap}
 .pick2 select{font-size:13px;font-weight:500;padding:4px 6px;min-width:0;width:100%}
 .btbox{display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-height:320px;overflow:auto;min-width:0}
 .btcards{display:flex;flex-wrap:wrap;gap:6px 18px}
@@ -195,6 +201,21 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     <div class="seg" role="group" aria-label="실시간" id="live-seg" hidden>
       <button type="button" id="live-btn" aria-pressed="false" title="업비트에서 직접 받아 실시간으로 봅니다">실시간(업비트)</button>
     </div>
+    <div class="pick2 sets" id="sets-box">
+      <label class="label" for="set">추세선</label>
+      <select id="set" title="이 종목에 저장된 추세선 버전"></select>
+      <span class="seg" id="set-btns">
+        <button type="button" id="set-new" title="빈 화면으로 새 버전을 만듭니다">새로</button>
+        <button type="button" id="set-copy" title="지금 버전을 복사해 새 버전을 만듭니다">복사</button>
+        <button type="button" id="set-name" title="지금 버전의 이름을 바꿉니다">이름</button>
+        <button type="button" id="set-del" title="지금 버전을 지웁니다">지우기</button>
+      </span>
+      <span class="setedit" id="set-edit" hidden>
+        <input id="set-input" type="text" maxlength="30" placeholder="이름 (비우면 자동)" aria-label="추세선 버전 이름">
+        <span class="seg"><button type="button" id="set-ok">확인</button><button type="button" id="set-cancel">취소</button></span>
+      </span>
+      <span class="label" id="set-note" aria-live="polite"></span>
+    </div>
     <div class="pick2">
       <label class="label" for="bt">백테스팅</label>
       <select id="bt"><option value="">표시 안 함</option></select>
@@ -264,7 +285,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   // 차트 버전. 이 한 줄에서만 관리하고 화면 하단 문구가 이 값을 읽는다. 형식은 메인.가운데.끝자리 (J-Board 와 같은 기준, 사용자 지시 2026-12-20).
   //  - 끝자리: 개발 서버 배포 때 chart/build_site.py 가 올린다 (TTrading)  - 가운데: 운영 서버 배포 때 TSystem 이 올리고 끝자리는 0
   //  - 메인: 사용자가 올려 달라고 할 때만.  아래 한 줄의 모양(따옴표·세미콜론 포함)을 바꾸지 않는다. 배포 도구가 이 줄을 글자로 찾아 고친다.
-  var VERSION = '0.1.0';
+  var VERSION = '0.1.1';
   document.getElementById('ver').textContent = '트레이딩 차트 v' + VERSION;
 
   // ── 설정: 자료 폴더와 Supabase. 페이지에서 window.TCHART_CONFIG 로 바꿀 수 있다 ──
@@ -1107,9 +1128,151 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     hist.undo.push(hist.cur);
     if (hist.undo.length > 100) hist.undo.shift();
     hist.redo = []; hist.cur = snap;
-    store.set(loadedKey, JSON.parse(snap));
+    commitDrawings(JSON.parse(snap));
     markTools();
   }
+
+  // ── 추세선 버전 (사용자 지시 2026-12-20): 종목마다 여러 버전을 이름 붙여 저장한다 ──
+  // 그리면 지금 버전에 바로 저장된다. 버전이 없을 때 처음 그리면 "추세선1"이 저절로 생긴다(이름을 주지 않으면 추세선1, 2, 3 …).
+  // 저장하는 곳: 로그인돼 있으면 Supabase ttrading_chart_layouts(회원·종목마다 한 줄, drawings = {v:2, active, sets:[{id,name,items}]}),
+  //             항상 이 브라우저(tchart:sets:<종목>)에도 둔다. 서버에 아직 못 올린 것이 있으면(unsynced) 다음에 열 때 이 브라우저 것을 올린다.
+  var sets = { sym: null, sid: null, active: null, list: [] };
+  var pushTimer = null, pending = null;
+  function setsKey(sym) { return 'tchart:sets:' + sym; }
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function nextName() {
+    var n = 0;
+    sets.list.forEach(function (s) { var m = /^추세선(\d+)$/.exec(s.name); if (m) n = Math.max(n, +m[1]); });
+    return '추세선' + (n + 1);
+  }
+  function activeSet() { for (var i = 0; i < sets.list.length; i++) if (sets.list[i].id === sets.active) return sets.list[i]; return null; }
+  function setNote(t) { $('set-note').textContent = t || ''; }
+  function renderSets() {
+    var sel = $('set'); sel.innerHTML = '';
+    if (!sets.list.length) { var o = document.createElement('option'); o.value = ''; o.textContent = '저장된 것 없음'; sel.appendChild(o); }
+    sets.list.forEach(function (s) {
+      var o = document.createElement('option'); o.value = s.id; o.textContent = s.name + ' (' + s.items.length + ')'; sel.appendChild(o);
+    });
+    sel.value = sets.active || '';
+    sel.disabled = !sets.list.length;
+    ['set-copy', 'set-name', 'set-del'].forEach(function (id) { $(id).disabled = !activeSet(); });
+  }
+  function persistSets() {
+    store.set(setsKey(sets.sym), { active: sets.active, list: sets.list, unsynced: true });
+    pending = { sym: sets.sym, sid: sets.sid, body: { v: 2, active: sets.active, sets: sets.list } };
+    clearTimeout(pushTimer); pushTimer = setTimeout(flushPush, 700);
+  }
+  function jwtSub(tk) { try { return JSON.parse(atob(tk.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; } catch (e) { return null; } }
+  function flushPush() {
+    clearTimeout(pushTimer);
+    var job = pending; pending = null;
+    if (!job) return Promise.resolve();
+    if (JSON.stringify(job.body).length > 190000) { if (job.sym === sets.sym) setNote('선이 너무 많아 서버에 저장하지 못했습니다'); return Promise.resolve(); }
+    return auth.token().then(function (tk) {
+      var uid = tk && jwtSub(tk);
+      if (!uid || job.sid == null) { if (job.sym === sets.sym) setNote('이 브라우저에만 저장됨'); return; }
+      return fetch(CFG.supabase + '/rest/v1/ttrading_chart_layouts?on_conflict=user_id,symbol_id', {
+        method: 'POST',
+        headers: { apikey: CFG.key, Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify([{ user_id: uid, symbol_id: job.sid, drawings: job.body, updated_at: new Date().toISOString() }])
+      }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        var loc = store.get(setsKey(job.sym), null);
+        if (loc && !pending) { loc.unsynced = false; store.set(setsKey(job.sym), loc); }
+        if (job.sym === sets.sym) setNote('저장됨');
+      });
+    }).catch(function () { if (job.sym === sets.sym) setNote('서버 저장 실패 (이 브라우저에는 저장됨)'); });
+  }
+  function commitDrawings(list) {
+    var s = activeSet();
+    if (!s) {
+      if (!list.length) return;
+      s = { id: newId(), name: nextName(), items: [] };
+      sets.list.push(s); sets.active = s.id;
+    }
+    s.items = list;
+    persistSets(); renderSets();
+  }
+  function showSet() {   // 지금 버전을 화면에 다시 그린다
+    var s = activeSet();
+    hist = { cur: '[]', undo: [], redo: [] };
+    applySnapshot(s ? s.items : [], 'sets');
+    renderSets();
+  }
+  function loadSets(sym, sid) {
+    flushPush();
+    setNote(''); closeSetEdit();
+    var loc = store.get(setsKey(sym), null);
+    if (!loc) {   // 예전 방식(종목마다 한 벌)으로 저장된 선이 있으면 "추세선1"로 옮긴다
+      var old = store.get('tchart:draw2:' + sym, []);
+      loc = old && old.length ? { active: 'a1', list: [{ id: 'a1', name: '추세선1', items: old }], unsynced: true } : { active: null, list: [] };
+    }
+    sets = { sym: sym, sid: sid, active: loc.active, list: loc.list || [] };
+    if (!activeSet() && sets.list.length) sets.active = sets.list[0].id;
+    showSet();
+    auth.token().then(function (tk) {
+      var uid = tk && jwtSub(tk);
+      if (!uid || sid == null) { if (sets.list.length) setNote('이 브라우저에만 저장됨'); return; }
+      return fetch(CFG.supabase + '/rest/v1/ttrading_chart_layouts?select=drawings&user_id=eq.' + uid + '&symbol_id=eq.' + sid,
+        { headers: { apikey: CFG.key, Authorization: 'Bearer ' + tk } }).then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) {
+        if (sets.sym !== sym || pending) return;   // 그사이 종목을 바꿨거나 새로 그렸다
+        var d = rows[0] && rows[0].drawings, remote = d && d.v === 2 && Array.isArray(d.sets) ? d : null;
+        if (loc.unsynced && sets.list.length) { persistSets(); return; }   // 이 브라우저에 못 올린 것이 있다 → 올린다
+        if (!remote) { if (sets.list.length) persistSets(); return; }
+        if (JSON.stringify(remote.sets) === JSON.stringify(sets.list) && remote.active === sets.active) { setNote(sets.list.length ? '저장됨' : ''); return; }
+        sets.list = remote.sets; sets.active = remote.active;
+        if (!activeSet() && sets.list.length) sets.active = sets.list[0].id;
+        store.set(setsKey(sym), { active: sets.active, list: sets.list, unsynced: false });
+        showSet(); setNote(sets.list.length ? '저장됨' : '');
+      });
+    }).catch(function () {});
+  }
+  var setEditMode = null;
+  function closeSetEdit() { setEditMode = null; $('set-edit').hidden = true; $('set-btns').hidden = false; }
+  function openSetEdit(mode) {
+    setEditMode = mode;
+    var s = activeSet();
+    $('set-input').value = mode === 'name' && s ? s.name : '';
+    $('set-input').placeholder = mode === 'name' ? '새 이름' : '이름 (비우면 ' + nextName() + ')';
+    $('set-btns').hidden = true; $('set-edit').hidden = false; $('set-input').focus();
+  }
+  function submitSetEdit() {
+    var mode = setEditMode, name = $('set-input').value.trim().slice(0, 30), s = activeSet();
+    closeSetEdit();
+    if (mode === 'name') {
+      if (!s || !name || name === s.name) return;
+      s.name = name; persistSets(); renderSets(); return;
+    }
+    var items = mode === 'copy' && s ? JSON.parse(JSON.stringify(s.items)) : [];
+    var ns = { id: newId(), name: name || nextName(), items: items };
+    sets.list.push(ns); sets.active = ns.id;
+    persistSets(); showSet();
+  }
+  $('set').addEventListener('change', function () { if (!this.value) return; sets.active = this.value; persistSets(); showSet(); });
+  $('set-new').addEventListener('click', function () { openSetEdit('new'); });
+  $('set-copy').addEventListener('click', function () { openSetEdit('copy'); });
+  $('set-name').addEventListener('click', function () { openSetEdit('name'); });
+  $('set-ok').addEventListener('click', submitSetEdit);
+  $('set-cancel').addEventListener('click', closeSetEdit);
+  $('set-input').addEventListener('keydown', function (e) {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); submitSetEdit(); } else if (e.key === 'Escape') closeSetEdit();
+  });
+  var delArmed = null;
+  $('set-del').addEventListener('click', function () {   // 한 번 더 눌러야 지운다
+    var btn = this, s = activeSet();
+    if (!s) return;
+    if (!delArmed) {
+      btn.textContent = '정말 지우기';
+      delArmed = setTimeout(function () { delArmed = null; btn.textContent = '지우기'; }, 3000);
+      return;
+    }
+    clearTimeout(delArmed); delArmed = null; btn.textContent = '지우기';
+    sets.list = sets.list.filter(function (x) { return x.id !== s.id; });
+    sets.active = sets.list.length ? sets.list[sets.list.length - 1].id : null;
+    persistSets(); showSet();
+  });
+  window.addEventListener('pagehide', function () { flushPush(); });
   function overlayDef(base, color) {
     base.groupId = 'draw';
     if (color) { base.extendData = { color: color }; base.styles = { line: { color: color } }; }
@@ -1137,17 +1300,16 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     });
     setTimeout(function () { loadedKey = key; hist.cur = serialize(); markTools(); }, 0);
   }
-  function restoreDrawings() {
-    var key = 'tchart:draw2:' + state.sym;   // 종목별 (모든 봉 주기에서 같은 선)
-    hist = { cur: '[]', undo: [], redo: [] };
-    applySnapshot(store.get(key, []), key);
+  function restoreDrawings() {   // 종목별 (모든 봉 주기에서 같은 선). 같은 종목이면 다시 읽지 않고 지금 버전을 다시 그린다
+    var s = symById[state.sym];
+    if (sets.sym === state.sym) showSet(); else loadSets(state.sym, s ? s.sid : null);
   }
   function stepHistory(from, to) {
     if (!loadedKey || !from.length) return;
     var key = loadedKey, snap = from.pop();
     to.push(hist.cur); hist.cur = snap;
     var list = JSON.parse(snap);
-    store.set(key, list);
+    commitDrawings(list);
     applySnapshot(list, key);
   }
   function undo() { stepHistory(hist.undo, hist.redo); }
