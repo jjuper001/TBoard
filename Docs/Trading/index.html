@@ -246,10 +246,10 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   </section>
 
   <footer class="foot">
-    <span id="src">자료: Yahoo Finance 일봉</span>
-    <span id="src2"></span>
-    <span>그린 선은 종목별로 이 브라우저에 저장됩니다. Ctrl+Z로 되돌립니다.</span>
-    <span>정보 정리이며 투자 권유가 아님</span>
+    <!-- 아래 안내 문구는 화면에서 뺐다 (사용자 지시 2026-12-20). 출처와 받은 시각은 위쪽 시세 줄에 마우스를 올리면 나온다 -->
+    <span id="ver"></span>
+    <span id="src" hidden></span>
+    <span id="src2" hidden></span>
     <button type="button" class="linkbtn" id="logout" hidden>로그아웃</button>
   </footer>
 </div>
@@ -261,6 +261,11 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   var K = window.klinecharts;
   var $ = function (id) { return document.getElementById(id); };
   var root = document.documentElement;
+  // 차트 버전. 이 한 줄에서만 관리하고 화면 하단 문구가 이 값을 읽는다. 형식은 메인.가운데.끝자리 (J-Board 와 같은 기준, 사용자 지시 2026-12-20).
+  //  - 끝자리: 개발 서버 배포 때 chart/build_site.py 가 올린다 (TTrading)  - 가운데: 운영 서버 배포 때 TSystem 이 올리고 끝자리는 0
+  //  - 메인: 사용자가 올려 달라고 할 때만.  아래 한 줄의 모양(따옴표·세미콜론 포함)을 바꾸지 않는다. 배포 도구가 이 줄을 글자로 찾아 고친다.
+  var VERSION = '0.1.0';
+  document.getElementById('ver').textContent = '트레이딩 차트 v' + VERSION;
 
   // ── 설정: 자료 폴더와 Supabase. 페이지에서 window.TCHART_CONFIG 로 바꿀 수 있다 ──
   var CFG = { data: 'data/', supabase: 'https://ohikfsjqzppapvmpjkbd.supabase.co', key: 'sb_publishable_GSOK-65ySg4CLnEKQeIstQ_Eh0pviMT' };
@@ -520,7 +525,8 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     var gen = manifest && manifest.generated_at ? new Date(manifest.generated_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
     $('src').textContent = '자료: 수집 파일(' + (s.src === 'upbit' ? '업비트' : s.src === 'naver' ? '네이버' : s.src === 'massive' ? 'Massive' : 'Yahoo Finance') + (gen ? ', 목록 ' + gen + ' 한국 시각' : '') + ')' +
       (dbCount ? ' + Supabase 봉 ' + dbCount + '개' : '') + (metaSrc ? ' · 종목 목록 ' + metaSrc : '');
-    $('src2').textContent = '실시간이 아니며, 수집 시각에 장이 열려 있던 종목의 마지막 봉은 마감값이 아닙니다. 왼쪽 끝으로 끌면 과거 봉을 더 읽습니다.';
+    $('src2').textContent = '';
+    $('q-asof').title = $('src').textContent;
   }
 
   // 일봉을 주봉·월봉으로 묶는다 (주는 월요일 시작, 날짜는 UTC 기준 = 각 시장의 거래일)
@@ -772,6 +778,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     if (live_) {
       $('src').textContent = '자료: 업비트 공개 API (실시간 체결, 15초마다 봉을 다시 맞춤). 왼쪽 끝으로 끌면 과거 봉을 더 받습니다.';
       $('src2').textContent = '';
+      $('q-asof').title = $('src').textContent;
     }
     loadedKey = null;
     cancelDrawing();
