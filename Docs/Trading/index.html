@@ -1,5 +1,6 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
-<script>window.TCHART_CONFIG={data:'Data/'};</script>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><style>body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
+<script src="../../vendor/supabase-2.119.0.js"></script>
+<script>window.TCHART_CONFIG={storage:'ttrading-data',board:'../../'};</script>
 <title>트레이딩 차트 시험판</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="claude:search" content="주식·지수·코인·환율의 일봉을 캔들 차트로 보는 시험판이다. 끌어서 시간을 옮기고 휠로 확대·축소하며, 추세선·수평선·채널·피보나치를 그리고 이동평균·볼린저·거래량·MACD·RSI 같은 보조지표를 켜고 끈다. 트레이딩뷰와 비슷한 화면의 기술적 분석 차트 도구다.">
@@ -76,6 +77,14 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
 .chartbox{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:8px;min-width:0;min-height:0;overflow:hidden}
 #chart{position:absolute;inset:0}
 .hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:5;background:var(--fg);color:var(--bg);font-size:12.5px;padding:5px 12px;border-radius:999px;max-width:calc(100% - 24px);text-align:center;pointer-events:none}
+.login{position:absolute;inset:0;z-index:5;margin:auto;width:min(320px,calc(100% - 32px));height:max-content;display:flex;flex-direction:column;gap:6px;padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-family:var(--font-ui);color:var(--fg)}
+.login b{font-size:16px}.login p{margin:0 0 6px;color:var(--muted);font-size:13px;line-height:1.5}
+.login label{font-size:12px;color:var(--muted)}
+.login input{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+.login button{font:inherit;font-weight:600;margin-top:8px;padding:10px;border:0;border-radius:6px;background:var(--accent);color:var(--panel);cursor:pointer}
+.login a.go{font-weight:600;margin-top:8px;padding:10px;border-radius:6px;border:1px solid var(--accent);color:var(--accent);text-align:center;text-decoration:none}
+.login button:disabled{opacity:.6}.login .note{min-height:18px;font-size:12px;color:var(--down)}
+.linkbtn{font:inherit;background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer}
 .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:var(--muted);z-index:4;pointer-events:none}
 
 .inds{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
@@ -199,6 +208,22 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
       <div class="pop" id="color-pop" role="dialog" aria-label="색 고르기" hidden></div>
       <div class="hint" id="hint" hidden></div>
       <div class="msg" id="msg" hidden></div>
+      <div class="login" id="gate" hidden>
+        <b>관리자 로그인이 필요합니다</b>
+        <p id="gate-note"></p>
+        <a class="go" id="gate-link" href="#" target="_blank" rel="noopener">게시판에서 로그인하기</a>
+        <button type="button" id="gate-again">로그인했어요, 다시 읽기</button>
+      </div>
+      <form class="login" id="login" hidden autocomplete="on">
+        <b>관리자 로그인</b>
+        <p>시세 자료는 관리자 계정으로 로그인해야 볼 수 있습니다. 게시판(J-Board)과 같은 계정입니다.</p>
+        <label for="login-id">아이디(이메일)</label>
+        <input id="login-id" type="email" autocomplete="username" required>
+        <label for="login-pw">비밀번호</label>
+        <input id="login-pw" type="password" autocomplete="current-password" required>
+        <button type="submit" id="login-go">로그인</button>
+        <span class="note" id="login-note" aria-live="polite"></span>
+      </form>
     </div>
   </div>
 
@@ -225,6 +250,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     <span id="src2"></span>
     <span>그린 선은 종목별로 이 브라우저에 저장됩니다. Ctrl+Z로 되돌립니다.</span>
     <span>정보 정리이며 투자 권유가 아님</span>
+    <button type="button" class="linkbtn" id="logout" hidden>로그아웃</button>
   </footer>
 </div>
 
@@ -240,6 +266,55 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   var CFG = { data: 'data/', supabase: 'https://ohikfsjqzppapvmpjkbd.supabase.co', key: 'sb_publishable_GSOK-65ySg4CLnEKQeIstQ_Eh0pviMT' };
   Object.keys(window.TCHART_CONFIG || {}).forEach(function (k) { CFG[k] = window.TCHART_CONFIG[k]; });
   var INLINE = window.TCHART_INLINE || null;   // 파일 한 개로 묶은 판: {상대 경로: 내용}
+  // CFG.storage = 'ttrading-data' 처럼 버킷 이름을 주면 자료를 Supabase 비공개 저장소에서 읽는다 (관리자 로그인 필요, 사용자 결정 2026-12-20)
+  var STORAGE = !INLINE && CFG.storage ? CFG.supabase + '/storage/v1/object/authenticated/' + CFG.storage + '/' : null;
+
+  // ── 로그인 (저장소에서 읽을 때만 쓴다) ──
+  // 게시판과 같은 주소에 있을 때(CFG.board 와 supabase-js 가 있을 때): 게시판과 같은 설정의 supabase-js 연결로 로그인을 같이 쓴다
+  //   (TBoard 안내 2026-12-20: storageKey 를 바꾸지 않는다, signOut 을 부르지 않는다, 토큰 갱신은 라이브러리에 맡긴다).
+  // 그 밖(파일로 열 때 등): 이 차트만의 로그인을 이 브라우저의 'tchart-auth' 에 둔다.
+  var boardClient = (STORAGE && CFG.board && window.supabase && window.supabase.createClient)
+    ? window.supabase.createClient(CFG.supabase, CFG.key, { auth: { detectSessionInUrl: false } }) : null;
+  var auth = boardClient ? {
+    shared: true,
+    token: function () {
+      return boardClient.auth.getSession().then(function (r) { return (r.data && r.data.session && r.data.session.access_token) || null; })
+        .catch(function () { return null; });
+    },
+    hasOwn: function () { return false; }
+  } : (function () {
+    var OWN = 'tchart-auth', ref = (CFG.supabase.match(/\/\/([^.]+)\./) || [])[1], BOARD = 'sb-' + ref + '-auth-token';
+    function read(key) { try { var v = JSON.parse(localStorage.getItem(key)); return v && v.access_token ? v : null; } catch (e) { return null; } }
+    function fresh(s) { return s && s.expires_at && s.expires_at * 1000 > Date.now() + 60000; }
+    function keep(j) {
+      var s = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600) };
+      try { localStorage.setItem(OWN, JSON.stringify(s)); } catch (e) {}
+      return s.access_token;
+    }
+    function post(grant, body) {
+      return fetch(CFG.supabase + '/auth/v1/token?grant_type=' + grant, { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.access_token) throw new Error(j.error_description || j.msg || '로그인하지 못했습니다'); return j; }); });
+    }
+    var pending = null;
+    function token() {   // 쓸 수 있는 토큰. 없으면 null
+      var own = read(OWN), board = read(BOARD);
+      if (fresh(own)) return Promise.resolve(own.access_token);
+      if (fresh(board)) return Promise.resolve(board.access_token);
+      if (own && own.refresh_token) {
+        if (!pending) pending = post('refresh_token', { refresh_token: own.refresh_token }).then(keep)
+          .catch(function () { try { localStorage.removeItem(OWN); } catch (e) {} return null; })
+          .then(function (v) { pending = null; return v; });
+        return pending;
+      }
+      return Promise.resolve(null);
+    }
+    return {
+      token: token,
+      login: function (email, pw) { return post('password', { email: email, password: pw }).then(keep); },
+      logout: function () { try { localStorage.removeItem(OWN); } catch (e) {} },
+      hasOwn: function () { return !!read(OWN); }
+    };
+  })();
 
   // 종목 목록은 loadMeta()가 Supabase(ttrading_symbols)와 자료 폴더(symbols.json, manifest.json)에서 읽어 채운다
   var SYMS = [], symById = {}, symByName = {}, manifest = null, btIndex = [], metaSrc = '';
@@ -289,7 +364,10 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     if (fileCache[rel]) return fileCache[rel];
     var p;
     if (INLINE) p = Object.prototype.hasOwnProperty.call(INLINE, rel) ? Promise.resolve(INLINE[rel]) : Promise.reject(new Error('없음: ' + rel));
-    else p = fetch(CFG.data + rel).then(function (r) {
+    else p = (STORAGE ? auth.token().then(function (tk) {
+      if (!tk) throw new Error('로그인이 필요합니다');
+      return fetch(STORAGE + rel, { headers: { apikey: CFG.key, Authorization: 'Bearer ' + tk } });
+    }) : fetch(CFG.data + rel)).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.arrayBuffer();
     }).then(function (buf) {
@@ -306,7 +384,10 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   }
   function sbGet(path) {
     if (!CFG.supabase) return Promise.reject(new Error('Supabase 설정 없음'));
-    return fetch(CFG.supabase + '/rest/v1/' + path, { headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key } }).then(function (r) {
+    // 봉 테이블은 관리자만 읽을 수 있다(사용자 결정 2026-12-20). 로그인 토큰이 있으면 붙이고, 없으면 공개 키로 읽는다(종목 목록은 읽힌다)
+    return (STORAGE ? auth.token() : Promise.resolve(null)).then(function (tk) {
+      return fetch(CFG.supabase + '/rest/v1/' + path, { headers: { apikey: CFG.key, Authorization: 'Bearer ' + (tk || CFG.key) } });
+    }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     });
@@ -1212,13 +1293,45 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   applyTheme();
   buildIndicators();
   markTools();
-  showMsg('종목 목록을 불러오는 중');
-  loadMeta().then(function () {
-    if (!SYMS.length) { showMsg('종목 목록과 자료를 읽지 못했습니다. 자료 폴더(' + CFG.data + ')를 확인해 주세요.'); return; }
-    buildSymbols();
-    if (state.bt) getJSON('backtests/' + state.bt).then(function (res) { if (res.symbol === state.sym) { bt = res; } }).catch(function () {}).then(loadSymbol);
-    else loadSymbol();
+  function start() {
+    showMsg('종목 목록을 불러오는 중');
+    fileCache = {};
+    loadMeta().then(function () {
+      if (STORAGE && !manifest) {   // 저장소에서 목록을 못 읽었다: 로그인이 없거나 관리자 계정이 아니다
+        auth.token().then(function (tk) { askLogin(tk ? '이 계정으로는 자료를 읽을 수 없습니다. 관리자 계정으로 로그인해 주세요.' : ''); });
+        return;
+      }
+      if (!SYMS.length) { showMsg('종목 목록과 자료를 읽지 못했습니다. 자료 폴더(' + CFG.data + ')를 확인해 주세요.'); return; }
+      $('login').hidden = true; $('gate').hidden = true;
+      $('logout').hidden = !(STORAGE && auth.hasOwn());
+      buildSymbols();
+      if (state.bt) getJSON('backtests/' + state.bt).then(function (res) { if (res.symbol === state.sym) { bt = res; } }).catch(function () {}).then(loadSymbol);
+      else loadSymbol();
+    });
+  }
+  function askLogin(note) {
+    showMsg('');
+    if (auth.shared) {   // 게시판 로그인을 같이 쓴다: 로그인 창 대신 안내와 게시판 링크
+      $('gate-note').textContent = note || '시세 자료는 게시판(J-Board)에 관리자 계정으로 로그인해야 볼 수 있습니다.';
+      $('gate-link').href = CFG.board + '#/login?tab=member';
+      $('gate').hidden = false;
+      return;
+    }
+    $('login').hidden = false;
+    $('login-note').textContent = note || '';
+    $('login-id').focus();
+  }
+  $('gate-again').addEventListener('click', function () { $('gate').hidden = true; start(); });
+  $('login').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = $('login-go');
+    btn.disabled = true; $('login-note').textContent = '로그인하는 중';
+    auth.login($('login-id').value.trim(), $('login-pw').value).then(function () {
+      $('login-pw').value = ''; btn.disabled = false; $('login').hidden = true; start();
+    }).catch(function (err) { btn.disabled = false; $('login-note').textContent = '로그인하지 못했습니다. 아이디와 비밀번호를 확인해 주세요.'; });
   });
+  $('logout').addEventListener('click', function () { auth.logout(); location.reload(); });
+  start();
 })();
 </script>
 
