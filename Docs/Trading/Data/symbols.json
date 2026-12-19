@@ -1,0 +1,5 @@
+{"table":"ttrading_symbols","columns":["id", "code", "name", "market", "source", "source_code", "currency", "price_precision", "timezone", "collect_1m", "collect_1d", "root"],"rows":[
+[60,"KS200F","코스피 200 선물 (연속)","future","naver","index:FUT","KRW",2,"Asia/Seoul",false,true,null],
+[52,"WTI","WTI 원유 선물 (연속)","future","yahoo","CL=F","USD",2,"America/New_York",true,true,null],
+[73,"ZB","미국채 30년 선물 (연속)","future","yahoo","ZB=F","USD",4,"America/Chicago",true,true,null]
+]}
