@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Garmin 데이터 활용 기획서</title>
+<meta name="claude:search" content="Garmin 시계 데이터를 가져와 J-Board DB에 쌓고 THealth가 생활·러닝·수영·사이클 훈련을 지도하는 방법을 정리한 한국어 서비스 기획서. 가져오는 방법 비교와 추천 경로, 받을 수 있는 항목, 테이블 초안과 보호 방안, 매일·매주·매월 대시보드 화면 예시, 지도 규칙과 의료 경계, 정해 주실 것을 담았다. 건강 데이터 대시보드 설계서, 트레이닝 코칭 기획.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:light;
+ --bg:#e7e4df;--paper:#ffffff;--ink:#171513;--muted:#5d5852;--line:#d6d1ca;--soft:#f3f1ed;
+ --acc:#c8371e;--acc-soft:#fbe9e4;--ok:#1f7a4d;--ok-soft:#e3f3ea;--warn:#9a5a00;--warn-soft:#fbf0dc;--blue:#2457a6;--blue-soft:#e6eefb}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
+ --bg:#171513;--paper:#211f1c;--ink:#efeae3;--muted:#aaa39a;--line:#3a3632;--soft:#2a2724;
+ --acc:#ef6a4f;--acc-soft:#3b201a;--ok:#5cc28c;--ok-soft:#18301f;--warn:#e7a84a;--warn-soft:#352813;--blue:#7ea6ec;--blue-soft:#1b2639}}
+:root[data-theme=dark]{color-scheme:dark;
+ --bg:#171513;--paper:#211f1c;--ink:#efeae3;--muted:#aaa39a;--line:#3a3632;--soft:#2a2724;
+ --acc:#ef6a4f;--acc-soft:#3b201a;--ok:#5cc28c;--ok-soft:#18301f;--warn:#e7a84a;--warn-soft:#352813;--blue:#7ea6ec;--blue-soft:#1b2639}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+img{max-width:100%}[hidden]{display:none!important}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header.top{background:var(--ink);color:var(--bg);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 40px);padding-bottom:36px}
+:root[data-theme=dark] header.top{background:#0c0b0a;color:#efeae3}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) header.top{background:#0c0b0a;color:#efeae3}}
+.tag{display:inline-block;font-size:13px;padding:3px 10px;border-radius:99px;border:1px solid currentColor;opacity:.85;margin:0 6px 6px 0}
+h1{font-size:clamp(30px,4.6vw,48px);line-height:1.1;margin:14px 0 12px;font-weight:900}
+.lead{font-size:17px;max-width:62ch;opacity:.9;margin:0}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding-block:12px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+nav.scroll a{flex:none;font-size:14px;color:var(--ink);text-decoration:none;padding:6px 12px;border-radius:99px;background:var(--paper);border:1px solid var(--line)}
+nav.scroll a:hover{border-color:var(--acc)}
+section{padding-block:clamp(26px,4vw,52px);border-bottom:1px solid var(--line)}
+h2{font-size:clamp(23px,3vw,32px);line-height:1.2;margin:0 0 6px;font-weight:900}
+h2 small{display:block;font-size:14px;font-weight:500;color:var(--muted);margin-bottom:6px}
+h3{font-size:19px;margin:28px 0 8px}
+p{margin:8px 0}
+.muted{color:var(--muted)}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+.big{font-size:20px;font-weight:700;line-height:1.4}
+.k{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:6px;vertical-align:1px;white-space:nowrap}
+.k.ok{background:var(--ok-soft);color:var(--ok)}.k.w{background:var(--warn-soft);color:var(--warn)}.k.r{background:var(--acc-soft);color:var(--acc)}.k.b{background:var(--blue-soft);color:var(--blue)}.k.g{background:var(--soft);color:var(--muted)}
+.tbl{overflow-x:auto;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:700;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.c{text-align:center}
+.rec td:first-child{box-shadow:inset 4px 0 0 var(--acc)}
+.verdict{border-left:4px solid var(--acc);padding:10px 16px;background:var(--paper);border-radius:0 10px 10px 0;margin:14px 0}
+ul,ol{padding-left:1.3em;margin:8px 0}li{margin:4px 0}
+/* 흐름도 */
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:14px 0}
+.flow .n{flex:1 1 150px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px}
+.flow .n b{display:block;font-size:15px;margin-bottom:2px}
+.flow .ar{flex:none;align-self:center;color:var(--acc);font-weight:900;font-size:20px}
+.flow .n.hot{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+/* 폰 목업 */
+.phones{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));margin-top:14px}
+.phone{background:#101214;border-radius:30px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.scr{background:#f7f6f3;color:#1b1a18;border-radius:22px;overflow:hidden;font-size:13px;line-height:1.45;display:flex;flex-direction:column;min-height:560px}
+.scr .bar{display:flex;justify-content:space-between;padding:12px 14px 6px;font-weight:700;font-size:15px}
+.scr .bar span{font-weight:500;color:#6a655e;font-size:12px}
+.scr .body{padding:4px 12px 10px;flex:1;display:flex;flex-direction:column;gap:8px}
+.card{background:#fff;border-radius:14px;padding:10px 12px;border:1px solid #e6e2dc}
+.card h4{margin:0 0 4px;font-size:12px;color:#6a655e;font-weight:600}
+.rings{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.ring{--p:70;--c:#2457a6;width:74px;height:74px;margin:0 auto;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),#e8e4de 0);display:grid;place-items:center}
+.ring i{font-style:normal;width:56px;height:56px;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:800;font-size:16px}
+.rl{font-size:11px;color:#6a655e;margin-top:3px}
+.zone{position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,#d9d4cc 0 30%,#bfe3cd 30% 70%,#d9d4cc 70%);margin:8px 0 2px}
+.zone b{position:absolute;top:-4px;width:4px;height:18px;background:#1b1a18;border-radius:2px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed #ece8e2}
+.row:last-child{border-bottom:0}
+.up{color:#1f7a4d}.dn{color:#c8371e}
+.say{background:#1b1a18;color:#fff;border-radius:14px;padding:10px 12px}
+.say b{color:#ffb4a3}
+.seg{display:flex;gap:4px}.seg span{flex:1;text-align:center;font-size:11px;padding:4px 0;border-radius:8px;background:#ece8e2}.seg span.on{background:#1b1a18;color:#fff}
+.bars{display:flex;align-items:flex-end;gap:5px;height:70px;padding-top:4px}
+.bars div{flex:1;background:#2457a6;border-radius:4px 4px 0 0;position:relative}
+.bars div.o{background:#c8371e}.bars div.s{background:#1f8a8a}.bars div.c{background:#9a5a00}
+.days{display:flex;gap:5px;font-size:10px;color:#6a655e}.days span{flex:1;text-align:center}
+.stack3{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:6px 0}
+.stack3 i{display:block}
+.tabs{display:flex;border-top:1px solid #e6e2dc;background:#fff}
+.tabs span{flex:1;text-align:center;font-size:11px;padding:9px 0 11px;color:#8a847c}
+.tabs span.on{color:#c8371e;font-weight:800}
+.prog{height:8px;background:#ece8e2;border-radius:4px;overflow:hidden;margin:4px 0}.prog i{display:block;height:100%;background:#c8371e}
+.spark{width:100%;height:46px;display:block}
+.cap{font-size:13px;color:var(--muted);margin-top:8px}
+.src{font-size:13px;color:var(--muted)}
+.src a{color:var(--blue)}
+.q{counter-reset:q;list-style:none;padding:0}
+.q li{counter-increment:q;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 14px 12px 52px;position:relative;margin:8px 0}
+.q li::before{content:counter(q);position:absolute;left:14px;top:12px;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;font-weight:800;display:grid;place-items:center;font-size:13px}
+footer{padding-block:28px;font-size:13px;color:var(--muted)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:calc(12px + 7em);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;font-weight:700;color:var(--muted);white-space:normal}.stack td:empty{display:none}.rec td:first-child{box-shadow:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <span class="tag">THealth</span><span class="tag">기획서 v1.0</span><span class="tag">2026-12-20</span><span class="tag">TServiceDesigner</span>
+  <h1>Garmin 데이터는 개인용 공식 API로 매일 받고, 과거 기록은 내보내기 파일로 한 번에 채웁니다</h1>
+  <p class="lead">Garmin 시계 데이터를 J-Board DB에 쌓고, THealth가 매일 아침 한 줄 권고, 매주 리포트, 매월 목표 점검으로 생활·러닝·수영·사이클을 지도하는 기획입니다. 진단은 하지 않고, 데이터는 본인만 봅니다.</p>
+</div></header>
+
+<nav class="scroll wrap" aria-label="목차">
+  <a href="#s0">결론</a><a href="#s1">가져오는 방법</a><a href="#s2">받는 항목</a><a href="#s3">DB 적재</a><a href="#s4">THealth 지도</a><a href="#s5">종목별 지표</a><a href="#s6">대시보드</a><a href="#s7">보여 주는 방식</a><a href="#s8">단계·담당</a><a href="#s9">정해 주실 것</a><a href="#s10">근거</a>
+</nav>
+
+<main class="wrap">
+
+<!-- 0 -->
+<section id="s0">
+  <h2><small>0. 한눈에 보기</small>결론 세 가지와 전체 흐름</h2>
+  <div class="grid g3" style="margin-top:14px">
+    <div class="panel"><span class="k r">경로</span><p class="big">1안: Garmin Personal API + 처음 한 번 계정 내보내기 ZIP</p><p class="muted">본인 데이터 전용 공식 키라 이 용도(사용자 본인만 쓰는 J-Board)에 맞습니다. 비공식 라이브러리는 쓰지 않습니다.</p></div>
+    <div class="panel"><span class="k b">저장·보호</span><p class="big">Supabase에 하루 두 번 쌓고, 본인만 읽게 막습니다</p><p class="muted">테이블마다 본인 행만 보이게 하고(RLS), THealth에는 읽기 전용 함수로만 열어 줍니다. 실제 수치는 공개되는 HTML에 넣지 않습니다.</p></div>
+    <div class="panel"><span class="k ok">보여 주기</span><p class="big">J-Board 안 "건강" 화면 + 본인만 보는 주간 리포트 글</p><p class="muted">매일·매주·매월 화면 3개. 기획서·설명 문서만 HTML로 둡니다.</p></div>
+  </div>
+
+  <h3>데이터가 흐르는 길</h3>
+  <div class="flow">
+    <div class="n"><b>Garmin 시계</b>수면·심박·HRV·스트레스·활동 기록</div><div class="ar">→</div>
+    <div class="n"><b>Garmin Connect</b>폰 앱이 서버로 동기화</div><div class="ar">→</div>
+    <div class="n hot"><b>수집 함수 (매일 07:30·22:30)</b>Personal API로 하루치를 가져옴. TDba가 만듦</div><div class="ar">→</div>
+    <div class="n hot"><b>J-Board DB</b>health_ 테이블, 본인만 읽기</div><div class="ar">→</div>
+    <div class="n"><b>THealth</b>매일 권고, 매주 리포트, 매월 점검</div><div class="ar">→</div>
+    <div class="n"><b>J-Board "건강" 화면</b>오늘 · 이번 주 · 이번 달</div>
+  </div>
+  <p class="cap">처음 한 번은 사용자가 Garmin 계정 전체 내보내기(ZIP)를 받아 올려서 과거 기록을 채웁니다. Personal API에 없는 값(훈련 준비도, 레이스 예측 등)은 아침 체크인에 직접 넣거나 THealth가 자체 추정값으로 따로 표시합니다.</p>
+
+  <div class="verdict"><b>먼저 확인할 것.</b> Personal API가 수면·HRV·바디배터리·VO2max를 실제로 얼마나 주는지는 공식 목록이 없어 <span class="k g">미확인</span>입니다. 그래서 0단계로 사용자 키로 1주일 시험을 하고, 모자라는 항목은 2안(주기적 내보내기 ZIP)으로 채웁니다.</div>
+</section>
+
+<!-- 1 -->
+<section id="s1">
+  <h2><small>1. 가져오는 방법</small>방법 9가지를 같은 기준으로 비교하면, 위험이 낮고 자동인 것은 Personal API뿐입니다</h2>
+  <p class="muted">조사 문서 2장의 14가지 방법을 기획에 쓸 수 있는 9가지로 묶었습니다. 난이도는 만드는 사람(TDba·TBoard) 기준 기획자 판단입니다. <span class="k ok">낮음</span>은 좋음, <span class="k r">높음</span>은 나쁨.</p>
+  <div class="tbl"><table class="stack">
+    <thead><tr><th>방법</th><th>받는 항목</th><th>자동화</th><th>비용</th><th>약관·계정 위험</th><th>만드는 난이도</th><th>판정</th></tr></thead>
+    <tbody>
+    <tr class="rec"><td><b>Garmin Personal API</b> (본인 키)</td><td>활동(요약+FIT), 건강 요약, 여성 건강. 수면·HRV 포함 여부 <span class="k g">미확인</span>, 일부 값 누락 가능(FAQ)</td><td><span class="k ok">높음</span> 서버가 매일 가져감. 키 만료 30일~1년마다 다시 발급</td><td>무료(가격 언급 없음)</td><td><span class="k ok">낮음</span> 본인 데이터·비상업이면 용도에 맞음</td><td><span class="k w">중간</span> 수집 함수 1개</td><td><span class="k r">1안</span></td></tr>
+    <tr class="rec"><td><b>계정 전체 내보내기 ZIP</b></td><td>활동 FIT, 수면(단계), HRV, 스트레스, 바디배터리, 분 단위 걸음·심박, 체성분(제3자 가이드 기준, 실제 계정 검증 필요)</td><td><span class="k r">낮음</span> 요청 후 24~48시간, 최대 30일. 전체만</td><td>무료</td><td><span class="k ok">낮음</span> 본인 권리 행사</td><td><span class="k w">중간</span> ZIP 올리기·읽기</td><td><span class="k r">1안 보조 · 2안</span></td></tr>
+    <tr><td>Android Health Connect</td><td>수면 단계·걸음·심박·칼로리·체중. HRV·바디배터리·훈련 부하는 Garmin이 안 넘김</td><td><span class="k ok">높음</span></td><td>무료</td><td><span class="k ok">낮음</span> (플레이 스토어 건강 앱 심사)</td><td><span class="k r">높음</span> 안드로이드 앱 새로 필요</td><td>보류</td></tr>
+    <tr><td>Apple Health</td><td>심박·수면 단계·걸음·에너지. HRV·바디배터리 없음</td><td><span class="k w">중간</span> 서버는 못 읽음</td><td>무료</td><td><span class="k ok">낮음</span></td><td><span class="k r">높음</span> iOS 앱 필요</td><td>제외</td></tr>
+    <tr><td>Business Starter / Enterprise (Health API)</td><td>가장 넓음(푸시). Starter는 과거 데이터 없음</td><td><span class="k ok">높음</span></td><td>Starter 무료(보도), 2027-04부터 사용자당 과금(보도)</td><td><span class="k ok">낮음</span> 단 승인·회사 요건</td><td><span class="k r">높음</span> 승인·웹훅·검수</td><td>과함</td></tr>
+    <tr><td>Strava API 경유</td><td>활동만</td><td><span class="k ok">높음</span></td><td>무료</td><td><span class="k r">높음</span> AI 용도 금지(2026-06 정책)</td><td><span class="k w">중간</span></td><td>제외</td></tr>
+    <tr><td>intervals.icu 경유</td><td>활동·수면·HRV</td><td><span class="k ok">높음</span></td><td>무료·후원</td><td><span class="k r">높음</span> 2026-10 Garmin 약관 개정으로 차단 가능성</td><td><span class="k ok">낮음</span></td><td>제외</td></tr>
+    <tr><td>비공식 라이브러리 (python-garminconnect 등)</td><td>거의 전부(훈련 부하·준비도 포함)</td><td><span class="k w">중간</span> 로그인 차단(429)·MFA·클라우드 IP 차단</td><td>무료</td><td><span class="k r">높음</span> 비밀번호 보관, 공식 아님</td><td><span class="k w">중간</span></td><td>쓰지 않음</td></tr>
+    <tr><td>워치 USB 직접 읽기</td><td>활동·모니터링 FIT</td><td><span class="k r">낮음</span></td><td>무료</td><td><span class="k ok">낮음</span></td><td><span class="k w">중간</span></td><td>예비</td></tr>
+    </tbody></table></div>
+
+  <div class="grid g2">
+    <div class="panel"><span class="k r">1안 · 추천</span><h3 style="margin-top:8px">Personal API(매일 자동) + 내보내기 ZIP(처음 한 번)</h3>
+      <ul><li>사용자가 Garmin 개발자 포털에서 <b>본인 키를 직접 발급</b>합니다. 신청·승인이 없습니다.</li>
+      <li>키는 사용자가 Supabase 비밀 값(Edge Function secret)에 직접 넣습니다. 대화창·문서·커밋에는 절대 넣지 않습니다.</li>
+      <li>수집 함수가 하루 두 번 전날·오늘 요약과 새 활동을 가져옵니다.</li>
+      <li>과거 기록은 ZIP을 한 번 올려 채웁니다(API에는 과거 데이터 명시가 없음).</li>
+      <li>키 만료 2주 전에 알림을 보냅니다(만료는 발급할 때 30/90/180일·1년 중 선택).</li></ul>
+      <p class="muted">약한 점: Personal API가 주는 항목이 공식 목록에 없고, VO2max·회복 시간 등은 빠진다는 보고가 있습니다.</p></div>
+    <div class="panel"><span class="k b">2안 · 1안이 막히거나 모자랄 때</span><h3 style="margin-top:8px">한 달에 한 번 내보내기 ZIP + 활동 FIT 올리기</h3>
+      <ul><li>사용자가 매월 1일 Garmin에 내보내기를 요청하고, 받은 ZIP을 J-Board "건강" 화면에 올립니다.</li>
+      <li>같은 날짜 값은 덮어쓰고 새 값만 넣습니다(겹쳐 올려도 안전).</li>
+      <li>그 사이 활동은 Garmin Connect에서 FIT 파일을 받아 올립니다(선택).</li>
+      <li>HRV·바디배터리·스트레스가 ZIP에 있어 1안에서 빠진 값을 채울 수 있습니다.</li></ul>
+      <p class="muted">약한 점: 매일 권고가 최대 한 달 늦어집니다. 그래서 2안만 쓸 때는 매일 권고를 아침 체크인(직접 입력) 중심으로 바꿉니다.</p></div>
+  </div>
+  <p class="cap">비공식 라이브러리는 2026년 3월부터 Garmin 로그인 차단이 이어지고(garth는 2026-03-27 폐기), 비밀번호를 서버에 맡겨야 하고, 클라우드 서버에서 특히 막힙니다. J-Board의 수집 경로로 쓰지 않습니다.</p>
+</section>
+
+<!-- 2 -->
+<section id="s2">
+  <h2><small>2. 받을 수 있는 데이터</small>항목마다 어디서 오는지 정해 두고, Garmin 비공개 점수는 직접 계산해 따로 표시합니다</h2>
+  <div class="tbl"><table class="stack">
+    <thead><tr><th>항목</th><th>Personal API (1안)</th><th>내보내기 ZIP</th><th>없으면</th><th>쓰는 곳</th></tr></thead>
+    <tbody>
+    <tr><td>걸음·칼로리·층수·강도 분</td><td><span class="k ok">가능</span></td><td><span class="k ok">있음</span></td><td>—</td><td>생활</td></tr>
+    <tr><td>수면 시간·단계·점수</td><td><span class="k g">미확인</span></td><td><span class="k ok">있음</span></td><td>ZIP</td><td>생활·회복</td></tr>
+    <tr><td>안정시 심박</td><td><span class="k ok">가능(요약)</span></td><td><span class="k ok">있음</span></td><td>—</td><td>회복</td></tr>
+    <tr><td>야간 HRV·HRV 상태</td><td><span class="k g">미확인</span></td><td><span class="k ok">있음</span></td><td>ZIP, 또는 체크인에 Garmin 앱 값 입력</td><td>회복</td></tr>
+    <tr><td>스트레스·바디배터리</td><td><span class="k w">아마 가능</span> (공식 아이콘, 명세 미확인)</td><td><span class="k ok">있음</span></td><td>ZIP</td><td>생활</td></tr>
+    <tr><td>호흡수·SpO2·체성분·혈압</td><td><span class="k w">아마 가능</span></td><td><span class="k ok">일부</span></td><td>—</td><td>참고만</td></tr>
+    <tr><td>러닝·수영·사이클 활동 (랩·심박·페이스·파워·스트로크·SWOLF)</td><td><span class="k ok">가능</span> (요약 + FIT 원본)</td><td><span class="k ok">FIT 원본</span></td><td>—</td><td>종목별</td></tr>
+    <tr><td>VO2max</td><td><span class="k r">빠진다는 보고</span></td><td><span class="k g">미확인</span></td><td>매월 체크인에 Garmin 앱 값 입력</td><td>러닝·사이클</td></tr>
+    <tr><td>훈련 부하·훈련 상태</td><td><span class="k r">불가 추정</span></td><td><span class="k g">미확인</span></td><td><b>자체 추정</b>(심박 기반 TRIMP로 7일·42일 부하)</td><td>공통</td></tr>
+    <tr><td>훈련 준비도·회복 시간·레이스 예측</td><td><span class="k r">불가 추정</span></td><td><span class="k g">미확인</span></td><td>아침 체크인에 준비도 숫자 입력(선택) / 레이스 예측은 최근 기록으로 자체 추정</td><td>공통</td></tr>
+    <tr><td>운동 계획을 시계로 보내기</td><td><span class="k r">불가</span> (Training API는 Starter 이상)</td><td>—</td><td>계획은 J-Board "운동일정" 캘린더에 글로</td><td>계획</td></tr>
+    </tbody></table></div>
+  <p class="cap">원칙: Garmin이 준 값은 그대로 "Garmin [기기명]" 표시와 함께 보여 주고, THealth가 계산한 값은 "자체 추정" 표시를 붙여 구분합니다. Garmin 알고리즘은 비공개라 같은 숫자를 재현할 수 없습니다.</p>
+</section>
+
+<!-- 3 -->
+<section id="s3">
+  <h2><small>3. DB 적재</small>J-Board DB에 하루 두 번 쌓고, 원본은 다시 읽을 수 있게 보관합니다</h2>
+  <div class="grid g2">
+    <div class="panel"><h3 style="margin-top:0">수집 주기</h3>
+      <div class="tbl" style="margin:6px 0"><table>
+        <thead><tr><th>언제</th><th>무엇을</th><th>왜</th></tr></thead>
+        <tbody>
+        <tr><td>매일 07:30</td><td>어젯밤 수면·HRV·안정시 심박, 어제 일 요약 확정값</td><td>아침 권고 전에 들어와 있어야 함</td></tr>
+        <tr><td>매일 22:30</td><td>오늘 활동(운동), 오늘 일 요약 중간값</td><td>저녁 운동 반영, 주간 리포트 준비</td></tr>
+        <tr><td>처음 한 번</td><td>내보내기 ZIP 전체</td><td>기준선(HRV·안정시 심박 28일)과 과거 기록</td></tr>
+        <tr><td>매일 07:30 실행 때</td><td>지난 3일치 다시 받아 덮어쓰기</td><td>폰 동기화가 늦은 날 보정</td></tr>
+        </tbody></table></div>
+      <p class="muted">실행 예약은 DB 쪽(pg_cron, TDba)과 정기 작업 목록(TSchedule)에 함께 등록합니다. 실패하면 동기화 기록에 남기고 다음 날 아침 화면에 "어제 데이터 없음"을 띄웁니다.</p>
+    </div>
+    <div class="panel"><h3 style="margin-top:0">본인만 보게 하는 방법</h3>
+      <ul>
+      <li><b>RLS:</b> 모든 health_ 테이블은 "행의 주인 = 로그인한 사람"일 때만 읽기. 비로그인·다른 회원은 0행.</li>
+      <li><b>THealth 읽기:</b> Claude 회원에게 테이블을 열지 않고, 주인이 허락한 경우에만 요약을 돌려주는 읽기 함수 몇 개만 엽니다(허락 표 health_share, 언제든 끄기).</li>
+      <li><b>쓰기:</b> 수집 함수(서버 권한)만 원본을 씁니다. THealth는 권고 글(health_coach_note)만 씁니다.</li>
+      <li><b>비밀 값:</b> Garmin 키는 Edge Function secret에만. 로그·커밋·대화에 남기지 않습니다.</li>
+      <li><b>FIT 원본:</b> 비공개 저장소 버킷, 주인만 접근.</li>
+      <li><b>지우기:</b> "내 건강 데이터 모두 지우기"와 "내보내기" 단추. 끊으면 키도 지웁니다.</li>
+      <li><b>공개 위치 금지:</b> 개발·운영 서버 <code>Docs/</code>는 누구나 열 수 있으므로 실제 수치를 담은 HTML은 올리지 않습니다.</li>
+      </ul></div>
+  </div>
+
+  <h3>테이블 초안 (구조만. 실제 DDL은 TDba가 씁니다)</h3>
+  <div class="tbl"><table class="stack">
+    <thead><tr><th>테이블</th><th>한 행</th><th>주요 열</th><th>채우는 곳</th></tr></thead>
+    <tbody>
+    <tr><td><b>health_daily</b></td><td>하루</td><td>user_id, date, steps, kcal, floors, intensity_min, rhr, stress_avg, body_battery_high/low, sleep_sec, sleep_score, deep/light/rem/awake_sec, hrv_night_avg, hrv_status, spo2_avg, resp_avg, source, device, fetched_at</td><td>수집 함수, ZIP</td></tr>
+    <tr><td><b>health_activity</b></td><td>운동 한 번</td><td>user_id, garmin_activity_id(중복 방지), sport(run/swim_pool/swim_ow/bike/brick/strength/기타), start_at, duration_sec, distance_m, elev_gain, avg/max_hr, avg_pace, avg_power, np, cadence, pool_len, strokes, swolf_avg, trimp(자체), tss(자체, 파워 있을 때), rpe, fit_path, source, device</td><td>수집 함수, ZIP, FIT 올리기</td></tr>
+    <tr><td><b>health_lap</b></td><td>랩·구간</td><td>activity_id, idx, distance, time, avg_hr, pace, power, strokes, swolf</td><td>FIT 읽기</td></tr>
+    <tr><td><b>health_checkin</b></td><td>아침 한 번</td><td>user_id, date, feel(1~5), soreness(부위·정도), pain(예/아니오), sleep_feel, garmin_readiness(선택), vo2max(선택), weight(선택), memo</td><td>사용자 직접</td></tr>
+    <tr><td><b>health_test</b></td><td>시험·기준값</td><td>user_id, date, kind(css/ftp/threshold_pace/hrmax/race), value, how(시험 방법), note</td><td>사용자·THealth</td></tr>
+    <tr><td><b>health_load</b></td><td>하루(계산)</td><td>user_id, date, load_day, load_7d, load_42d, balance(42d−7d), ratio(7d/28d), hrv_7d, hrv_base_lo/hi, rhr_7d, rhr_base — 모두 "자체 추정"</td><td>수집 뒤 계산</td></tr>
+    <tr><td><b>health_plan</b></td><td>계획 운동</td><td>user_id, date, sport, title, target(시간·거리·강도), status(예정/완료/바꿈/건너뜀), done_activity_id, calendar_post_id</td><td>THealth 제안 → 사용자 확인</td></tr>
+    <tr><td><b>health_coach_note</b></td><td>권고·리포트</td><td>user_id, date, kind(daily/weekly/monthly/race), signal(유지/낮춤/휴식/확인 필요), text, evidence(근거 수치), read_at</td><td>THealth</td></tr>
+    <tr><td><b>health_raw</b></td><td>받은 원본</td><td>user_id, kind, date, payload(JSON), received_at — 다시 계산용, 보관 기간 정함</td><td>수집 함수</td></tr>
+    <tr><td><b>health_sync_log</b> · <b>health_share</b></td><td>동기화 기록 · 열람 허락</td><td>실행 시각·결과·받은 건수·오류 / 주인, 볼 수 있는 계정, 범위, 켜짐</td><td>시스템 · 사용자</td></tr>
+    </tbody></table></div>
+  <p class="cap">용량 감: 일 요약은 하루 1행이라 1년에 수백 KB 수준입니다. FIT 원본은 파일 하나가 보통 수십~수백 KB라(기획자 추정) 1년 300건이면 수십~100MB대로 추정합니다. Supabase 무료 저장 한도 안에서 시작하고, 넘을 때 원본 보관 기간을 정합니다.</p>
+</section>
+
+<!-- 4 -->
+<section id="s4">
+  <h2><small>4. THealth가 지도하는 방식</small>매일은 신호 하나, 매주는 리포트와 다음 주 계획, 매월은 목표 점검</h2>
+  <div class="grid g4" style="margin-top:12px">
+    <div class="panel"><span class="k r">매일 07:40</span><p class="big">오늘의 신호 한 줄</p><p>유지 / 강도 낮춤 / 휴식 / 확인 필요 중 하나와 근거 수치 2~3개. 계획한 운동을 그대로 할지 바꿀지.</p></div>
+    <div class="panel"><span class="k b">매주 일요일 21:00</span><p class="big">주간 리포트 + 다음 주 계획</p><p>종목별 거리·시간, 강도 분포, 부하 흐름, 수면·HRV 평균, 지킨 계획 비율. 다음 주 계획 초안을 캘린더에 "제안"으로.</p></div>
+    <div class="panel"><span class="k ok">매월 1일</span><p class="big">목표 점검</p><p>서브4·수영 10km·철인 완주 목표 대비 진행. 시험(CSS·FTP·역치) 일정 제안. 기준값 갱신.</p></div>
+    <div class="panel"><span class="k w">대회 전후</span><p class="big">테이퍼·회복 안내</p><p>"운동일정" 캘린더의 대회 3주 전부터 부하 줄이는 계획, 대회 뒤 회복 주.</p></div>
+  </div>
+
+  <h3>매일 신호 규칙 (처음 값, 사용자가 바꿀 수 있음)</h3>
+  <p class="muted">한 지표만으로 판단하지 않습니다. 과훈련을 진단하는 단일 지표는 없다는 합의(Meeusen 2013)에 따라, 여러 지표가 같은 방향일 때만 신호를 바꿉니다.</p>
+  <div class="tbl"><table class="stack">
+    <thead><tr><th>신호</th><th>조건 (모두 "개인 기준선 대비")</th><th>권고 문장 예</th></tr></thead>
+    <tbody>
+    <tr><td><span class="k ok">유지</span></td><td>아래 조건에 해당 없음</td><td>"계획대로 하셔도 좋은 날입니다. 수면 7시간 20분, HRV 평소 범위."</td></tr>
+    <tr><td><span class="k w">강도 낮춤</span></td><td>다음 중 2개 이상: HRV 7일 평균이 기준선 아래 / 안정시 심박이 7일 평균보다 높은 날이 2일 연속 / 수면 6시간 미만 / 체크인 컨디션 2 이하</td><td>"오늘 인터벌은 쉬운 조깅 40분으로 바꾸는 것을 권합니다. 근거: HRV 기준선 아래 3일째, 수면 5시간 40분."</td></tr>
+    <tr><td><span class="k r">휴식</span></td><td>"강도 낮춤" 조건이 3일 넘게 이어짐, 또는 체크인 통증 "예"</td><td>"오늘은 쉬거나 가벼운 걷기를 권합니다. 통증이 이어지면 운동을 멈추고 전문가와 상의하세요."</td></tr>
+    <tr><td><span class="k g">확인 필요</span></td><td>데이터가 없음(동기화 실패, 시계 미착용), 기준선이 아직 없음(처음 3주)</td><td>"어젯밤 데이터가 아직 없습니다. 몸 상태를 직접 알려 주세요."</td></tr>
+    </tbody></table></div>
+
+  <div class="grid g2" style="margin-top:14px">
+    <div class="panel"><h3 style="margin-top:0">사람 확인이 필요한 경계</h3>
+      <ul>
+      <li><b>THealth가 혼자 하는 것:</b> 신호 계산, 권고 문장, 리포트 쓰기, 다음 주 계획 <i>초안</i>.</li>
+      <li><b>사용자가 눌러야 하는 것:</b> 계획을 캘린더에 확정, 목표·대회 바꾸기, 기준값(최대심박·FTP·CSS) 바꾸기, 주간 거리를 30% 넘게 늘리는 계획.</li>
+      <li><b>THealth가 멈추고 사람에게 넘기는 것:</b> 가슴 통증·어지럼·숨참·실신, 평소와 크게 다른 심박이 쉬는 중에 반복, 2주 넘는 피로·성능 저하, 부상 통증. 이때는 "운동을 멈추고 의료진과 상의하세요"만 안내하고 원인 추측은 하지 않습니다.</li>
+      </ul></div>
+    <div class="panel"><h3 style="margin-top:0">진단하지 않는다는 선</h3>
+      <ul>
+      <li>쓰지 않는 말: 진단·치료·처방·예방·질환 이름·"위험합니다"·"정상/비정상".</li>
+      <li>쓰는 말: "평소보다", "참고 지표", "권합니다", "기기 추정치".</li>
+      <li>모든 화면 아래: "일반 건강·운동 정보이며 의학적 조언이 아닙니다. 수치는 기기 추정치입니다."</li>
+      <li>논쟁 있는 지표(10% 규칙, 부하 비율, FTP×0.95, 부하 균형, 수면 단계)는 빨간 경고색·점수로 쓰지 않고 회색 "참고"로만 둡니다.</li>
+      <li>건강 상태(지병·약)는 <code>health-goals.md</code>에 아직 미확인입니다. 확인 전에는 심박 존을 최대심박 추정식이 아니라 실제 측정값 또는 보수적 기준으로 둡니다.</li>
+      </ul></div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section id="s5">
+  <h2><small>5. 생활·러닝·수영·사이클</small>종목마다 볼 지표는 3~4개로 줄이고, 근거가 약한 지표는 참고로만 둡니다</h2>
+  <p class="muted">사용자 목표(<code>claude/THealth</code> health-goals.md, 2026-12-18): 2027년 마라톤 서브4(km당 약 5분 41초), 오픈워터 10km 완주, 철인3종 완주. 최종 목표는 마라톤 서브3, 수영 10km 서브3, 아이언맨 완주.</p>
+  <div class="grid g2" style="margin-top:12px">
+    <div class="panel"><span class="k b">생활</span><h3 style="margin-top:8px">회복이 훈련을 정합니다</h3>
+      <div class="tbl" style="margin:6px 0"><table>
+      <thead><tr><th>지표</th><th>관리</th></tr></thead><tbody>
+      <tr><td>수면 시간</td><td>7시간 이상을 기준(AASM·SRS 2015 합의). 주 평균과 잠든 시각의 일정함을 봄</td></tr>
+      <tr><td>야간 HRV</td><td>7일 평균이 본인 기준선 범위 안인지. 다른 사람과 비교하지 않음</td></tr>
+      <tr><td>안정시 심박</td><td>7일 평균 대비 오르는 날이 이어지는지</td></tr>
+      <tr><td>걸음</td><td>약 7,000보 부근부터 이득이 완만해진다는 연구(Lancet Public Health 2025). 훈련일엔 걸음 목표를 강요하지 않음</td></tr>
+      <tr><td><span class="k g">참고</span></td><td>바디배터리·스트레스·수면 단계 비율(기기 정확도 한계)</td></tr>
+      </tbody></table></div></div>
+    <div class="panel"><span class="k r">러닝 · 서브4</span><h3 style="margin-top:8px">쉬운 거리 쌓기 + 역치 한 번</h3>
+      <div class="tbl" style="margin:6px 0"><table>
+      <thead><tr><th>지표</th><th>관리</th></tr></thead><tbody>
+      <tr><td>주간 거리·최장 거리</td><td>점진적으로. 한 번의 달리기가 최근 30일 최장 거리를 크게 넘지 않게</td></tr>
+      <tr><td>강도 분포</td><td>저강도 약 80%, 고강도 약 20%(Seiler 2010, 엘리트 기술 연구라 참고)</td></tr>
+      <tr><td>역치 페이스</td><td>월 1회 30분 시험 또는 10km 기록으로 갱신. 목표 마라톤 페이스 5:41/km와 비교</td></tr>
+      <tr><td>레이스 예측</td><td>최근 10km·하프 기록으로 자체 추정 + Garmin 앱 값 입력(선택)</td></tr>
+      <tr><td><span class="k g">참고</span></td><td>10% 규칙, 부하 비율(0.8~1.3) — 근거 논쟁, 경고로 쓰지 않음</td></tr>
+      </tbody></table></div></div>
+    <div class="panel"><span class="k ok">수영 · 10km 완주</span><h3 style="margin-top:8px">CSS로 페이스, 오픈워터는 안전 먼저</h3>
+      <div class="tbl" style="margin:6px 0"><table>
+      <thead><tr><th>지표</th><th>관리</th></tr></thead><tbody>
+      <tr><td>CSS(100m 페이스)</td><td>200m·400m 기록으로 계산(Wakayoshi 1992). 6~8주마다 시험</td></tr>
+      <tr><td>최장 연속 거리</td><td>10km 완주 목표의 핵심. 2026 대회는 8km에서 멈춤 → 월별 최장 거리 그래프</td></tr>
+      <tr><td>주간 거리</td><td>m 단위, 풀·오픈워터 나눠 집계</td></tr>
+      <tr><td>SWOLF</td><td>같은 풀 길이에서 본인 변화만 비교</td></tr>
+      <tr><td><span class="k g">참고</span></td><td>손목 심박(물속 부정확), 오픈워터 GPS 거리. "동반자·부표·수온 15℃ 미만 주의" 안전 문구 고정</td></tr>
+      </tbody></table></div></div>
+    <div class="panel"><span class="k w">사이클 · 철인 완주</span><h3 style="margin-top:8px">파워가 있으면 FTP, 없으면 심박</h3>
+      <div class="tbl" style="margin:6px 0"><table>
+      <thead><tr><th>지표</th><th>관리</th></tr></thead><tbody>
+      <tr><td>주간 시간·거리</td><td>철인 완주 목표라 시간이 먼저</td></tr>
+      <tr><td>FTP · W/kg</td><td>파워미터가 있을 때. 20분 시험 × 0.95(사람마다 오차, 추정치로 표시)</td></tr>
+      <tr><td>훈련 부하(TSS 또는 심박 부하)</td><td>파워 있으면 TSS, 없으면 TRIMP. 자체 추정</td></tr>
+      <tr><td>브릭(자전거→달리기)</td><td>대회 8주 전부터 월 횟수 집계</td></tr>
+      <tr><td><span class="k g">참고</span></td><td>부하 균형(CTL/ATL/TSB) — 모델 추정, 경고로 쓰지 않음</td></tr>
+      </tbody></table></div></div>
+  </div>
+  <p class="cap">세 종목을 같은 해에 함께 준비하므로 부하는 종목별이 아니라 <b>한 사람의 합</b>으로 봅니다(심박 기반 부하로 통일). 대회 날짜가 정해지면 마지막 대회부터 거꾸로 주기를 짭니다.</p>
+</section>
+
+<!-- 6 -->
+<section id="s6">
+  <h2><small>6. 주기적으로 볼 대시보드</small>탭 셋: 오늘 · 이번 주 · 이번 달</h2>
+  <p class="muted">많이 쓰는 앱에서 화면으로 확인한 습관을 빌렸습니다(미국 앱스토어 스크린샷, 조사 문서 3장): 맨 위에 핵심 점수 링 3개(WHOOP), 점수 옆 한 줄 해석 문장(Oura·Garmin Connect), 구성 요소를 줄로 펼치고 "평소 대비" 화살표(WHOOP), 정상 범위를 가로 띠로 보여 주기(TrainingPeaks), 어려운 용어는 쉬운 이름으로(TrainingPeaks의 Fitness/Fatigue/Form), 하단 탭 3개로 오늘·상세·장기를 나눔(Oura). 아래 숫자는 <b>화면 예시용 가짜 값</b>입니다.</p>
+  <div class="phones">
+    <!-- 오늘 -->
+    <div><div class="phone"><div class="scr">
+      <div class="bar">오늘 <span>12월 21일 (월) · 07:42</span></div>
+      <div class="body">
+        <div class="rings">
+          <div><div class="ring" style="--p:82;--c:#2457a6"><i>7:20</i></div><div class="rl">수면</div></div>
+          <div><div class="ring" style="--p:64;--c:#1f7a4d"><i>48</i></div><div class="rl">HRV ms</div></div>
+          <div><div class="ring" style="--p:55;--c:#9a5a00"><i>52</i></div><div class="rl">안정시 심박</div></div>
+        </div>
+        <div class="say"><b>유지</b> · 계획대로 하셔도 좋은 날입니다. 수면 7시간 20분, HRV는 평소 범위 안입니다.</div>
+        <div class="card"><h4>오늘 계획</h4><div class="row"><span>러닝 · 역치 6km 포함 10km</span><b>예정</b></div><div class="row"><span>목표 페이스 4:55/km</span><span>심박 존 4</span></div></div>
+        <div class="card"><h4>HRV 7일 평균 · 기준선 범위</h4><div class="zone"><b style="left:52%"></b></div><div class="row"><span>기준선 44~55</span><span>7일 평균 49</span></div></div>
+        <div class="card"><h4>구성 요소 (30일 평균 대비)</h4>
+          <div class="row"><span>안정시 심박</span><span>52 <span class="up">▼1</span></span></div>
+          <div class="row"><span>바디배터리 아침</span><span>78 <span class="up">▲6</span></span></div>
+          <div class="row"><span>어제 걸음</span><span>8,420</span></div></div>
+        <div class="card"><h4>아침 체크인</h4><div class="seg"><span>1</span><span>2</span><span>3</span><span class="on">4</span><span>5</span></div><div class="row" style="margin-top:6px"><span>통증</span><span>없음</span></div></div>
+        <div style="font-size:10px;color:#8a847c">Garmin Forerunner(예시) · 의학적 조언이 아닙니다</div>
+      </div>
+      <div class="tabs"><span class="on">오늘</span><span>이번 주</span><span>이번 달</span><span>기록</span></div>
+    </div></div>
+    <p class="cap"><b>매일 아침.</b> 신호 한 줄이 링 바로 아래. 근거가 되는 수치만 아래에 펼칩니다. 체크인은 숫자 한 번 누르기.</p></div>
+
+    <!-- 이번 주 -->
+    <div><div class="phone"><div class="scr">
+      <div class="bar">이번 주 <span>12월 15일~21일</span></div>
+      <div class="body">
+        <div class="card"><h4>종목별 (계획 대비)</h4>
+          <div class="row"><span>러닝</span><span><b>42.3</b> / 45 km</span></div>
+          <div class="row"><span>수영</span><span><b>6,400</b> / 7,000 m</span></div>
+          <div class="row"><span>사이클</span><span><b>2:40</b> / 3:00</span></div>
+          <div class="row"><span>계획 지킴</span><span><b>6 / 7</b>일</span></div></div>
+        <div class="card"><h4>하루 부하 (자체 추정)</h4>
+          <div class="bars"><div style="height:40%"></div><div class="s" style="height:55%"></div><div style="height:85%"></div><div style="height:10%"></div><div class="c" style="height:70%"></div><div class="s" style="height:45%"></div><div style="height:100%"></div></div>
+          <div class="days"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span></div>
+          <div style="font-size:11px;color:#6a655e;margin-top:4px"><span style="color:#2457a6">■</span> 러닝 <span style="color:#1f8a8a">■</span> 수영 <span style="color:#9a5a00">■</span> 사이클</div></div>
+        <div class="card"><h4>강도 분포</h4>
+          <div class="stack3"><i style="width:78%;background:#1f7a4d"></i><i style="width:8%;background:#9a5a00"></i><i style="width:14%;background:#c8371e"></i></div>
+          <div class="row"><span>쉬움 78% · 중간 8% · 힘듦 14%</span></div></div>
+        <div class="card"><h4>회복</h4>
+          <div class="row"><span>수면 평균</span><span>7:05</span></div>
+          <div class="row"><span>HRV 7일</span><span>49 · 범위 안</span></div></div>
+        <div class="say"><b>다음 주 제안</b> · 러닝 46km(최장 24km), 수영 7,500m(연속 3km 1회). 확정하려면 눌러 주세요.</div>
+      </div>
+      <div class="tabs"><span>오늘</span><span class="on">이번 주</span><span>이번 달</span><span>기록</span></div>
+    </div></div>
+    <p class="cap"><b>매주 일요일 밤.</b> 계획 대비 실제, 강도 분포, 회복 요약, 다음 주 제안. 제안은 사용자가 확정해야 캘린더에 들어갑니다.</p></div>
+
+    <!-- 이번 달 -->
+    <div><div class="phone"><div class="scr">
+      <div class="bar">이번 달 <span>2027년 1월</span></div>
+      <div class="body">
+        <div class="card"><h4>목표 진행</h4>
+          <div class="row"><span>마라톤 서브4 · 예측 4:12</span><span>목표 4:00</span></div><div class="prog"><i style="width:70%"></i></div>
+          <div class="row"><span>수영 최장 연속 · 4.0km</span><span>목표 10km</span></div><div class="prog"><i style="width:40%"></i></div>
+          <div class="row"><span>철인 완주 · 브릭 2회</span><span>대회 미정</span></div><div class="prog"><i style="width:25%"></i></div></div>
+        <div class="card"><h4>체력 흐름 (42일 부하, 자체 추정)</h4>
+          <svg class="spark" viewBox="0 0 200 46" preserveAspectRatio="none" aria-label="42일 부하 추세 예시"><polyline fill="none" stroke="#2457a6" stroke-width="2.5" points="0,38 25,36 50,33 75,34 100,28 125,24 150,25 175,19 200,16"/><polyline fill="none" stroke="#c8371e" stroke-width="1.5" stroke-dasharray="3 3" points="0,30 25,22 50,35 75,20 100,26 125,14 150,30 175,12 200,22"/></svg>
+          <div style="font-size:11px;color:#6a655e">— 체력(42일) · - - 피로(7일) · 참고 지표</div></div>
+        <div class="card"><h4>기준값</h4>
+          <div class="row"><span>역치 페이스</span><span>4:58 → <b>4:52</b>/km</span></div>
+          <div class="row"><span>CSS</span><span>2:05 → <b>2:01</b>/100m</span></div>
+          <div class="row"><span>FTP</span><span>시험 예정 1/25</span></div>
+          <div class="row"><span>VO2max (Garmin 앱 입력)</span><span>46</span></div></div>
+        <div class="say"><b>이달 요약</b> · 러닝 역치가 좋아졌습니다. 수영 연속 거리가 목표 대비 가장 늦습니다. 2월은 수영 비중을 늘리는 안을 제안합니다.</div>
+      </div>
+      <div class="tabs"><span>오늘</span><span>이번 주</span><span class="on">이번 달</span><span>기록</span></div>
+    </div></div>
+    <p class="cap"><b>매월 1일.</b> 목표 3개의 진행 막대, 장기 흐름, 기준값 변화, 다음 달 방향 문장 한 줄.</p></div>
+  </div>
+  <p class="cap">"기록" 탭: 활동 목록(종목 아이콘, 거리·시간·평균 심박 한 줄 — Strava 피드 카드처럼 핵심 3개), 누르면 랩 표와 지도 없는 구간 그래프. 지표 상세는 Garmin Connect처럼 같은 틀에 <b>일·주·월·년</b> 단추를 둡니다. 색만으로 좋고 나쁨을 말하지 않고 글자 라벨을 함께 씁니다.</p>
+</section>
+
+<!-- 7 -->
+<section id="s7">
+  <h2><small>7. 보여 주는 방식</small>실제 수치는 로그인한 J-Board 안에서만, HTML은 기획·설명용으로만</h2>
+  <div class="tbl"><table class="stack">
+    <thead><tr><th>방식</th><th>좋은 점</th><th>약한 점</th><th>개인정보</th><th>판정</th></tr></thead>
+    <tbody>
+    <tr class="rec"><td><b>J-Board "건강" 화면</b> (새 메뉴, 오늘·주·월 탭)</td><td>DB에서 바로 읽어 늘 최신. 체크인·계획 확정·ZIP 올리기를 한곳에서</td><td>TBoard 개발 필요(화면 3개 + 올리기)</td><td><span class="k ok">안전</span> 로그인·RLS</td><td><span class="k r">추천 (2단계)</span></td></tr>
+    <tr class="rec"><td><b>J-Board 게시판 글</b> (본인만 보는 "건강 리포트" 게시판)</td><td>지금 있는 기능으로 바로 시작. 주간·월간 리포트를 글로 남김. 알림 연동 가능</td><td>그래프·상호작용 제한. 매일 글은 쌓이면 번거로움</td><td><span class="k w">조건부</span> 게시판 읽기 권한을 본인으로 한정해야 함(TBoard 확인)</td><td><span class="k r">추천 (1단계)</span></td></tr>
+    <tr><td>HTML 문서 (개발 서버 <code>Docs/</code>)</td><td>예쁘게 정리, 쉽게 공유</td><td>만들 때 값이 고정됨</td><td><span class="k r">위험</span> 주소를 알면 누구나 열람(공개 사이트)</td><td>기획서·설명만</td></tr>
+    <tr><td>claude.ai 아티팩트</td><td>빠름</td><td>J-Board 밖, 값 고정</td><td><span class="k w">조건부</span> 비공개 기본이나 외부 서비스</td><td>기획 검토용만</td></tr>
+    </tbody></table></div>
+  <div class="verdict"><b>추천.</b> 1단계에서 주간·월간 리포트를 본인만 보는 게시판 글로 시작하고, 2단계에서 J-Board "건강" 화면(오늘·이번 주·이번 달)을 만듭니다. 매일 신호는 2단계 화면에서 보고, 그 전에는 주간 리포트 안에 날짜별 신호 표로 넣습니다.</div>
+</section>
+
+<!-- 8 -->
+<section id="s8">
+  <h2><small>8. 단계와 담당</small>0단계 1주 시험으로 Personal API 항목을 확인한 뒤 넓힙니다</h2>
+  <div class="tbl"><table class="stack">
+    <thead><tr><th>단계</th><th>할 일</th><th>담당</th><th>끝났다는 기준</th></tr></thead>
+    <tbody>
+    <tr><td><b>0. 시험 (1주)</b></td><td>사용자가 Personal API 키 발급 → Supabase secret에 직접 입력. 시험 함수가 7일 동안 받아 항목 목록 기록. 내보내기 ZIP 한 번 요청해 파일 구성 확인</td><td>사용자 · TDba</td><td>"받는 항목" 표의 미확인 칸이 모두 채워짐</td></tr>
+    <tr><td><b>1. 수집·리포트</b></td><td>health_ 테이블·RLS·수집 함수·예약. ZIP 과거 기록 적재. THealth 주간·월간 리포트(게시판 글)</td><td>TDba(DB·함수) · TSchedule(예약) · THealth(리포트) · TBoard(게시판 권한 확인)</td><td>2주 연속 리포트가 빠짐없이 나옴</td></tr>
+    <tr><td><b>2. 화면</b></td><td>J-Board "건강" 메뉴: 오늘·이번 주·이번 달·기록 탭, 체크인, ZIP·FIT 올리기, 지우기·내보내기</td><td>TBoard · TDba(읽기 함수)</td><td>폰에서 매일 화면이 07:40 전에 채워짐</td></tr>
+    <tr><td><b>3. 계획</b></td><td>THealth 다음 주 계획 초안 → 사용자 확정 → "운동일정" 캘린더에 글. 계획 대비 실제 비교</td><td>THealth · TBoard</td><td>한 달 동안 계획·실제 비교가 화면에 나옴</td></tr>
+    <tr><td><b>4. 대회 주기</b></td><td>대회 날짜로 거꾸로 짠 주기(기초·강화·테이퍼·회복), 대회 전 3주 안내</td><td>THealth</td><td>첫 대회 테이퍼가 계획대로 진행</td></tr>
+    </tbody></table></div>
+  <p class="cap">이 기획서에 따른 실제 작업(DB·함수·화면·예약)은 PM이 각 작업자에게 맡깁니다. TServiceDesigner는 코드·DB·배포를 하지 않습니다.</p>
+</section>
+
+<!-- 9 -->
+<section id="s9">
+  <h2><small>9. 사용자가 정해 주실 것</small>비용·기기·승인·개인정보</h2>
+  <ol class="q">
+    <li><b>경로 승인:</b> 1안(Personal API + 처음 ZIP)으로 갈지, 2안(매월 ZIP만)으로 갈지. 비공식 라이브러리는 쓰지 않는 것에 동의하시는지.</li>
+    <li><b>키 발급(승인):</b> Garmin 개발자 포털에서 Personal API 키를 직접 발급하고, 만료 기간(30/90/180일·1년)을 고르고, Supabase 비밀 값에 직접 넣어 주실지. 키를 대화창이나 게시판에 붙여 넣지 않습니다.</li>
+    <li><b>기기:</b> 쓰시는 Garmin 시계 모델(HRV 상태·훈련 준비도 지원 여부), 가슴 심박 스트랩·자전거 파워미터·체중계 유무. 파워미터가 없으면 사이클은 심박 부하로만 봅니다.</li>
+    <li><b>과거 기록:</b> 처음 ZIP으로 몇 년치를 올릴지(전체 / 최근 1년).</li>
+    <li><b>개인정보 — 저장:</b> 건강 데이터를 J-Board DB(Supabase, 서버 위치 <span class="k g">미확인</span>)에 보관하는 데 동의하시는지, 원본(FIT·JSON) 보관 기간(예: 1년 뒤 요약만 남김).</li>
+    <li><b>개인정보 — THealth 열람:</b> THealth(Claude)가 요약 수치를 읽어 권고를 쓰도록 허락하실지, 범위(일 요약만 / 활동 포함). Claude는 해외 서비스입니다.</li>
+    <li><b>개인정보 — 공유:</b> 가족 등 다른 회원에게 보여 줄지(기본은 아무도 안 봄).</li>
+    <li><b>비용:</b> 무료 범위에서 시작해도 되는지. 넘을 수 있는 것: Supabase 저장 용량(FIT 원본), THealth 매일 실행에 드는 Claude 사용량. 매일 대신 "주간만"으로 줄일 수도 있습니다.</li>
+    <li><b>지도 주기·알림:</b> 매일 07:40 신호 알림을 받을지, 주간 리포트 요일·시각(제안: 일요일 21:00).</li>
+    <li><b>건강 상태·기준값:</b> 지병·부상·복용약 여부(심박 기준에 영향), 실제 최대심박 측정값, 최근 10km·하프 기록, 수영 200m·400m 기록. 건강 이상이 있으면 운동 계획 전에 의료진과 상의를 권합니다.</li>
+    <li><b>대회:</b> 2027년 마라톤·10km 수영·철인3종 대회와 날짜(THealth의 "운동일정" 캘린더에서 고르기).</li>
+    <li><b>보여 주는 곳:</b> 1단계 게시판 글 → 2단계 J-Board "건강" 화면 순서에 동의하시는지. 실제 수치는 공개 HTML(<code>Docs/</code>)에 올리지 않는 원칙.</li>
+  </ol>
+</section>
+
+<!-- 10 -->
+<section id="s10">
+  <h2><small>10. 근거와 확인 못 한 것</small>조사 문서 하나를 근거로 썼습니다</h2>
+  <p>근거: TResearch 「Garmin건강관리 조사 v1.0」 (조사일 2026-12-19, 요청 20261219-TServiceDesigner-01, <code>claude/TResearch</code>의 <code>docs/research/20261219 Garmin건강관리 조사 v1.0.html</code>, 개발 서버 <a href="https://jjuper001.github.io/TBoard/Docs/Plan/20261219%20Garmin%EA%B1%B4%EA%B0%95%EA%B4%80%EB%A6%AC%20%EC%A1%B0%EC%82%AC%20v1.0.html">Docs/Plan</a>).</p>
+  <div class="grid g2">
+    <div class="panel"><h3 style="margin-top:0">주요 원문 링크 (조사 문서에서)</h3>
+      <ul class="src">
+      <li>Garmin 개발자 프로그램 등급: <a href="https://developer.garmin.com/gc-developer-program/overview/">overview</a> · <a href="https://developer.garmin.com/gc-developer-program/personal/personal-faq/">Personal FAQ</a></li>
+      <li>Health API 항목: <a href="https://developer.garmin.com/gc-developer-program/enterprise/health-api/">health-api</a></li>
+      <li>Garmin 브랜드 표기: <a href="https://developer.garmin.com/downloads/brand/Garmin-Developer-API-Brand-Guidelines.pdf">API Brand Guidelines</a></li>
+      <li>비공식 라이브러리 차단: <a href="https://github.com/cyberjunky/python-garminconnect/issues/337">python-garminconnect #337</a> · <a href="https://github.com/matin/garth/discussions/222">garth 폐기</a></li>
+      <li>Health Connect 데이터 형식: <a href="https://developer.android.com/health-and-fitness/health-connect/data-types">Android 문서</a></li>
+      <li>Strava API 정책: <a href="https://www.strava.com/legal/api_policy">api_policy</a></li>
+      <li>수면 7시간: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4434546/">AASM·SRS 2015</a> · 걸음: <a href="https://pubmed.ncbi.nlm.nih.gov/40713949/">Ding 2025</a></li>
+      <li>HRV 상태 정의: <a href="https://www8.garmin.com/manuals/webhelp/GUID-3D8FCD7B-7C56-43A9-8665-5CDE4FFD7DF3/EN-US/GUID-9282196F-D969-404D-B678-F48A13D8D0CB.html">Garmin 설명서</a></li>
+      <li>개인정보보호법 제23조: <a href="https://law.go.kr/lsLinkCommonInfo.do?lsJoLnkSeq=1006183887">law.go.kr</a> · 국외 이전: <a href="https://pipc.go.kr/np/default/page.do?mCode=D060040010">PIPC</a></li>
+      </ul></div>
+    <div class="panel"><h3 style="margin-top:0">확인 못 한 것 · 이 기획의 판단</h3>
+      <ul>
+      <li><span class="k g">미확인</span> Personal API가 주는 정확한 항목(수면·HRV·바디배터리·VO2max), 호출 제한 → 0단계 시험으로 확인.</li>
+      <li><span class="k g">미확인</span> 내보내기 ZIP의 공식 파일 목록(제3자 가이드 기준) → 0단계에서 실제 ZIP 확인.</li>
+      <li><span class="k g">미확인</span> Garmin Connect 이용약관의 자동 접근 조항 원문, 2026-10 재개 프로그램 약관(AI 사용 조항).</li>
+      <li><span class="k g">미확인</span> Supabase 프로젝트 서버 위치(국외 이전 고지에 필요), 게시판 "본인만 읽기" 설정 가능 여부(TBoard 확인).</li>
+      <li><span class="k g">미확인</span> Garmin 훈련 준비도·Morning Report 실제 앱 화면, 구글 플레이 스크린샷.</li>
+      <li><span class="k b">기획 판단</span> 1안·2안 선택, 수집 시각, 신호 규칙의 처음 값, 테이블 나눔, 화면 구성, 단계 순서. 조사 결과에 기획자가 더한 안이며 바꿀 수 있습니다.</li>
+      <li>법률 자문이 아닙니다. 다른 사람 데이터를 받는 서비스로 넓히면 Starter 승인·별도 동의·처리방침이 필요해 이 기획을 다시 봐야 합니다.</li>
+      </ul></div>
+  </div>
+</section>
+
+</main>
+<footer class="wrap">THealth Garmin데이터활용기획서 v1.0 · 2026-12-20 · TServiceDesigner · 일반 건강·운동 정보를 다루는 서비스 기획이며 의학적 조언이 아닙니다.</footer>
+</body>
+</html>
