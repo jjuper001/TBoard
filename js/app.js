@@ -193,11 +193,8 @@ function renderAuthNav(user) {
   if (user) {
     // 이름을 누르면 회원 정보(#/account) 화면으로 간다 (2026-12-16 사용자 요청)
     me.innerHTML = `<a class="me-link${name === 'account' ? ' active' : ''}" id="me-link" href="#/account" title="회원 정보 보기"${name === 'account' ? ' aria-current="page"' : ''}>${esc(user.name)}님 <small>· 회원 정보</small></a>`;
-    // 관리자 화면 (2026-12-03 사용자 지시: 왼쪽 관리자 메뉴 대신 → 2026-12-20 사이드바 아래)
-    const adminLink = user.isAdmin
-      ? row('a', ` id="admin-link" href="#/admin" title="관리자 화면으로"${name === 'admin' ? ' aria-current="page" data-active="1"' : ''}`, LINE_ICONS.gear, '관리자 화면')
-      : '';
-    nav.innerHTML = `${api.calendarReady() ? bellHtml() : ''}${adminLink}${row('button', ' type="button" id="btn-logout"', LINE_ICONS.logout, '로그아웃')}`;
+    // 사이드바 아래 "관리자 화면" 줄은 없앴다 (2026-12-20 사용자 요청). 관리자 화면은 "관리자" 묶음 아래 회원 관리·게시판 관리로
+    nav.innerHTML = `${api.calendarReady() ? bellHtml() : ''}${row('button', ' type="button" id="btn-logout"', LINE_ICONS.logout, '로그아웃')}`;
   } else if (guest) {
     me.innerHTML = `<span class="user-name">${guestMark(true)}${esc(guest)}님</span>`;
     nav.innerHTML = `${row('a', ` href="${loginHref(here)}"`, LINE_ICONS.login, '로그인')}${row('button', ' type="button" id="btn-guest-exit"', LINE_ICONS.logout, '나가기')}`;
