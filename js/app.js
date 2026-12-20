@@ -2976,7 +2976,7 @@ async function renderAdmin(params, isCurrent) {
         <tbody>${BOARDS.map((b) => `
           <tr data-board="${esc(b.slug)}" data-depth="${b.depth}" data-parent="${esc(b.parent ?? '')}" class="depth-${b.depth}">
             <td class="drag-col"><button type="button" class="drag-handle" data-handle="${esc(b.slug)}" aria-label="${esc(b.name)} 게시판 옮기기 (끌거나 Alt+화살표)" title="끌어서 옮기기 (키보드: Alt+화살표)"><span aria-hidden="true">⠿</span></button></td>
-            <td class="board-name-cell"><span class="tree-indent">${b.depth > 1 ? '<span class="tree-mark" aria-hidden="true">└</span>' : ''}<span class="board-kind" title="${esc(kindOf(b).label)}">${kindOf(b).icon}<span class="sr-only">${esc(kindOf(b).label)}</span></span><span class="board-name-text">${esc(b.name)}</span></span>${b.depth > 1 ? `<span class="sr-only"> (${b.depth}단계, 상위 ${esc(boardName(b.parent))})</span>` : ''}</td>
+            <td class="board-name-cell"><span class="tree-indent">${b.depth > 1 ? '<span class="tree-mark" aria-hidden="true">└</span>' : ''}${BOARDS.some((c) => c.parent === b.slug) ? `<button type="button" class="tree-toggle" data-tree-toggle="${esc(b.slug)}" aria-expanded="true" aria-label="${esc(b.name)} 하위 게시판 접기" title="하위 게시판 접기">▾</button>` : '<span class="tree-toggle-space" aria-hidden="true"></span>'}<span class="board-kind" title="${esc(kindOf(b).label)}">${kindOf(b).icon}<span class="sr-only">${esc(kindOf(b).label)}</span></span><span class="board-name-text">${esc(b.name)}</span></span>${b.depth > 1 ? `<span class="sr-only"> (${b.depth}단계, 상위 ${esc(boardName(b.parent))})</span>` : ''}</td>
             <td class="num nowrap board-count">${esc(countText(b))}</td>
             <td class="nowrap board-lock">${b.isPrivate ? '<span title="비공개">🔒<span class="sr-only">비공개</span></span>' : '<span class="sr-only">공개</span>'}</td>
             <td><div class="actions">
@@ -3013,6 +3013,40 @@ async function renderAdmin(params, isCurrent) {
       </section>`;
       bind = () => {
         const rowBoard = (el) => BOARDS.find((b) => b.slug === el.closest('[data-board]').dataset.board);
+        // 상위 게시판 줄을 누르거나 ▾/▸ 단추로 하위 게시판 줄을 접고 편다 (2026-12-20 사용자 요청). 접은 것은 이 기기에 기억
+        const TREE_KEY = 'ttt-admin-board-closed';
+        let treeClosed;
+        try { treeClosed = new Set(JSON.parse(localStorage.getItem(TREE_KEY) || '[]')); } catch { treeClosed = new Set(); }
+        const table = view.querySelector('.board-table');
+        const applyTree = () => {
+          for (const tr of table.querySelectorAll('tr[data-board]')) {
+            tr.hidden = ancestorsOf(BOARDS, tr.dataset.board).some((a) => treeClosed.has(a));
+            const btn = tr.querySelector('[data-tree-toggle]');
+            if (!btn) continue;
+            const closed = treeClosed.has(tr.dataset.board);
+            btn.textContent = closed ? '▸' : '▾';
+            btn.setAttribute('aria-expanded', String(!closed));
+            btn.title = closed ? '하위 게시판 펼치기' : '하위 게시판 접기';
+            btn.setAttribute('aria-label', `${rowBoard(btn)?.name ?? ''} 하위 게시판 ${closed ? '펼치기' : '접기'}`);
+            tr.classList.toggle('tree-closed', closed);
+          }
+        };
+        const toggleTree = (slug) => {
+          if (treeClosed.has(slug)) treeClosed.delete(slug); else treeClosed.add(slug);
+          try { localStorage.setItem(TREE_KEY, JSON.stringify([...treeClosed])); } catch { /* 무시 */ }
+          applyTree();
+        };
+        applyTree();
+        table.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-tree-toggle]');
+          if (btn) { e.preventDefault(); toggleTree(btn.dataset.treeToggle); return; }
+          // 상위 게시판 줄의 이름 칸을 눌러도 접고 편다 (단추·링크가 아닌 곳)
+          // (줄 끌기가 누름을 표로 모아 받아 e.target이 표가 될 수 있어, 누른 자리의 요소로 찾는다)
+          const at = e.target === table ? document.elementFromPoint(e.clientX, e.clientY) : e.target;
+          const cell = at?.closest?.('.board-name-cell');
+          const toggle = cell?.querySelector('[data-tree-toggle]');
+          if (toggle && !at.closest('a, button')) toggleTree(toggle.dataset.treeToggle);
+        });
         // 줄을 꾹 눌러 끌어서 순서·상하위 바꾸기 (js/board-drag.js). 상위 칸이 없는 DB(R0008 전)에서는 순서만
         const live = view.querySelector('#board-drag-live');
         adminCleanup = enableBoardDrag({

@@ -880,3 +880,9 @@ body[data-anon] .top-search { display: none; }
 @media (prefers-reduced-motion: reduce) { .top-search-input { transition: none; } }
 /* 관리자 화면: 탭 대신 지금 메뉴 이름 (회원·비회원·게시판은 사이드바 "관리자" 묶음 아래, 2026-12-20) */
 .admin-where { margin: 0 0 12px; font-size: 15px; font-weight: 700; color: var(--brand-dark); }
+/* 게시판 관리: 상위 게시판 줄 접고 펴기 (2026-12-20) */
+.board-table .tree-toggle { width: 26px; height: 26px; margin-right: 2px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text-sub); font-size: 13px; line-height: 1; cursor: pointer; }
+.board-table .tree-toggle:hover, .board-table .tree-toggle:focus-visible { border-color: var(--line-strong); background: var(--bg-soft, #f2f5f9); color: var(--text); }
+.board-table .tree-toggle-space { display: inline-block; width: 28px; }
+.board-table tr:has(.tree-toggle) .board-name-cell { cursor: pointer; }
+.board-table tr[hidden] { display: none; }
