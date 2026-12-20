@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>디자인 참고 사이트</title>
+<meta name="claude:search" content="웹·모바일 화면 디자인 시안과 실제 앱 화면 캡처를 모아 둔 사이트를 비교한 조사 문서. Mobbin, WWIT, SaaSFrame 등 사이트마다 무엇이 모여 있는지, 무료 범위와 개인 가격, 약관상 참고 범위, Claude에게 보여 주는 법과 예시 검색어를 표로 정리했다.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--sub:light-dark(#545c66,#a3acb6);--rule:light-dark(#dfe3e8,#2a3138);--panel:light-dark(#f4f6f8,#171d23);--hi:#ffd84a;--link:light-dark(#0b57b8,#8cbcff);--ok:light-dark(#1d7a3a,#7fd39a);--no:light-dark(#b3261e,#ff9a8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(28px,4.4vw,44px);line-height:1.12;margin:0 0 12px;letter-spacing:-.01em}
+h2{font-size:clamp(21px,2.5vw,28px);line-height:1.25;margin:0 0 12px}
+h3{font-size:17px;margin:20px 0 8px}
+p{margin:0 0 12px;max-width:74ch}
+p,li,td{overflow-wrap:anywhere}
+a{color:var(--link)}
+code{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--panel);padding:1px 4px;border-radius:4px}
+.meta{color:var(--sub);font-size:14px}
+.lead{font-size:18px}
+.key{background:var(--hi);color:#101418;padding:0 4px;border-radius:3px}
+.top3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;margin-top:18px}
+.top3 div{background:var(--panel);border-radius:12px;padding:16px 18px}
+.top3 .n{font-size:13px;color:var(--sub);font-weight:700}
+.top3 b{display:block;font-size:20px;margin:2px 0 6px}
+.top3 ul{margin:8px 0 0;padding-left:18px;font-size:15px}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding:14px 0 0;font-size:14px}
+.scroll a{flex:none;padding:6px 12px;border:1px solid var(--rule);border-radius:99px;text-decoration:none;color:var(--ink)}
+.tw{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:13px;color:var(--sub);font-weight:700}
+.o{color:var(--ok);font-weight:700}.x{color:var(--no);font-weight:700}
+.steps{counter-reset:s;list-style:none;padding:0;display:grid;gap:10px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:start}
+.steps li::before{content:counter(s);width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:700;font-size:14px}
+.warn{border-left:4px solid var(--hi);background:var(--panel);padding:12px 14px;border-radius:0 8px 8px 0}
+footer{font-size:13px;color:var(--sub)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;grid-template-columns:minmax(0,1fr);padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--sub);font-size:12px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap">
+<p class="meta">TServiceDesigner 조사 · 2026-12-20 · v1.0 · 단순조사 · 대상 J-Board·TPhoto·트레이딩 차트</p>
+<h1>디자인 시안을 찾을 곳: 우리에게 맞는 3곳</h1>
+<p class="lead">Claude에게 “이런 느낌으로” 보여 줄 그림은 <span class="key">휴대폰 앱 화면은 Mobbin, 국내 앱 화면 패턴은 WWIT, 웹 화면(게시판·차트)은 SaaSFrame</span>에서 찾는 것이 가장 맞습니다. 셋 다 실제로 출시된 서비스의 화면을 모은 곳이고, 마음에 드는 화면을 <b>브라우저에서 캡처해 Claude 대화에 붙이는 것</b>이 가장 쉽습니다. 처음엔 유료 가입이 필요 없습니다. 디자이너 시안 모음인 Dribbble은 공식 도움말이 “디자이너 허락 없이는 개인 용도로도 쓰지 말라”고 <b>개인 용도까지 콕 집어</b> 막아서 뺐습니다(Awwwards·ui bowl은 “무단 사용 금지”까지만 적어 참고용으로 남김).</p>
+<div class="top3">
+<div><span class="n">1위 · 휴대폰 앱 실제 화면</span><b>Mobbin</b>
+출시된 앱의 진짜 화면 60만 장 이상(사이트 주장). 금융 앱 238개, Reddit·Discord·Instagram 같은 소셜 앱이 있어 게시판·차트에 맞습니다.
+<ul><li>무료: 목록 둘러보기(로그인 없이 열림). 검색·흐름은 없고 복사·다운로드는 제한</li><li>유료 Pro: 1년 $120(월 $10꼴) 또는 3개월 $45</li><li>약점: 국내 앱 수록 여부 미확인, 사진 앱 분류가 안 보임</li></ul></div>
+<div><span class="n">2위 · 국내 앱 화면 패턴</span><b>WWIT (What Was IT)</b>
+국내 앱 실제 화면을 분류 7개·화면 패턴 18개(목록·홈·검색 등)·부품 5개(탭·차트 등)로 모은 곳. 금융 앱 14개(토스·카카오페이·뱅크샐러드 등), 차트 화면 63장.
+<ul><li>로그인·가격 안내 없이 열림(무료 여부는 공식 안내가 없어 미확인)</li><li>쓰임: 트레이딩 차트·목록 화면의 국내 습관 참고</li><li>약점: 커뮤니티 성격 앱은 이름으로 보면 당근마켓 정도(사이트에 커뮤니티 분류는 없음) → J-Board 국내 참고는 앱 마켓 공식 스크린샷으로 보충</li></ul></div>
+<div><span class="n">3위 · 웹 화면(게시판·차트)</span><b>SaaSFrame</b>
+실제 웹 서비스 406곳의 페이지 9,291장(사이트 주장), 대시보드 분류 290개. 약관이 “참고·연구·영감용”이라고 분명히 적어 둔 곳입니다.
+<ul><li>무료 계정: 분류마다 3개씩만(페이지는 로그인 없이 열렸음)</li><li>유료 Pro: 매달 결제 $18, 1년 결제 $180(월 $15꼴)</li><li>약점: 게시판·커뮤니티 분류는 없음 → 대시보드·목록 화면으로 찾기</li></ul></div>
+</div>
+<h3>순위를 매긴 기준</h3>
+<p>최종 목표가 “많이 쓰는 앱의 화면을 참고한 기획”이라서, ① 실제 출시 화면인가 ② 우리 서비스(게시판·사진·차트)와 닮은 화면이 실렸나 ③ 무료로 어디까지 보이나 ④ 약관이 참고를 허락하나 ⑤ 이번에 얼마나 직접 확인했나, 다섯 가지를 상·중·하로 매겼습니다. ①·②를 가장 무겁게 봤습니다. 그래서 무료 범위가 좁은 SaaSFrame(웹 서비스 실제 화면·대시보드)을 웹 첫 화면 위주인 One Page Love보다 위에 두었습니다.</p>
+<div class="tw"><table class="stack"><thead><tr><th>사이트</th><th>① 실제 화면</th><th>② 우리 서비스</th><th>③ 무료</th><th>④ 약관</th><th>⑤ 확인</th></tr></thead><tbody>
+<tr><td><b>Mobbin</b></td><td>상</td><td>상 (소셜·금융. 사진은 하)</td><td>중 (목록만)</td><td>중 (개인·비상업 다운로드 조항, 기획자 해석)</td><td>상 (가격·약관·분류 원문)</td></tr>
+<tr><td><b>WWIT</b></td><td>상 (국내 앱)</td><td>중 (금융·차트·목록. 커뮤니티 분류 없음)</td><td>중 (로그인·가격 안내가 없어 무료로 열리지만, 무료라는 공식 안내는 없음)</td><td>미확인 (문구 없음)</td><td>중 (페이지 요약으로 확인)</td></tr>
+<tr><td><b>SaaSFrame</b></td><td>상 (웹 서비스)</td><td>중 (대시보드 290, 게시판 분류 없음)</td><td>하 (분류마다 3개)</td><td>상 (참고·연구·영감 명시)</td><td>상 (가격·약관 원문)</td></tr>
+<tr><td>앱 마켓 스크린샷</td><td>중 (홍보용 화면)</td><td>상 (네이버 카페·에브리타임·당근 모두 있음)</td><td>상</td><td>미확인 (회사가 공개한 홍보 이미지)</td><td>하 (페이지는 열렸으나 이미지는 못 봄)</td></tr>
+<tr><td>One Page Love</td><td>중 (웹 첫 화면 위주)</td><td>중 (Finance 167)</td><td>상 (로그인 없이 열림)</td><td>미확인 (약관 404)</td><td>중</td></tr>
+<tr><td>Dribbble</td><td>하 (디자이너 시안)</td><td>미확인 (검색 화면 못 엶)</td><td>미확인</td><td>하 (허락 없이는 개인 용도도 안 됨)</td><td>중 (가격·약관·도움말 원문)</td></tr>
+</tbody></table></div>
+<nav class="scroll" aria-label="문서 안 이동"><a href="#how">1 Claude에 보여 주는 법</a><a href="#cmp">2 사이트 비교표</a><a href="#kw">3 우리 서비스 검색어</a><a href="#law">4 약관·저작권</a><a href="#limit">5 한계·출처</a></nav>
+</div>
+</header>
+
+<section class="band" id="how">
+<div class="wrap">
+<h2>1. Claude에 보여 주는 법</h2>
+<ol class="steps">
+<li><div><b>찾기</b>: 아래 3장 검색어로 Mobbin·WWIT·SaaSFrame을 엽니다. 국내 게시판 앱(네이버 카페·에브리타임·당근)은 앱스토어·구글 플레이 앱 페이지의 공식 스크린샷을 함께 봅니다.</div></li>
+<li><div><b>캡처</b>: 마음에 드는 화면을 휴대폰·PC 화면 캡처로 저장합니다. 사이트의 다운로드 버튼은 대부분 유료이거나 확인하지 못했지만, 캡처는 무료로 됩니다. 다만 “개인 캡처를 허락한다”는 문장은 어느 약관에도 없습니다. 개인 참고에 그치면 위험이 낮다고 기획자는 판단합니다(법률 판단 아님).</div></li>
+<li><div><b>붙이고 말하기</b>: Claude 대화에 이미지를 붙이고 “이 화면의 <b>탭 모양과 카드 배치만</b> 참고해서 J-Board 목록 시안을 만들어 줘”처럼 <b>무엇을 빌릴지</b>를 짚어 말합니다. 사이트 주소도 같이 적어 주면 기획서에 출처로 남깁니다.</div></li>
+<li><div><b>남기지 않기</b>: 캡처 이미지는 대화에만 쓰고, 저장소·게시판·개발 서버에는 올리지 않습니다. 시안 사이트 약관이 재배포·재호스팅을 막고 있습니다(4장).</div></li>
+</ol>
+<p class="meta">유료로 더 편하게: Mobbin(Pro)·Refero(Pro)·ScreensDesign(Pro)은 MCP(Claude가 사이트 자료에 직접 접속하는 연결 기능)로 Claude와 직접 연결하는 기능을 안내합니다. 하지만 MCP를 붙이는 것은 설정 변경이라 사용자 결정이 필요하고, 웹을 읽는 기획자 세션에 외부 도구를 더하는 보안 판단도 함께 해야 합니다. 지금은 캡처 방식을 권합니다. SaaSFrame은 무료 플랜에도 MCP 하루 20회를 안내하지만(가격 페이지), 붙이는 것은 마찬가지로 사용자 결정입니다.</p>
+</div>
+</section>
+
+<section class="band" id="cmp">
+<div class="wrap">
+<h2>2. 사이트 비교표</h2>
+<p>확인일 2026-12-20. “원문”은 공식 페이지를 직접 열어 확인한 것, “검색요약”은 공식 페이지를 못 열고 다른 글로만 본 것입니다. 가격은 달러 그대로이고, 원화 결제 여부는 확인하지 않았습니다.</p>
+<h3>실제 앱 화면 모음</h3>
+<div class="tw"><table class="stack"><thead><tr><th>사이트</th><th>무엇이 모였나</th><th>게시판·사진·금융</th><th>무료로 어디까지</th><th>개인 가격</th><th>저장·Claude</th></tr></thead><tbody>
+<tr><td><b>Mobbin</b> <span class="o">추천</span></td><td>iOS·Android·웹 실제 화면·흐름, 60만 장 이상(본인 주장, 원문). 웹 공개 페이지에 16곳(Nextdoor 동네 커뮤니티, Notion, Databricks·Better Stack 대시보드 등)이 보임(페이지가 잘려 전체는 미확인)</td><td>Finance 238앱(원문). 소셜 분류에 Reddit·Discord·Instagram·Threads 등(원문, 소셜 앱 수는 읽을 때마다 28·60으로 달라 미확인). 사진 전용 분류와 Google Photos는 보이지 않음(페이지가 잘려 확인 제한)</td><td>목록은 로그인 없이 보임. 무료 플랜은 앱 일부, 흐름·검색 없음, 컬렉션 3개, 복사·다운로드 제한(원문)</td><td>Pro: 1년 $120(월 $10꼴) 또는 3개월 $45(월 $15꼴). 매달 결제 없음(원문)</td><td>Pro에서 복사·다운로드. 무료는 화면 캡처</td></tr>
+<tr><td><b>WWIT</b> <span class="o">추천</span></td><td>국내 모바일 앱 실제 화면. 분류 7개(생활·금융·커머스·부동산·배달·엔터·모빌리티), 패턴 18개, 부품 5개(페이지 요약)</td><td>금융 14앱(토스·카카오페이·뱅크샐러드·코인원 등), 차트 부품 12앱 63장, 목록 패턴 17앱 96장. 사이트에 커뮤니티 분류는 없고, 앱 이름으로 보면 커뮤니티 성격은 당근마켓 정도, 증권 앱은 안 보임(열어 본 생활·금융·엔터 분류 기준, 기획자 판단)</td><td>로그인·가격 안내 없이 열림. 무료 여부 공식 안내 없음(미확인)</td><td>미확인</td><td>미확인 → 화면 캡처</td></tr>
+<tr><td>ui bowl</td><td>국내 앱·웹·게임 UI, 국내 사용자 수 기준 탐색, Figma 내보내기(원문)</td><td>개별 앱 목록을 못 봄(미확인)</td><td>“멤버십을 구독하고 이용해보세요” 문구만 확인(원문)</td><td>미확인</td><td>Figma 내보내기는 멤버십 기능으로 보임(짐작)</td></tr>
+<tr><td>ScreensDesign</td><td>실제 iOS 앱 녹화, 인기 앱 3,026개(본인 주장, 원문). Android 없음</td><td>구체 앱 미확인</td><td>라이브러리 둘러보기·미리보기(원문)</td><td>Pro 1년 $129(12월 25일까지 특가, 정가 비교 표시 연 $468, 원문)</td><td>MCP로 Claude 연결 안내(원문)</td></tr>
+<tr><td>Refero</td><td>웹·모바일 화면과 흐름</td><td>미확인</td><td>무료는 검색 결과 제한(원문 도움말)</td><td>공식 금액 못 읽음. 검색요약 1년 $120</td><td>Pro에 다운로드·Figma·MCP(원문)</td></tr>
+<tr><td>Page Flows</td><td>앱 사용 흐름 영상·스크린샷</td><td>미확인(공식 페이지 403)</td><td>미확인</td><td>검색요약: 1년 결제 월 $8.25꼴</td><td>미확인</td></tr>
+<tr><td>Pttrns</td><td>모바일 디자인 패턴 7천 개 이상(본인 주장)</td><td>미확인</td><td>“completely free”(원문)</td><td>무료</td><td>자료가 오래됐을 수 있음(2022년 이미지 경로)</td></tr>
+<tr><td>Nicelydone</td><td>웹 앱(SaaS) 화면·흐름</td><td>게시판·차트 같은 웹 화면 참고용</td><td>미확인</td><td>미확인</td><td>미확인</td></tr>
+<tr><td>Screenlane · UI Sources</td><td colspan="5"><span class="x">독립 사이트 종료</span>: 각각 Page Flows·ScreensDesign 주소로 영구 이동(원문, 301 응답 = 주소가 다른 곳으로 영구히 옮겨졌다는 뜻)</td></tr>
+</tbody></table></div>
+
+<h3>웹사이트·웹 서비스 화면 모음</h3>
+<div class="tw"><table class="stack"><thead><tr><th>사이트</th><th>무엇이 모였나</th><th>게시판·대시보드·금융</th><th>무료로 어디까지</th><th>개인 가격</th><th>약관</th></tr></thead><tbody>
+<tr><td><b>SaaSFrame</b> <span class="o">추천</span></td><td>웹 서비스 406곳의 페이지 9,291장, 섹션 2,390개, 사용 흐름 664개(본인 주장, 원문)</td><td>Dashboard 분류 290개(원문). 커뮤니티·금융 분류는 안 보임</td><td>무료 계정은 “three results per filter”(필터마다 결과 3개)(원문). 페이지는 로그인 없이 열림</td><td>Pro 매달 $18, 1년 $180(월 $15꼴)(원문). 무료 플랜에도 AI 도구 연결(MCP) 하루 20회·앞 3개 결과가 있다고 안내(가격 페이지, reviewer 확인)</td><td>“for reference, research and inspiration”(참고·연구·영감용), 내보내기는 “not licensed for commercial use”(상업 사용 불가)(원문)</td></tr>
+<tr><td>One Page Love</td><td>웹사이트 첫 화면(랜딩) 모음, 장르별</td><td>Finance 장르 167개(원문). 대시보드·커뮤니티 분류 없음</td><td>로그인 없이 열림(원문)</td><td>미확인</td><td>미확인(/terms 404)</td></tr>
+<tr><td>SiteInspire</td><td>웹사이트 디자인, 스타일·종류별</td><td>대시보드·금융·커뮤니티 분류 없음</td><td>갤러리 열림</td><td>미확인</td><td>미확인(429 오류)</td></tr>
+<tr><td>Godly → Recent</td><td>웹사이트·앱 스크린샷·아이콘 등 섞임(godly.website가 recent.design으로 이동)</td><td>대시보드·금융 분류 안 보임</td><td>열림</td><td>미확인</td><td>미확인</td></tr>
+<tr><td>Awwwards</td><td>상 받은 실제 웹사이트 캡처</td><td><code>forum</code> 목록 19개(원문)</td><td>로그인 없이 열림</td><td>강좌용 Creative Pass $12/월만 보임</td><td>“unauthorized use or reproduction is strictly prohibited”</td></tr>
+<tr><td>Land-book · Lapa Ninja</td><td colspan="5">이 환경에서 두 번 모두 403(접속 거부)이라 확인 못 함</td></tr>
+</tbody></table></div>
+
+<h3>디자이너 시안 모음 (참고용 순위에서 뺌)</h3>
+<div class="tw"><table class="stack"><thead><tr><th>사이트</th><th>무엇이 모였나</th><th>게시판·모바일</th><th>무료로 어디까지</th><th>개인 가격</th><th>저장·Claude</th></tr></thead><tbody>
+<tr><td><b>Dribbble</b> <span class="x">빼기</span></td><td>디자이너 시안(shot: 디자이너가 올린 그림 한 장), 일부 판매용 UI 키트</td><td>모바일 앱 시안이 많다는 평이 일반적(검색요약). 검색 결과 수는 이 환경에서 못 셈(빈 응답)</td><td>둘러보기 무료(로그인 필요 범위 미확인)</td><td>Free $0, Lite $4, Standard $8, Plus $99/월(1년 결제 기준, 원문). 디자이너용이라 보는 사람은 필요 없음</td><td>원본 다운로드 버튼 미확인 → 화면 캡처</td></tr>
+<tr><td>Behance</td><td>디자이너 포트폴리오(시안+작업 과정), Adobe</td><td>검색 403으로 못 셈</td><td>둘러보기 무료(검색요약)</td><td>검색요약: Pro $9.99/월(공식 미확인)</td><td>화면 캡처</td></tr>
+<tr><td>Pinterest</td><td>여러 출처 이미지를 모은 핀(시안·캡처·사진 섞임)</td><td>검색 결과 못 봄(로그인 벽인지 불명)</td><td>미확인</td><td>개인 요금 없음(상업용은 비즈니스 계정)</td><td>핀 저장은 있다고 알려짐(미확인), 원 출처를 따라가야 함</td></tr>
+<tr><td>Figma Community</td><td>Figma 원본 파일(템플릿·UI 키트). 무료 파일은 대개 CC BY 4.0(출처만 밝히면 고쳐 써도 되는 공개 허락)</td><td>검색 403으로 못 셈</td><td>무료 파일 많음, Figma 무료 계정 필요할 수 있음(미확인)</td><td>Figma Starter $0, Professional $16/월(Full 좌석 기준, 원문)</td><td>이미지가 아니라 파일. Figma에서 열어 이미지로 내보내야 함</td></tr>
+<tr><td>노트폴리오 (국내)</td><td>국내 디자이너 포트폴리오(짐작)</td><td>페이지가 스크립트로 그려져 못 읽음</td><td>미확인</td><td>미확인</td><td>미확인</td></tr>
+</tbody></table></div>
+
+<h3>공짜로 확실한 길: 앱 마켓 공식 스크린샷</h3>
+<p>국내 앱(네이버 카페·다음 카페·에브리타임·당근 등)은 <b>앱스토어·구글 플레이 앱 페이지의 공식 스크린샷</b>이 가장 확실합니다. 회사가 홍보용으로 올린 화면이라 로그인 없이 볼 수 있습니다(예: 당근 앱스토어 페이지, 원문 열림). 다만 홍보용이라 목록·글쓰기 같은 일상 화면이 빠져 있을 수 있습니다. 토스는 기술 블로그(toss.tech)에 디자인 글이 있습니다. 앱인토스 Figma UI 킷은 앱인토스 개발용 라이선스라서 다른 용도로는 주의해야 합니다(검색요약).</p>
+</div>
+</section>
+
+<section class="band" id="kw">
+<div class="wrap">
+<h2>3. 우리 서비스별 검색어</h2>
+<p>아래 검색어는 이번에 열어 본 각 사이트의 분류·패턴 이름에 맞춰 고른 것입니다. 사이트 안 검색 결과가 실제로 나오는지는 이 환경에서 확인하지 못한 곳이 많아(검색 페이지가 스크립트로 그려짐), 처음 써 보고 맞지 않으면 앱 이름으로 찾는 편이 빠릅니다.</p>
+<div class="tw"><table class="stack"><thead><tr><th>우리 서비스</th><th>Mobbin</th><th>WWIT·앱 마켓</th><th>SaaSFrame·One Page Love</th></tr></thead><tbody>
+<tr><td><b>J-Board</b> (게시판 웹앱)</td><td>소셜 분류 → Reddit, Discord, Threads / <code>feed</code>, <code>comment</code></td><td>WWIT: 패턴 “list”(목록), “home”, 앱 “당근마켓” / 앱 마켓: 네이버 카페, 다음 카페, 에브리타임, 당근</td><td>SaaSFrame <code>Dashboard</code>·<code>User flows</code> 분류에서 목록·카드·글 화면 (게시판 분류는 없음)</td></tr>
+<tr><td><b>TPhoto</b> (사진 정리 앱)</td><td>사진 분류는 안 보임 → 앱 이름(사진·갤러리 앱)이나 <code>photo grid</code>, <code>gallery</code></td><td>앱 마켓: Google 포토, 삼성 갤러리 공식 스크린샷</td><td>One Page Love <code>Photography</code>(143)·<code>App</code>(909) 장르(웹 소개 페이지라 앱 화면 자체는 아님, reviewer 확인). Mobbin은 가장 가까운 분류가 Graphics &amp; Design(12)</td></tr>
+<tr><td><b>트레이딩 차트</b> (웹)</td><td>Finance 분류(238앱) → 증권·투자 앱 / <code>stock chart</code>, <code>portfolio</code></td><td>WWIT 금융 분류(14앱), 부품 “차트”(63장) / 앱 마켓: 토스증권</td><td>SaaSFrame <code>Dashboard</code>(290), One Page Love <code>Finance</code>(167)</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band" id="law">
+<div class="wrap">
+<h2>4. 약관·저작권: 어디까지 괜찮나</h2>
+<div class="warn"><b>요약</b>: 보는 것과 Claude에게 참고로 보여 주는 것은 개인 참고 범위로 보입니다. 하지만 <b>“개인 스크린샷을 허용한다”는 문장은 어느 약관에도 없었습니다.</b> 그대로 베끼기, 이미지를 저장소·게시판에 다시 올리기, 상업적으로 쓰기는 피합니다. 법률 판단은 아닙니다.</div>
+<div class="tw" style="margin-top:12px"><table class="stack"><thead><tr><th>사이트</th><th>약관 내용(짧은 인용)</th><th>우리에게 뜻하는 것</th><th>확인</th></tr></thead><tbody>
+<tr><td>Mobbin</td><td>유료 플랜에 “personal, non-commercial transitory use”(개인적·비상업적·일시적 사용) 다운로드 1부 허락(“Software” 다운로드 조항이라, 화면 이미지의 개인 이용 허락으로 읽은 것은 기획자 해석). “aggregate, ‘mirror’, cache, archive or re-host”(모으기·복제 사이트·보관·다시 올리기) 금지, 다른 곳 게시는 “limited extent”(제한된 범위)만</td><td>개인 참고는 되고, 모아서 다시 올리기는 안 됨</td><td>원문 mobbin.com/terms</td></tr>
+<tr><td>ScreensDesign</td><td>개인 조사·분석·영감 목적의 제한적 사용 허락, “for research purposes only”(연구 목적으로만). 경쟁 목적의 체계적 수집·스크린샷 금지</td><td>참고는 되고, 대량 캡처는 안 됨</td><td>원문 screensdesign.com/terms</td></tr>
+<tr><td>Dribbble</td><td>“Copying, distributing, or disclosing any part of the Website … in any medium”(사이트의 어떤 부분이든 어떤 매체로든 복사·배포·공개) 금지(7절). 도움말: 저작권은 디자이너에게 있고 “디자이너의 직접 허락 없이는 개인 용도로도 쓰지 말 것”</td><td><b>Claude 대화에 붙이는 것도 “disclosing … in any medium”에 걸릴 수 있어 쓰지 않기를 권함</b></td><td>원문 dribbble.com/terms, help.dribbble.com</td></tr>
+<tr><td>SaaSFrame</td><td>제품 화면은 제3자 소유(“claims no ownership”, 소유권 주장 안 함), 자료는 “for reference, research and inspiration”(참고·연구·영감용), 내보내기는 상업 사용 불가</td><td>참고·연구용임을 분명히 허락한 곳</td><td>원문 saasframe.io/terms</td></tr>
+<tr><td>Pinterest</td><td>올린 사람이 권리를 가짐(“You retain all rights …”, 모든 권리는 올린 사람에게), 무단 스크래핑 금지</td><td>원 출처의 권리를 따름</td><td>원문</td></tr>
+<tr><td>Awwwards</td><td>“any unauthorized use or reproduction is strictly prohibited”(허락 없는 사용·복제 엄격히 금지), 실린 사이트는 만든 이의 지적재산</td><td>참고만</td><td>원문</td></tr>
+<tr><td>Figma Community</td><td>무료 파일은 대개 CC BY 4.0(출처만 밝히면 복제·수정 가능한 공개 허락), 파일마다 다를 수 있음</td><td>예외적으로 가져다 고쳐 써도 됨(출처 표시)</td><td>원문 도움말</td></tr>
+<tr><td>ui bowl</td><td>“이 콘텐츠의 저작권은 저작권자 또는 제공처에 있으며 … 무단 사용하는 경우 … 법적 책임”</td><td>참고만</td><td>원문(첫 화면 하단). 약관 전문 404</td></tr>
+<tr><td>Behance · WWIT · Refero · Page Flows · One Page Love · 앱 마켓</td><td>약관 원문을 못 열었거나 못 찾음</td><td>다른 곳과 같게 참고만</td><td>미확인</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band" id="limit">
+<div class="wrap">
+<h2>5. 한계와 출처</h2>
+<ul>
+<li><b>사이트 안 검색 결과를 직접 본 곳이 거의 없습니다.</b> Dribbble·Behance·Pinterest·Figma 검색 페이지는 이 환경에서 빈 화면이나 403이었습니다. 직접 결과를 확인한 것은 Awwwards <code>forum</code> 목록(19개)과 Mobbin 분류 페이지(Finance 238, 소셜 분류의 앱 이름), WWIT 분류·패턴 페이지, SaaSFrame·One Page Love 분류 수입니다. 3장 검색어는 사용자가 처음 써 보며 확인해야 합니다.</li>
+<li>WWIT 숫자(분류·패턴·앱 수)는 페이지 요약 도구로 센 것이라 조금 다를 수 있고, 커머스·부동산·배달·모빌리티 분류는 열지 않았습니다. WWIT·ui bowl의 이미지 사용 조건·가격은 확인하지 못했습니다(로그인·가입은 하지 않음).</li>
+<li>Dribbble은 로그인 없이 어디까지 보이는지, 모바일 시안 비중, 원본 다운로드 무료 여부를 공식 자료로 확인하지 못했습니다. 다만 도움말의 사용 허락 문장 때문에 순위에서 뺐습니다.</li>
+<li>Mobbin 웹 화면은 공개 페이지에서 16곳(Nextdoor·Notion·Databricks 등)만 확인했고, Reddit·Robinhood 같은 웹 서비스가 실렸는지는 미확인입니다. Land-book·Lapa Ninja는 403이라 못 봤습니다.</li>
+<li>ScreensDesign $129는 12월 25일까지 특가라 곧 바뀝니다. 가격은 모두 달러이고 원화 결제는 확인하지 않았습니다.</li>
+<li>Mobbin의 카카오톡·당근·토스·네이버 카페 수록 여부는 미확인입니다. 한국 앱이 적다는 국내 리뷰(요즘IT)는 검색요약으로만 봤습니다.</li>
+<li>Behance Pro·Page Flows·Refero 가격은 공식 페이지를 못 열어 검색요약 값입니다. 그라폴리오는 접속이 막혀 운영 여부를 확인하지 못했습니다.</li>
+<li>사이트가 말하는 화면 수·앱 수(Mobbin 60만 장, ScreensDesign 3,026앱, Pttrns 7천 개)는 본인 주장이고 따로 검증하지 않았습니다.</li>
+<li>약관 해석은 기획자가 읽은 것이며 법률 자문이 아닙니다. 개인 캡처나 외부 AI 대화에 붙이는 것을 분명히 허락한 곳은 SaaSFrame(“참고·연구·영감용”)뿐입니다.</li>
+<li>게시판·커뮤니티 화면 근거가 약합니다. 국내는 WWIT(당근마켓 정도)와 앱 마켓 홍보 스크린샷뿐이고, Mobbin 소셜 앱 수는 미확인입니다. TPhoto(사진 앱)에 딱 맞는 분류는 어느 사이트에도 없었습니다.</li>
+</ul>
+<h3>출처 (확인일 2026-12-20)</h3>
+<p class="meta">Mobbin <a href="https://mobbin.com/pricing">가격</a> · <a href="https://mobbin.com/terms">약관</a> · <a href="https://mobbin.com/explore/mobile/app-categories">분류</a> · <a href="https://mobbin.com/explore/mobile/app-categories/social-networking">소셜</a> / <a href="https://wwit.design">WWIT</a> / <a href="https://uibowl.io">ui bowl</a> / ScreensDesign <a href="https://screensdesign.com/pricing">가격</a> · <a href="https://screensdesign.com/terms">약관</a> / <a href="https://doc.refero.design/help/plans.md">Refero 플랜 도움말</a> / <a href="https://pttrns.com/">Pttrns</a> / Dribbble <a href="https://dribbble.com/pro">가격</a> · <a href="https://dribbble.com/terms">약관</a> / <a href="https://policy.pinterest.com/en/terms-of-service">Pinterest 약관</a> / Awwwards <a href="https://awwwards.com/terms">약관</a> · <a href="https://www.awwwards.com/websites/forum/">forum 목록</a> / Figma <a href="https://www.figma.com/pricing/">가격</a> · <a href="https://help.figma.com/hc/en-us/articles/360042296374-Figma-Community-copyright-and-licensing">커뮤니티 저작권</a> / <a href="https://apps.apple.com/kr/app/id1018769995">당근 앱스토어</a> / <a href="https://toss.tech">toss.tech</a> / SaaSFrame <a href="https://www.saasframe.io/">홈</a> · <a href="https://www.saasframe.io/terms">약관</a> / <a href="https://onepagelove.com/gallery">One Page Love</a> / <a href="https://www.siteinspire.com/">SiteInspire</a> / <a href="https://wwit.design/tag/finance">WWIT 금융</a> · <a href="https://wwit.design/component/chart">차트</a> / <a href="https://help.dribbble.com/en/articles/11066011-can-i-use-work-that-i-find-on-dribbble">Dribbble 사용 허락 도움말</a>. 검색요약: toolradar.com(Page Flows·Land-book), toolify.ai(Refero), 요즘IT(Mobbin 리뷰), 앱인토스 Figma 라이선스. 작업 기록: <code>claude/TServiceDesigner</code> 브랜치 <code>work/20261220 디자인참고사이트/</code>.</p>
+</div>
+</section>
+
+<footer class="band"><div class="wrap">20261220 공통 디자인참고사이트조사 v1.0 · TServiceDesigner</div></footer>
+</body>
+</html>
