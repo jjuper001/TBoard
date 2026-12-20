@@ -333,7 +333,8 @@ function renderSidebar(stats, activeBoard) {
   const adminTab = parseRoute().name === 'admin' ? (ADMIN_TABS.some(([k]) => k === parseRoute().params.get('tab')) ? parseRoute().params.get('tab') : 'members') : null;
   const adminHost = currentIsAdmin ? BOARDS.find((b) => b.depth === 1 && b.name.trim() === '관리자')?.slug ?? null : null;
   if (adminTab && adminHost) open.add(adminHost);
-  const adminItems = !currentIsAdmin ? '' : ADMIN_TABS.map(([k, label]) => `<li class="depth-2 admin-item" data-admin-tab="${k}"><a href="#/admin?tab=${k}" class="${adminTab === k ? 'active' : ''}"${adminTab === k ? ' aria-current="page"' : ''}><span class="mi-icon">${LINE_ICONS[k === 'members' ? 'user' : k === 'guests' ? 'login' : 'gear']}</span><span class="mi-name">${label}</span><span class="count"></span></a></li>`).join('');
+  // 회원 관리(안에 회원·비회원 탭) · 게시판 관리 (2026-12-20 사용자 요청)
+  const adminItems = !currentIsAdmin ? '' : ADMIN_SIDE_MENU.map(([k, label, tabs]) => { const on = tabs.includes(adminTab); return `<li class="depth-2 admin-item" data-admin-tab="${k}"><a href="#/admin?tab=${k}" class="${on ? 'active' : ''}"${on ? ' aria-current="page"' : ''}><span class="mi-icon">${LINE_ICONS[k === 'members' ? 'user' : 'gear']}</span><span class="mi-name">${label}</span><span class="count"></span></a></li>`; }).join('');
   const node = (b) => {
     const { count, extra: base } = info(b);
     const kids = calendarOnlyAggregate(b) ? [] : BOARDS.filter((c) => c.parent === b.slug);
@@ -2626,6 +2627,8 @@ function startGuestBeat() {
 // 관리자만 볼 수 있다 (화면에서도 막고, 서버 함수도 관리자인지 다시 확인한다)
 // 탭: 회원(목록·관리자 지정·탈퇴) / 비회원(이름 해제) / 게시판(목록: 끌어서 옮기기·수정·삭제·만들기, 수정 화면: 이름·상위·비공개·접근할 수 있는 회원)
 const ADMIN_TABS = [['members', '회원'], ['guests', '비회원'], ['boards', '게시판']];
+// 사이드바 "관리자" 묶음 아래 메뉴: [주소 탭, 이름, 이 메뉴가 고른 표시를 받는 탭들]
+const ADMIN_SIDE_MENU = [['members', '회원 관리', ['members', 'guests']], ['boards', '게시판 관리', ['boards']]];
 
 const shortDate = (iso) => (iso ? formatFullDate(iso) : '-');
 
@@ -2680,8 +2683,11 @@ async function renderAdmin(params, isCurrent) {
   if (!isCurrent()) return 'admin';
   if (!user?.isAdmin) throw new Error('관리자만 볼 수 있는 화면이에요.');
   const tab = ADMIN_TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'members';
-  // 회원·비회원·게시판 탭은 사이드바 "관리자" 묶음 아래 메뉴로 옮겼다 (2026-12-20 사용자 요청). 화면에는 지금 메뉴 이름만
-  const tabs = `<p class="admin-where">${ADMIN_TABS.find(([k]) => k === tab)[1]}</p>`;
+  // 사이드바 "관리자" 묶음 아래 회원 관리·게시판 관리 (2026-12-20 사용자 요청). 회원 관리 안에는 예전처럼 회원·비회원 탭
+  const tabs = tab === 'boards'
+    ? '<p class="admin-where">게시판 관리</p>'
+    : `<p class="admin-where">회원 관리</p><nav class="admin-tabs" aria-label="회원 관리">${ADMIN_TABS.filter(([k]) => k !== 'boards')
+      .map(([k, label]) => `<a href="#/admin?tab=${k}" class="${k === tab ? 'active' : ''}"${k === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
 
   let body = '';
   let bind = () => {};
