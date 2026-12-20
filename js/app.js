@@ -28,6 +28,7 @@ import { validateEvent, planEdit, planDelete, scopeChoices, spanDays, expandEven
 import { isOccurrence, addDays, parseDate, WEEKDAY_NAMES, weekdayOf, kstToday, kstIso } from './rrule.js';
 import { startPush, mountPushSettings, mountInstall, disablePush } from './push.js';
 import { bellHtml, bindBell } from './notify-ui.js';
+import { startHomeWidget } from './home-widget.js';
 import { initSidebar, closeDrawer, updateGlassInk, todayCount, todayFromPosts, LINE_ICONS, animateSub } from './sidebar.js';
 
 const view = document.getElementById('view');
@@ -3377,6 +3378,7 @@ function start() {
   // 유리 사이드바 (2026-12-20): 접기·펼치기·끌기·휴대폰 서랍. "게시판 보기 ↓"는 없앴다
   initSidebar({ onCollapsedGroup: openMenuGroup, onOpenGroup: openMenuGroup });
   initTopSearch();
+  startHomeWidget(); // 첫 화면 오른쪽 위 시간·서울 날씨
   api.loadBoards().catch(() => {}).finally(() => {
     render();
     syncGuestNick();

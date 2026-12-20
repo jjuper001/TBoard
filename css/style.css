@@ -821,7 +821,8 @@ body[data-member] { --glass-image: url("../img/beach_soft.gif"); }
 }
 @media (max-width: 760px) {
   /* 휴대폰: 왼쪽 위 동그란 유리 ☰ → 그 아래로 접힌 레일이 스르르 내려오고, 오른쪽으로 끌면 펼쳐진다 */
-  :root { --side-full: min(82vw, 300px); }
+  /* 휴대폰: 사이드바를 더 불투명하고 밝게 (흰빛 16% → 55%, 2026-12-20 사용자 요청). 글씨색은 updateGlassInk가 이 값으로 다시 고른다 */
+  :root { --side-full: min(82vw, 300px); --glass-tint-alpha: .55; }
   /* ☰ 단추: 접힌 레일과 같은 너비의 둥근 네모, 같은 왼쪽 끝 → 가운데가 맞는다 (2026-12-20 사용자 요청) */
   .side-open { position: fixed; z-index: 61; top: calc(10px + env(safe-area-inset-top, 0px)); left: 10px; display: flex; align-items: center; justify-content: center; width: var(--side-rail); height: 48px; padding: 0; border: 1px solid var(--glass-border); border-radius: 18px; background: rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); color: var(--glass-ink); text-shadow: var(--glass-text-shadow); font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 4px 14px rgba(10, 30, 60, .22); transition: transform .25s ease; }
   .side-open-bell { display: none; position: relative; }
@@ -832,7 +833,9 @@ body[data-member] { --glass-image: url("../img/beach_soft.gif"); }
   body.side-drawer .side-open-menu { font-size: 0; }
   body.side-drawer .side-open-menu::before { content: '✕'; font-size: 18px; }
   body.menu-hide:not(.side-drawer) .side-open { transform: translateY(-80px); }
-  .side-scrim { position: fixed; inset: 0; z-index: 55; display: block; background: rgba(8, 25, 45, .16); }
+  /* 서랍 바깥 누름 받는 막: 어둡게 하지 않는다 (반투명 사이드바에 어두움이 비쳐 사이드바까지 어두워 보여서, 2026-12-20 사용자 요청) */
+  .side-scrim { position: fixed; inset: 0; z-index: 55; display: block; background: transparent; }
+  .sidebar { border-color: rgba(100, 150, 200, .45); box-shadow: 0 14px 40px rgba(10, 30, 60, .3); } /* 흰 바탕 위에서도 판 경계가 보이게 */
   .side-scrim[hidden] { display: none; }
   .sidebar { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); left: 10px; visibility: hidden; opacity: 0; clip-path: inset(0 0 100% 0 round 22px); transition: clip-path .42s cubic-bezier(.2, .8, .2, 1), opacity .25s ease, width .34s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .42s; }
   body.side-drawer .sidebar { visibility: visible; opacity: 1; clip-path: inset(0 0 0 0 round 22px); transition: width .34s cubic-bezier(.2, .8, .2, 1); animation: side-drop .5s cubic-bezier(.2, .8, .2, 1); }
@@ -894,3 +897,21 @@ body[data-anon] .top-search { display: none; }
 .board-table .tree-toggle-space { display: inline-block; width: 28px; }
 .board-table tr:has(.tree-toggle) .board-name-cell { cursor: pointer; }
 .board-table tr[hidden] { display: none; }
+
+/* 첫 화면 오른쪽 위 시간·날씨 (2026-12-20, js/home-widget.js) — 그림 위 유리 카드, 첫 화면에서만 */
+.home-widget { display: none; }
+body[data-screen="home"] .home-widget { position: absolute; z-index: 4; top: 84px; right: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 12px 16px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 18px; background: rgba(255, 255, 255, .22); -webkit-backdrop-filter: blur(12px) saturate(160%); backdrop-filter: blur(12px) saturate(160%); color: #fff; text-shadow: 0 1px 3px rgba(10, 30, 60, .45); box-shadow: 0 6px 20px rgba(10, 30, 60, .15); text-align: right; }
+.home-widget:empty { display: none !important; }
+.hw-time strong { display: block; font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+.hw-time span { display: block; margin-top: 4px; font-size: 13px; opacity: .95; }
+.hw-weather { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 6px; }
+.hw-icon { font-size: 26px; line-height: 1; text-shadow: none; }
+.hw-weather strong { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.hw-place { grid-column: 1 / -1; font-size: 12px; opacity: .95; }
+@media (max-width: 760px) {
+  body[data-screen="home"] .home-widget { top: calc(76px + env(safe-area-inset-top, 0px)); right: 10px; padding: 10px 14px; }
+  .hw-time strong { font-size: 26px; }
+}
+.hw-locate { margin-top: 2px; padding: 3px 9px; border: 1px solid rgba(255, 255, 255, .6); border-radius: 999px; background: rgba(255, 255, 255, .25); color: #fff; font-size: 12px; text-shadow: inherit; cursor: pointer; }
+.hw-locate:hover, .hw-locate:focus-visible { background: rgba(255, 255, 255, .45); }
+.hw-locate[disabled] { cursor: default; opacity: .85; }
