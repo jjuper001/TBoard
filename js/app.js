@@ -3048,16 +3048,14 @@ async function renderAdmin(params, isCurrent) {
     }
   }
 
-  // 제목 오른쪽: Chat Api 단추 = Edge Function ttt001md-api의 CHAT 루틴 (작업 로그 64·65장)
-  view.innerHTML = `<div class="write-head admin-head"><h1 class="write-title">⚙️ 관리자</h1>
-      ${routineMdHtml()}</div>${tabs}${body}`;
+  // 제목 오른쪽 Chat Api 단추는 없앴다 (2026-12-20 사용자 요청). Claude Chat 채팅방 이름 줄의 단추는 그대로
+  view.innerHTML = `<div class="write-head admin-head"><h1 class="write-title">⚙️ 관리자</h1></div>${tabs}${body}`;
   bind();
-  bindRoutineMd(view, isCurrent);
   document.title = '관리자 - J-Board';
   return 'admin';
 }
 
-// "🤖 Chat Api" 단추 모양 (관리자 화면 제목 오른쪽, Claude Chat 채팅방 이름 오른쪽 끝)
+// "🤖 Chat Api" 단추 모양 (Claude Chat 채팅방 이름 오른쪽 끝. 관리자 화면 제목 오른쪽 단추는 2026-12-20 없앰)
 const routineMdHtml = () => `<div class="routine-md"><button type="button" class="btn btn-small" id="routine-md-btn">🤖 Chat Api</button>
       <span class="routine-md-result" id="routine-md-result" role="status" aria-live="polite"></span></div>`;
 
