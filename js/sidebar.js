@@ -69,20 +69,27 @@ export function dragDecision(dx, folded, threshold = 24) {
 
 // ── 화면 ──
 const FOLD_KEY = 'ttt-side-folded';
+const FOLD_KEY_PHONE = 'ttt-side-folded-phone'; // 휴대폰 서랍: 한 번 펼치면 다른 화면에서 열 때도 펼친 채로 (2026-12-20 사용자 요청)
 // 판 너비 (css/style.css --side-full·--side-rail과 같게)
 const SIDE_FULL = 252;
 const SIDE_RAIL = 72;
 const PHONE = '(max-width: 760px)';
 const isPhone = () => typeof matchMedia === 'function' && matchMedia(PHONE).matches;
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-function readFolded() { try { return localStorage.getItem(FOLD_KEY) === '1'; } catch { return false; } }
-function saveFolded(v) { try { localStorage.setItem(FOLD_KEY, v ? '1' : '0'); } catch { /* 무시 */ } }
+// PC는 처음 펼침, 휴대폰은 처음 접힘. 사람이 바꾼 것은 기기마다 기억한다
+function readFolded() {
+  try {
+    const v = localStorage.getItem(isPhone() ? FOLD_KEY_PHONE : FOLD_KEY);
+    return isPhone() ? v !== '0' : v === '1';
+  } catch { return isPhone(); }
+}
+function saveFolded(v) { try { localStorage.setItem(isPhone() ? FOLD_KEY_PHONE : FOLD_KEY, v ? '1' : '0'); } catch { /* 무시 */ } }
 
 let side = null;
 export function sideFolded() { return Boolean(side?.classList.contains('folded')); }
 
-// 접기·펼치기. remember: PC에서만 기억한다 (휴대폰은 열 때마다 접힌 채로 내려온다)
-export function setFolded(folded, { remember = !isPhone() } = {}) {
+// 접기·펼치기. 사람이 바꾸면 기억한다 (PC·휴대폰 따로)
+export function setFolded(folded, { remember = true } = {}) {
   if (!side) return;
   side.classList.toggle('folded', folded);
   document.body.classList.toggle('side-folded', folded);
@@ -98,7 +105,7 @@ export function setFolded(folded, { remember = !isPhone() } = {}) {
 
 export function openDrawer() {
   if (!side) return;
-  setFolded(true, { remember: false }); // 처음에는 접힌 채로 내려온다
+  setFolded(readFolded(), { remember: false }); // 처음에는 접힌 채로, 전에 펼쳤으면 펼친 채로 내려온다
   document.body.classList.add('side-drawer');
   document.getElementById('side-open')?.setAttribute('aria-expanded', 'true');
   document.getElementById('side-scrim').hidden = false;
@@ -169,25 +176,31 @@ export function updateGlassInk() {
 }
 
 // onCollapsedGroup(slug): 접힌 레일에서 하위가 있는 게시판을 누르면 (판을 펼치고 그 묶음을 연다)
-export function initSidebar({ onCollapsedGroup } = {}) {
+export function initSidebar({ onCollapsedGroup, onOpenGroup } = {}) {
   side = document.getElementById('side');
   if (!side) return;
-  setFolded(isPhone() ? true : readFolded(), { remember: false });
+  setFolded(readFolded(), { remember: false });
   document.getElementById('side-open')?.addEventListener('click', () => (document.body.classList.contains('side-drawer') ? closeDrawer() : openDrawer()));
   document.getElementById('side-scrim')?.addEventListener('click', () => closeDrawer({ focus: true }));
   document.getElementById('side-fold')?.addEventListener('click', () => setFolded(!sideFolded()));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('side-drawer') && !document.getElementById('bell-pop')) closeDrawer({ focus: true }); });
   if (typeof matchMedia === 'function') {
-    matchMedia(PHONE).addEventListener?.('change', () => { closeDrawer(); setFolded(isPhone() ? true : readFolded(), { remember: false }); });
+    matchMedia(PHONE).addEventListener?.('change', () => { closeDrawer(); setFolded(readFolded(), { remember: false }); });
   }
 
   // 접힌 레일: 하위가 있는 게시판을 누르면 펼쳐서 그 묶음을 연다. 휴대폰에서 게시판을 고르면 서랍이 닫힌다
   side.addEventListener('click', (e) => {
-    const parent = e.target.closest('#board-menu > li.has-sub > a');
+    const parent = e.target.closest('#board-menu li.has-sub > a');
     if (parent && sideFolded()) {
       e.preventDefault();
       setFolded(false);
       onCollapsedGroup?.(parent.parentElement.dataset.slug);
+      return;
+    }
+    // 하위가 있는 게시판: 접혀 있으면 첫 누름은 하위를 열고, 열린 뒤 누르면 그 게시판으로 간다 (2026-12-20 사용자 요청)
+    if (parent && parent.parentElement.classList.contains('closed')) {
+      e.preventDefault();
+      onOpenGroup?.(parent.parentElement.dataset.slug);
       return;
     }
     if (isPhone() && e.target.closest('a[href]')) closeDrawer();
@@ -263,3 +276,23 @@ export const LINE_ICONS = {
   fold: svg('<path d="M15 6l-6 6 6 6"/>'),
   lock: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
 };
+
+// 하위 메뉴를 아래로 스르르 열고 닫는다 (높이를 0 ↔ 내용 높이로). 움직임 줄이기면 바로
+export function animateSub(ul, open) {
+  if (!ul) return;
+  const finish = () => { ul.style.height = ''; ul.style.overflow = ''; ul.style.transition = ''; ul.style.opacity = ''; if (!open) ul.hidden = true; };
+  if (reduced()) { ul.hidden = !open; return; }
+  ul.hidden = false;
+  const full = ul.scrollHeight;
+  ul.style.overflow = 'hidden';
+  ul.style.height = `${open ? 0 : full}px`;
+  ul.style.opacity = open ? '0' : '1';
+  void ul.offsetHeight; // 처음 높이를 먼저 그리게
+  ul.style.transition = 'height .3s cubic-bezier(.2, .8, .2, 1), opacity .25s ease';
+  ul.style.height = `${open ? full : 0}px`;
+  ul.style.opacity = open ? '1' : '0';
+  let done = false;
+  const end = () => { if (!done) { done = true; finish(); } };
+  ul.addEventListener('transitionend', (e) => { if (e.target === ul && e.propertyName === 'height') end(); });
+  setTimeout(end, 450);
+}

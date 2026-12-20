@@ -28,7 +28,7 @@ import { validateEvent, planEdit, planDelete, scopeChoices, spanDays, expandEven
 import { isOccurrence, addDays, parseDate, WEEKDAY_NAMES, weekdayOf, kstToday, kstIso } from './rrule.js';
 import { startPush, mountPushSettings, mountInstall, disablePush } from './push.js';
 import { bellHtml, bindBell } from './notify-ui.js';
-import { initSidebar, closeDrawer, updateGlassInk, todayCount, todayFromPosts, LINE_ICONS } from './sidebar.js';
+import { initSidebar, closeDrawer, updateGlassInk, todayCount, todayFromPosts, LINE_ICONS, animateSub } from './sidebar.js';
 
 const view = document.getElementById('view');
 // 하단 문구: 번호는 js/version.js 한 곳에서만 관리한다
@@ -258,13 +258,25 @@ function saveOpenMenus(set) {
 let menuStats = null; // 메뉴를 마지막으로 그릴 때 쓴 값 (접기·펴기 단추를 누르면 같은 값으로 다시 그린다)
 let menuActive = null;
 
-// 접힌 레일에서 묶음을 누르면 판이 펼쳐지며 그 묶음이 열린다 (js/sidebar.js initSidebar)
-function openMenuGroup(slug) {
+// 묶음(하위가 있는 게시판) 열고 닫기: 다시 그리지 않고 그 자리에서 아래로 스르르 (js/sidebar.js animateSub)
+// 접힌 레일에서 묶음을 누르거나, 닫힌 묶음 이름을 처음 누를 때도 이것으로 연다
+function setMenuGroup(slug, open) {
   const set = openMenus();
-  set.add(slug);
+  if (open) set.add(slug); else set.delete(slug);
   saveOpenMenus(set);
-  renderSidebar(menuStats, menuActive);
+  const li = document.querySelector(`#board-menu li[data-slug="${CSS.escape(slug)}"]`);
+  if (!li) return;
+  li.classList.toggle('closed', !open);
+  const btn = li.querySelector(':scope > .menu-toggle');
+  if (btn) {
+    btn.setAttribute('aria-expanded', String(open));
+    btn.setAttribute('aria-label', `${li.querySelector(':scope > a .mi-name')?.textContent.trim() ?? ''} 하위 게시판 ${open ? '접기' : '펼치기'}`);
+    btn.title = `하위 게시판 ${open ? '접기' : '펼치기'}`;
+    btn.textContent = open ? '▾' : '▸';
+  }
+  animateSub(li.querySelector(':scope > ul.sub'), open);
 }
+const openMenuGroup = (slug) => setMenuGroup(slug, true);
 
 // 메뉴 한 줄의 아이콘(선 아이콘, 결정 ⑤)·이름. 숫자는 오늘 새 글 수(캘린더는 오늘 일정 수), 0이면 숨긴다 (2026-12-20 사용자 요청)
 function menuItemHtml(slug, name, count, extra, activeBoard, attrs = '') {
@@ -339,11 +351,7 @@ function renderSidebar(stats, activeBoard) {
       if (!btn) return;
       e.preventDefault();
       const slug = btn.dataset.menuToggle;
-      const set = openMenus();
-      if (set.has(slug)) set.delete(slug); else set.add(slug);
-      saveOpenMenus(set);
-      renderSidebar(menuStats, menuActive);
-      document.querySelector(`[data-menu-toggle="${CSS.escape(slug)}"]`)?.focus();
+      setMenuGroup(slug, !openMenus().has(slug));
     });
   }
   syncExtraMenu(activeBoard);
@@ -3278,7 +3286,7 @@ function start() {
   watchMenuScroll();
   startPush(); // 서비스 워커(알림)·앱 설치 (R0032)
   // 유리 사이드바 (2026-12-20): 접기·펼치기·끌기·휴대폰 서랍. "게시판 보기 ↓"는 없앴다
-  initSidebar({ onCollapsedGroup: openMenuGroup });
+  initSidebar({ onCollapsedGroup: openMenuGroup, onOpenGroup: openMenuGroup });
   api.loadBoards().catch(() => {}).finally(() => {
     render();
     syncGuestNick();

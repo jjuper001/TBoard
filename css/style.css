@@ -709,7 +709,7 @@ body[data-screen="home"] .layout { padding: 0; }
   --glass-image: url("../img/main.jpg");
   --glass-tint-alpha: .16;
   --glass-tint: rgba(255, 255, 255, var(--glass-tint-alpha));
-  --glass-blur: 18px;
+  --glass-blur: 12px; /* 작을수록 뒤가 더 비친다 */
   --glass-sat: 160%;
   --side-full: 252px; /* js/sidebar.js SIDE_FULL과 같게 */
   --side-rail: 72px; /* js/sidebar.js SIDE_RAIL과 같게 */
@@ -741,18 +741,18 @@ body[data-member] { --glass-image: url("../img/beach_soft.gif"); }
 .sidebar { position: fixed; z-index: 60; top: 16px; bottom: 16px; left: 16px; display: block; width: var(--side-full); border: 1px solid var(--glass-border); border-radius: 22px; overflow: hidden; color: var(--glass-ink); text-shadow: var(--glass-text-shadow); box-shadow: 0 12px 32px rgba(10, 30, 60, .2); transition: width .34s cubic-bezier(.2, .8, .2, 1); touch-action: pan-y; }
 .sidebar.folded { width: var(--side-rail); }
 .sidebar.dragging { transition: none; -webkit-user-select: none; user-select: none; }
-/* 뒤에 그림이 없는 화면(게시판 안·휴대폰 서랍)도 같은 유리로 보이게: 판 안에 그림을 흐리게 깐다 */
+/* 흐림(backdrop-filter)을 못 쓰는 브라우저만: 판 안에 그림을 흐리게 깔아 유리처럼 보이게 */
 .side-glass { position: absolute; inset: -30px; background: var(--sky) var(--glass-image) center / cover no-repeat; filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); }
 .sidebar::before { content: ''; position: absolute; inset: 0; z-index: 1; background: var(--glass-tint); pointer-events: none; }
-/* 첫 화면: 판 뒤가 진짜 그림이라 뒤를 흐리게 비춘다 (흐림을 못 쓰는 브라우저는 위의 깐 그림) */
+/* 반투명: 모든 화면에서 판 뒤의 실제 화면(그림·글 목록)을 흐리게 비춘다 (2026-12-20 사용자 요청 "뒤 배경과 사이드바 배경이 달라, 반투명으로") */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  body[data-screen="home"] .sidebar { -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); }
-  body[data-screen="home"] .side-glass { display: none; }
+  .sidebar { -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); }
+  .side-glass { display: none; }
 }
 .side-inner { position: relative; z-index: 2; display: flex; flex-direction: column; height: 100%; padding: 12px 10px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--glass-line) transparent; }
 .sidebar .side-box { background: none; border: 0; border-radius: 0; }
 .sidebar .cafe-info, .side-profile { display: flex; align-items: center; gap: 10px; padding: 4px 0 12px; margin: 0 0 8px; border-bottom: 1px solid var(--glass-line); }
-.side-profile .cafe-avatar { flex: none; width: 40px; height: 40px; margin-left: 6px; border-radius: 12px; box-shadow: 0 1px 4px rgba(10, 30, 60, .25); }
+.side-profile .cafe-avatar { flex: none; width: 40px; height: 40px; margin-left: 5px; /* 아이콘 칸 50px 한가운데 = 접힌 레일 가운데 */ border-radius: 12px; box-shadow: 0 1px 4px rgba(10, 30, 60, .25); }
 .side-profile-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; white-space: nowrap; text-align: left; }
 .side-profile .cafe-name { font-size: 16px; font-weight: 800; color: inherit; }
 .side-me { font-size: 12px; color: var(--glass-ink-sub); }
@@ -816,19 +816,26 @@ body[data-member] { --glass-image: url("../img/beach_soft.gif"); }
 @media (max-width: 760px) {
   /* 휴대폰: 왼쪽 위 동그란 유리 ☰ → 그 아래로 접힌 레일이 스르르 내려오고, 오른쪽으로 끌면 펼쳐진다 */
   :root { --side-full: min(82vw, 300px); }
-  .side-open { position: fixed; z-index: 61; top: calc(10px + env(safe-area-inset-top, 0px)); left: 10px; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--glass-border); border-radius: 50%; background: rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); color: var(--glass-ink); text-shadow: var(--glass-text-shadow); font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 4px 14px rgba(10, 30, 60, .22); transition: transform .25s ease; }
+  /* ☰ 단추: 접힌 레일과 같은 너비의 둥근 네모, 같은 왼쪽 끝 → 가운데가 맞는다 (2026-12-20 사용자 요청) */
+  .side-open { position: fixed; z-index: 61; top: calc(10px + env(safe-area-inset-top, 0px)); left: 10px; display: flex; align-items: center; justify-content: center; width: var(--side-rail); height: 48px; padding: 0; border: 1px solid var(--glass-border); border-radius: 18px; background: rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); color: var(--glass-ink); text-shadow: var(--glass-text-shadow); font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 4px 14px rgba(10, 30, 60, .22); transition: transform .25s ease; }
   body.side-drawer .side-open > span { font-size: 0; }
   body.side-drawer .side-open > span::before { content: '✕'; font-size: 18px; }
   body.menu-hide:not(.side-drawer) .side-open { transform: translateY(-80px); }
-  .side-scrim { position: fixed; inset: 0; z-index: 55; display: block; background: rgba(8, 25, 45, .32); }
+  .side-scrim { position: fixed; inset: 0; z-index: 55; display: block; background: rgba(8, 25, 45, .16); }
   .side-scrim[hidden] { display: none; }
-  .sidebar { top: calc(62px + env(safe-area-inset-top, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); left: 10px; visibility: hidden; opacity: 0; clip-path: inset(0 0 100% 0 round 22px); transition: clip-path .42s cubic-bezier(.2, .8, .2, 1), opacity .25s ease, width .34s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .42s; }
-  body.side-drawer .sidebar { visibility: visible; opacity: 1; clip-path: inset(0 0 0 0 round 22px); transition: clip-path .45s cubic-bezier(.2, .8, .2, 1), opacity .2s ease, width .34s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+  .sidebar { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); left: 10px; visibility: hidden; opacity: 0; clip-path: inset(0 0 100% 0 round 22px); transition: clip-path .42s cubic-bezier(.2, .8, .2, 1), opacity .25s ease, width .34s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .42s; }
+  body.side-drawer .sidebar { visibility: visible; opacity: 1; clip-path: inset(0 0 0 0 round 22px); transition: width .34s cubic-bezier(.2, .8, .2, 1); animation: side-drop .5s cubic-bezier(.2, .8, .2, 1); }
   .sidebar .menu a, .sidebar .side-row { min-height: 44px; }
-  .cafe-header .topbar-inner { height: 56px; } /* ☰ 자리 (그림 위 작은 J-Board 글자는 휴대폰에서 뺀다) */
+  .cafe-header .topbar-inner { height: 64px; } /* ☰ 자리 (그림 위 작은 J-Board 글자는 휴대폰에서 뺀다) */
   .cafe-header .topbar-home { display: none; }
   .bell-pop.floating { left: 12px !important; right: 12px; bottom: 16px !important; width: auto; max-height: 70vh; }
 }
+/* ☰로 열 때: 위에서 아래로 스르르 내려온다 (사용자가 요청한 움직임이라 움직임 줄이기에서도 짧게 남긴다) */
+@keyframes side-drop {
+  from { clip-path: inset(0 0 100% 0 round 22px); opacity: .4; transform: translateY(-14px); }
+  to { clip-path: inset(0 0 0 0 round 22px); opacity: 1; transform: none; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .sidebar, body.side-drawer .sidebar, .wrap, .side-fold svg, .sidebar .mi-name, .side-open { transition: none; }
+  .wrap, .side-fold svg, .sidebar .mi-name, .side-open { transition: none; }
+  body.side-drawer .sidebar { animation-duration: .25s; }
 }
