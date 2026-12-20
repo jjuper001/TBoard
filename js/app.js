@@ -596,7 +596,7 @@ async function renderList(slug, params, isCurrent, { home = false } = {}) {
     result = await api.listPosts({ board, q, page: params.get('page'), pageSize: PAGE_SIZE, collection: arcadeAll ? 'arcade' : null, boards: aggregate ? aggregateBoards(board) : null });
   }
   if (!isCurrent()) return board;
-  const title = board === 'all' ? '전체글보기' : boardName(board);
+  const title = board === 'all' ? (q ? '전체 게시판' : '전체글보기') : boardName(board);
   const showBoard = board === 'all' || arcadeAll || aggregate;
   // 글쓰기 단추: 검색 단추 바로 오른쪽 (2026-12-05 사용자 지시, 작업 로그 54장). 회원에게만 (비회원·방문자는 회원 로그인 안내, 작업 로그 33장), 공지사항은 관리자에게만
   const listUser = await api.currentUser();
@@ -619,7 +619,7 @@ async function renderList(slug, params, isCurrent, { home = false } = {}) {
   ].join('');
 
   view.innerHTML = `
-    ${home ? '<h2 class="home-list-title" id="home-list">새 글</h2>' : ''}
+    ${home && !q ? '<h2 class="home-list-title" id="home-list">새 글</h2>' : ''}
     <div class="board-head">
       <h1 class="board-title">${arcadeAll ? ARCADE_SVG : ''}${esc(title)}<span class="board-total">${result.total}개의 글</span></h1>
       ${q ? `<p class="search-note" id="search-note">‘${esc(q)}’ 검색 결과 <a href="${home ? '#/' : boardHref(board)}" aria-label="검색 지우기">✕</a></p>` : ''}
@@ -3236,7 +3236,9 @@ async function render() {
 
   // 화면 이름 (CSS가 쓴다, J-Board 버전 2): home = 첫 화면(메인 그림이 화면 가득), room = 채팅방(휴대폰에서 대화만 화면 가득), 그 밖 = 주소 이름
   const home = name === 'board' && arg === undefined;
-  document.body.dataset.screen = home ? 'home' : name === 'room' ? 'room' : name;
+  // 첫 화면에서 검색하면(#/?q=) 그림 화면이 아니라 전체 게시판 검색 결과 목록을 보인다 (2026-12-20 사용자 신고 "메인 화면에서 검색하면 변화 없음")
+  const homeHero = home && !params.get('q') && !params.get('page');
+  document.body.dataset.screen = homeHero ? 'home' : name === 'room' ? 'room' : home ? 'board' : name;
   document.body.classList.remove('menu-hide');
   closeDrawer(); // 휴대폰 사이드바 서랍은 화면을 옮기면 닫는다
   // 화면 전환 중 표시 (이전 화면이 남아 있으면 잠깐 흐리게)
