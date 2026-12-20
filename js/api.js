@@ -871,6 +871,16 @@ export function createApi(client, { now = () => new Date() } = {}) {
       return { users: s.users, posts: s.posts, comments: s.comments, boards: s.boards ?? {}, rooms: s.rooms ?? {} };
     },
 
+    // 오늘 새 글 (사이드바 메뉴 숫자, 2026-12-20): since(한국 시간 0시 ISO) 이후 글의 게시판·형식만. 읽기 권한은 서버(RLS)가 거른다
+    // 글 형식 칸(R0009)이 없는 DB면 게시판만 읽는다. 실패하면 빈 목록 (메뉴 숫자만 비고 화면은 그대로)
+    async todayPosts(since) {
+      const run = (cols) => client.from('tboard_posts').select(cols).gte('created_at', since).limit(2000);
+      let res = await run('board, post_type');
+      if (res.error) res = await run('board');
+      if (res.error) return [];
+      return (res.data ?? []).filter((r) => !HIDDEN_BOARDS.has(r.board));
+    },
+
     // board: 게시판 slug 또는 'all'
     // 돌려주는 글마다 thumbUrl(본문 첫 사진의 공개 주소, 없으면 null)이 붙는다
     // collection: 'arcade'면 오락실 모아 보기 — 게시판과 상관없이 볼 수 있는 모든 오락실 형식 글(휴지통 제외. 모아 보기 방식 R0010 뒤에만)

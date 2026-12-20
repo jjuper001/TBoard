@@ -363,19 +363,10 @@ a.room-item:hover { background: #fafafa; }
   .auth-card { margin: 4px auto; }
   .banner { padding: 22px 0 20px; }
   .banner-title { font-size: 22px; }
-  /* 사이드바를 풀어서 메뉴 → 본문 순서로 배치 (메뉴 아래 글쓰기 단추는 2026-12-03에 없앴다) */
+  /* 사이드바는 왼쪽 위 ☰로 여는 서랍 (2026-12-20 유리 사이드바, 아래 "유리 사이드바") */
   .layout { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
-  .sidebar { display: contents; }
-  .cafe-info { display: none; }
-  .menu { order: 1; }
-  .admin-menu { order: 1; align-self: stretch; }
   /* align-self: 본문 상자를 언제나 화면 너비에 맞춘다 (안 그러면 내용에 맞춰 줄거나, 긴 코드 한 줄 때문에 화면보다 넓어진다) */
   .content { order: 3; min-height: 300px; align-self: stretch; }
-  .menu ul { display: flex; overflow-x: auto; padding: 6px; gap: 4px; scrollbar-width: none; }
-  .menu li { flex: none; }
-  .menu a { padding: 6px 12px; border-radius: 16px; gap: 6px; }
-  .chat-menu { order: 1; align-self: stretch; }
-  .menu-title { display: none; }
   .content { padding: 16px; }
   .search { width: 100%; }
   .search .input { flex: 1; width: auto; min-width: 0; }
@@ -433,28 +424,6 @@ a.room-item:hover { background: #fafafa; }
 .board-drop-line.same .board-drop-label { background: #888; }
 .admin-table tr.drop-into td { background: var(--brand-soft); box-shadow: inset 0 2px 0 var(--brand), inset 0 -2px 0 var(--brand); } /* 줄 가운데에 놓으면 그 게시판 안으로 (작업 로그 26장) */
 .board-move-help { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--notice-bg); }
-@media (max-width: 760px) {
-  /* 휴대폰: 메뉴는 옆으로 미는 한 줄. 하위 게시판은 줄 안에 펼치지 않고 상위 밑에 떠 있는 창(.menu-pop)으로 (2026-12-12 사용자 요청, 작업 로그 76장) */
-  /* 메뉴 상자를 화면 너비에 맞춘다 (게시판이 많으면 내용 너비만큼 늘어나 쪽 전체가 옆으로 밀리던 것을 막는다. 넘치는 만큼은 메뉴 줄 안에서 민다) */
-  .menu { align-self: stretch; min-width: 0; }
-  .menu ul { align-items: center; }
-  .menu li.has-sub > a { padding-right: 12px; }
-  .menu ul.sub, .menu-toggle { display: none !important; }
-  /* 하위에 들어가 있으면 상위 자리에 "📁 + 지금 게시판" */
-  .menu li.inside .menu-folder { margin-right: 4px; }
-}
-/* 휴대폰 하위 게시판 창: 상위 이름 밑에 떠서 메뉴 줄 높이를 바꾸지 않는다 (위치는 app.js openMenuPop이 정함) */
-.menu-pop { position: fixed; z-index: 60; min-width: 160px; max-width: calc(100vw - 16px); max-height: 60vh; overflow-y: auto; padding: 4px 0; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); box-shadow: 0 6px 18px rgba(0, 0, 0, .14); }
-.menu-pop ul { list-style: none; margin: 0; padding: 0; }
-.menu-pop ul ul { margin-left: 14px; border-left: 1px solid var(--line); }
-.menu-pop .menu-pop-top { border-bottom: 1px solid var(--line); margin-bottom: 2px; padding-bottom: 2px; }
-.menu-pop .menu-pop-top a { font-weight: 700; }
-.menu-pop a { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 40px; padding: 6px 14px; color: #444; white-space: nowrap; }
-.menu-pop a:hover { background: var(--bg); }
-.menu-pop a.active { color: var(--brand); font-weight: 700; background: var(--brand-soft); }
-.menu-pop .count { color: var(--text-sub); font-size: 12px; font-weight: 400; }
-.menu-pop .board-icon { margin-right: 4px; }
-
 /* 게시판 관리: 목록(종류 아이콘·이름·글 수·잠김·수정/삭제)과 수정 화면 (2026-12-04 사용자 지시, 작업 로그 33장) */
 .board-table .board-name-cell .tree-indent { display: inline-flex; align-items: center; gap: 6px; }
 .board-table .board-kind { display: inline-flex; align-items: center; }
@@ -561,12 +530,9 @@ body[data-member] .cafe-header { background-image: url("../img/beach_soft.gif");
 .cafe-header .auth-nav a:hover, .cafe-header .auth-nav button:hover { color: #fff; }
 .cafe-header .auth-nav .sep { color: rgba(255, 255, 255, .6); }
 .cafe-header .banner { background: transparent; padding: 18px 0 26px; text-shadow: 0 2px 8px rgba(20, 50, 90, .35); }
-.hero-down { display: none; }
 body[data-screen="home"] .cafe-header { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background-position: center bottom; }
 body[data-screen="home"] .cafe-header .banner { padding-top: 6vh; }
 body[data-screen="home"] .banner-title { font-size: 40px; }
-body[data-screen="home"] .hero-down { display: inline-flex; align-items: center; gap: 6px; margin: auto auto max(24px, env(safe-area-inset-bottom, 0px)); padding: 10px 18px; border-radius: 999px; background: rgba(255, 255, 255, .85); color: var(--brand-dark); font-weight: 700; box-shadow: 0 2px 10px rgba(20, 50, 90, .2); }
-body[data-screen="home"] .hero-down:hover { background: #fff; }
 .home-list-title { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--text-sub); }
 
 /* ── 3장: 상자 안의 상자를 없앤다 (PC는 테두리만 줄임, 휴대폰은 화면 끝까지) ── */
@@ -581,20 +547,17 @@ body[data-screen="home"] .hero-down:hover { background: #fff; }
   .wrap.layout { padding: 0; gap: 0; }
   .layout { padding-top: 0; padding-bottom: 0; }
   .content { border: 0; border-radius: 0; padding: 14px var(--page-x) 28px; }
-  .menu { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; position: sticky; top: 0; z-index: 40; background: rgba(255, 255, 255, .96); transition: transform .2s ease; }
-  body.menu-hide .menu { transform: translateY(-105%); }
   .post-card { padding: 12px 0; }
   .comments { padding: 14px 0 4px; }
   .comments.post-chat { padding: 8px 0 0; }
   .cafe-header .banner { padding: 12px 0 20px; }
   body[data-screen="home"] .banner-title { font-size: 34px; }
 }
-@media (prefers-reduced-motion: reduce) { .menu { transition: none; } }
 
 /* 휴대폰 채팅방(채팅방 #/room, 채팅 글): 카카오톡처럼 위 탑 영역·메뉴·아래 문구를 접고 대화가 화면 가득 (기획 3장)
    ‹ 목록 줄이 뒤로 가기. 대화 상자는 남은 높이를 다 쓰고(크기 조절 바 없음) 입력칸은 그 아래 */
 @media (max-width: 760px) {
-  body[data-screen="room"] .cafe-header, body[data-screen="room"] .menu, body[data-screen="room"] .chat-menu, body[data-screen="room"] .footer { display: none; }
+  body[data-screen="room"] .cafe-header, body[data-screen="room"] .side-open, body[data-screen="room"] .footer { display: none; }
   body[data-screen="room"] .content { padding: 0 10px; min-height: 100vh; min-height: 100dvh; }
   body[data-screen="room"] .content > .post-board, body[data-screen="room"] .chat-post > .post-board { display: flex; align-items: center; height: 44px; position: sticky; top: 0; z-index: 5; margin: 0 -10px; padding: 0 12px; background: var(--sky) url("../img/main.jpg") center top / cover no-repeat; color: #fff; text-shadow: 0 1px 3px rgba(20, 50, 90, .4); }
   body[data-member][data-screen="room"] .content > .post-board, body[data-member][data-screen="room"] .chat-post > .post-board { background-image: url("../img/beach_soft.gif"); }
@@ -703,18 +666,9 @@ body[data-screen="home"] .hero-down:hover { background: #fff; }
 .feed-foot .btn[hidden] { display: none; }
 .feed-notices { margin-bottom: 4px; }
 
-/* 첫 화면(#/): 메인 그림 아래에는 게시판 메뉴만 (2026-12-13 사용자 요청 "전체글보기 없애고 메뉴만") */
-body[data-screen="home"] .content, body[data-screen="home"] .cafe-info { display: none; }
-body[data-screen="home"] .layout { grid-template-columns: minmax(0, 420px); justify-content: center; }
-@media (max-width: 760px) {
-  body[data-screen="home"] .layout { padding: 12px var(--page-x, 14px) 28px; }
-  body[data-screen="home"] .menu { position: static; border: 1px solid var(--line); border-radius: var(--radius); transform: none; }
-  body[data-screen="home"] .menu ul { display: block; overflow: visible; padding: 8px 0; }
-  body[data-screen="home"] .menu ul.sub { padding: 0; }
-  body[data-screen="home"] .menu ul.sub[hidden] { display: none; }
-  body[data-screen="home"] .menu a { border-radius: 0; padding: 10px 16px; }
-  body[data-screen="home"] .chat-menu { border: 1px solid var(--line); border-radius: var(--radius); margin-top: 10px; }
-}
+/* 첫 화면(#/): 메인 그림만 화면 가득. 게시판 메뉴는 그림 위 유리 사이드바 (2026-12-20, 그림 아래 메뉴 상자·"게시판 보기 ↓"는 없앰) */
+body[data-screen="home"] .content { display: none; }
+body[data-screen="home"] .layout { padding: 0; }
 
 /* 회원 정보·비밀번호 변경 (2026-12-16) */
 .auth-nav .user-name .me-link { font-weight: 700; text-decoration: none; }
@@ -727,7 +681,6 @@ body[data-screen="home"] .layout { grid-template-columns: minmax(0, 420px); just
 #pw-form[hidden] { display: none; }
 
 /* 로그인하지 않은 사람(비로그인·비회원): 메인 그림과 오락실 메뉴 하나만 (2026-12-17). 회원 수 칸·그 밖 메뉴는 그리지도 않는다 */
-body[data-anon] .cafe-info { display: none; }
 
 /* J-Photo 블로그 글 (R0035) */
 .photo-trip { margin: 12px 0 20px; }
@@ -746,3 +699,136 @@ body[data-anon] .cafe-info { display: none; }
 .family-list { list-style: none; margin: 8px 0; padding: 0; }
 .family-list li { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
 .family-find { display: flex; gap: 8px; }
+
+/* ── 반투명 유리 사이드바 (2026-12-20 사용자 요청, 기획 TServiceDesigner 「반투명사이드바시안 v1.0」, js/sidebar.js) ──
+   유리는 정해 둔 색이 없다: 뒤 그림(--glass-image)을 흐리게 비추고 흰빛을 조금(--glass-tint-alpha) 섞는다 ("밝게", 결정 ①)
+   그림을 바꾸면 --glass-image만 바꾼다. 글씨색은 js/sidebar.js가 그림 밝기를 재서 <html data-glass-ink="dark|light">로 고른다
+   (손으로 정하려면 <html data-glass-ink="dark" data-glass-fixed>). 흐림 세기·흰빛 세기도 아래 변수 한 곳에서 바꾼다
+   PC: 왼쪽에 떠 있는 판(펼침 252px / 접힘 72px, 높이는 같음). 휴대폰: ☰ 아래로 내려오는 서랍(처음엔 접힘). 메인·게시판 안 모두 같은 모양 (결정 ⑥) */
+:root {
+  --glass-image: url("../img/main.jpg");
+  --glass-tint-alpha: .16;
+  --glass-tint: rgba(255, 255, 255, var(--glass-tint-alpha));
+  --glass-blur: 18px;
+  --glass-sat: 160%;
+  --side-full: 252px; /* js/sidebar.js SIDE_FULL과 같게 */
+  --side-rail: 72px; /* js/sidebar.js SIDE_RAIL과 같게 */
+  /* 흰 글씨 (어두운 그림) */
+  --glass-ink: #fff;
+  --glass-ink-sub: rgba(255, 255, 255, .86);
+  --glass-text-shadow: 0 1px 3px rgba(8, 28, 52, .55);
+  --glass-line: rgba(255, 255, 255, .32);
+  --glass-border: rgba(255, 255, 255, .5);
+  --glass-hover: rgba(255, 255, 255, .2);
+  --glass-group: rgba(255, 255, 255, .12);
+  --glass-pill: rgba(255, 255, 255, .94);
+  --glass-pill-ink: #12406e;
+  --glass-badge: rgba(8, 28, 52, .6);
+  --glass-badge-ink: #fff;
+}
+/* 짙은 글씨 (밝은 그림 — 하늘·구름) */
+:root[data-glass-ink="dark"] {
+  --glass-ink: #10263f;
+  --glass-ink-sub: rgba(16, 38, 63, .78);
+  --glass-text-shadow: 0 0 4px rgba(255, 255, 255, .7);
+  --glass-line: rgba(16, 38, 63, .14);
+  --glass-hover: rgba(255, 255, 255, .34);
+  --glass-group: rgba(255, 255, 255, .2);
+  --glass-badge: #1b5ea3;
+}
+body[data-member] { --glass-image: url("../img/beach_soft.gif"); }
+
+.sidebar { position: fixed; z-index: 60; top: 16px; bottom: 16px; left: 16px; display: block; width: var(--side-full); border: 1px solid var(--glass-border); border-radius: 22px; overflow: hidden; color: var(--glass-ink); text-shadow: var(--glass-text-shadow); box-shadow: 0 12px 32px rgba(10, 30, 60, .2); transition: width .34s cubic-bezier(.2, .8, .2, 1); touch-action: pan-y; }
+.sidebar.folded { width: var(--side-rail); }
+.sidebar.dragging { transition: none; -webkit-user-select: none; user-select: none; }
+/* 뒤에 그림이 없는 화면(게시판 안·휴대폰 서랍)도 같은 유리로 보이게: 판 안에 그림을 흐리게 깐다 */
+.side-glass { position: absolute; inset: -30px; background: var(--sky) var(--glass-image) center / cover no-repeat; filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); }
+.sidebar::before { content: ''; position: absolute; inset: 0; z-index: 1; background: var(--glass-tint); pointer-events: none; }
+/* 첫 화면: 판 뒤가 진짜 그림이라 뒤를 흐리게 비춘다 (흐림을 못 쓰는 브라우저는 위의 깐 그림) */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body[data-screen="home"] .sidebar { -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); }
+  body[data-screen="home"] .side-glass { display: none; }
+}
+.side-inner { position: relative; z-index: 2; display: flex; flex-direction: column; height: 100%; padding: 12px 10px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--glass-line) transparent; }
+.sidebar .side-box { background: none; border: 0; border-radius: 0; }
+.sidebar .cafe-info, .side-profile { display: flex; align-items: center; gap: 10px; padding: 4px 0 12px; margin: 0 0 8px; border-bottom: 1px solid var(--glass-line); }
+.side-profile .cafe-avatar { flex: none; width: 40px; height: 40px; margin-left: 6px; border-radius: 12px; box-shadow: 0 1px 4px rgba(10, 30, 60, .25); }
+.side-profile-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; white-space: nowrap; text-align: left; }
+.side-profile .cafe-name { font-size: 16px; font-weight: 800; color: inherit; }
+.side-me { font-size: 12px; color: var(--glass-ink-sub); }
+.side-me .me-link { color: inherit; font-weight: 700; }
+.side-me .me-link small { font-weight: 400; }
+.side-me .me-link:hover, .side-me .me-link.active { text-decoration: underline; }
+.side-auth { display: flex; gap: 6px; margin-top: 2px; }
+.side-auth-btn { padding: 2px 10px; border-radius: 999px; background: var(--glass-pill); color: var(--glass-pill-ink); font-size: 12px; font-weight: 700; text-shadow: none; }
+.mi-icon .arcade-icon { margin: 0; }
+.side-title { margin: 4px 0 4px 14px; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--glass-ink-sub); white-space: nowrap; }
+.sidebar .menu ul { display: block; margin: 0; padding: 0; list-style: none; }
+.sidebar .menu li { margin: 1px 0; }
+.sidebar .menu a, .sidebar .side-row { position: relative; display: flex; align-items: center; gap: 6px; width: 100%; min-height: 40px; padding: 0 10px 0 0; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; white-space: nowrap; cursor: pointer; text-decoration: none; transition: background .15s; }
+.sidebar .menu a:hover, .sidebar .side-row:hover, .sidebar .menu a:focus-visible, .sidebar .side-row:focus-visible { background: var(--glass-hover); color: inherit; text-decoration: none; }
+.sidebar :focus-visible { outline: 2px solid var(--glass-ink); outline-offset: -2px; }
+/* 고른 메뉴 = 흰 알약 (결정 ②) */
+.sidebar .menu a.active, .sidebar .side-row[data-active] { background: var(--glass-pill); color: var(--glass-pill-ink); font-weight: 700; text-shadow: none; box-shadow: 0 2px 8px rgba(10, 30, 60, .14); }
+.mi-icon { position: relative; flex: 0 0 50px; display: flex; align-items: center; justify-content: center; }
+.mi-icon svg { display: block; }
+.sidebar .mi-name { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; overflow: hidden; text-overflow: ellipsis; transition: opacity .2s; }
+.sidebar .lock { display: inline-flex; margin-left: 2px; opacity: .8; }
+.sidebar .board-icon { display: none; }
+/* 숫자 = 오늘 새 글(캘린더는 오늘 일정), 0이면 없음 */
+.sidebar .count { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--glass-badge); color: var(--glass-badge-ink); font-size: 11px; font-weight: 700; line-height: 20px; text-align: center; text-shadow: none; }
+.sidebar .count:empty { display: none; }
+.sidebar .menu a.active .count { background: var(--brand); color: #fff; }
+/* 하위 게시판 묶음: 펼치면 연한 상자로 감싼다 (참고 ①) */
+.sidebar .menu li.depth-1.has-sub:not(.closed) { background: var(--glass-group); border-radius: 14px; padding-bottom: 4px; }
+.sidebar .menu ul.sub { margin: 0; padding: 0 0 0 10px; border: 0; }
+.sidebar .menu ul.sub a { padding-left: 0; min-height: 36px; font-size: 13px; }
+.sidebar .menu ul.sub .mi-icon { flex-basis: 40px; }
+.sidebar .menu ul.sub .mi-icon svg { width: 17px; height: 17px; }
+.sidebar .menu li.has-sub > a { padding-right: 36px; }
+.sidebar .menu-toggle { top: 7px; right: 4px; color: inherit; border-radius: 8px; }
+.sidebar .menu-toggle:hover, .sidebar .menu-toggle:focus-visible { background: var(--glass-hover); color: inherit; }
+.sidebar .chat-menu { margin-top: 6px; }
+.side-foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--glass-line); }
+.sidebar .auth-nav { display: block; }
+.sidebar .bell { min-width: 0; min-height: 40px; padding: 0 10px 0 0; font-size: 14px; }
+.sidebar .bell-badge { top: -6px; right: 6px; }
+.side-fold svg { transition: transform .3s; }
+.sidebar.folded .side-fold svg { transform: rotate(180deg); }
+/* 접힘 = 아이콘만 (결정 ③ 처음은 펼침). 이름은 접힌 레일 옆 이름표(.side-tip)로 */
+.sidebar.folded .mi-name, .sidebar.folded .side-title { opacity: 0; }
+.sidebar.folded .menu-toggle, .sidebar.folded .menu ul.sub { display: none; }
+.sidebar.folded .menu li.depth-1.has-sub:not(.closed) { background: none; }
+.sidebar.folded .count { position: absolute; left: 30px; top: 1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; line-height: 16px; }
+.side-tip { position: fixed; z-index: 1300; transform: translateY(-50%); padding: 5px 10px; border-radius: 8px; background: rgba(16, 38, 63, .92); color: #fff; font-size: 12px; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 12px rgba(10, 30, 60, .25); }
+.side-tip[hidden] { display: none; }
+/* 알림 상자: 사이드바 밖(body)에 띄운다 (js/notify-ui.js) */
+.bell-pop.floating { position: fixed; top: auto; right: auto; max-height: calc(100vh - 24px); overflow-y: auto; }
+.side-open, .side-scrim { display: none; }
+
+@media (min-width: 761px) {
+  /* 본문·머리·아래 문구는 사이드바 오른쪽에서 시작한다 (첫 화면 그림은 사이드바 밑까지 가득) */
+  :root { --side-space: calc(var(--side-full) + 32px); }
+  body.side-folded { --side-space: calc(var(--side-rail) + 32px); }
+  .wrap { max-width: calc(1080px + var(--side-space)); padding-left: var(--side-space); transition: padding-left .34s cubic-bezier(.2, .8, .2, 1), max-width .34s cubic-bezier(.2, .8, .2, 1); }
+  .layout { display: block; }
+}
+@media (max-width: 760px) {
+  /* 휴대폰: 왼쪽 위 동그란 유리 ☰ → 그 아래로 접힌 레일이 스르르 내려오고, 오른쪽으로 끌면 펼쳐진다 */
+  :root { --side-full: min(82vw, 300px); }
+  .side-open { position: fixed; z-index: 61; top: calc(10px + env(safe-area-inset-top, 0px)); left: 10px; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--glass-border); border-radius: 50%; background: rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); color: var(--glass-ink); text-shadow: var(--glass-text-shadow); font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 4px 14px rgba(10, 30, 60, .22); transition: transform .25s ease; }
+  body.side-drawer .side-open > span { font-size: 0; }
+  body.side-drawer .side-open > span::before { content: '✕'; font-size: 18px; }
+  body.menu-hide:not(.side-drawer) .side-open { transform: translateY(-80px); }
+  .side-scrim { position: fixed; inset: 0; z-index: 55; display: block; background: rgba(8, 25, 45, .32); }
+  .side-scrim[hidden] { display: none; }
+  .sidebar { top: calc(62px + env(safe-area-inset-top, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); left: 10px; visibility: hidden; opacity: 0; clip-path: inset(0 0 100% 0 round 22px); transition: clip-path .42s cubic-bezier(.2, .8, .2, 1), opacity .25s ease, width .34s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .42s; }
+  body.side-drawer .sidebar { visibility: visible; opacity: 1; clip-path: inset(0 0 0 0 round 22px); transition: clip-path .45s cubic-bezier(.2, .8, .2, 1), opacity .2s ease, width .34s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+  .sidebar .menu a, .sidebar .side-row { min-height: 44px; }
+  .cafe-header .topbar-inner { height: 56px; } /* ☰ 자리 (그림 위 작은 J-Board 글자는 휴대폰에서 뺀다) */
+  .cafe-header .topbar-home { display: none; }
+  .bell-pop.floating { left: 12px !important; right: 12px; bottom: 16px !important; width: auto; max-height: 70vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar, body.side-drawer .sidebar, .wrap, .side-fold svg, .sidebar .mi-name, .side-open { transition: none; }
+}

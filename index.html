@@ -16,13 +16,14 @@
   <link rel="stylesheet" href="css/calendar.css">
 </head>
 <body>
+  <!-- 휴대폰: 왼쪽 위 유리 ☰ 단추로 사이드바 서랍을 연다 (2026-12-20 유리 사이드바) -->
+  <button type="button" class="side-open" id="side-open" aria-controls="side" aria-expanded="false" aria-label="메뉴 열기"><span aria-hidden="true">☰</span></button>
+  <div class="side-scrim" id="side-scrim" hidden></div>
   <header class="cafe-header">
     <div class="topbar">
       <div class="wrap topbar-inner">
         <a class="topbar-home" href="#/">J-Board</a>
-        <div class="topbar-right">
-          <nav class="auth-nav" id="auth-nav" aria-label="회원 메뉴"></nav>
-        </div>
+        <!-- 회원 메뉴(🔔·이름·관리자·로그아웃)는 사이드바 아래로 옮겼다 (2026-12-20 유리 사이드바, js/sidebar.js) -->
       </div>
     </div>
     <div class="banner">
@@ -31,22 +32,26 @@
         <p class="banner-desc">함께 하는 작은 공간</p>
       </div>
     </div>
-    <!-- 첫 화면(메인 그림이 화면 가득)에서만 보인다 (J-Board 버전 2 기획 4장, css/style.css body[data-screen="home"]) -->
-    <a class="hero-down" href="#/" id="hero-down">게시판 보기 <span aria-hidden="true">↓</span></a>
   </header>
 
   <div class="wrap layout">
-    <aside class="sidebar">
-      <section class="side-box cafe-info">
-        <img class="cafe-avatar" src="img/icon.png" alt="" width="44" height="44">
-        <div>
-          <strong class="cafe-name">J-Board</strong>
+    <!-- 반투명 유리 사이드바 (2026-12-20 사용자 요청, 기획 「반투명사이드바시안 v1.0」, js/sidebar.js·css/style.css "유리 사이드바")
+         맨 위 프로필(사이트·로그인한 사람), 가운데 게시판 목록, 맨 아래 알림·관리자 화면·로그아웃·접기. 색은 :root의 --glass-* 변수 -->
+    <aside class="sidebar" id="side" aria-label="사이드바">
+      <div class="side-glass" aria-hidden="true"></div>
+      <div class="side-inner">
+      <section class="side-profile cafe-info">
+        <img class="cafe-avatar" src="img/icon.png" alt="" width="40" height="40">
+        <div class="side-profile-text mi-name">
+          <a class="cafe-name" href="#/">J-Board</a>
+          <div class="side-me" id="side-me"></div>
         </div>
-        <dl class="cafe-stats" id="cafe-stats"></dl>
+        <dl class="cafe-stats" id="cafe-stats" hidden></dl>
       </section>
 
       <!-- 여기 있던 "글쓰기" 단추는 없앴다 (2026-12-03 사용자 지시: 게시판마다 목록 아래에 글쓰기 단추가 있어서. 작업 로그 22장) -->
       <nav class="side-box menu" aria-label="게시판 메뉴">
+        <p class="side-title mi-name">게시판</p>
         <ul id="board-menu"></ul>
       </nav>
 
@@ -56,8 +61,8 @@
            관리자 메뉴는 없앴다: 위쪽 회원 메뉴의 "⚙️ 관리자"를 누르면 관리자 화면으로 간다 (2026-12-03) -->
       <nav class="side-box menu chat-menu" aria-label="오락실 메뉴" id="extra-menu">
         <ul>
-          <li id="chat-menu-item" hidden><a href="#/chat" id="chat-link"><span>💬 채팅</span></a></li>
-          <li id="arcade-menu-item"><a href="game/" class="arcade-link"><span><svg class="arcade-icon" viewBox="0 0 20 24" aria-hidden="true">
+          <li id="chat-menu-item" hidden><a href="#/chat" id="chat-link"><span class="mi-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8"/></svg></span><span class="mi-name">채팅</span></a></li>
+          <li id="arcade-menu-item"><a href="game/" class="arcade-link"><span class="mi-icon"><svg class="arcade-icon" viewBox="0 0 20 24" aria-hidden="true">
             <path d="M4 1h12l1 3v19H3V4z" fill="#d9483b"/>
             <path d="M3 4h14" stroke="#a5322a" stroke-width="1"/>
             <rect x="5" y="5.5" width="10" height="7" rx="1" fill="#1f2a44"/>
@@ -67,9 +72,15 @@
             <circle cx="11.5" cy="15" r=".8" fill="#3c7be0"/><circle cx="13.6" cy="15" r=".8" fill="#3c7be0"/>
             <rect x="5" y="18" width="10" height="3.5" rx=".6" fill="#a5322a"/>
             <rect x="9" y="18.8" width="2" height="1.9" fill="#f2b33d"/>
-          </svg>오락실</span></a></li>
+          </svg></span><span class="mi-name">오락실</span></a></li>
         </ul>
       </nav>
+
+      <div class="side-foot">
+        <nav class="auth-nav" id="auth-nav" aria-label="회원 메뉴"></nav>
+        <button type="button" class="side-row side-fold" id="side-fold" aria-controls="side" aria-expanded="true" title="사이드바 접기"><span class="mi-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 6l-6 6 6 6"/></svg></span><span class="mi-name">사이드바 접기</span></button>
+      </div>
+      </div>
     </aside>
 
     <main class="content" id="view" tabindex="-1">

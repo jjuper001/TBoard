@@ -17,8 +17,10 @@ function ago(iso) {
 
 // ── 상단 🔔 ──
 let bellState = { api: null, count: 0, closeDoc: null };
+// 2026-12-20 유리 사이드바: 사이드바 아래 "알림" 줄 (선 아이콘 + 이름 + 안 읽은 수 배지)
+const BELL_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
 export function bellHtml() {
-  return '<button type="button" class="bell" id="bell" aria-haspopup="dialog" aria-expanded="false" title="알림"><span aria-hidden="true">🔔</span><span class="sr-only">알림</span><span class="bell-badge" id="bell-badge" hidden></span></button>';
+  return `<button type="button" class="bell side-row" id="bell" aria-haspopup="dialog" aria-expanded="false" title="알림"><span class="mi-icon">${BELL_SVG}<span class="bell-badge" id="bell-badge" hidden></span></span><span class="mi-name">알림</span></button>`;
 }
 async function refreshCount() {
   const badge = document.getElementById('bell-badge');
@@ -51,9 +53,12 @@ async function openBell(btn) {
   pop.setAttribute('role', 'dialog');
   pop.setAttribute('aria-label', '알림');
   pop.innerHTML = '<div class="bell-head"><strong>알림</strong><button type="button" class="btn btn-small btn-ghost" id="bell-all">모두 읽음</button></div><ul class="bell-list" id="bell-list"><li class="bell-empty">불러오는 중…</li></ul><div class="bell-foot"><button type="button" class="btn btn-small btn-ghost" id="bell-more" hidden>더 보기</button><a href="#/account?s=push" class="bell-setting">알림 설정 ›</a></div>';
-  btn.after(pop);
-  // 좁은 화면(휴대폰)에서는 알림 단추가 가운데쯤이라 오른쪽 맞춤 상자가 왼쪽으로 잘린다 → 화면 가로에 맞춰 단추 아래에 띄운다 (CSS 좁은 화면 규칙과 짝)
-  pop.style.setProperty('--bell-top', `${Math.round(btn.getBoundingClientRect().bottom + 6)}px`);
+  // 알림 단추는 유리 사이드바 안(밀어 내리는 칸)이라 상자를 body에 띄운다: PC는 단추 오른쪽, 휴대폰은 화면 아래쪽 가로 가득 (CSS .bell-pop.floating)
+  document.body.appendChild(pop);
+  pop.classList.add('floating');
+  const r = btn.getBoundingClientRect();
+  pop.style.left = `${Math.round(Math.min(r.right + 10, window.innerWidth - pop.offsetWidth - 12))}px`;
+  pop.style.bottom = `${Math.round(Math.max(12, window.innerHeight - r.bottom))}px`;
   btn.setAttribute('aria-expanded', 'true');
   const list = pop.querySelector('#bell-list');
   let last = null;
