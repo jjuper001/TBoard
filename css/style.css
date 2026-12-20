@@ -727,7 +727,8 @@ body[data-screen="home"] .footer .wrap { max-width: none; margin: 0; padding: 0;
   --glass-line: rgba(255, 255, 255, .32);
   --glass-border: rgba(255, 255, 255, .5);
   --glass-hover: rgba(255, 255, 255, .2);
-  --glass-group: rgba(255, 255, 255, .12);
+  --glass-group: rgba(255, 255, 255, .22);
+  --glass-sub-line: rgba(255, 255, 255, .7); /* 하위 메뉴 왼쪽 세로줄 */
   --glass-pill: rgba(255, 255, 255, .94);
   --glass-pill-ink: #12406e;
   --glass-badge: rgba(8, 28, 52, .6);
@@ -740,7 +741,8 @@ body[data-screen="home"] .footer .wrap { max-width: none; margin: 0; padding: 0;
   --glass-text-shadow: 0 0 2px rgba(255, 255, 255, .95), 0 0 6px rgba(255, 255, 255, .9), 0 0 12px rgba(255, 255, 255, .6);
   --glass-line: rgba(16, 38, 63, .14);
   --glass-hover: rgba(255, 255, 255, .34);
-  --glass-group: rgba(255, 255, 255, .2);
+  --glass-group: rgba(36, 116, 196, .1); /* 밝은 바탕에서는 흰빛이 안 보여 바다색을 살짝 */
+  --glass-sub-line: rgba(36, 116, 196, .5);
   --glass-badge: #1b5ea3;
 }
 html:not(.custom-home) body[data-member] { --glass-image: url("../img/beach_soft.gif"); }
@@ -788,9 +790,10 @@ html:not(.custom-home) body[data-member] { --glass-image: url("../img/beach_soft
 .sidebar .menu a.active .count { background: var(--brand); color: #fff; }
 /* 하위 게시판 묶음: 펼치면 연한 상자로 감싼다 (참고 ①) */
 .sidebar .menu li.depth-1.has-sub:not(.closed) { background: var(--glass-group); border-radius: 14px; padding-bottom: 4px; }
-.sidebar .menu ul.sub { margin: 0; padding: 0 0 0 10px; border: 0; }
+/* 하위 메뉴: 더 들여 쓰고 왼쪽에 또렷한 세로줄 (2026-12-20 사용자 요청 "하위 메뉴 구분을 더 명확하게") */
+.sidebar .menu ul.sub { margin: 2px 6px 0 24px; padding: 0 0 0 8px; border: 0; border-left: 2px solid var(--glass-sub-line); }
 .sidebar .menu ul.sub a { padding-left: 0; min-height: 36px; font-size: 13px; }
-.sidebar .menu ul.sub .mi-icon { flex-basis: 40px; }
+.sidebar .menu ul.sub .mi-icon { flex-basis: 30px; }
 .sidebar .menu ul.sub .mi-icon svg { width: 17px; height: 17px; }
 .sidebar .menu li.has-sub > a { padding-right: 36px; }
 .sidebar .menu-toggle { top: 7px; right: 4px; color: inherit; border-radius: 8px; }
@@ -824,8 +827,8 @@ html:not(.custom-home) body[data-member] { --glass-image: url("../img/beach_soft
   /* 휴대폰: 왼쪽 위 동그란 유리 ☰ → 그 아래로 접힌 레일이 스르르 내려오고, 오른쪽으로 끌면 펼쳐진다 */
   /* 휴대폰: 사이드바를 더 불투명하고 밝게 (흰빛 16% → 55%, 2026-12-20 사용자 요청). 글씨색은 updateGlassInk가 이 값으로 다시 고른다 */
   :root { --side-full: min(82vw, 300px); --glass-tint-alpha: .55; }
-  /* ☰ 단추: 접힌 레일과 같은 너비의 둥근 네모, 같은 왼쪽 끝 → 가운데가 맞는다 (2026-12-20 사용자 요청) */
-  .side-open { position: fixed; z-index: 61; top: calc(10px + env(safe-area-inset-top, 0px)); left: 10px; display: flex; align-items: center; justify-content: center; width: var(--side-rail); height: 48px; padding: 0; border: 1px solid var(--glass-border); border-radius: 18px; background: rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); color: var(--glass-ink); text-shadow: var(--glass-text-shadow); font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 4px 14px rgba(10, 30, 60, .22); transition: transform .25s ease; }
+  /* ☰ 단추: J 아이콘(40px)보다 조금 큰 44px 둥근 네모, 레일 가운데 = 아이콘 바로 위 (2026-12-20 사용자 요청) */
+  .side-open { position: fixed; z-index: 61; top: calc(12px + env(safe-area-inset-top, 0px)); left: calc(10px + (var(--side-rail) - 44px) / 2); display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--glass-border); border-radius: 13px; background: rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); color: var(--glass-ink); text-shadow: var(--glass-text-shadow); font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 4px 14px rgba(10, 30, 60, .22); transition: transform .25s ease; }
   .side-open-bell { display: none; position: relative; }
   .side-open-badge { position: absolute; top: -7px; right: -11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; font-style: normal; font-weight: 700; line-height: 18px; text-align: center; text-shadow: none; }
   /* 안 읽은 알림이 있으면 ☰ 대신 🔔 + 숫자 (서랍이 열리면 ✕) */
