@@ -322,11 +322,29 @@ export async function renderCalendar({ view, api, board, params, isCurrent, canW
       } catch { /* 못 받으면 지금 그려 둔 달만 보인다 */ } finally { loading = false; }
     };
     let timer = null;
+    // 밀고 있는 동안: 다음(이전) 달이 화면의 3/5을 넘게 보이면 바로 그 달로 년월을 바꾼다 (2026-12-20 사용자 요청)
+    // 2/5~3/5 사이에서는 지금 달을 그대로 둬서 왔다 갔다 하지 않게
+    let frame = 0;
+    const liveMonth = () => {
+      frame = 0;
+      if (goal !== null) return;
+      const p = track.scrollLeft / Math.max(track.clientWidth, 1);
+      const base = Math.floor(p);
+      const frac = p - base;
+      const now = idxOf(monthKey(cur.year, cur.month));
+      let idx = now;
+      if (frac >= 0.6) idx = base + 1;
+      else if (frac <= 0.4) idx = base;
+      else if (now !== base && now !== base + 1) idx = frac < 0.5 ? base : base + 1;
+      idx = Math.max(0, Math.min(keys.length - 1, idx));
+      if (idx !== now && keys[idx]) onMonth(keys[idx]);
+    };
     track.addEventListener('scroll', () => {
+      if (!frame) frame = requestAnimationFrame(liveMonth);
       clearTimeout(timer);
       timer = setTimeout(() => {
         if (goal !== null) { if (curIdx() === goal) goal = null; return; }
-        const key = keys[curIdx()]; if (key !== monthKey(cur.year, cur.month)) onMonth(key);
+        liveMonth(); // 멈춘 뒤에도 같은 3/5 기준 (스냅이 끝나면 한 달에 딱 맞는다)
         recenter(); }, 90);
     }, { passive: true });
     window.addEventListener('resize', () => { track.scrollLeft = idxOf(monthKey(cur.year, cur.month)) * track.clientWidth; }, { passive: true });
