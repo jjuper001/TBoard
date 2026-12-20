@@ -332,7 +332,7 @@ function renderSidebar(stats, activeBoard) {
   const adminHost = currentIsAdmin ? BOARDS.find((b) => b.depth === 1 && b.name.trim() === '관리자')?.slug ?? null : null;
   if (adminTab && adminHost) open.add(adminHost);
   // 회원 관리(안에 회원·비회원 탭) · 게시판 관리 (2026-12-20 사용자 요청)
-  const adminItems = !currentIsAdmin ? '' : ADMIN_SIDE_MENU.map(([k, label, tabs]) => { const on = tabs.includes(adminTab); return `<li class="depth-2 admin-item" data-admin-tab="${k}"><a href="#/admin?tab=${k}" class="${on ? 'active' : ''}"${on ? ' aria-current="page"' : ''}><span class="mi-icon">${LINE_ICONS[k === 'members' ? 'user' : 'gear']}</span><span class="mi-name">${label}</span><span class="count"></span></a></li>`; }).join('');
+  const adminItems = !currentIsAdmin ? '' : ADMIN_SIDE_MENU.map(([k, label, tabs]) => { const on = tabs.includes(adminTab); return `<li class="depth-2 admin-item" data-admin-tab="${k}"><a href="#/admin?tab=${k}" class="${on ? 'active' : ''}"${on ? ' aria-current="page"' : ''}><span class="mi-icon">${LINE_ICONS[k === 'members' ? 'user' : k === 'home' ? 'image' : 'gear']}</span><span class="mi-name">${label}</span><span class="count"></span></a></li>`; }).join('');
   const node = (b) => {
     const { count, extra: base } = info(b);
     const kids = calendarOnlyAggregate(b) ? [] : BOARDS.filter((c) => c.parent === b.slug);
@@ -2627,9 +2627,9 @@ function startGuestBeat() {
 // ── 관리자 ──────────────────────────────────────────────
 // 관리자만 볼 수 있다 (화면에서도 막고, 서버 함수도 관리자인지 다시 확인한다)
 // 탭: 회원(목록·관리자 지정·탈퇴) / 비회원(이름 해제) / 게시판(목록: 끌어서 옮기기·수정·삭제·만들기, 수정 화면: 이름·상위·비공개·접근할 수 있는 회원)
-const ADMIN_TABS = [['members', '회원'], ['guests', '비회원'], ['boards', '게시판']];
+const ADMIN_TABS = [['members', '회원'], ['guests', '비회원'], ['boards', '게시판'], ['home', '메인화면']];
 // 사이드바 "관리자" 묶음 아래 메뉴: [주소 탭, 이름, 이 메뉴가 고른 표시를 받는 탭들]
-const ADMIN_SIDE_MENU = [['members', '회원 관리', ['members', 'guests']], ['boards', '게시판 관리', ['boards']]];
+const ADMIN_SIDE_MENU = [['members', '회원 관리', ['members', 'guests']], ['boards', '게시판 관리', ['boards']], ['home', '메인화면 관리', ['home']]];
 
 const shortDate = (iso) => (iso ? formatFullDate(iso) : '-');
 
@@ -2685,9 +2685,9 @@ async function renderAdmin(params, isCurrent) {
   if (!user?.isAdmin) throw new Error('관리자만 볼 수 있는 화면이에요.');
   const tab = ADMIN_TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'members';
   // 사이드바 "관리자" 묶음 아래 회원 관리·게시판 관리 (2026-12-20 사용자 요청). 회원 관리 안에는 예전처럼 회원·비회원 탭
-  const tabs = tab === 'boards'
-    ? '<p class="admin-where">게시판 관리</p>'
-    : `<p class="admin-where">회원 관리</p><nav class="admin-tabs" aria-label="회원 관리">${ADMIN_TABS.filter(([k]) => k !== 'boards')
+  const tabs = tab === 'boards' || tab === 'home'
+    ? `<p class="admin-where">${tab === 'home' ? '메인화면 관리' : '게시판 관리'}</p>`
+    : `<p class="admin-where">회원 관리</p><nav class="admin-tabs" aria-label="회원 관리">${ADMIN_TABS.filter(([k]) => k === 'members' || k === 'guests')
       .map(([k, label]) => `<a href="#/admin?tab=${k}" class="${k === tab ? 'active' : ''}"${k === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
 
   let body = '';
@@ -2761,6 +2761,77 @@ async function renderAdmin(params, isCurrent) {
         } catch (err) { toast(err.message); }
       }));
     };
+  } else if (tab === 'home') {
+    // 메인화면 관리 (R0037, 2026-12-20 사용자 요청): 그림을 올리고 하나를 골라 첫 화면·탑 영역·유리 사이드바 배경으로 (회원·로그인 전 모두)
+    // 사진은 긴 쪽 2560px JPEG로 줄여 올리고, GIF는 움직임을 지키려고 줄이지 않고 그대로(10MB까지) — 사용자 결정
+    const list = await api.adminHomeImages();
+    if (!isCurrent()) return 'admin';
+    if (!list.ready) {
+      body = '<p class="admin-help">메인화면 관리는 DB 변경(R0037)이 적용된 뒤에 쓸 수 있어요.</p>';
+    } else {
+      const none = !list.items.some((x) => x.current);
+      const size = (b) => (b ? (b >= 1048576 ? `${(b / 1048576).toFixed(1)}MB` : `${Math.round(b / 1024)}KB`) : '');
+      const card = (x) => `
+        <li class="home-img-card${x.current ? ' current' : ''}" data-home-id="${x.id}">
+          <img src="${esc(x.url)}" alt="" loading="lazy">
+          <div class="home-img-info">${x.mime === 'image/gif' ? '<span class="home-img-gif">GIF</span>' : ''}${x.width && x.height ? `${x.width}×${x.height}` : ''} ${esc(size(x.bytes))}</div>
+          <div class="home-img-actions">${x.current ? '<span class="home-img-using">사용 중</span>' : `<button class="btn btn-small btn-primary" type="button" data-home-use="${x.id}">이 그림 쓰기</button>`}
+            <button class="btn btn-small btn-danger" type="button" data-home-del="${x.id}">삭제</button></div>
+        </li>`;
+      body = `
+      <p class="admin-help">올린 그림 가운데 하나를 고르면 <strong>첫 화면 그림·위쪽 하늘 띠·사이드바 유리 배경</strong>이 그 그림으로 바뀌어요 (회원·로그인 전 모두). 사진은 긴 쪽 2560px로 줄여 올리고, <strong>GIF는 움직이도록 그대로</strong> 올려요(10MB까지, 크면 첫 화면이 느려질 수 있어요).</p>
+      <div class="admin-add home-img-add">
+        <label class="btn btn-primary" for="home-img-file">＋ 그림 올리기</label>
+        <input type="file" id="home-img-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+        <span class="admin-help" id="home-img-status" role="status"></span>
+      </div>
+      <ul class="home-img-grid">
+        <li class="home-img-card${none ? ' current' : ''}" data-home-id="default">
+          <img src="img/main.jpg" alt="" loading="lazy">
+          <div class="home-img-info">사이트 기본 그림</div>
+          <div class="home-img-actions">${none ? '<span class="home-img-using">사용 중</span>' : '<button class="btn btn-small" type="button" data-home-use="default">기본 그림 쓰기</button>'}</div>
+        </li>
+        ${list.items.map(card).join('')}
+      </ul>`;
+      bind = () => {
+        const status = view.querySelector('#home-img-status');
+        view.querySelector('#home-img-file').addEventListener('change', async (e) => {
+          const file = e.currentTarget.files?.[0];
+          e.currentTarget.value = '';
+          if (!file) return;
+          status.textContent = '올리는 중…';
+          try {
+            const isGif = file.type === 'image/gif' || /\.gif$/i.test(file.name);
+            if (isGif) {
+              await api.adminUploadHomeImage(file, { mime: 'image/gif', ...(await imageSize(file)) });
+            } else {
+              const { prepareImage, IMAGE_RULES } = await import('./image-upload.js');
+              const ready = await prepareImage(file, { ...IMAGE_RULES, maxSide: 2560, maxBytes: 10 * 1024 * 1024 });
+              await api.adminUploadHomeImage(ready.blob, { mime: 'image/jpeg', width: ready.width, height: ready.height });
+            }
+            toast('그림을 올렸어요. "이 그림 쓰기"를 누르면 첫 화면이 바뀌어요.');
+            render();
+          } catch (err) { status.textContent = ''; toast(err.message); }
+        });
+        view.querySelector('.home-img-grid').addEventListener('click', async (e) => {
+          const use = e.target.closest('[data-home-use]');
+          const del = e.target.closest('[data-home-del]');
+          if (!use && !del) return;
+          try {
+            if (use) {
+              await withBusy(use, () => api.adminSetHomeImage(use.dataset.homeUse === 'default' ? null : Number(use.dataset.homeUse)));
+              toast('첫 화면 그림을 바꿨어요.');
+            } else {
+              if (!confirm('이 그림을 지울까요? 쓰고 있던 그림이면 기본 그림으로 돌아가요.')) return;
+              await withBusy(del, () => api.adminDeleteHomeImage(Number(del.dataset.homeDel)));
+              toast('그림을 지웠어요.');
+            }
+            await applyHomeImage();
+            render();
+          } catch (err) { toast(err.message); }
+        });
+      };
+    }
   } else {
     // 게시판 탭: 관리자는 비공개 게시판도 모두 보인다
     // 2026-12-04 사용자 지시 "게시판 관리 페이지는 수정 페이지가 별도로 … 리스트에서 아이디는 빼고 종류 아이콘에 게시판명·글 수·잠김 여부까지,
@@ -3295,6 +3366,33 @@ async function render() {
   if (isCurrent()) window.scrollTo(0, 0);
 }
 
+// 첫 화면(메인) 그림 (R0037, 2026-12-20 사용자 요청 "메인화면 관리"): 관리자가 고른 그림을 회원·로그인 전 모두에게
+// <html class="custom-home"> + --home-image → CSS가 첫 화면·탑 영역·채팅방 띠·유리 사이드바 배경에 쓴다. 고른 것이 없으면 사이트 기본 그림(회원은 움직이는 GIF)
+// 새로 고칠 때 기본 그림이 잠깐 보이지 않게 마지막 주소를 이 기기에 기억해 먼저 쓴다
+const HOME_IMAGE_KEY = 'jb-home-image';
+function setHomeImage(url) {
+  const root = document.documentElement;
+  if (url) { root.style.setProperty('--home-image', `url("${String(url).replace(/["\\\n]/g, '')}")`); root.classList.add('custom-home'); }
+  else { root.style.removeProperty('--home-image'); root.classList.remove('custom-home'); }
+  try { if (url) localStorage.setItem(HOME_IMAGE_KEY, url); else localStorage.removeItem(HOME_IMAGE_KEY); } catch { /* 무시 */ }
+  updateGlassInk();
+}
+async function applyHomeImage() {
+  const cur = await api.currentHomeImage().catch(() => undefined);
+  if (cur === undefined) return; // 못 읽으면 그대로
+  setHomeImage(cur?.url ?? null);
+}
+// 그림 파일의 가로·세로 (GIF는 줄이지 않으므로 크기만 잰다)
+function imageSize(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { resolve({ width: img.naturalWidth, height: img.naturalHeight }); URL.revokeObjectURL(url); };
+    img.onerror = () => { resolve({}); URL.revokeObjectURL(url); };
+    img.src = url;
+  });
+}
+
 // 머리 줄 돋보기 검색 (2026-12-20 사용자 요청): 누르면 검색칸이 왼쪽으로 스르르 넓어진다. 지금 게시판 안에서 찾고, 첫 화면·게시판이 아닌 화면은 전체 글
 function searchTarget() {
   const { name, arg } = parseRoute();
@@ -3379,6 +3477,8 @@ function start() {
   initSidebar({ onCollapsedGroup: openMenuGroup, onOpenGroup: openMenuGroup });
   initTopSearch();
   startHomeWidget(); // 첫 화면 오른쪽 위 시간·서울 날씨
+  try { const saved = localStorage.getItem(HOME_IMAGE_KEY); if (saved && /^https:\/\//.test(saved)) setHomeImage(saved); } catch { /* 무시 */ }
+  applyHomeImage(); // 관리자가 고른 첫 화면 그림 (R0037)
   api.loadBoards().catch(() => {}).finally(() => {
     render();
     syncGuestNick();

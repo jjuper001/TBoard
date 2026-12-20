@@ -592,6 +592,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
   // 없으면(적용 전) 문서 게시판의 🗑 삭제 요청 단추·삭제 예정 표시를 그리지 않는다 (안내 없이, 기존 화면 그대로)
   let hasDocDelete;
   let hasDocMove; // 문서 이동 요청(R0036, 기획서 확인완료)이 있는지
+  let hasHomeImages; // 메인 그림 관리(R0037)가 있는지
   // 게시글-없음·HTML 원문 글·글 숨김(DB 변경 R0025, docs/25.html-post-hide/tdba-request.md)이 적용됐는지 (숨김 칸 hidden_at이 있는지). undefined = 아직 모름
   // 없으면 글쓰기에 HTML·없음을 보이지 않고 숨김 단추도 그리지 않는다
   let hasPostHide;
@@ -1865,6 +1866,48 @@ export function createApi(client, { now = () => new Date() } = {}) {
         })),
       };
     },
+    // ── 메인 그림 관리 (R0037, 2026-12-20 사용자 요청): 저장소 tboard-home-images + 표 tboard_home_images ──
+    homeImagesReady() { return hasHomeImages === true; },
+    homeImageUrl(path) { return client.storage.from('tboard-home-images').getPublicUrl(path).data.publicUrl; },
+    // 지금 첫 화면에 쓰는 그림 → { id, url, mime } 또는 null(기본 그림). 표가 없으면(R0037 전) null
+    async currentHomeImage() {
+      const res = await client.from('tboard_home_images').select('id, path, mime').eq('is_current', true).limit(1);
+      if (res.error) { if (hasHomeImages === undefined) hasHomeImages = false; return null; }
+      hasHomeImages = true;
+      const row = (res.data ?? [])[0];
+      return row ? { id: row.id, url: api.homeImageUrl(row.path), mime: row.mime } : null;
+    },
+    // 관리자 목록 → { ready, items: [{ id, url, mime, width, height, bytes, current, createdAt, createdBy }] }
+    async adminHomeImages() {
+      const res = await client.from('tboard_home_images').select('id, path, mime, width, height, bytes, is_current, created_at, created_by_name').order('id', { ascending: false });
+      if (res.error) { hasHomeImages = false; return { ready: false, items: [] }; }
+      hasHomeImages = true;
+      return { ready: true, items: (res.data ?? []).map((r) => ({ id: r.id, path: r.path, url: api.homeImageUrl(r.path), mime: r.mime, width: r.width, height: r.height, bytes: r.bytes, current: r.is_current, createdAt: r.created_at, createdBy: r.created_by_name })) };
+    },
+    // 그림 올리기 + 등록: blob은 화면이 준비한 JPEG(줄인 사진) 또는 GIF 원본 → 새 번호
+    async adminUploadHomeImage(blob, { mime, width = null, height = null } = {}) {
+      if (!blob || !blob.size) throw new Error('올릴 그림이 없어요.');
+      if (!['image/jpeg', 'image/gif'].includes(mime)) throw new Error('JPEG·GIF만 올릴 수 있어요.');
+      if (blob.size > 10 * 1024 * 1024) throw new Error('그림이 너무 커요. 10MB까지 올릴 수 있어요.');
+      const random = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+      const path = `h/${random}.${mime === 'image/gif' ? 'gif' : 'jpg'}`;
+      const body = blob.type === mime ? blob : new Blob([blob], { type: mime });
+      const bucket = client.storage.from('tboard-home-images');
+      const up = await bucket.upload(path, body, { contentType: mime, cacheControl: '31536000', upsert: false });
+      if (up.error) throw translateError(up.error);
+      try {
+        return await adminRpc('admin_add_home_image', { p_path: path, p_mime: mime, p_width: width || 0, p_height: height || 0, p_bytes: blob.size });
+      } catch (err) {
+        await bucket.remove([path]).catch(() => {}); // 등록에 실패하면 올린 파일도 지운다
+        throw err;
+      }
+    },
+    async adminSetHomeImage(id) { await adminRpc('admin_set_home_image', { p_id: id ?? null }); },
+    async adminDeleteHomeImage(id) {
+      const path = await adminRpc('admin_delete_home_image', { p_id: id });
+      if (path) await client.storage.from('tboard-home-images').remove([path]).catch(() => {});
+    },
+
     // ── 문서 이동 요청 (R0036, 2026-12-20 기획서 "확인완료"): 관리자만, 실제 이동은 TBoard 작업자가 "기획서 정리해줘"로 ──
     // 대기 목록 → { ready, items: [{ path, to, requestedBy, devMovedAt }] }. 관리자가 아니거나 R0036 전이면 ready: false (단추 없음)
     async docMoveRequests() {

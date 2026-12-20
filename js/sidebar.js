@@ -155,6 +155,7 @@ export function updateGlassInk() {
   if (inkCache.has(url)) { apply(inkCache.get(url)); return; }
   const img = new Image();
   img.decoding = 'async';
+  try { if (new URL(url, location.href).origin !== location.origin) img.crossOrigin = 'anonymous'; } catch { /* 무시 */ } // 메인화면 관리 그림(Supabase 저장소)도 밝기를 잴 수 있게
   img.onload = () => {
     try {
       // 그림 왼쪽 40%(사이드바가 놓이는 쪽)를 작게 줄여 평균 휘도를 잰다
@@ -273,6 +274,7 @@ export const LINE_ICONS = {
   logout: svg('<path d="M10 5H5v14h5"/><path d="M14 8l4 4-4 4M18 12H9"/>'),
   login: svg('<path d="M14 5h5v14h-5"/><path d="M10 8l4 4-4 4M14 12H4"/>'),
   user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>'),
+  image: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>'),
   fold: svg('<path d="M15 6l-6 6 6 6"/>'),
   lock: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
 };

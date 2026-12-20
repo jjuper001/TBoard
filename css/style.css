@@ -524,9 +524,10 @@ html.doc-fs-on, html.doc-fs-on body { overflow: hidden; }
    3장 화면 가득(상자 없이) · 4장 메인 그림·하늘 탑 영역 · 1장 주소만 있는 글 · 2장 사진 넘기기 칸 · 5장 인스타형 목록 */
 
 /* ── 4장: 탑 영역 = 메인 그림의 하늘 (모든 화면). 첫 화면(body[data-screen=home])은 그림이 화면 가득 ── */
-.cafe-header { position: relative; background: var(--sky) url("../img/main.jpg") center top / cover no-repeat; color: #fff; }
+/* 그림: 관리자가 메인화면 관리에서 고른 그림(--home-image, html.custom-home, R0037) 또는 사이트 기본 그림 */
+.cafe-header { position: relative; background: var(--sky) var(--home-image, url("../img/main.jpg")) center top / cover no-repeat; color: #fff; }
 /* 회원 로그인 상태에서만 움직이는 그림(GIF). 비회원·비로그인은 정지 그림이라 GIF를 받지 않는다 (2026-12-16 사용자 요청, 작업 로그 103장) */
-body[data-member] .cafe-header { background-image: url("../img/beach_soft.gif"); }
+html:not(.custom-home) body[data-member] .cafe-header { background-image: url("../img/beach_soft.gif"); }
 .cafe-header .topbar { background: transparent; border-bottom: 0; }
 .cafe-header .topbar-home { color: #fff; text-shadow: 0 1px 3px rgba(20, 50, 90, .35); }
 .cafe-header .auth-nav a, .cafe-header .auth-nav button, .cafe-header .auth-nav .user-name { color: #fff; text-shadow: 0 1px 3px rgba(20, 50, 90, .4); }
@@ -562,8 +563,8 @@ body[data-screen="home"] .banner-title { font-size: 40px; }
 @media (max-width: 760px) {
   body[data-screen="room"] .cafe-header, body[data-screen="room"] .side-open, body[data-screen="room"] .footer { display: none; }
   body[data-screen="room"] .content { padding: 0 10px; min-height: 100vh; min-height: 100dvh; }
-  body[data-screen="room"] .content > .post-board, body[data-screen="room"] .chat-post > .post-board { display: flex; align-items: center; height: 44px; position: sticky; top: 0; z-index: 5; margin: 0 -10px; padding: 0 12px; background: var(--sky) url("../img/main.jpg") center top / cover no-repeat; color: #fff; text-shadow: 0 1px 3px rgba(20, 50, 90, .4); }
-  body[data-member][data-screen="room"] .content > .post-board, body[data-member][data-screen="room"] .chat-post > .post-board { background-image: url("../img/beach_soft.gif"); }
+  body[data-screen="room"] .content > .post-board, body[data-screen="room"] .chat-post > .post-board { display: flex; align-items: center; height: 44px; position: sticky; top: 0; z-index: 5; margin: 0 -10px; padding: 0 12px; background: var(--sky) var(--home-image, url("../img/main.jpg")) center top / cover no-repeat; color: #fff; text-shadow: 0 1px 3px rgba(20, 50, 90, .4); }
+  html:not(.custom-home) body[data-member][data-screen="room"] .content > .post-board, html:not(.custom-home) body[data-member][data-screen="room"] .chat-post > .post-board { background-image: url("../img/beach_soft.gif"); }
   body[data-screen="room"] #chat-panel, body[data-screen="room"] .chat-post-room { display: flex; flex-direction: column; height: calc(100vh - 44px); height: calc(100dvh - 44px); }
   body[data-screen="room"] .chat-post-room > .post-title { display: none; }
   body[data-screen="room"] .chat-panel .chat-box, body[data-screen="room"] .chat-panel .chat-box.rich { flex: 1 1 auto; height: auto !important; min-height: 0; border-radius: 0; margin-left: -10px; margin-right: -10px; border-left: 0; border-right: 0; background: var(--brand-soft); }
@@ -712,7 +713,7 @@ body[data-screen="home"] .footer .wrap { max-width: none; margin: 0; padding: 0;
    (손으로 정하려면 <html data-glass-ink="dark" data-glass-fixed>). 흐림 세기·흰빛 세기도 아래 변수 한 곳에서 바꾼다
    PC: 왼쪽에 떠 있는 판(펼침 252px / 접힘 72px, 높이는 같음). 휴대폰: ☰ 아래로 내려오는 서랍(처음엔 접힘). 메인·게시판 안 모두 같은 모양 (결정 ⑥) */
 :root {
-  --glass-image: url("../img/main.jpg");
+  --glass-image: var(--home-image, url("../img/main.jpg"));
   --glass-tint-alpha: .16;
   --glass-tint: rgba(255, 255, 255, var(--glass-tint-alpha));
   --glass-blur: 12px; /* 작을수록 뒤가 더 비친다 */
@@ -742,7 +743,7 @@ body[data-screen="home"] .footer .wrap { max-width: none; margin: 0; padding: 0;
   --glass-group: rgba(255, 255, 255, .2);
   --glass-badge: #1b5ea3;
 }
-body[data-member] { --glass-image: url("../img/beach_soft.gif"); }
+html:not(.custom-home) body[data-member] { --glass-image: url("../img/beach_soft.gif"); }
 
 .sidebar { position: fixed; z-index: 60; top: 16px; bottom: 16px; left: 16px; display: block; width: var(--side-full); border: 1px solid var(--glass-border); border-radius: 22px; overflow: hidden; color: var(--glass-ink); text-shadow: var(--glass-text-shadow); box-shadow: 0 12px 32px rgba(10, 30, 60, .2); transition: width .34s cubic-bezier(.2, .8, .2, 1); touch-action: pan-y; }
 .sidebar.folded { width: var(--side-rail); }
@@ -915,3 +916,14 @@ body[data-screen="home"] .home-widget { position: absolute; z-index: 4; top: 84p
 .hw-locate { margin-top: 2px; padding: 3px 9px; border: 1px solid rgba(255, 255, 255, .6); border-radius: 999px; background: rgba(255, 255, 255, .25); color: #fff; font-size: 12px; text-shadow: inherit; cursor: pointer; }
 .hw-locate:hover, .hw-locate:focus-visible { background: rgba(255, 255, 255, .45); }
 .hw-locate[disabled] { cursor: default; opacity: .85; }
+
+/* 관리자 메인화면 관리 (R0037, 2026-12-20) */
+.home-img-add { align-items: center; }
+.home-img-grid { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.home-img-card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.home-img-card.current { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+.home-img-card img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 8px; background: var(--brand-soft); }
+.home-img-info { color: var(--text-sub); font-size: 12px; min-height: 18px; }
+.home-img-gif { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 4px; background: #6b5bd2; color: #fff; font-weight: 700; }
+.home-img-actions { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+.home-img-using { margin-right: auto; padding: 2px 10px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 12px; font-weight: 700; }
