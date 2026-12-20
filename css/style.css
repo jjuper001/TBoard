@@ -669,6 +669,9 @@ body[data-screen="home"] .banner-title { font-size: 40px; }
 /* 첫 화면(#/): 메인 그림만 화면 가득. 게시판 메뉴는 그림 위 유리 사이드바 (2026-12-20, 그림 아래 메뉴 상자·"게시판 보기 ↓"는 없앰) */
 body[data-screen="home"] .content { display: none; }
 body[data-screen="home"] .layout { padding: 0; }
+/* 첫 화면: 아래 하단 바를 없애고 버전 글자만 그림 오른쪽 아래에 바탕 없이 올린다 (2026-12-20 사용자 요청) */
+body[data-screen="home"] .footer { position: fixed; z-index: 5; right: 16px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding: 0; border: 0; background: none; color: rgba(34, 48, 74, .55); text-shadow: 0 0 3px rgba(255, 255, 255, .6); pointer-events: none; }
+body[data-screen="home"] .footer .wrap { max-width: none; margin: 0; padding: 0; }
 
 /* 회원 정보·비밀번호 변경 (2026-12-16) */
 .auth-nav .user-name .me-link { font-weight: 700; text-decoration: none; }
