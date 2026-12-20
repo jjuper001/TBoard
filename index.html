@@ -26,10 +26,18 @@
         <!-- 회원 메뉴(🔔·이름·관리자·로그아웃)는 사이드바 아래로 옮겼다 (2026-12-20 유리 사이드바, js/sidebar.js) -->
       </div>
     </div>
+    <!-- 머리 줄 (2026-12-20 사용자 요청): 휴대폰은 ☰ 바로 옆에 이름, 오른쪽 끝 돋보기를 누르면 검색칸이 왼쪽으로 스르르 넓어진다
+         검색 = 지금 게시판 안, 첫 화면은 전체 글 (js/app.js initTopSearch) -->
     <div class="banner">
-      <div class="wrap">
-        <a class="banner-title" href="#/">J-Board</a>
-        <p class="banner-desc">함께 하는 작은 공간</p>
+      <div class="wrap banner-inner">
+        <div class="banner-text">
+          <a class="banner-title" href="#/">J-Board</a>
+          <p class="banner-desc">함께 하는 작은 공간</p>
+        </div>
+        <form class="top-search" id="top-search" role="search" autocomplete="off">
+          <input class="top-search-input" id="top-search-input" name="q" type="search" placeholder="검색" aria-label="검색어" tabindex="-1">
+          <button type="button" class="top-search-btn" id="top-search-btn" aria-label="검색" aria-expanded="false" aria-controls="top-search-input"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+        </form>
       </div>
     </div>
   </header>
@@ -41,7 +49,7 @@
       <div class="side-glass" aria-hidden="true"></div>
       <div class="side-inner">
       <section class="side-profile cafe-info">
-        <img class="cafe-avatar" src="img/icon.png" alt="" width="40" height="40">
+        <a class="side-home" href="#/" title="J-Board 홈으로"><img class="cafe-avatar" src="img/icon.png" alt="J-Board 홈" width="40" height="40"></a>
         <div class="side-profile-text mi-name">
           <a class="cafe-name" href="#/">J-Board</a>
           <div class="side-me" id="side-me"></div>

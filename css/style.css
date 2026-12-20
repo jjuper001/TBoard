@@ -719,7 +719,7 @@ body[data-screen="home"] .footer .wrap { max-width: none; margin: 0; padding: 0;
   /* 흰 글씨 (어두운 그림) */
   --glass-ink: #fff;
   --glass-ink-sub: rgba(255, 255, 255, .86);
-  --glass-text-shadow: 0 1px 3px rgba(8, 28, 52, .55);
+  --glass-text-shadow: 0 1px 2px rgba(8, 28, 52, .85), 0 0 8px rgba(8, 28, 52, .55); /* 글씨 뒤 번짐을 진하게 → 뒤가 밝거나 복잡해도 선명 */
   --glass-line: rgba(255, 255, 255, .32);
   --glass-border: rgba(255, 255, 255, .5);
   --glass-hover: rgba(255, 255, 255, .2);
@@ -733,7 +733,7 @@ body[data-screen="home"] .footer .wrap { max-width: none; margin: 0; padding: 0;
 :root[data-glass-ink="dark"] {
   --glass-ink: #10263f;
   --glass-ink-sub: rgba(16, 38, 63, .78);
-  --glass-text-shadow: 0 0 4px rgba(255, 255, 255, .7);
+  --glass-text-shadow: 0 0 2px rgba(255, 255, 255, .95), 0 0 6px rgba(255, 255, 255, .9), 0 0 12px rgba(255, 255, 255, .6);
   --glass-line: rgba(16, 38, 63, .14);
   --glass-hover: rgba(255, 255, 255, .34);
   --glass-group: rgba(255, 255, 255, .2);
@@ -829,8 +829,6 @@ body[data-member] { --glass-image: url("../img/beach_soft.gif"); }
   .sidebar { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); left: 10px; visibility: hidden; opacity: 0; clip-path: inset(0 0 100% 0 round 22px); transition: clip-path .42s cubic-bezier(.2, .8, .2, 1), opacity .25s ease, width .34s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .42s; }
   body.side-drawer .sidebar { visibility: visible; opacity: 1; clip-path: inset(0 0 0 0 round 22px); transition: width .34s cubic-bezier(.2, .8, .2, 1); animation: side-drop .5s cubic-bezier(.2, .8, .2, 1); }
   .sidebar .menu a, .sidebar .side-row { min-height: 44px; }
-  .cafe-header .topbar-inner { height: 64px; } /* ☰ 자리 (그림 위 작은 J-Board 글자는 휴대폰에서 뺀다) */
-  .cafe-header .topbar-home { display: none; }
   .bell-pop.floating { left: 12px !important; right: 12px; bottom: 16px !important; width: auto; max-height: 70vh; }
 }
 /* ☰로 열 때: 위에서 아래로 스르르 내려온다 (사용자가 요청한 움직임이라 움직임 줄이기에서도 짧게 남긴다) */
@@ -842,3 +840,41 @@ body[data-member] { --glass-image: url("../img/beach_soft.gif"); }
   .wrap, .side-fold svg, .sidebar .mi-name, .side-open { transition: none; }
   body.side-drawer .sidebar { animation-duration: .25s; }
 }
+
+/* ── 머리 줄 (2026-12-20 사용자 요청): 낮은 한 줄 — 이름(휴대폰은 ☰ 바로 옆, 같은 높이) + 오른쪽 끝 돋보기 검색 ── */
+.cafe-header .topbar { display: none; }
+.cafe-header .banner, body[data-screen="home"] .cafe-header .banner { padding: 14px 0; }
+.banner-inner { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.banner-text { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.banner-title, body[data-screen="home"] .banner-title { font-size: 26px; line-height: 1.1; white-space: nowrap; }
+.banner-desc { margin: 0; font-size: 13px; white-space: nowrap; }
+.side-home { display: block; flex: none; border-radius: 12px; }
+.side-home:focus-visible { outline: 2px solid var(--glass-ink); outline-offset: 2px; }
+/* 돋보기: 누르면 검색칸이 왼쪽으로 스르르 넓어진다 */
+.top-search { display: flex; align-items: center; flex: none; margin: 0; }
+.top-search-input { width: 0; height: 44px; padding: 0; margin-right: 0; border: 1px solid transparent; border-radius: 14px; background: #fff; color: var(--text); font-size: 15px; opacity: 0; outline: none; transition: width .35s cubic-bezier(.2, .8, .2, 1), padding .35s, margin .35s, opacity .2s, border-color .2s; }
+.top-search.open .top-search-input { width: min(320px, calc(100vw - 200px)); padding: 0 14px; margin-right: 8px; border-color: var(--glass-border); opacity: 1; box-shadow: 0 4px 14px rgba(10, 30, 60, .16); }
+.top-search-input:focus { border-color: var(--brand); }
+.top-search-input::-webkit-search-cancel-button { cursor: pointer; }
+.top-search-btn { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 1px solid rgba(255, 255, 255, .55); border-radius: 16px; background: rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(12px) saturate(160%); backdrop-filter: blur(12px) saturate(160%); color: #fff; text-shadow: none; cursor: pointer; box-shadow: 0 4px 14px rgba(10, 30, 60, .18); }
+.top-search-btn svg { filter: drop-shadow(0 1px 2px rgba(10, 30, 60, .45)); }
+.top-search-btn:hover, .top-search-btn:focus-visible { background: rgba(255, 255, 255, .45); outline: none; }
+body[data-anon] .top-search { display: none; }
+.search-note { margin: 6px 0 0; color: var(--text-sub); font-size: 13px; }
+.search-note a { margin-left: 4px; padding: 2px 6px; border-radius: 6px; color: var(--text-sub); }
+.search-note a:hover { background: var(--bg-soft, #f2f5f9); color: var(--text); }
+/* 글쓰기 = 오른쪽 아래 둥근 + (모든 게시판, 2026-12-20 사용자 요청) */
+.write-fab { position: fixed; z-index: 50; right: 22px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 50%; background: var(--brand); color: #fff; font-size: 32px; font-weight: 300; line-height: 1; box-shadow: 0 4px 14px rgba(20, 60, 110, .35); transition: transform .15s, background .15s; }
+.write-fab:hover, .write-fab:focus-visible { background: var(--brand-dark); transform: scale(1.05); color: #fff; }
+@media (max-width: 760px) {
+  /* ☰(위 10px, 높이 48px) 바로 오른쪽, 같은 높이에 이름 */
+  .cafe-header .banner, body[data-screen="home"] .cafe-header .banner { padding: calc(10px + env(safe-area-inset-top, 0px)) 0 10px; }
+  .cafe-header .banner-inner { padding-left: calc(var(--side-rail) + 22px); padding-right: 10px; min-height: 48px; }
+  .banner-title, body[data-screen="home"] .banner-title { font-size: 24px; }
+  .banner-desc { display: none; }
+  /* 휴대폰: 검색칸이 이름 위로 넓어진다 (오른쪽 끝 고정) */
+  .top-search { position: absolute; right: 10px; top: 0; bottom: 0; }
+  .top-search.open .top-search-input { width: calc(100vw - var(--side-rail) - 20px - 48px - 26px); }
+  .write-fab { right: 18px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { .top-search-input { transition: none; } }

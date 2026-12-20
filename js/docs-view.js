@@ -73,8 +73,8 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
   const head = (extra = '') => `
     <div class="board-head">
       <h1 class="board-title"><span class="board-icon" aria-hidden="true">📄</span>${esc(board.name)}${extra}</h1>
-      ${writeHref ? `<div class="search"><a class="btn btn-primary list-write" href="${esc(writeHref)}">글쓰기</a></div>` : ''}
-    </div>`;
+    </div>
+    ${writeHref ? `<a class="write-fab list-write" id="write-fab" href="${esc(writeHref)}" aria-label="글쓰기" title="글쓰기">+</a>` : ''}`;
   view.innerHTML = `${head()}<ul class="post-list docs-list" aria-busy="true"><li class="post-empty empty">문서 목록을 불러오는 중…</li></ul>`;
   // 이 게시판의 글 (R0030 뒤에만 있다. 못 읽으면 문서만)
   const postsP = postRow && api?.listPosts

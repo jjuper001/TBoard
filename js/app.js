@@ -604,12 +604,9 @@ async function renderList(slug, params, isCurrent, { home = false } = {}) {
     ${home ? '<h2 class="home-list-title" id="home-list">새 글</h2>' : ''}
     <div class="board-head">
       <h1 class="board-title">${arcadeAll ? ARCADE_SVG : ''}${esc(title)}<span class="board-total">${result.total}개의 글</span></h1>
-      <form class="search" id="search-form" role="search">
-        <input class="input" name="q" type="search" placeholder="제목·내용·작성자 검색" value="${esc(q)}" aria-label="검색어">
-        <button class="btn" type="submit">검색</button>
-        ${canWriteHere && listUser ? `<a class="btn btn-primary list-write" href="#/write${board !== 'all' ? `?board=${board}` : ''}">글쓰기</a>` : ''}
-      </form>
+      ${q ? `<p class="search-note" id="search-note">‘${esc(q)}’ 검색 결과 <a href="${home ? '#/' : boardHref(board)}" aria-label="검색 지우기">✕</a></p>` : ''}
     </div>
+    ${canWriteHere && listUser ? `<a class="write-fab list-write" id="write-fab" href="#/write${board !== 'all' ? `?board=${board}` : ''}" aria-label="글쓰기" title="글쓰기">+</a>` : ''}
     ${arcadeHead}
     ${aggregate ? `<p class="aggregate-help" id="aggregate-help">${api.calendarReady() && aggregateCalendars(board).length ? `<a class="btn btn-small" href="#/board/${encodeURIComponent(board)}">🗓️ 달력</a> ` : ''}🗂️ <strong>종합 게시판</strong>: 하위 게시판${aggregateBoards(board).length ? `(${aggregateBoards(board).map((x) => esc(boardName(x))).join(', ')})` : ''}의 글${docsBoards.length ? '과 문서' : ''}를 모아 보여 줘요. 글은 각 게시판에서 써요.</p>` : ''}
     <ul class="post-list" aria-label="${esc(title)} 글 목록">
@@ -620,11 +617,7 @@ async function renderList(slug, params, isCurrent, { home = false } = {}) {
   watchThumbs(view);
   fillLinkThumbs(view);
   bindLinkPosts(view.querySelector('.post-list'));
-  view.querySelector('#search-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const keyword = new FormData(e.currentTarget).get('q').toString().trim();
-    location.hash = boardHref(board, { q: keyword });
-  });
+  // 검색은 머리 줄 돋보기에서 (2026-12-20 사용자 요청: 목록 위 검색칸·글쓰기 단추는 없애고 글쓰기는 오른쪽 아래 +)
   document.title = home ? 'J-Board' : `${title} - J-Board`;
   return board;
 }
@@ -698,12 +691,8 @@ async function renderFeed(board, params, isCurrent) {
   view.innerHTML = `
     <div class="board-head">
       <h1 class="board-title">${esc(board.name)}<span class="board-total">${first.total}개의 글</span></h1>
-      <form class="search" id="search-form" role="search">
-        <input class="input" name="q" type="search" placeholder="제목·내용·작성자 검색" aria-label="검색어">
-        <button class="btn" type="submit">검색</button>
-        ${canWriteHere && listUser ? `<a class="btn btn-primary list-write" href="#/write?board=${encodeURIComponent(slug)}">글쓰기</a>` : ''}
-      </form>
     </div>
+    ${canWriteHere && listUser ? `<a class="write-fab list-write" id="write-fab" href="#/write?board=${encodeURIComponent(slug)}" aria-label="글쓰기" title="글쓰기">+</a>` : ''}
     ${first.notices.length ? `<ul class="post-list feed-notices" aria-label="공지">${first.notices.map((p) => postRow(p, { showBoard: false, notice: true })).join('')}</ul>` : ''}
     <div class="feed" id="feed" aria-label="${esc(board.name)} 글"></div>
     <div class="feed-foot"><button class="btn" type="button" id="feed-more" hidden>더 보기</button></div>`;
@@ -738,11 +727,6 @@ async function renderFeed(board, params, isCurrent) {
     const prev = editorCleanup;
     editorCleanup = () => { io.disconnect(); prev?.(); };
   }
-  view.querySelector('#search-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const keyword = new FormData(e.currentTarget).get('q').toString().trim();
-    location.hash = boardHref(slug, { q: keyword });
-  });
   document.title = `${board.name} - J-Board`;
   return slug;
 }
@@ -3249,7 +3233,54 @@ async function render() {
   updateGlassInk(); // 회원·비회원 그림이 달라 유리 글씨색을 다시 고른다
   renderAuthNav(navUser);
   renderSidebar(await statsPromise, active);
+  syncTopSearch(params);
   if (isCurrent()) window.scrollTo(0, 0);
+}
+
+// 머리 줄 돋보기 검색 (2026-12-20 사용자 요청): 누르면 검색칸이 왼쪽으로 스르르 넓어진다. 지금 게시판 안에서 찾고, 첫 화면·게시판이 아닌 화면은 전체 글
+function searchTarget() {
+  const { name, arg } = parseRoute();
+  if (name === 'board' && arg && arg !== 'all' && BOARDS.some((b) => b.slug === arg)) return arg;
+  if (name === 'board') return null; // 첫 화면 = 전체 글
+  return menuActive && BOARDS.some((b) => b.slug === menuActive) ? menuActive : null;
+}
+function setTopSearch(open, { focus = true } = {}) {
+  const form = document.getElementById('top-search');
+  if (!form) return;
+  form.classList.toggle('open', open);
+  const input = form.querySelector('input');
+  input.tabIndex = open ? 0 : -1;
+  form.querySelector('#top-search-btn').setAttribute('aria-expanded', String(open));
+  if (open && focus) input.focus({ preventScroll: true });
+}
+// 화면을 그릴 때마다: 검색어가 있으면 열린 채 검색어를 보이고, 안내 글을 지금 찾을 곳으로
+function syncTopSearch(params) {
+  const input = document.getElementById('top-search-input');
+  if (!input) return;
+  const slug = searchTarget();
+  input.placeholder = slug ? `${boardName(slug)}에서 검색` : '전체 글 검색';
+  const q = params?.get('q') ?? '';
+  input.value = q;
+  setTopSearch(Boolean(q), { focus: false });
+}
+function initTopSearch() {
+  const form = document.getElementById('top-search');
+  if (!form) return;
+  const input = form.querySelector('input');
+  const go = () => {
+    const keyword = input.value.trim();
+    const slug = searchTarget();
+    location.hash = slug ? boardHref(slug, { q: keyword }) : keyword ? `#/?q=${encodeURIComponent(keyword)}` : '#/';
+  };
+  form.querySelector('#top-search-btn').addEventListener('click', () => {
+    if (!form.classList.contains('open')) setTopSearch(true);
+    else if (input.value.trim()) go();
+    else setTopSearch(false);
+  });
+  form.addEventListener('submit', (e) => { e.preventDefault(); go(); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { input.value = ''; setTopSearch(false); form.querySelector('#top-search-btn').focus(); } });
+  // 비어 있는 채 다른 곳을 누르면 닫는다
+  input.addEventListener('blur', () => setTimeout(() => { if (!input.value.trim() && !form.contains(document.activeElement)) setTopSearch(false); }, 150));
 }
 
 // 휴대폰: 아래로 내리면 왼쪽 위 ☰ 단추를 숨기고, 위로 올리면 다시 보인다 (인스타처럼, 기획 3-4의 4. 2026-12-20부터 메뉴 줄 대신 ☰)
@@ -3287,6 +3318,7 @@ function start() {
   startPush(); // 서비스 워커(알림)·앱 설치 (R0032)
   // 유리 사이드바 (2026-12-20): 접기·펼치기·끌기·휴대폰 서랍. "게시판 보기 ↓"는 없앴다
   initSidebar({ onCollapsedGroup: openMenuGroup, onOpenGroup: openMenuGroup });
+  initTopSearch();
   api.loadBoards().catch(() => {}).finally(() => {
     render();
     syncGuestNick();
