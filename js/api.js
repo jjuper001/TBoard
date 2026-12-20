@@ -593,6 +593,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
   let hasDocDelete;
   let hasDocMove; // 문서 이동 요청(R0036, 기획서 확인완료)이 있는지
   let hasHomeImages; // 메인 그림 관리(R0037)가 있는지
+  let hasHomeImageName; // 그림 이름·효과 칸(R0038)이 있는지
   // 게시글-없음·HTML 원문 글·글 숨김(DB 변경 R0025, docs/25.html-post-hide/tdba-request.md)이 적용됐는지 (숨김 칸 hidden_at이 있는지). undefined = 아직 모름
   // 없으면 글쓰기에 HTML·없음을 보이지 않고 숨김 단추도 그리지 않는다
   let hasPostHide;
@@ -1869,20 +1870,29 @@ export function createApi(client, { now = () => new Date() } = {}) {
     // ── 메인 그림 관리 (R0037, 2026-12-20 사용자 요청): 저장소 tboard-home-images + 표 tboard_home_images ──
     homeImagesReady() { return hasHomeImages === true; },
     homeImageUrl(path) { return client.storage.from('tboard-home-images').getPublicUrl(path).data.publicUrl; },
-    // 지금 첫 화면에 쓰는 그림 → { id, url, mime } 또는 null(기본 그림). 표가 없으면(R0037 전) null
+    homeImageNameReady() { return hasHomeImageName === true; },
+    // 지금 첫 화면에 쓰는 그림 → { id, url, mime, name, effect } 또는 null(기본 그림). 표가 없으면(R0037 전) null
+    // 이름·효과 칸(R0038)이 없으면 그 칸 없이 다시 읽는다
     async currentHomeImage() {
-      const res = await client.from('tboard_home_images').select('id, path, mime').eq('is_current', true).limit(1);
+      const read = (cols) => client.from('tboard_home_images').select(cols).eq('is_current', true).limit(1);
+      let res = hasHomeImageName === false ? { error: true } : await read('id, path, mime, name, effect');
+      if (!res.error) hasHomeImageName = true;
+      else if (hasHomeImageName !== true) { res = await read('id, path, mime'); if (!res.error) hasHomeImageName = false; }
       if (res.error) { if (hasHomeImages === undefined) hasHomeImages = false; return null; }
       hasHomeImages = true;
       const row = (res.data ?? [])[0];
-      return row ? { id: row.id, url: api.homeImageUrl(row.path), mime: row.mime } : null;
+      return row ? { id: row.id, url: api.homeImageUrl(row.path), mime: row.mime, name: row.name ?? '', effect: row.effect ?? 'none' } : null;
     },
-    // 관리자 목록 → { ready, items: [{ id, url, mime, width, height, bytes, current, createdAt, createdBy }] }
+    // 관리자 목록 → { ready, nameReady, items: [{ id, url, mime, width, height, bytes, current, createdAt, createdBy, name, effect }] }
     async adminHomeImages() {
-      const res = await client.from('tboard_home_images').select('id, path, mime, width, height, bytes, is_current, created_at, created_by_name').order('id', { ascending: false });
-      if (res.error) { hasHomeImages = false; return { ready: false, items: [] }; }
+      const base = 'id, path, mime, width, height, bytes, is_current, created_at, created_by_name';
+      const read = (cols) => client.from('tboard_home_images').select(cols).order('id', { ascending: false });
+      let res = hasHomeImageName === false ? { error: true } : await read(`${base}, name, effect`);
+      if (!res.error) hasHomeImageName = true;
+      else if (hasHomeImageName !== true) { res = await read(base); if (!res.error) hasHomeImageName = false; }
+      if (res.error) { hasHomeImages = false; return { ready: false, nameReady: false, items: [] }; }
       hasHomeImages = true;
-      return { ready: true, items: (res.data ?? []).map((r) => ({ id: r.id, path: r.path, url: api.homeImageUrl(r.path), mime: r.mime, width: r.width, height: r.height, bytes: r.bytes, current: r.is_current, createdAt: r.created_at, createdBy: r.created_by_name })) };
+      return { ready: true, nameReady: hasHomeImageName === true, items: (res.data ?? []).map((r) => ({ id: r.id, path: r.path, url: api.homeImageUrl(r.path), mime: r.mime, width: r.width, height: r.height, bytes: r.bytes, current: r.is_current, createdAt: r.created_at, createdBy: r.created_by_name, name: r.name ?? '', effect: r.effect ?? 'none' })) };
     },
     // 그림 올리기 + 등록: blob은 화면이 준비한 JPEG(줄인 사진) 또는 GIF 원본 → 새 번호
     async adminUploadHomeImage(blob, { mime, width = null, height = null } = {}) {
@@ -1903,6 +1913,13 @@ export function createApi(client, { now = () => new Date() } = {}) {
       }
     },
     async adminSetHomeImage(id) { await adminRpc('admin_set_home_image', { p_id: id ?? null }); },
+    // 이름(30자까지)·첫 화면 효과('none'|'snow') 바꾸기 (R0038)
+    async adminUpdateHomeImage(id, { name = '', effect = 'none' } = {}) {
+      const clean = String(name ?? '').trim();
+      if (clean.length > 30) throw new Error('그림 이름은 30자까지 쓸 수 있어요.');
+      if (!['none', 'snow'].includes(effect)) throw new Error('효과가 올바르지 않아요.');
+      await adminRpc('admin_update_home_image', { p_id: id, p_name: clean, p_effect: effect });
+    },
     async adminDeleteHomeImage(id) {
       const path = await adminRpc('admin_delete_home_image', { p_id: id });
       if (path) await client.storage.from('tboard-home-images').remove([path]).catch(() => {});

@@ -29,6 +29,7 @@ import { isOccurrence, addDays, parseDate, WEEKDAY_NAMES, weekdayOf, kstToday, k
 import { startPush, mountPushSettings, mountInstall, disablePush } from './push.js';
 import { bellHtml, bindBell } from './notify-ui.js';
 import { startHomeWidget } from './home-widget.js';
+import { setHomeSnow, refreshHomeSnow } from './home-snow.js';
 import { initSidebar, closeDrawer, updateGlassInk, todayCount, todayFromPosts, LINE_ICONS, animateSub } from './sidebar.js';
 
 const view = document.getElementById('view');
@@ -281,8 +282,7 @@ const openMenuGroup = (slug) => setMenuGroup(slug, true);
 function menuItemHtml(slug, name, count, extra, activeBoard, attrs = '') {
   const kind = /\btype-(folder|aggregate|docs|calendar)\b/.exec(extra)?.[1]
     ?? (extra.includes('chat') ? 'chat' : extra.includes('arcade') ? 'arcade' : extra.includes('trash') ? 'trash' : 'plain');
-  // 관리자만 보는 묶음(비공개 + 하위 있음)은 자물쇠 아이콘으로 정보 폴더와 구별한다 (시안 7장)
-  const icon = extra.includes('private') && extra.includes('has-sub') ? LINE_ICONS.admin : LINE_ICONS[kind] ?? LINE_ICONS.plain;
+  const icon = LINE_ICONS[kind] ?? LINE_ICONS.plain; // 비공개 묶음도 종류 아이콘(폴더·종합), 자물쇠는 이름 옆 작은 표시만 (2026-12-20 사용자 요청)
   const kindName = kind === 'chat' ? '채팅 ' : kind === 'plain' || kind === 'arcade' || kind === 'trash' ? '' : `${boardTypeInfo(kind).label} 게시판 `;
   const active = slug === activeBoard;
   return `<a href="${boardHref(slug)}" class="${active ? 'active' : ''}"${active ? ' aria-current="page"' : ''}${attrs}>
@@ -353,7 +353,7 @@ function renderSidebar(stats, activeBoard) {
   const adminAlone = adminItems && !adminHost
     ? (() => {
       const closed = !open.has('__admin') && !adminTab;
-      return `<li class="depth-1 private has-sub${closed ? ' closed' : ''}" data-slug="__admin"><a href="#/admin" class="${adminTab ? 'active' : ''}"><span class="mi-icon">${LINE_ICONS.admin}</span><span class="mi-name">관리자</span><span class="count"></span></a>
+      return `<li class="depth-1 private has-sub${closed ? ' closed' : ''}" data-slug="__admin"><a href="#/admin" class="${adminTab ? 'active' : ''}"><span class="mi-icon">${LINE_ICONS.folder}</span><span class="mi-name">관리자</span><span class="count"></span></a>
       <button type="button" class="menu-toggle" data-menu-toggle="__admin" aria-expanded="${closed ? 'false' : 'true'}" aria-label="관리자 하위 메뉴 ${closed ? '펼치기' : '접기'}" title="하위 메뉴 ${closed ? '펼치기' : '접기'}">${closed ? '▸' : '▾'}</button>
       <ul class="sub"${closed ? ' hidden' : ''}>${adminItems}</ul></li>`;
     })()
@@ -2774,6 +2774,11 @@ async function renderAdmin(params, isCurrent) {
       const card = (x) => `
         <li class="home-img-card${x.current ? ' current' : ''}" data-home-id="${x.id}">
           <img src="${esc(x.url)}" alt="" loading="lazy">
+          ${list.nameReady ? `<form class="home-img-edit" data-home-edit="${x.id}">
+            <input class="input" name="name" maxlength="30" value="${esc(x.name)}" placeholder="그림 이름 (예: 겨울 산)" aria-label="그림 이름">
+            <label class="home-img-snow"><input type="checkbox" name="snow"${x.effect === 'snow' ? ' checked' : ''}> ❄ 첫 화면에 눈 내림</label>
+            <button class="btn btn-small" type="submit">저장</button>
+          </form>` : `<div class="home-img-title">${esc(x.name || '이름 없음')}</div>`}
           <div class="home-img-info">${x.mime === 'image/gif' ? '<span class="home-img-gif">GIF</span>' : ''}${x.width && x.height ? `${x.width}×${x.height}` : ''} ${esc(size(x.bytes))}</div>
           <div class="home-img-actions">${x.current ? '<span class="home-img-using">사용 중</span>' : `<button class="btn btn-small btn-primary" type="button" data-home-use="${x.id}">이 그림 쓰기</button>`}
             <button class="btn btn-small btn-danger" type="button" data-home-del="${x.id}">삭제</button></div>
@@ -2788,6 +2793,7 @@ async function renderAdmin(params, isCurrent) {
       <ul class="home-img-grid">
         <li class="home-img-card${none ? ' current' : ''}" data-home-id="default">
           <img src="img/beach_soft.gif" alt="" loading="lazy">
+          <div class="home-img-title">여름 바다</div>
           <div class="home-img-info">사이트 기본 그림 · GIF<br><span class="admin-help">로그인 전에는 같은 그림의 멈춘 사진</span></div>
           <div class="home-img-actions">${none ? '<span class="home-img-using">사용 중</span>' : '<button class="btn btn-small" type="button" data-home-use="default">기본 그림 쓰기</button>'}</div>
         </li>
@@ -2812,6 +2818,17 @@ async function renderAdmin(params, isCurrent) {
             toast('그림을 올렸어요. "이 그림 쓰기"를 누르면 첫 화면이 바뀌어요.');
             render();
           } catch (err) { status.textContent = ''; toast(err.message); }
+        });
+        // 이름·눈 내림 저장 (R0038)
+        view.querySelector('.home-img-grid').addEventListener('submit', async (e) => {
+          const form = e.target.closest('[data-home-edit]');
+          if (!form) return;
+          e.preventDefault();
+          try {
+            await withBusy(form.querySelector('button'), () => api.adminUpdateHomeImage(Number(form.dataset.homeEdit), { name: form.elements.name.value, effect: form.elements.snow.checked ? 'snow' : 'none' }));
+            toast('그림 이름·효과를 저장했어요.');
+            await applyHomeImage();
+          } catch (err) { toast(err.message); }
         });
         view.querySelector('.home-img-grid').addEventListener('click', async (e) => {
           const use = e.target.closest('[data-home-use]');
@@ -3363,6 +3380,7 @@ async function render() {
   renderAuthNav(navUser);
   renderSidebar(await statsPromise, active);
   syncTopSearch(params);
+  refreshHomeSnow(); // 첫 화면으로 오면 눈 내림을 다시 깨운다 (다른 화면에서는 멈춰 있음)
   if (isCurrent()) window.scrollTo(0, 0);
 }
 
@@ -3370,8 +3388,11 @@ async function render() {
 // <html class="custom-home"> + --home-image → CSS가 첫 화면·탑 영역·채팅방 띠·유리 사이드바 배경에 쓴다. 고른 것이 없으면 사이트 기본 그림(회원은 움직이는 GIF)
 // 새로 고칠 때 기본 그림이 잠깐 보이지 않게 마지막 주소를 이 기기에 기억해 먼저 쓴다
 const HOME_IMAGE_KEY = 'jb-home-image';
-function setHomeImage(url) {
+const HOME_EFFECT_KEY = 'jb-home-effect';
+function setHomeImage(url, effect = 'none') {
   const root = document.documentElement;
+  setHomeSnow(Boolean(url) && effect === 'snow'); // 고른 그림이 "눈 내림"이면 첫 화면에 눈 (R0038)
+  try { if (url && effect === 'snow') localStorage.setItem(HOME_EFFECT_KEY, 'snow'); else localStorage.removeItem(HOME_EFFECT_KEY); } catch { /* 무시 */ }
   if (url) { root.style.setProperty('--home-image', `url("${String(url).replace(/["\\\n]/g, '')}")`); root.classList.add('custom-home'); }
   else { root.style.removeProperty('--home-image'); root.classList.remove('custom-home'); }
   try { if (url) localStorage.setItem(HOME_IMAGE_KEY, url); else localStorage.removeItem(HOME_IMAGE_KEY); } catch { /* 무시 */ }
@@ -3380,7 +3401,7 @@ function setHomeImage(url) {
 async function applyHomeImage() {
   const cur = await api.currentHomeImage().catch(() => undefined);
   if (cur === undefined) return; // 못 읽으면 그대로
-  setHomeImage(cur?.url ?? null);
+  setHomeImage(cur?.url ?? null, cur?.effect ?? 'none');
 }
 // 그림 파일의 가로·세로 (GIF는 줄이지 않으므로 크기만 잰다)
 function imageSize(file) {
@@ -3477,7 +3498,7 @@ function start() {
   initSidebar({ onCollapsedGroup: openMenuGroup, onOpenGroup: openMenuGroup });
   initTopSearch();
   startHomeWidget(); // 첫 화면 오른쪽 위 시간·서울 날씨
-  try { const saved = localStorage.getItem(HOME_IMAGE_KEY); if (saved && /^https:\/\//.test(saved)) setHomeImage(saved); } catch { /* 무시 */ }
+  try { const saved = localStorage.getItem(HOME_IMAGE_KEY); if (saved && /^https:\/\//.test(saved)) setHomeImage(saved, localStorage.getItem(HOME_EFFECT_KEY) || 'none'); } catch { /* 무시 */ }
   applyHomeImage(); // 관리자가 고른 첫 화면 그림 (R0037)
   api.loadBoards().catch(() => {}).finally(() => {
     render();
