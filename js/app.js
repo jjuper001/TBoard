@@ -327,14 +327,22 @@ function renderSidebar(stats, activeBoard) {
       type === DEFAULT_BOARD_TYPE && !chat && b.slug !== ARCADE_BOARD && b.slug !== TRASH_BOARD ? 'plain' : ''].join(' ').replace(/\s+/g, ' ').trim();
     return { count: countOf(b.slug), extra };
   };
+  // 관리자 화면 메뉴 회원·비회원·게시판: 관리자 화면 탭 대신 사이드바 "관리자" 묶음 맨 아래 (2026-12-20 사용자 요청)
+  // "관리자"라는 최상위 게시판이 없으면 맨 아래에 "관리자" 묶음을 따로 만든다. 관리자에게만
+  const adminTab = parseRoute().name === 'admin' ? (ADMIN_TABS.some(([k]) => k === parseRoute().params.get('tab')) ? parseRoute().params.get('tab') : 'members') : null;
+  const adminHost = currentIsAdmin ? BOARDS.find((b) => b.depth === 1 && b.name.trim() === '관리자')?.slug ?? null : null;
+  if (adminTab && adminHost) open.add(adminHost);
+  const adminItems = !currentIsAdmin ? '' : ADMIN_TABS.map(([k, label]) => `<li class="depth-2 admin-item" data-admin-tab="${k}"><a href="#/admin?tab=${k}" class="${adminTab === k ? 'active' : ''}"${adminTab === k ? ' aria-current="page"' : ''}><span class="mi-icon">${LINE_ICONS[k === 'members' ? 'user' : k === 'guests' ? 'login' : 'gear']}</span><span class="mi-name">${label}</span><span class="count"></span></a></li>`).join('');
   const node = (b) => {
     const { count, extra: base } = info(b);
     const kids = calendarOnlyAggregate(b) ? [] : BOARDS.filter((c) => c.parent === b.slug);
-    const isClosed = kids.length > 0 && !open.has(b.slug);
-    const extra = [base, kids.length ? 'has-sub' : '', isClosed ? 'closed' : ''].join(' ').replace(/\s+/g, ' ').trim();
-    const sub = !kids.length ? '' : `
+    const more = b.slug === adminHost ? adminItems : '';
+    const hasSub = kids.length > 0 || Boolean(more);
+    const isClosed = hasSub && !open.has(b.slug);
+    const extra = [base, hasSub ? 'has-sub' : '', isClosed ? 'closed' : ''].join(' ').replace(/\s+/g, ' ').trim();
+    const sub = !hasSub ? '' : `
       <button type="button" class="menu-toggle" data-menu-toggle="${esc(b.slug)}" aria-expanded="${isClosed ? 'false' : 'true'}" aria-label="${esc(b.name)} 하위 게시판 ${isClosed ? '펼치기' : '접기'}" title="하위 게시판 ${isClosed ? '펼치기' : '접기'}">${isClosed ? '▸' : '▾'}</button>
-      <ul class="sub"${isClosed ? ' hidden' : ''}>${kids.map(node).join('')}</ul>`;
+      <ul class="sub"${isClosed ? ' hidden' : ''}>${kids.map(node).join('')}${more}</ul>`;
     return `
     <li class="${extra}" data-slug="${esc(b.slug)}">
       ${menuItemHtml(b.slug, b.name, count, extra, activeBoard)}${sub}
@@ -342,7 +350,15 @@ function renderSidebar(stats, activeBoard) {
   };
   const menu = document.getElementById('board-menu');
   // '전체글보기' 메뉴는 없앴다 (2026-12-12 사용자 요청, 작업 로그 78장)
-  menu.innerHTML = BOARDS.filter((b) => b.depth === 1).map(node).join('');
+  const adminAlone = adminItems && !adminHost
+    ? (() => {
+      const closed = !open.has('__admin') && !adminTab;
+      return `<li class="depth-1 private has-sub${closed ? ' closed' : ''}" data-slug="__admin"><a href="#/admin" class="${adminTab ? 'active' : ''}"><span class="mi-icon">${LINE_ICONS.admin}</span><span class="mi-name">관리자</span><span class="count"></span></a>
+      <button type="button" class="menu-toggle" data-menu-toggle="__admin" aria-expanded="${closed ? 'false' : 'true'}" aria-label="관리자 하위 메뉴 ${closed ? '펼치기' : '접기'}" title="하위 메뉴 ${closed ? '펼치기' : '접기'}">${closed ? '▸' : '▾'}</button>
+      <ul class="sub"${closed ? ' hidden' : ''}>${adminItems}</ul></li>`;
+    })()
+    : '';
+  menu.innerHTML = BOARDS.filter((b) => b.depth === 1).map(node).join('') + adminAlone;
   if (!menu.dataset.bound) {
     // 접기·펴기 단추 (메뉴를 다시 그려도 한 번만 건다)
     menu.dataset.bound = '1';
@@ -2663,8 +2679,8 @@ async function renderAdmin(params, isCurrent) {
   if (!isCurrent()) return 'admin';
   if (!user?.isAdmin) throw new Error('관리자만 볼 수 있는 화면이에요.');
   const tab = ADMIN_TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'members';
-  const tabs = `<nav class="admin-tabs" aria-label="관리자 메뉴">${ADMIN_TABS
-    .map(([k, label]) => `<a href="#/admin?tab=${k}" class="${k === tab ? 'active' : ''}">${label}</a>`).join('')}</nav>`;
+  // 회원·비회원·게시판 탭은 사이드바 "관리자" 묶음 아래 메뉴로 옮겼다 (2026-12-20 사용자 요청). 화면에는 지금 메뉴 이름만
+  const tabs = `<p class="admin-where">${ADMIN_TABS.find(([k]) => k === tab)[1]}</p>`;
 
   let body = '';
   let bind = () => {};
