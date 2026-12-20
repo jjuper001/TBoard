@@ -67,7 +67,7 @@
            "💬 채팅"은 DB에 게시판 종류(R0003)가 없을 때만, "오락실"(게임 모음 game/, TGame은 claude/TGame 브랜치)은 오락실 게시판(R0006)이 없을 때만 보인다
            (그 뒤에는 채팅형 게시판·오락실 게시판이 위 게시판 목록에 있다)
            관리자 메뉴는 없앴다: 위쪽 회원 메뉴의 "⚙️ 관리자"를 누르면 관리자 화면으로 간다 (2026-12-03) -->
-      <nav class="side-box menu chat-menu" aria-label="오락실 메뉴" id="extra-menu">
+      <nav class="side-box menu chat-menu" aria-label="오락실 메뉴" id="extra-menu" hidden><!-- 처음엔 숨김: 게시판 목록을 받은 뒤 syncExtraMenu가 필요할 때만 보인다 (로딩 중 깜빡임, 2026-12-20) -->
         <ul>
           <li id="chat-menu-item" hidden><a href="#/chat" id="chat-link"><span class="mi-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8"/></svg></span><span class="mi-name">채팅</span></a></li>
           <li id="arcade-menu-item"><a href="game/" class="arcade-link"><span class="mi-icon"><svg class="arcade-icon" viewBox="0 0 20 24" aria-hidden="true">
