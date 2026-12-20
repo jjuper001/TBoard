@@ -1,7 +1,7 @@
 // 첫 화면 오른쪽 위 시간·날씨 (2026-12-20 사용자 요청, 날씨 위치는 사용자 결정 "서울 고정")
 // 모양(2026-12-20 사용자 요청): 날씨마다 그림이 바뀌는 카드, 글자는 영어, 지역 옆 ⊙ = 위치 확인, 기온 옆 위 최고·아래 최저
 // 날씨: Open-Meteo(키 없음, https://open-meteo.com) 처음엔 서울 → ⊙ 위치 확인 단추를 누르면 그때 위치 권한을 묻고 그 위치 날씨로 (2026-12-20 사용자 요청).
-//   좌표는 소수 둘째 자리(약 1km)로 줄여 보내고 이 기기에 기억. 거절·실패하면 지금 날씨 그대로. 30분 동안 기억, 못 받으면 시간만
+//   좌표는 소수 둘째 자리(약 1km)로 줄여 보내고 이 기기에 기억. 거절·실패하거나 그 위치 날씨를 못 받으면 서울로. 30분 동안 기억, 못 받으면 시간만
 // 시간: 한국 시간, 30초마다 다시 그림. 첫 화면(body[data-screen="home"])에서만 보인다 (CSS)
 // 계산 함수(weatherInfo·clockText·weatherUrl)는 DOM 없이 시험에서 부른다
 
@@ -121,12 +121,12 @@ export function startHomeWidget(box = document.getElementById('home-widget')) {
   started = true;
   let weather = null;
   let place = readPlace();
-  let status = ''; // 위치 찾는 중·실패 안내
+  let status = ''; // 'finding' = 위치 찾는 중
   const draw = () => {
     const c = clockText();
     const w = weather ? weatherInfo(weather.code, weather.isDay) : null;
     const scene = w ? w.scene : 'cloud'; // 날씨를 못 받으면 흐림 그림에 시간만
-    const name = status === 'finding' ? 'Locating…' : status === 'fail' ? 'Location unavailable' : placeName(place);
+    const name = status === 'finding' ? 'Locating…' : placeName(place);
     box.dataset.scene = scene;
     box.innerHTML = `<svg class="hw-scene" viewBox="0 0 172 196" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SCENES[scene]}</svg>
       <div class="hw-time">${c.time}</div><div class="hw-date">${c.date}</div>
@@ -137,21 +137,33 @@ export function startHomeWidget(box = document.getElementById('home-widget')) {
   };
   draw();
   setInterval(draw, 30_000);
-  const refresh = async (fresh = false) => { const w = await loadWeather(place, { fresh }); if (w) { weather = w; draw(); } };
-  refresh();
+  const refresh = async (fresh = false) => { const w = await loadWeather(place, { fresh }); if (w) { weather = w; draw(); } return w; };
   setInterval(refresh, CACHE_MS);
-  // ⊙ 위치 확인: 누를 때만 위치 권한을 묻는다. 찾으면 그 위치 날씨로 바꾸고 기억, 거절·실패면 지금 날씨 그대로
+  // 위치를 못 가져오면(거절·실패·날씨 없음) 서울로 (2026-12-20 사용자 요청)
+  const useSeoul = async () => {
+    place = SEOUL;
+    status = '';
+    try { localStorage.removeItem(PLACE_KEY); } catch { /* 무시 */ }
+    draw();
+    await refresh();
+  };
+  // 처음: 기억한 위치(없으면 서울) 날씨. 기억한 위치 날씨를 못 받으면 서울로
+  refresh().then((w) => { if (!w && place !== SEOUL) useSeoul(); });
+  // ⊙ 위치 확인: 누를 때만 위치 권한을 묻는다. 찾으면 그 위치 날씨로 바꾸고 기억, 거절·실패면 서울
   box.addEventListener('click', (e) => {
     if (!e.target.closest('#hw-locate') || status === 'finding') return;
-    if (!navigator.geolocation) { status = 'fail'; draw(); return; }
+    if (!navigator.geolocation) { useSeoul(); return; }
     status = 'finding';
     draw();
     navigator.geolocation.getCurrentPosition(async (pos) => {
       place = roundPlace(pos.coords.latitude, pos.coords.longitude);
-      try { localStorage.setItem(PLACE_KEY, JSON.stringify(place)); } catch { /* 무시 */ }
       status = '';
-      await refresh(true);
-      draw();
-    }, () => { status = 'fail'; draw(); setTimeout(() => { if (status === 'fail') { status = ''; draw(); } }, 4000); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 10 * 60 * 1000 });
+      const w = await loadWeather(place, { fresh: true });
+      if (w) {
+        weather = w;
+        try { localStorage.setItem(PLACE_KEY, JSON.stringify(place)); } catch { /* 무시 */ }
+        draw();
+      } else useSeoul(); // 그 위치 날씨를 못 받으면 서울
+    }, useSeoul, { enableHighAccuracy: false, timeout: 10000, maximumAge: 10 * 60 * 1000 });
   });
 }

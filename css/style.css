@@ -920,7 +920,7 @@ body[data-screen="home"] .home-widget { position: absolute; z-index: 4; top: 84p
 /* 기온 오른쪽 바로 옆: 위 최고, 아래 최저 (사용자 요청) */
 .hw-temps { display: flex; align-items: center; gap: 8px; margin-top: 1px; }
 .hw-temp { font-size: 44px; font-weight: 300; line-height: .95; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
-.hw-hl { display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.hw-hl { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; font-size: 12px; line-height: 1.15; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) {
   /* 휴대폰은 조금 작게 (그림을 덜 가리게) */
   body[data-screen="home"] .home-widget { top: calc(70px + env(safe-area-inset-top, 0px)); right: 10px; transform: scale(.82); transform-origin: top right; }

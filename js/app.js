@@ -2787,8 +2787,8 @@ async function renderAdmin(params, isCurrent) {
       </div>
       <ul class="home-img-grid">
         <li class="home-img-card${none ? ' current' : ''}" data-home-id="default">
-          <img src="img/main.jpg" alt="" loading="lazy">
-          <div class="home-img-info">사이트 기본 그림</div>
+          <img src="img/beach_soft.gif" alt="" loading="lazy">
+          <div class="home-img-info">사이트 기본 그림 · GIF<br><span class="admin-help">로그인 전에는 같은 그림의 멈춘 사진</span></div>
           <div class="home-img-actions">${none ? '<span class="home-img-using">사용 중</span>' : '<button class="btn btn-small" type="button" data-home-use="default">기본 그림 쓰기</button>'}</div>
         </li>
         ${list.items.map(card).join('')}
