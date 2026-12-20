@@ -4,6 +4,7 @@
 .cal .sat { color: var(--cal-sat); }
 .cal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 10px; }
 .cal-title { font-size: 20px; margin: 0; }
+.cal-title-icon { display: inline-flex; vertical-align: -3px; color: var(--brand); }
 .cal-tabs { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 999px; overflow: hidden; }
 .cal-tab { padding: 5px 14px; font-size: 13px; color: var(--text-sub); }
 .cal-tab.on { background: var(--brand); color: #fff; font-weight: 700; }
@@ -260,7 +261,6 @@
   .cal-check.off i { background: transparent; box-shadow: inset 0 0 0 2px var(--c); }
 }
 @media (max-width: 760px) { .cal-pop { display: contents; } }
-}
 @media (max-width: 760px) {
   .cal-drawer-cals { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
   .cal-drawer-cals h2 { font-size: 13px; margin: 0; color: var(--text-sub); }
@@ -296,3 +296,23 @@
 .cal-months { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; min-width: 0; }
 .cal-months::-webkit-scrollbar { display: none; }
 .cal-months > .cal-month { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; box-sizing: border-box; }
+
+/* 휴대폰 ☰ 서랍을 사이트 유리 사이드바와 같은 모양으로 (2026-12-20 사용자 요청 "우리 사이드바 디자인으로").
+   둥근 유리 판(뒤를 흐리게 비춤)·위에서 스르르 내려옴·바깥은 어둡게 하지 않음·줄은 사이드바 메뉴 줄처럼 */
+@media (max-width: 760px) {
+  .cal.drawer-open .cal-scrim { background: transparent; }
+  .cal-head { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); left: 10px; width: min(82vw, 300px); padding: 16px 12px; gap: 12px; border: 1px solid rgba(100, 150, 200, .45); border-radius: 22px; background: rgba(255, 255, 255, .82); -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%); box-shadow: 0 14px 40px rgba(10, 30, 60, .3); opacity: 0; clip-path: inset(0 0 100% 0 round 22px); transition: clip-path .3s cubic-bezier(.2, .8, .2, 1), opacity .2s ease, visibility 0s linear .3s; }
+  .cal.drawer-open .cal-head { left: 10px; opacity: 1; clip-path: inset(0 0 0 0 round 22px); transition: clip-path .42s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
+  .cal-head .cal-title { display: flex; align-items: center; gap: 10px; margin: 0 4px; font-size: 18px; }
+  .cal-head .cal-title svg { width: 22px; height: 22px; }
+  .cal-head .cal-tabs { padding: 3px; border: 0; border-radius: 14px; background: rgba(36, 116, 196, .1); }
+  .cal-head .cal-tab { border: 0; border-radius: 11px; padding: 8px 0; background: none; }
+  .cal-head .cal-tab.on { background: #fff; color: var(--brand); font-weight: 700; box-shadow: 0 2px 8px rgba(10, 30, 60, .14); }
+  .cal-drawer-cals { margin-top: 2px; padding-top: 10px; gap: 2px; border-top: 1px solid rgba(16, 38, 63, .12); }
+  .cal-drawer-cals h2 { margin: 0 4px 4px; font-size: 12px; }
+  .cal-drawer-cals p { margin: 6px 4px 0; }
+  .cal-check { gap: 12px; padding: 0 10px; border-radius: 12px; }
+  .cal-check:hover, .cal-check:focus-visible { background: rgba(36, 116, 196, .1); }
+  .cal-head-right .btn { border-radius: 12px; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) { .cal-head, .cal.drawer-open .cal-head { transition: none; } }

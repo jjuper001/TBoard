@@ -4,6 +4,7 @@
 // 일정 하나 = 글 하나 → 누르면 #/post/<글>?on=<회차 날짜>
 import { addDays, kstToday, describeRule, WEEKDAY_NAMES, weekdayOf, parseDate, remindLabel, dotDate } from './rrule.js';
 import { holidayName } from './holidays.js';
+import { LINE_ICONS } from './sidebar.js';
 import { attachSwipe, playEnter } from './calendar-swipe.js';
 import {
   expandEvents, eventsOnDay, monthGrid, monthOf, shiftMonth, monthKey, parseMonthKey, weekDays, groupByDate, spanDays,
@@ -211,7 +212,7 @@ export async function renderCalendar({ view, api, board, params, isCurrent, canW
   view.querySelector('.cal').innerHTML = `
     <div class="cal-scrim" id="cal-scrim" hidden></div>
     <div class="cal-head" id="cal-drawer">
-      <h1 class="cal-title"><span aria-hidden="true">🗓️</span> ${esc(board.name)}</h1>
+      <h1 class="cal-title"><span class="cal-title-icon" aria-hidden="true">${LINE_ICONS.calendar}</span> ${esc(board.name)}</h1>
       <div class="cal-pop" id="cal-pop">
         <nav class="cal-tabs" aria-label="보기">${tabs}</nav>
       ${MULTI ? `<div class="cal-drawer-cals"><h2>캘린더</h2>${calendars.map((b) => `<button type="button" class="cal-check${hidden.has(b.slug) ? ' off' : ''}" data-board="${esc(b.slug)}" role="checkbox" aria-checked="${hidden.has(b.slug) ? 'false' : 'true'}" style="--c-l:${MULTI.colors[b.slug]};--c-d:${MULTI.dark[b.slug]}"><i aria-hidden="true">${hidden.has(b.slug) ? '' : '✓'}</i>${esc(b.name)}</button>`).join('')}${hidden.size ? '<button type="button" class="btn btn-small" data-show-all>모두 보기</button>' : ''}${MULTI.others.length ? `<p class="cal-legend-note">${esc(MULTI.others.join(', '))} 글은 글 목록에서</p>` : ''}<p>색은 메뉴 순서대로 정해져요. 알림은 회원 정보 › 알림 설정에서 켜요.</p></div>` : ''}
