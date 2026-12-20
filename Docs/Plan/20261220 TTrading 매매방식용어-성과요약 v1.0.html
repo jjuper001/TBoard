@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>매매 방식 용어와 성과 요약</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="스캘핑, 당일 매매(데이트레이딩), 스윙, 포지션 매매의 차이와 용어를 표로 풀고, 방식별로 조사에서 찾은 과거 평균 수익과 비용 뒤 결과를 정리한 한국어 요약 문서다. 결론이 앞에 있고 용어 풀이 표, 방식별 수익 표, 지수 ETF와의 비교가 이어진다. 투자 권유가 아닌 정보 정리, 트레이딩 용어집, 질문과 답 정리에 가깝다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+KR:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* 배치: 색 띠가 번갈아 나오는 한 단 문서. 결론 → 표 중심. 넓은 표는 그 안에서만 옆으로 민다. */
+:root{color-scheme:light dark;
+--bg:light-dark(#e9ebea,#131615);--paper:light-dark(#ffffff,#1b1f1e);--ink:light-dark(#101413,#e9eeec);--sub:light-dark(#53605c,#9eaaa6);
+--line:light-dark(#d2d7d5,#313836);--acc:light-dark(#0b6b57,#4fd1b0);--accsoft:light-dark(#d9f0ea,#143229);--bad:light-dark(#b23a12,#ff9466);--badsoft:light-dark(#fde5da,#3a2014);--calc:light-dark(#5b4b00,#e6cf6a);--calcsoft:light-dark(#f6edc4,#33300f);
+--f-head:"Space Grotesk","IBM Plex Sans KR",-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+--f-body:"IBM Plex Sans KR",-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+--f-num:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--f-body);overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+.band{padding-block:clamp(26px,4vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1180px;margin:0 auto}
+.paper{background:var(--paper)}
+h1{font:700 clamp(30px,5vw,48px)/1.1 var(--f-head);margin:.25em 0 .35em;letter-spacing:-.02em;text-wrap:balance}
+h2{font:700 clamp(23px,3vw,30px)/1.2 var(--f-head);margin:0 0 .6em;letter-spacing:-.01em;text-wrap:balance}
+h3{font:600 19px/1.35 var(--f-head);margin:1.7em 0 .5em}
+p,li{max-width:76ch}
+p{margin:.55em 0}
+ul,ol{padding-left:1.25em;margin:.5em 0}
+li{margin:.3em 0}
+a{color:var(--acc)}
+a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.meta{color:var(--sub);font-size:14px}
+.meta li{max-width:none}
+.tag{display:inline-block;font-size:13px;border:1px solid var(--ink);border-radius:99px;padding:1px 10px;margin:0 6px 4px 0}
+.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;margin-top:10px}
+.scroll a{flex:none;font-size:14px;color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--paper);border-radius:99px;padding:8px 13px}
+.big{font-size:17.5px;line-height:1.6}
+.big li{margin:.65em 0;max-width:82ch}
+.big b{background:linear-gradient(transparent 62%,var(--accsoft) 62%)}
+.tw{overflow-x:auto;margin:12px 0 16px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.band.paper .tw{background:var(--bg)}
+table{border-collapse:collapse;width:100%;font-size:14.5px;font-variant-numeric:tabular-nums}
+table.wide{min-width:980px}
+table.t4,table.t5{min-width:640px}
+td:first-child{overflow-wrap:normal;min-width:6.5em}
+th,td{text-align:left;vertical-align:top;padding:9px 11px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+th{font-size:13px;color:var(--sub);font-weight:600;border-bottom:2px solid var(--ink);white-space:nowrap}
+td:first-child{font-weight:600}
+table.wide td:first-child{min-width:9.5em}
+code{font:500 .88em var(--f-num);background:var(--accsoft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.ev{display:inline-block;font-size:12px;font-weight:700;border-radius:4px;padding:0 6px;line-height:20px;white-space:nowrap}
+.ev.p{background:var(--badsoft);color:var(--bad)}
+.ev.c{background:var(--calcsoft);color:var(--calc)}
+.note{font-size:13.5px;color:var(--sub)}
+.chart{margin:18px 0;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--paper);max-width:860px}
+.band.paper .chart{background:var(--bg)}
+.chart figcaption{font-size:14px;margin-bottom:12px}
+.chart figcaption b{display:block;font:600 17px var(--f-head)}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) minmax(0,8.5em);gap:10px;align-items:center;margin:9px 0;font-size:14px}
+.bt{position:relative;height:22px;background:var(--line);border-radius:4px;overflow:hidden}
+.bt i{position:absolute;inset:0 auto 0 0;display:block}
+.b1{background:var(--acc)}.b2{background:var(--acc);opacity:.38}
+.bm{width:0;border-left:2px dashed var(--ink);inset:0 auto 0 auto}
+.bv{font:500 13.5px var(--f-num)}
+@media(max-width:560px){.bar{grid-template-columns:minmax(0,1fr) minmax(0,8.5em)}.bl{grid-column:1/-1;margin-bottom:-6px}table{font-size:13.5px}}
+#src li{font-size:14px;max-width:none}
+footer{font-size:14px;color:var(--sub)}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<span class="tag">TTrading</span><span class="tag">요약 문서</span><span class="tag">v1.0</span><span class="tag">2026-12-20</span>
+<h1>매매 방식 용어와 성과 요약</h1>
+<p>스캘핑, 당일 매매, 스윙, 포지션 매매가 어떻게 다른지와, 앞선 조사에서 방식별로 찾은 과거 성과를 한 문서로 묶었습니다.</p>
+<ul class="meta"><li>요청 원문: "방금 이야기 한거 정리해서 문서로 만들어주고."</li><li>기획: TServiceDesigner. 「스캘핑·스윙 전략과 성과 조사 v1.0」(2026-12-20)을 본 뒤 사용자와 나눈 질문 6개와 답을 한 문서로 묶었습니다. 새로 조사한 것은 없고, 수치는 모두 그 조사 문서와 작업 폴더에서 옮겼습니다.</li><li>이 문서는 과거 공개 자료를 정리한 것이며 투자 권유도, 하지 말라는 권유도 아닙니다. 앞으로의 수익을 뜻하지 않습니다.</li></ul>
+<nav class="scroll" aria-label="목차"><a href="#s0">한눈에</a><a href="#s1">효과 있던 전략</a><a href="#s2">포트폴리오 투자</a><a href="#s3">매매 방식 용어</a><a href="#s4">전략·성과 용어</a><a href="#s5">평균 수익</a><a href="#s6">지수 ETF와</a><a href="#s7">한계</a></nav>
+</div></header>
+<section class="band paper" id="s0"><div class="in"><h2>0. 한눈에 보기</h2>
+<ol class="big"><li><b>비용을 넣고도 남았다고 이 조사가 꼽은 전략은 두 가지이고, 둘 다 몇 달씩 보유하는 방식입니다.</b> 3~12개월 모멘텀(비용 뒤 월 0.68%)과 여러 자산 추세추종(비용·보수 뒤 연 7.3%). 실적 발표 뒤 주가 표류도 비용 뒤 월 0.34%가 남았지만, 대형주에서는 2006년 이후 사라졌다는 연구가 있어 조건부로 봤습니다.</li><li><b>그 수익도 "지수 ETF보다 더 번다"는 뜻은 아닙니다.</b> 개인이 따라 할 수 있는 형태는 지수와 비슷하거나 낮았고, 다른 점은 낙폭과 벌고 잃는 시기였습니다.</li><li><b>짧게 자주 거래하는 쪽(스캘핑)은 비용만큼 벌지 못했고, 한국식 단타와 유명 스캘핑 규칙은 효과를 확인할 자료 자체를 찾지 못했습니다.</b></li><li><b>스캘핑·당일 매매·스윙·포지션 매매는 "얼마나 오래 들고 있느냐"로 나뉩니다.</b> 1~3시간 들고 그날 정리하면 스캘핑이 아니라 당일 매매입니다.</li><li><b>보유가 짧을수록 한 번에 노리는 폭이 작아 비용 몫이 커집니다.</b> 한국 주식(왕복 비용 약 0.24%)에서 목표와 손절이 같을 때 본전 승률은 목표 0.5%면 74%, 1%면 62%, 3%면 54%, 6%면 52%입니다(<span class="ev c">조사자 계산</span>).</li></ol>
+</div></section>
+<section class="band" id="s1"><div class="in"><h2>1. 효과가 있었던 전략이 있었나</h2>
+<h3>비용 뒤에도 남은 것</h3>
+<div class="tw"><table class="t4"><thead><tr><th>전략</th><th>규칙</th><th>성과</th><th>조건</th></tr></thead><tbody><tr><td>모멘텀(3~12개월)</td><td>지난 12개월(최근 1개월 제외) 많이 오른 상위 10% 종목을 사고 하위 10%를 공매도, 매달 교체</td><td>미국 주식 1963~2013, 월 1.33% → 비용 뒤 월 0.68%</td><td>1932년 7~8월과 2009년 3~5월에 크게 무너짐. 종목 수십~수백 개와 공매도가 필요</td></tr><tr><td>여러 자산 추세추종</td><td>주가지수·채권·통화·원자재 선물 67개에서 지난 1·3·12개월 올랐으면 사고 내렸으면 팖</td><td>1880~2016, 비용·보수 전 연 18.0% → 비용 뒤 11.0% → 운용 보수까지 빼면 7.3%</td><td>2010~2016은 3.3%. 실제 펀드 지수(SG Trend)는 2024.5~2025.5에 −20.4%</td></tr></tbody></table></div>
+<p>둘 다 논문 원문에서 확인한 수치입니다(Novy-Marx·Velikov 2016, Hurst·Ooi·Pedersen 2017).</p>
+<h3>조건이 붙거나 검증이 덜 된 것</h3>
+<div class="tw"><table class="t3"><thead><tr><th>전략</th><th>결과</th><th>붙는 조건</th></tr></thead><tbody><tr><td>실적 발표 뒤 주가 표류(발표일 주가 반응이 좋았던 종목 매수, 나빴던 종목 공매도, 매달 교체)</td><td>미국 주식 1973~2013, 월 0.91% → 비용 뒤 월 0.34%</td><td>대형주는 2006년 이후 사라졌다는 연구(Martineau 2022). 반론은 아주 작은 종목에 기댄다는 지적</td></tr><tr><td>더블 세븐 같은 며칠짜리 평균회귀</td><td>제3자 재현에서 승률 74%, 다른 재현에서 최대 낙폭 약 12.5%</td><td>비용 0인 계산. 연 수익은 단순 보유보다 낮게 나온 재현이 있음. 시장에 있는 시간이 18~28%라 낙폭이 작게 나옴. 손절 없음</td></tr><tr><td>장중 모멘텀(첫 30분 방향으로 마지막 30분 매매)</td><td>논문 기간(SPY 1993~2013) 연 6.67%</td><td>호가 차이를 넣으면 4.46%(2001.7 이후 기간)로 같은 기간 단순 보유(4.90%)보다 낮음. 논문 뒤 기간 재현은 샤프 −0.63</td></tr><tr><td>대형주 1주 반전</td><td>비용 뒤 주 0.3~0.5%</td><td>기관의 낮은 비용 기준. 대형주만 쓰고 교체를 줄인 설계</td></tr><tr><td>코인 현물 매수 + 선물 매도</td><td>가격 차가 연평균 10% 넘음</td><td>비용을 뺀 수익이 아니라 가격 차의 크기. 시간이 지나며 줄어듦</td></tr><tr><td>코인 변동성 돌파</td><td>2017.10~2021.5에 +2,067%(보유 +1,131%)</td><td>개인 저장소 한 곳. 비용이 적혀 있지 않고 2022년 이후 결과를 못 찾음</td></tr></tbody></table></div>
+<h3>효과가 확인되지 않은 것</h3>
+<div class="tw"><table class="t2"><thead><tr><th>전략</th><th>찾은 자료</th></tr></thead><tbody><tr><td>1~5분봉 지표 스캘핑(RSI, 볼린저, 이동평균 교차)</td><td>비용 전부터 약했거나 비용을 넣자 사라짐. 비트코인 5분봉 규칙은 541개 → 비용 뒤 22개</td></tr><tr><td>호가창 초단타</td><td>비트코인 선물 실제 주문 실험에서 시험한 두 방식 모두 수수료 뒤 손실</td></tr><tr><td>1개월 단기 반전(전체 종목)</td><td>월 0.37% → 비용 뒤 월 −1.28%</td></tr><tr><td>지수 일봉 이동평균 규칙</td><td>표본 외(1987~1996)에서 실패, 낮은 비용에도 사라짐</td></tr><tr><td>한국식 단타(종가 베팅, 상한가 따라잡기, 눌림목)</td><td>비용과 실제 체결 가능성까지 넣은 공개 검증을 못 찾음</td></tr><tr><td>강의로 팔리는 주문 흐름 스캘핑, 유명 스캘핑 규칙 대부분</td><td>제3자가 검증한 실적을 못 찾음</td></tr></tbody></table></div>
+</div></section>
+<section class="band paper" id="s2"><div class="in"><h2>2. "포트폴리오 투자에서만 약간 수익이 났다"로 봐도 되나</h2>
+<p>대체로 맞습니다. 두 군데만 고쳐 읽으면 정확합니다.</p>
+<div class="tw"><table class="t2"><thead><tr><th>고쳐 읽을 곳</th><th>내용</th></tr></thead><tbody><tr><td>"포트폴리오 투자"는 그냥 여러 종목을 들고 있는 것이 아님</td><td>모멘텀은 오른 종목 수십~수백 개를 사고 내린 종목을 공매도하면서 매달 교체하는 방식. 추세추종은 선물 수십 개를 오르면 사고 내리면 파는 방식. 공통점은 여러 종목·자산에 나눠 싣고, 보유가 몇 달로 길고, 거래가 적어 비용 몫이 작다는 것</td></tr><tr><td>"약간의 수익"은 비용을 빼고도 남았다는 뜻</td><td>단순 보유보다 나았다는 뜻은 아님. 모멘텀 월 0.68%는 매수와 공매도를 함께 한 결과이고 크게 무너진 적이 있음. 추세추종 연 7.3%는 130여 년 평균이고 2010~2016은 3.3%. 논문에 나온 예측 변수는 발표 뒤 수익이 평균 58% 줄었음</td></tr></tbody></table></div>
+</div></section>
+<section class="band" id="s3"><div class="in"><h2>3. 매매 방식 용어 (보유 기간 순)</h2>
+<p>경계는 규정이 아니라 관행이라 자료마다 조금씩 다릅니다.</p>
+<div class="tw"><table class="t5"><thead><tr><th>용어</th><th>다른 이름</th><th>보유 기간</th><th>보는 차트</th><th>특징</th></tr></thead><tbody><tr><td>초고속 매매</td><td>HFT, 고빈도 매매</td><td>1초 미만~몇 초</td><td>호가창</td><td>전문 회사가 기계로 하는 매매. 속도 경쟁</td></tr><tr><td>스캘핑</td><td>초단타</td><td>몇 초~몇 분</td><td>1분봉, 호가창</td><td>하루 여러 번~수십 번. 비용 몫이 큼</td></tr><tr><td>당일 매매</td><td>데이트레이딩, 단타, 장중 매매</td><td>수십 분~몇 시간</td><td>5분~1시간봉</td><td>그날 사서 그날 정리. 밤사이 보유 안 함</td></tr><tr><td>밤 보유 매매</td><td>종가 베팅, 오버나이트</td><td>하룻밤</td><td>일봉, 장 마감 무렵 분봉</td><td>종가에 사서 다음 날 시가·오전에 정리</td></tr><tr><td>스윙</td><td>스윙 트레이딩</td><td>며칠~몇 주</td><td>일봉, 주봉</td><td>한 달에 몇 번. 밤사이 갭 위험을 짐</td></tr><tr><td>포지션 매매</td><td>추세 매매, 중기 매매</td><td>몇 주~몇 달</td><td>일봉, 주봉</td><td>모멘텀·추세추종이 여기에 해당</td></tr><tr><td>단순 보유</td><td>매수 후 보유, 장기 투자</td><td>몇 년 이상</td><td>거의 안 봄</td><td>다른 전략과 견주는 기준</td></tr></tbody></table></div>
+<h3>스캘핑과 스윙의 차이</h3>
+<div class="tw"><table class="t3"><thead><tr><th></th><th>스캘핑</th><th>스윙</th></tr></thead><tbody><tr><td>보유 시간</td><td>몇 초~몇 분</td><td>며칠~몇 주</td></tr><tr><td>거래 횟수</td><td>하루 여러 번~수십 번</td><td>한 달에 몇 번</td></tr><tr><td>한 번에 노리는 폭</td><td>0.1~0.5% 또는 몇 틱</td><td>몇 %</td></tr><tr><td>보는 차트</td><td>1~5분봉, 호가창</td><td>일봉, 주봉</td></tr><tr><td>밤사이 보유</td><td>안 함</td><td>함(밤사이 갭 위험)</td></tr><tr><td>비용이 목표에서 차지하는 몫</td><td>큼</td><td>작음</td></tr><tr><td>승부를 가르는 것</td><td>수수료, 체결 속도, 슬리피지</td><td>진입 시점, 낙폭을 견디는지</td></tr><tr><td>필요한 시간</td><td>장중 내내 화면을 봄</td><td>하루 한 번 확인해도 됨</td></tr></tbody></table></div>
+<h3>1~3시간 단위 매매는 스캘핑인가</h3>
+<p>아닙니다. 1~3시간 들고 그날 안에 정리하면 당일 매매(데이트레이딩)이고, 스캘핑과 스윙 사이 구간입니다.</p>
+<div class="tw"><table class="t2"><thead><tr><th>"1~3시간"의 뜻</th><th>해당하는 방식</th></tr></thead><tbody><tr><td>1~3시간 들고 있다가 그날 판다</td><td>당일 매매</td></tr><tr><td>1시간봉·3시간봉 차트를 보고 며칠 들고 간다</td><td>짧은 스윙. 코인처럼 24시간 열리는 시장에서 흔함</td></tr></tbody></table></div>
+<p>이 구간에 해당하는 조사 자료: 개장 범위 돌파·장중 모멘텀·VWAP 추세(논문 수치는 좋았지만 비용을 넣거나 논문 뒤 기간으로 다시 돌리면 약해짐), 대만·인도·브라질의 당일 매매자 통계(다수 손실), 비트코인 60분봉 이동평균 교차(표본 외 연 90.9%, 단순 보유 92.7%).</p>
+</div></section>
+<section class="band paper" id="s4"><div class="in"><h2>4. 전략·성과·비용 용어</h2>
+<h3>전략 종류</h3>
+<div class="tw"><table class="t2"><thead><tr><th>용어</th><th>뜻</th></tr></thead><tbody><tr><td>돌파 매매</td><td>일정 기간의 고점이나 가격 범위를 넘을 때 사는 방식</td></tr><tr><td>눌림목 매매</td><td>오르는 추세에서 잠깐 내려왔을 때 사는 방식</td></tr><tr><td>평균회귀</td><td>며칠 급히 빠졌을 때 사서 되돌아오면 파는 방식</td></tr><tr><td>모멘텀</td><td>최근 몇 달 많이 오른 종목을 사는 방식</td></tr><tr><td>추세추종</td><td>오르면 사고 내리면 파는 것을 여러 자산에 적용하는 방식</td></tr><tr><td>변동성 돌파</td><td>당일 시가에 전날 변동폭의 일정 비율을 더한 값을 넘으면 사는 방식</td></tr><tr><td>개장 범위 돌파(ORB)</td><td>장 시작 직후 몇 분의 가격 범위를 넘는 쪽으로 들어가는 방식</td></tr><tr><td>시장조성</td><td>사는 값과 파는 값을 동시에 걸어 그 차이를 버는 방식</td></tr></tbody></table></div>
+<h3>규칙과 성과를 말할 때 쓰는 용어</h3>
+<div class="tw"><table class="t2"><thead><tr><th>용어</th><th>뜻</th></tr></thead><tbody><tr><td>진입 / 청산</td><td>사는 때 / 파는 때</td></tr><tr><td>손절</td><td>손실을 정해 둔 선에서 끊는 것</td></tr><tr><td>손익비</td><td>목표 이익 ÷ 손절 폭. 2:1이면 목표가 손절의 2배</td></tr><tr><td>승률</td><td>전체 거래 가운데 이익으로 끝난 비율</td></tr><tr><td>손익분기 승률</td><td>본전이 되려면 필요한 승률 = (손절 + 왕복 비용) ÷ (목표 + 손절)</td></tr><tr><td>평균 수익</td><td>과거 거래(또는 기간) 수익을 모두 더해 횟수로 나눈 값. 이미 일어난 결과</td></tr><tr><td>기대 수익(기댓값)</td><td>한 번 거래할 때 평균적으로 남을 것으로 계산한 값 = 승률 × 이긴 거래 평균 − 패율 × 진 거래 평균 − 비용</td></tr><tr><td>초과수익</td><td>시장(지수)보다 더 번 부분</td></tr><tr><td>최대 낙폭</td><td>고점에서 저점까지 가장 크게 줄어든 폭</td></tr><tr><td>샤프</td><td>위험 한 단위당 수익. 클수록 좋고 0 아래면 손실 쪽</td></tr><tr><td>백테스트</td><td>과거 자료에 규칙을 적용해 계산해 본 것</td></tr><tr><td>표본 외</td><td>규칙을 만들 때 쓰지 않은 기간으로 다시 확인한 것</td></tr><tr><td>과최적화</td><td>과거 자료에 규칙을 맞춰 우연히 좋게 나온 것</td></tr><tr><td>생존 편향</td><td>그만둔 사람이나 없어진 종목이 빠져 결과가 좋아 보이는 것</td></tr></tbody></table></div>
+<h3>비용과 체결</h3>
+<div class="tw"><table class="t2"><thead><tr><th>용어</th><th>뜻</th></tr></thead><tbody><tr><td>시장가 / 지정가</td><td>지금 값에 바로 체결 / 값을 정해 두고 기다림</td></tr><tr><td>호가 차이(스프레드)</td><td>가장 싼 매도 값과 가장 비싼 매수 값의 차이</td></tr><tr><td>슬리피지</td><td>주문한 값과 실제 체결된 값의 차이</td></tr><tr><td>틱</td><td>가격이 움직이는 최소 단위</td></tr><tr><td>bp</td><td>0.01%</td></tr><tr><td>왕복 비용</td><td>사고파는 한 번에 드는 수수료·세금 합계</td></tr><tr><td>공매도</td><td>주식을 빌려서 먼저 팔고 나중에 사서 갚는 것</td></tr><tr><td>레버리지</td><td>가진 돈보다 큰 금액으로 거래하는 것</td></tr></tbody></table></div>
+</div></section>
+<section class="band" id="s5"><div class="in"><h2>5. 매매 방식별로 찾은 평균 수익</h2>
+<p>기대 수익 계산 예(TTrading 볼린저 1분봉, S&amp;P 선물 2년, 비용 0): 승률 33.9% × 이긴 거래 평균 5.42포인트 − 66.1% × 진 거래 평균 2.84포인트 = 거래당 약 −0.04포인트. 12,712번 반복해 합계 −519.5포인트가 됐습니다.</p>
+<p>아래는 조사에서 찾은 과거 평균입니다. 방식마다 재는 단위(거래당, 하루, 월, 연)와 시장·기간이 달라 줄끼리 바로 견줄 수 없습니다.</p>
+<div class="tw"><table class="t5"><thead><tr><th>방식</th><th>보유 기간</th><th>비용 전</th><th>비용 뒤</th><th>무엇의 수치인가</th></tr></thead><tbody><tr><td>호가창 초단타</td><td>몇 초(평균 약 11초)</td><td>거래당 약 +0.01%(불균형 방향 진입)</td><td>거래당 −0.004~−0.02%</td><td>비트코인 선물 실제 주문 실험(단순한 두 방식, 1~2주). 초고속 매매 전문 회사의 실적은 이 표에 없음</td></tr><tr><td>스캘핑</td><td>몇 초~몇 분</td><td>거래당 약 −0.04포인트, 2년 −6.14%</td><td>2년 −73.66%(한 번에 0.005% 비용)</td><td>TTrading 볼린저 1분봉. 스캘퍼만 센 계좌 통계는 못 찾음</td></tr><tr><td>당일 매매(계좌)</td><td>그날 안</td><td>전년 상위 500명 하루 +0.61%, 하위권 −0.12%</td><td>상위 500명 하루 +0.38%, 하위권 −0.29%. 초과수익을 낸 사람은 한 해 약 15%</td><td>대만 당일 매매자 전원, 1992~2006</td></tr><tr><td>당일 매매(전략)</td><td>그날 안</td><td>장중 모멘텀 연 6.67%, 개장 범위 돌파 연 33.2%(슬리피지 0)</td><td>장중 모멘텀 연 4.46%(2001.7 이후, 같은 기간 보유 4.90%), 개장 범위 돌파 재현 거래당 −0.081R(R은 손절 폭)</td><td>미국 ETF 논문과 제3자 재현</td></tr><tr><td>밤 보유</td><td>하룻밤</td><td>지수 ETF 연 18.78%, 개별 주식 거래당 +0.20%</td><td>지수 ETF 연 10.14%(같은 기간 보유 14.23%), 개별 주식 거래당 −0.10%</td><td>국내 사업자 블로그(이해관계 있음), KODEX 200과 코스피·코스닥</td></tr><tr><td>스윙</td><td>며칠~몇 주</td><td>거래당 +0.25~1.5%, 단기 반전 월 +0.37%</td><td>평균회귀는 비용을 넣은 자료 못 찾음. 단기 반전 월 −1.28%</td><td>더블 세븐·RSI 25 전략(일부는 전략을 낸 쪽의 수치), 미국 주식 논문</td></tr><tr><td>포지션 매매</td><td>몇 주~몇 달</td><td>모멘텀 월 1.33%, 추세추종 연 18.0%</td><td>모멘텀 월 0.68%, 추세추종 연 7.3%(보수까지 뺌)</td><td>미국 주식 1963~2013, 67개 시장 1880~2016</td></tr><tr><td>단순 보유</td><td>몇 년 이상</td><td>—</td><td>S&amp;P500 연 6.04%(SPY 1993~2013), 연 12.45%(2015.4~2025.3)</td><td>위 연구들이 견준 기준</td></tr></tbody></table></div>
+<p>읽을 때 주의</p>
+<ul><li>평균은 소수가 끌어올립니다. 대만에서 상위 500명은 비용 뒤에도 이익이었지만 전체 합산은 15년 모두 마이너스였습니다.</li><li>거래당 평균이 플러스여도 연 수익은 낮을 수 있습니다. 스윙 평균회귀는 시장에 있는 시간이 18~28%라, 재현에서 연 수익이 단순 보유보다 낮았습니다.</li><li>"비용 전" 칸만 있는 수치는 실제 손에 남는 값이 아닙니다.</li><li>출처의 무게가 다릅니다. 밤 보유는 이해관계가 있는 사업자 글 한 곳이고, RSI 25 전략 수치는 전략을 낸 회사 자체 수치입니다.</li></ul>
+</div></section>
+<section class="band paper" id="s6"><div class="in"><h2>6. 포지션 매매는 결국 지수 ETF와 비슷한가</h2>
+<p>수익 크기만 보면 대체로 그렇습니다. 다만 벌고 잃는 시기가 지수와 달라 같은 결과라고 하기는 어렵습니다.</p>
+<h3>수익 크기: 지수와 비슷하거나 낮았음</h3>
+<div class="tw"><table class="t3"><thead><tr><th>자료</th><th>포지션 매매 쪽</th><th>같은 기간 지수 보유</th></tr></thead><tbody><tr><td>주간 모멘텀 종목 교체(Clenow 방식 재현), 2009~2024.1</td><td>연 8.79%, 낙폭 24.1%</td><td>S&amp;P500이 더 높음(재현자 서술)</td></tr><tr><td>같은 방식, 약 27년(종목군·규칙이 조금 다른 재현)</td><td>연 14.81%, 낙폭 27.3%</td><td>연 8.86%</td></tr><tr><td>성장·모멘텀 규칙 ETF(FFTY), 2015.4~2025.3</td><td>연 +1.24%</td><td>연 +12.45%</td></tr><tr><td>50/200일 이동평균, S&amp;P500 1993~2026(기획서 v1.0)</td><td>연 8.41%, 낙폭 −33.9%</td><td>연 8.93%, 낙폭 −56.8%</td></tr><tr><td>TTrading 채널 돌파 일봉, 2003~2026</td><td>+132.37%, 낙폭 −21.1%</td><td>+703.59%, 낙폭 −56.78%</td></tr></tbody></table></div>
+<p>개인이 따라 할 수 있는 형태(매수만 하는 종목 교체, 지수에 이동평균 적용)는 강세장에서는 지수에 뒤지고, 큰 하락장이 낀 기간에는 앞서거나 비슷했습니다. 낙폭은 작은 편이었습니다.</p>
+<h3>다른 점: 벌고 잃는 시기</h3>
+<div class="tw"><table class="t2"><thead><tr><th>방식</th><th>지수와 다른 점</th></tr></thead><tbody><tr><td>여러 자산 추세추종</td><td>주식이 크게 빠진 해에 범. 실제 펀드 지수가 2008년 +20.9%, 2022년 +27.4%, 반대로 2024.5~2025.5에는 −20.4%</td></tr><tr><td>논문의 모멘텀(월 0.68%)</td><td>오른 종목을 사고 내린 종목을 공매도한 결과라 시장이 오르든 내리든 따로 생기는 수익. 지수 수익과 바로 견줄 숫자가 아님. 1932년, 2009년 급반등 때 크게 무너짐</td></tr><tr><td>추세추종의 연 7.3%</td><td>예금 금리 같은 무위험 수익을 뺀 초과수익이고, 변동성을 연 10%로 맞춘 값이라 변동성이 더 큰 주식 지수와 단순 비교가 어려움</td></tr></tbody></table></div>
+<p>정리: "지수 ETF보다 더 번다"는 근거는 약합니다. 찾은 자료에서 포지션 매매의 차이는 수익보다 낙폭과 시기 쪽에 있었고, 같은 기간·같은 위험으로 지수와 직접 견준 자료는 많지 않습니다. 그 차이를 얻으려면 종목 수십 개나 여러 자산 선물, 공매도가 필요합니다.</p>
+</div></section>
+<section class="band" id="s7"><div class="in"><h2>7. 근거와 한계</h2>
+<ul><li>이 문서의 수치는 「TTrading 스캘핑-스윙전략성과조사 v1.0」과 그 작업 폴더(<code>work/20261220 스캘핑-스윙전략성과조사/</code>)에서 옮겼습니다. 새로 조사하거나 계산을 돌린 것은 없습니다. 출처 주소와 등급은 그 문서에 있습니다.</li><li>그 조사의 한계가 그대로 따라옵니다: 스캘퍼만 따로 센 성과 자료와 한국 주식 단타·스윙의 비용 포함 공개 검증을 찾지 못했고, 미확인 항목이 110건이며, 밤 보유·코인 변동성 돌파 수치는 출처 대조를 거치지 않았습니다.</li><li>검색 요약만 본 수치: FFTY 성과(연 +1.24% 대 +12.45%), 더블 세븐 책 수치, NR7(거래당 +0.25%).</li><li>50/200일 이동평균 수치는 앞선 「스윙트레이딩전략기획서 v1.0」에서 옮긴 것으로 비용을 넣지 않은 계산입니다.</li><li>3장의 보유 기간 구분과 용어 풀이는 관행을 정리한 것으로, 정해진 기준이 있는 것은 아닙니다.</li><li>손익분기 승률은 <span class="ev c">조사자 계산</span>이고 슬리피지를 0으로 둔 값입니다.</li><li>데이트레이딩(당일 매매)은 따로 조사하고 있습니다(「TTrading 데이트레이딩전략조사」).</li></ul>
+</div></section>
+<footer class="band"><div class="in">매매방식용어-성과요약 v1.0 · 2026-12-20 · TServiceDesigner · 정보 정리이며 투자 권유가 아닙니다.</div></footer>
+</body>
+</html>
