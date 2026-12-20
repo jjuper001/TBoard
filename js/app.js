@@ -216,6 +216,7 @@ function renderAuthNav(user) {
     render();
   });
   if (user && api.calendarReady()) bindBell(api);
+  else document.body.classList.remove('has-unread'); // 로그아웃하면 ☰ 단추의 🔔 표시도 없앤다
   nav.querySelector('#btn-guest-exit')?.addEventListener('click', () => {
     api.leaveGuest(guestToken()); // 이름을 바로 놓아줌: 다른 브라우저에서 같은 이름으로 바로 들어올 수 있다 (R0024)
     setGuestName(''); // 고정 이름(ttt-guest-nick)은 남겨 둔다

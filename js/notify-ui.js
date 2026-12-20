@@ -30,6 +30,11 @@ async function refreshCount() {
   badge.hidden = !n;
   badge.textContent = n > 9 ? '9+' : String(n);
   document.getElementById('bell')?.setAttribute('aria-label', n ? `알림, 안 읽은 알림 ${n}개` : '알림');
+  // 안 읽은 알림이 있으면 휴대폰 ☰ 단추가 🔔(숫자)로 바뀐다 (2026-12-20 사용자 요청). 누르면 그대로 서랍이 열리고 맨 아래에 알림
+  document.body.classList.toggle('has-unread', n > 0);
+  const sideBadge = document.getElementById('side-open-badge');
+  if (sideBadge) sideBadge.textContent = n > 9 ? '9+' : String(n || '');
+  document.getElementById('side-open')?.setAttribute('aria-label', n ? `메뉴 열기, 안 읽은 알림 ${n}개` : '메뉴 열기');
 }
 function closeBell() {
   document.getElementById('bell-pop')?.remove();

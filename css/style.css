@@ -821,8 +821,13 @@ body[data-member] { --glass-image: url("../img/beach_soft.gif"); }
   :root { --side-full: min(82vw, 300px); }
   /* ☰ 단추: 접힌 레일과 같은 너비의 둥근 네모, 같은 왼쪽 끝 → 가운데가 맞는다 (2026-12-20 사용자 요청) */
   .side-open { position: fixed; z-index: 61; top: calc(10px + env(safe-area-inset-top, 0px)); left: 10px; display: flex; align-items: center; justify-content: center; width: var(--side-rail); height: 48px; padding: 0; border: 1px solid var(--glass-border); border-radius: 18px; background: rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); color: var(--glass-ink); text-shadow: var(--glass-text-shadow); font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 4px 14px rgba(10, 30, 60, .22); transition: transform .25s ease; }
-  body.side-drawer .side-open > span { font-size: 0; }
-  body.side-drawer .side-open > span::before { content: '✕'; font-size: 18px; }
+  .side-open-bell { display: none; position: relative; }
+  .side-open-badge { position: absolute; top: -7px; right: -11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; font-style: normal; font-weight: 700; line-height: 18px; text-align: center; text-shadow: none; }
+  /* 안 읽은 알림이 있으면 ☰ 대신 🔔 + 숫자 (서랍이 열리면 ✕) */
+  body.has-unread:not(.side-drawer) .side-open-menu { display: none; }
+  body.has-unread:not(.side-drawer) .side-open-bell { display: inline-flex; }
+  body.side-drawer .side-open-menu { font-size: 0; }
+  body.side-drawer .side-open-menu::before { content: '✕'; font-size: 18px; }
   body.menu-hide:not(.side-drawer) .side-open { transform: translateY(-80px); }
   .side-scrim { position: fixed; inset: 0; z-index: 55; display: block; background: rgba(8, 25, 45, .16); }
   .side-scrim[hidden] { display: none; }
