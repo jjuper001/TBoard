@@ -591,6 +591,7 @@ export function createApi(client, { now = () => new Date() } = {}) {
   // 문서 삭제 요청 함수(DB 변경 R0013, docs/13.doc-delete/tdba-request.md)가 있는지. undefined = 아직 모름, false면 다시 묻지 않는다
   // 없으면(적용 전) 문서 게시판의 🗑 삭제 요청 단추·삭제 예정 표시를 그리지 않는다 (안내 없이, 기존 화면 그대로)
   let hasDocDelete;
+  let hasDocMove; // 문서 이동 요청(R0036, 기획서 확인완료)이 있는지
   // 게시글-없음·HTML 원문 글·글 숨김(DB 변경 R0025, docs/25.html-post-hide/tdba-request.md)이 적용됐는지 (숨김 칸 hidden_at이 있는지). undefined = 아직 모름
   // 없으면 글쓰기에 HTML·없음을 보이지 않고 숨김 단추도 그리지 않는다
   let hasPostHide;
@@ -1863,6 +1864,27 @@ export function createApi(client, { now = () => new Date() } = {}) {
           id: r.id, path: r.doc_path, requestedBy: r.requested_by_name, requestedAt: r.requested_at, devDeletedAt: r.dev_deleted_at ?? null, note: r.note ?? null,
         })),
       };
+    },
+    // ── 문서 이동 요청 (R0036, 2026-12-20 기획서 "확인완료"): 관리자만, 실제 이동은 TBoard 작업자가 "기획서 정리해줘"로 ──
+    // 대기 목록 → { ready, items: [{ path, to, requestedBy, devMovedAt }] }. 관리자가 아니거나 R0036 전이면 ready: false (단추 없음)
+    async docMoveRequests() {
+      const off = { ready: false, items: [] };
+      if (hasDocMove === false) return off;
+      const user = await api.currentUser();
+      if (!user?.isAdmin) return off;
+      let res;
+      try { res = await client.rpc('admin_list_doc_move_requests'); } catch { return off; }
+      if (missingFunction(res.error)) { hasDocMove = false; return off; }
+      if (res.error) return off;
+      hasDocMove = true;
+      return { ready: true, items: (res.data ?? []).map((r) => ({ id: r.id, path: r.doc_path, to: r.to_dir, requestedBy: r.requested_by_name, requestedAt: r.requested_at, devMovedAt: r.dev_moved_at ?? null })) };
+    },
+    async requestDocMove(docPath, toDir) {
+      const data = await adminRpc('admin_request_doc_move', { p_path: cleanDocDeletePath(docPath), p_to: cleanDocDeletePath(String(toDir ?? '').replace(/\/+$/, '')) });
+      return { id: data?.id ?? null, created: Boolean(data?.created) };
+    },
+    async cancelDocMove(docPath) {
+      return Boolean(await adminRpc('admin_cancel_doc_move', { p_path: cleanDocDeletePath(docPath) }));
     },
     // 삭제 요청 추가 (이미 대기 중이면 그대로) → { id, path, created }
     async requestDocDelete(docPath) {

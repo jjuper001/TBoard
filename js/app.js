@@ -547,8 +547,11 @@ async function renderList(slug, params, isCurrent, { home = false } = {}) {
     const docsUser = await api.currentUser();
     if (!isCurrent()) return slug;
     const writeHref = docsUser && writableBoards({ isAdmin: currentIsAdmin }).some((b) => b.slug === slug) ? `#/write?board=${encodeURIComponent(slug)}` : null;
+    // 기획서 "확인완료" (R0036, 2026-12-20 사용자 요청): 이 게시판 폴더 아래 Checked 폴더를 쓰는 문서 게시판이 있으면 파일마다 확인완료 단추
+    const checkedBoard = typed.docsPath ? BOARDS.find((b) => (b.type ?? DEFAULT_BOARD_TYPE) === 'docs' && b.docsPath && b.docsPath.replace(/\/+$/, '') === `${typed.docsPath.replace(/\/+$/, '')}/Checked`) : null;
     const shown = await renderDocsBoard({
       view, board: typed, params, isCurrent, api, writeHref,
+      checked: checkedBoard ? { to: `Docs/${checkedBoard.docsPath.replace(/\/+$/, '')}`, name: checkedBoard.name } : null,
       postRow: (p) => postRow(p, { showBoard: false }),
       afterRows: (root) => { watchThumbs(root); fillLinkThumbs(root); bindLinkPosts(root); },
     });
