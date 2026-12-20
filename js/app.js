@@ -3360,6 +3360,7 @@ function watchMenuScroll() {
 
 function start() {
   if (!window.supabase?.createClient) {
+    delete document.body.dataset.screen; // 안내 글이 보이게 (메인 그림 화면은 본문을 숨긴다)
     view.innerHTML = '<div class="empty"><p>필요한 파일을 불러오지 못했어요. 새로고침해 주세요.</p></div>';
     return;
   }
