@@ -49,12 +49,12 @@ export function photoTripHtml(trip, { mapOn = false } = {}) {
 }
 
 let mapScript = null;
-function loadNaver(clientId) {
+export function loadNaver(clientId) {
   if (window.naver?.maps) return Promise.resolve();
   if (!mapScript) {
     mapScript = new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(clientId)}`;
+      s.src = `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(clientId)}&submodules=geocoder`;
       s.async = true;
       s.onload = resolve;
       s.onerror = () => { mapScript = null; reject(new Error('지도를 불러오지 못했어요.')); };

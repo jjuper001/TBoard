@@ -947,3 +947,8 @@ body[data-screen="home"] .home-snow:not([hidden]) { position: fixed; inset: 0; z
 .home-img-edit .input { flex: 1 1 100%; min-width: 0; }
 .home-img-snow { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
 .home-img-edit .btn { margin-left: auto; }
+
+/* 캘린더 글 아래 장소 지도 */
+.place-map { margin-top: 16px; }
+.place-map-canvas { height: 280px; border-radius: 8px; overflow: hidden; background: #eef3f8; }
+.place-map-link { margin: 8px 0 0; font-size: 14px; }

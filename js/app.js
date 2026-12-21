@@ -23,6 +23,7 @@ import { addInlineLinkCards, inlineLinkTargets } from './inline-links.js';
 import { renderCalendar, calHref } from './calendar-view.js';
 import { photoTripHtml, mountRouteMap } from './photo-trip.js';
 import { writableTargets, defaultTarget, rememberTarget } from './calendar-multi.js';
+import { placeMapHtml, mountPlaceMap } from './place-map.js';
 import { mountEventBox, ruleChanged, askScope, undoBar, eventCardHtml } from './calendar-form.js';
 import { validateEvent, planEdit, planDelete, scopeChoices, spanDays, expandEvents, eventsOnDay } from './calendar-model.js';
 import { isOccurrence, addDays, parseDate, WEEKDAY_NAMES, weekdayOf, kstToday, kstIso } from './rrule.js';
@@ -1237,6 +1238,7 @@ async function renderPost(id, isCurrent) {
       ${arcadeBox(post)}
       ${trip ? photoTripHtml(trip, { mapOn: !!NAVER_MAP_CLIENT_ID }) : ''}
       ${shownContent === null ? '' : post.isPage ? '<div class="post-body post-page" id="post-body"><p class="loading">HTML 글을 불러오는 중…</p></div>' : `<div class="post-body" id="post-body">${post.content_format === 'html' ? '' : esc(shownContent)}</div>`}
+      ${ev?.location && !post.inTrash ? placeMapHtml(ev.location, esc) : ''}
       <div class="post-actions">
         <div>
           <a class="btn" href="${boardHref(post.board)}">목록</a>
@@ -1308,6 +1310,7 @@ async function renderPost(id, isCurrent) {
     });
     mountRouteMap(view.querySelector('#trip-map'), trip.items, NAVER_MAP_CLIENT_ID);
   }
+  if (ev?.location && !post.inTrash) mountPlaceMap(view.querySelector('#place-map'), ev.location, NAVER_MAP_CLIENT_ID);
   if (post.content_format === 'html' && shownContent !== null) renderRich(view.querySelector('#post-body'), shownContent);
   // J-Board 버전 2 (기획 1·2장): 주소만 있는 글은 큰 링크 카드, 유튜브 주소만 있는 글은 바로 재생 칸,
   const postBody = view.querySelector('#post-body');
