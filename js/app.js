@@ -2776,14 +2776,17 @@ async function renderAdmin(params, isCurrent) {
       const size = (b) => (b ? (b >= 1048576 ? `${(b / 1048576).toFixed(1)}MB` : `${Math.round(b / 1024)}KB`) : '');
       const card = (x) => `
         <li class="home-img-card${x.current ? ' current' : ''}" data-home-id="${x.id}">
-          <img src="${esc(x.url)}" alt="" loading="lazy">
-          ${list.nameReady ? `<form class="home-img-edit" data-home-edit="${x.id}">
+          <img src="${esc(x.url)}" alt="그림 크게 보기" loading="lazy" data-home-zoom>
+          ${list.nameReady ? `<div class="home-img-title">${esc(x.name || '이름 없음')}${x.effect === 'snow' ? ' ❄' : ''}</div>
+          <form class="home-img-edit" data-home-edit="${x.id}" hidden>
             <input class="input" name="name" maxlength="30" value="${esc(x.name)}" placeholder="그림 이름 (예: 겨울 산)" aria-label="그림 이름">
             <label class="home-img-snow"><input type="checkbox" name="snow"${x.effect === 'snow' ? ' checked' : ''}> ❄ 첫 화면에 눈 내림</label>
-            <button class="btn btn-small" type="submit">저장</button>
+            <button class="btn btn-small btn-primary" type="submit">저장</button>
+            <button class="btn btn-small" type="button" data-home-edit-cancel>취소</button>
           </form>` : `<div class="home-img-title">${esc(x.name || '이름 없음')}</div>`}
           <div class="home-img-info">${x.mime === 'image/gif' ? '<span class="home-img-gif">GIF</span>' : ''}${x.width && x.height ? `${x.width}×${x.height}` : ''} ${esc(size(x.bytes))}</div>
           <div class="home-img-actions">${x.current ? '<span class="home-img-using">사용 중</span>' : `<button class="btn btn-small btn-primary" type="button" data-home-use="${x.id}">이 그림 쓰기</button>`}
+            ${list.nameReady ? `<button class="btn btn-small" type="button" data-home-edit-open="${x.id}">수정</button>` : ''}
             <button class="btn btn-small btn-danger" type="button" data-home-del="${x.id}">삭제</button></div>
         </li>`;
       body = `
@@ -2795,7 +2798,7 @@ async function renderAdmin(params, isCurrent) {
       </div>
       <ul class="home-img-grid">
         <li class="home-img-card${none ? ' current' : ''}" data-home-id="default">
-          <img src="img/beach_soft.gif" alt="" loading="lazy">
+          <img src="img/beach_soft.gif" alt="그림 크게 보기" loading="lazy" data-home-zoom>
           <div class="home-img-title">여름 바다</div>
           <div class="home-img-info">사이트 기본 그림 · GIF<br><span class="admin-help">로그인 전에는 같은 그림의 멈춘 사진</span></div>
           <div class="home-img-actions">${none ? '<span class="home-img-using">사용 중</span>' : '<button class="btn btn-small" type="button" data-home-use="default">기본 그림 쓰기</button>'}</div>
@@ -2834,6 +2837,19 @@ async function renderAdmin(params, isCurrent) {
           } catch (err) { toast(err.message); }
         });
         view.querySelector('.home-img-grid').addEventListener('click', async (e) => {
+          // 그림을 누르면 전체 보기, 다시 누르면(또는 Esc) 원래 화면으로
+          const zoom = e.target.closest('[data-home-zoom]');
+          if (zoom) { openHomeImageFull(zoom.src); return; }
+          const open = e.target.closest('[data-home-edit-open]');
+          const cancel = e.target.closest('[data-home-edit-cancel]');
+          if (open || cancel) {
+            const card = e.target.closest('.home-img-card');
+            const form = card.querySelector('.home-img-edit');
+            form.hidden = !open;
+            card.querySelector('[data-home-edit-open]').hidden = !!open;
+            if (open) form.elements.name.focus();
+            return;
+          }
           const use = e.target.closest('[data-home-use]');
           const del = e.target.closest('[data-home-del]');
           if (!use && !del) return;
@@ -3392,6 +3408,22 @@ async function render() {
 // 새로 고칠 때 기본 그림이 잠깐 보이지 않게 마지막 주소를 이 기기에 기억해 먼저 쓴다
 const HOME_IMAGE_KEY = 'jb-home-image';
 const HOME_EFFECT_KEY = 'jb-home-effect';
+// 메인화면 관리: 그림 전체 보기 (누르면 닫힘, Esc로도)
+function openHomeImageFull(src) {
+  const box = document.createElement('div');
+  box.className = 'home-img-full';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-label', '그림 전체 보기 (누르면 닫혀요)');
+  const img = document.createElement('img');
+  img.src = src; img.alt = '';
+  box.append(img);
+  const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+  box.addEventListener('click', close);
+  document.addEventListener('keydown', onKey);
+  document.body.append(box);
+}
+
 function setHomeImage(url, effect = 'none') {
   const root = document.documentElement;
   setHomeSnow(Boolean(url) && effect === 'snow'); // 고른 그림이 "눈 내림"이면 첫 화면에 눈 (R0038)
