@@ -906,7 +906,7 @@ body[data-screen="home"] .home-widget { position: absolute; z-index: 4; top: 84p
 .home-widget > :not(.hw-scene) { position: relative; z-index: 1; }
 .home-widget { text-shadow: 0 1px 2px rgba(10, 30, 60, .25); }
 .home-widget[data-scene^="snow"] { text-shadow: 0 1px 2px rgba(40, 70, 110, .4); }
-.hw-scene { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .8; } /* 약간 반투명: 그림만 비치고 글자는 그대로 (2026-12-20 사용자 요청) */
+.hw-scene { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .9; } /* 불투명도 90%: 그림만 비치고 글자는 그대로 (2026-12-20 사용자 요청) */
 .hw-time { font-size: 25px; font-weight: 500; line-height: 1; letter-spacing: .2px; font-variant-numeric: tabular-nums; }
 .hw-date { margin-top: 5px; font-size: 11px; }
 .hw-place { display: flex; align-items: center; gap: 2px; margin-top: 2px; font-size: 13px; }
