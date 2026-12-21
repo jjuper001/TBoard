@@ -160,6 +160,7 @@ tr.detail td{padding:0;background:var(--accent-soft)}
 .menu .mi:hover{border-color:var(--accent);color:var(--accent)}
 .menu .mi[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 .menu .theme2{margin-left:auto}
+tr[hidden]{display:none!important}
 .page[hidden],.sp[hidden]{display:none}
 .mm-item{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px}
 .mm-hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:6px}
@@ -289,15 +290,38 @@ button,.chip,.tab,.mi,.more,.fold,.theme,.mm-go,select{touch-action:manipulation
   <p class="sub">궁금한 오픈소스를 게시판에 올리면 Top 100과 같은 형식으로 정리해 이 한 파일에 계속 추가합니다 (최신 요청이 위)</p>
   <div class="note"><b>어떻게 만들었나요?</b> Tech 게시판의 "Github 오픈소스 Req" 글에 적힌 이름을 GitHub에서 찾아 저장소를 정하고, README를 읽어 정리했어요. 별·포크는 정리한 날의 GitHub 값이고, <b>추정</b>이라고 적힌 곳은 README에서 직접 확인하지 못한 내용이에요. 이름만으로 저장소가 갈릴 수 있는 항목은 표에 근거를 적었어요.</div>
   <div class="stats">
-    <div class="stat"><b>1</b><span>요청 묶음</span></div>
-    <div class="stat"><b>10</b><span>정리한 오픈소스</span></div>
-    <div class="stat"><b>2026-12-13</b><span>마지막 추가</span></div>
+    <div class="stat"><b>2</b><span>요청 묶음</span></div>
+    <div class="stat"><b>12</b><span>정리한 오픈소스</span></div>
+    <div class="stat"><b>2026-12-21</b><span>마지막 추가</span></div>
   </div>
   <div class="controls">
     <input type="search" id="q" placeholder="이름, 기능, 작업으로 검색 (예: 브라우저, MCP, 문서)">
     <button class="theme" id="theme" type="button">테마 전환</button>
   </div>
   <div class="count" id="count"></div>
+<section class="round" data-date="2026-12-21">
+  <h2>2026-12-21 요청 <span class="done">✅ 정리 완료 · 2개</span></h2>
+  <p class="sub">게시글: Tech 게시판 › "Github 오픈소스 Req" (글 번호 239) · 별·포크는 2026-12-21 GitHub 값</p>
+  <table><thead><tr><th>#</th><th>이름</th><th>종류</th><th>기능 요약</th><th>할 수 있는 작업</th><th>⭐ 별</th></tr></thead>
+  <tbody>
+<tr data-k="heydamir/unslop">
+  <td class="rank">1</td>
+  <td class="name"><span class="req-name">요청: unslop</span><br><a href="https://github.com/heydamir/unslop" target="_blank" rel="noopener"><span class="owner">heydamir/</span>unslop</a><div class="d-rk">&quot;unslop&quot;을 이 저장소로 판단(추정, 다른 저장소면 알려 주세요). Top 100 정리본 재사용(숫자는 오늘 값으로 갱신)</div><br><button class="more" type="button" data-n="heydamir/unslop" aria-expanded="false">▼ 자세히 보기</button></td>
+  <td data-l="종류"><span class="type">스킬 · 웹 디자인</span></td>
+  <td data-l="기능">AI가 만든 티가 나는 화면(보라 그라데이션·이모지 라벨·들쭉날쭉한 간격)을 디자이너가 손본 화면처럼 고쳐 주는 Claude 스킬</td>
+  <td data-l="작업">AI 티 점검, 디자인 방향 제안, 단계별 수정, 라이브 사이트 분석, 전후 영상</td>
+  <td class="stars" data-l="별">⭐ 32,479<div class="barw"><div class="bar" style="width:24.6%"></div></div></td>
+</tr>
+<tr data-k="Leonxlnx/taste-skill">
+  <td class="rank">2</td>
+  <td class="name"><span class="req-name">요청: taste skill</span><br><a href="https://github.com/Leonxlnx/taste-skill" target="_blank" rel="noopener"><span class="owner">Leonxlnx/</span>taste-skill</a><div class="d-rk">12-13 요청 &quot;Taste&quot;와 같은 저장소로 판단 — 이전 정리본 재사용(숫자는 오늘 값으로 갱신)</div><br><button class="more" type="button" data-n="Leonxlnx/taste-skill" aria-expanded="false">▼ 자세히 보기</button></td>
+  <td data-l="종류"><span class="type">단일 스킬 · 웹 디자인</span></td>
+  <td data-l="기능">에이전트가 회사 웹사이트를 만들 때 흔한 템플릿 대신 업종에 맞는 색·글꼴·레이아웃·실제 사진으로 만들게 하는 디자인 스킬</td>
+  <td data-l="작업">웹사이트 새로 만들기·다시 디자인, 여러 화면 폭 자동 검사</td>
+  <td class="stars" data-l="별">⭐ 131,929<div class="barw"><div class="bar" style="width:100.0%"></div></div></td>
+</tr>
+  </tbody></table>
+</section>
 <section class="round" data-date="2026-12-13">
   <h2>2026-12-13 요청 <span class="done">✅ 정리 완료 · 10개</span></h2>
   <p class="sub">게시글: Tech 게시판 › "Github 오픈소스 Req" (글 번호 239) · 별·포크는 2026-12-13 GitHub 값</p>
@@ -386,6 +410,142 @@ button,.chip,.tab,.mi,.more,.fold,.theme,.mm-go,select{touch-action:manipulation
   </tbody></table>
 </section>
 </div>
+<template data-repo="heydamir/unslop">
+  <p class="meta">스킬 · 웹 디자인 · ⭐ 32,479 · 포크 2,189 · CC BY 4.0 (표기 필수, 상업 사용 가능) · 만든 날 2026-10-29 · 마지막 업데이트 2026-12-18 · README 기준 정리 (2026-12-21)</p>
+  <div class="warn">게시글의 "unslop"을 <b>heydamir/unslop</b>으로 판단했습니다(이름이 정확히 같고 별이 가장 많은 저장소, 추정). 같은 이름의 다른 저장소로 <code>erkamyaman/unslop-anything</code>(별 4,878, UI)·<code>theclaymethod/unslop</code>(별 1,373, 글쓰기)가 있습니다. 다른 것을 뜻했다면 알려 주세요.</div>
+<p class="lead">AI가 만든 티가 나는 화면(보라 그라데이션, 빛 번짐, 이모지 라벨, 과장 문구, 들쭉날쭉한 간격)을 <b>디자이너가 손본 화면처럼 고쳐 주는 Claude 스킬</b>. 문제를 먼저 찾고, 방향을 정한 뒤, 한 단계씩 고친다(README).</p>
+
+<h3>먼저 알아 둘 용어</h3>
+<div class="grid">
+  <div class="card"><b>스킬</b><span>Claude에게 특정 작업 방법을 알려 주는 설명서 묶음. <code>/unslop</code>처럼 명령으로 부른다</span></div>
+  <div class="card"><b>바이브코딩</b><span>AI에게 시켜 빠르게 만든 코드·화면. 그대로 두면 비슷한 "AI 느낌"이 난다는 뜻</span></div>
+  <div class="card"><b>Playwright</b><span>브라우저를 자동 조작하는 도구. 실제 사이트 캡처·영상 만들 때만 필요</span></div>
+  <div class="card"><b>ffmpeg</b><span>영상 변환 프로그램. 이야기 영상 만들 때만 필요</span></div>
+</div>
+
+<h3>이걸로 할 수 있는 일</h3>
+<ul>
+  <li><b>"AI 티" 점검</b>: 문제 요소를 위치와 함께 목록으로 정리</li>
+  <li><b>디자인 방향 제안</b>: 제품에서 성격·핵심 색·시그니처 디테일을 뽑아 정하고, 수정 전에 확인</li>
+  <li><b>단계별 수정</b>: 간격 → 색 → 아이콘 → 문구 → 글꼴 → 레이아웃 → 디테일 → 비주얼 → 모션</li>
+  <li><b>링크만 있어도</b> 라이브 사이트 화면을 찍어 분석(Playwright 필요)</li>
+  <li><b>전후 영상</b>: 10초 이내 정사각형 영상으로 고쳐지는 과정을 만듦(Playwright, ffmpeg 필요)</li>
+  <li>이미 잘 만든 화면이면 괜찮다고 말하고 작은 개선만 제안(README)</li>
+</ul>
+
+<h3>준비물</h3>
+<div class="grid">
+  <div class="card"><b>Claude Code <span class="badge b-ok">이 PC ✅ 2.1.201</span></b><span>플러그인 설치·스킬 실행</span></div>
+  <div class="card"><b>Node.js / npx <span class="badge b-ok">이 PC ✅</span></b><span>Playwright 설치용(선택)</span></div>
+  <div class="card"><b>Playwright + Chromium <span class="badge b-lim">이 PC ⚠️ 미설치</span></b><span>라이브 사이트·영상용(선택). 사내 SSL 때문에 다운로드 오류 가능</span></div>
+  <div class="card"><b>ffmpeg <span class="badge b-lim">이 PC ⚠️ 미확인</span></b><span>이야기 영상용(선택)</span></div>
+</div>
+
+<h3>설치 방법</h3>
+<pre>claude plugin install unslop --marketplace heydamir/unslop</pre>
+<p>옛 버전이면 <code>claude plugin marketplace add heydamir/unslop</code> 후 <code>claude plugin install unslop@heydamir</code>. 프로젝트 하나에만 쓰려면 <code>--scope local</code>, 팀 전체는 <code>--scope project</code>. 설치 후 새 세션 또는 <code>/reload-plugins</code>. 이전에 스킬 폴더에 복사해 둔 것이 있으면 지워야 한다. 사용 예: <code>/unslop this dashboard</code>. 설치는 확인 후에만.</p>
+
+<h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+<div class="grid">
+  <div class="card"><b>💻 PC Claude Code <span class="badge b-ok">✅</span></b><span>플러그인 설치</span></div>
+  <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-lim">⚠️ 제한적(추정)</span></b><span>PC에 설치한 플러그인은 따라가지 않음. 프로젝트 설정에 커밋하는 방식은 미확인</span></div>
+  <div class="card"><b>📱 Remote Control <span class="badge b-lim">⚠️ 추정</span></b><span>PC에서 실행되므로 PC에 설치돼 있으면 가능</span></div>
+  <div class="card"><b>💬 일반 Claude 채팅 <span class="badge b-no">❌ 미확인</span></b><span>README에 안내 없음</span></div>
+  <div class="card"><b>라이브 사이트·영상 <span class="badge b-lim">⚠️ 추가 설치</span></b><span>Playwright, ffmpeg 필요</span></div>
+</div>
+
+<h3>장점 / 주의할 점</h3>
+<div class="pair">
+  <div class="hd">장점</div><div class="hd">주의할 점</div>
+  <div>"이 화면 AI 티 나는데 고쳐 줘"처럼 말로 부탁하기 쉬움</div><div>디자인 취향 도구라 결과 품질은 직접 확인해야 함(이번에 실행해 보지 않음)</div>
+  <div>고치기 전에 문제 목록과 방향을 보여 주고 확인을 받음</div><div>이미지 서비스를 연결하면 <b>유료 호출</b>이 생길 수 있음(호출 전 묻는다고 README에 적음)</div>
+  <div>이미지 생성은 유료 호출 전마다 프롬프트를 보여 줌</div><div>제작자의 유료 디자인 의뢰 홍보가 있고, 화면 코드가 있어야 쓸 수 있음. 가져다 쓰면 제작자 표기 필요</div>
+</div>
+
+<h3>나에게 쓸모 있는가? ★★★☆☆</h3>
+<ul>
+  <li>사내 대시보드·간단한 웹 화면을 AI로 만들고 있다면 "AI 티 줄이기"에 유용. 화면을 직접 만들지 않으면 해당이 적음</li>
+  <li>추천 활용: 이 폴더의 top100.html처럼 직접 만든 화면에 시험 적용해 전후 비교</li>
+</ul>
+
+<p>관련: ui-ux-pro-max-skill, diagram-design. 이름이 비슷한 MohamedAbdallah-14/unslop은 글쓰기 도구로 별개 저장소.<span class="local-only"> · <a href="../repos/heydamir__unslop.md">전체 노트(md)</a></span></p>
+
+<h3>🌐 사이트</h3>
+<div class="grid">
+  <a class="card link" href="https://github.com/heydamir/unslop" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>스킬 원본, 예제</span></a>
+  <a class="card link" href="https://x.com/heydamir" target="_blank" rel="noopener"><b>제작자 X 계정</b><span>README가 소개한 Unslopping 시리즈</span></a>
+  <a class="card link" href="https://heydamir.design/unslop" target="_blank" rel="noopener"><b>heydamir.design/unslop</b><span>README의 유료 디자인 의뢰 안내(열어 보지 않음)</span></a>
+</div>
+
+</template>
+<template data-repo="Leonxlnx/taste-skill">
+  <p class="meta">단일 스킬 · 웹 디자인 · ⭐ 131,929 · 포크 8,976 · MIT 무료 · 만든 날 2026-02-19 · 마지막 업데이트 2026-12-21 · README 기준 정리 (2026-12-21)</p>
+  <div class="warn">게시글의 "Taste"를 <b>Leonxlnx/taste-skill</b>로 판단했습니다(이름이 정확히 같고 가장 유명한 저장소). 다른 저장소를 뜻했다면 알려 주세요.</div>
+  <p class="lead">코딩 에이전트가 회사 웹사이트를 만들 때 <b>흔한 템플릿 같은 랜딩 페이지 대신, 디자인 기준(팔레트·글꼴·레이아웃·실제 사진)을 정해 놓고 만들게 하는 디자인 스킬</b>.</p>
+
+  <h3>먼저 알아 둘 용어</h3>
+  <div class="grid">
+    <div class="card"><b>랜딩 페이지</b><span>서비스·회사를 소개하는 웹 첫 화면</span></div>
+    <div class="card"><b>히어로(hero)</b><span>페이지 맨 위 큰 대표 영역</span></div>
+    <div class="card"><b>헤드리스 Chrome</b><span>화면 없이 도는 Chrome. 만든 페이지를 여러 화면 크기로 검사하는 데 씀</span></div>
+    <div class="card"><b>design-taste-frontend</b><span>이 저장소에 남은 단일 스킬 이름(설치 이름)</span></div>
+  </div>
+
+  <h3>이걸로 할 수 있는 일</h3>
+  <ul>
+    <li>"회사 사이트를 만들어 줘/다시 디자인해 줘"라고 시키면 스킬이 불러와져 <b>업종에 맞는 색·글꼴 조합과 히어로 레이아웃</b>을 정함(README)</li>
+    <li>실제 사진(공개 자료 출처를 표기), 실제 제품 화면 같은 UI 카드, 다이어그램을 넣음</li>
+    <li>만든 뒤 실제 브라우저로 5가지 화면 폭(1440~390px)에서 검사하고 통과해야 넘김</li>
+    <li>기존 사이트도 먼저 브라우저로 점검한 뒤 고침</li>
+  </ul>
+  <pre>npx skills add https://github.com/Leonxlnx/taste-skill --skill "design-taste-frontend"</pre>
+
+  <h3>준비물</h3>
+  <div class="grid">
+    <div class="card"><b>Node.js 22 이상</b><span>스킬의 스크립트 실행용</span></div>
+    <div class="card"><b>Chrome, Edge 또는 Chromium</b><span>페이지 검사용. 위치가 특이하면 <code>CHROME_PATH</code> 지정</span></div>
+    <div class="card"><b>ffmpeg (선택)</b><span>WebP 사진 변환용</span></div>
+    <div class="card"><b>비용</b><span>MIT 무료. README: 설치 시 추가 설치 없음, API 키 필요 없음</span></div>
+  </div>
+
+  <h3>설치 방법</h3>
+  <h4>A. skills 도구</h4>
+  <pre>npx skills add https://github.com/Leonxlnx/taste-skill --skill "design-taste-frontend"</pre>
+  <h4>B. Claude Code 플러그인</h4>
+  <pre>/plugin marketplace add Leonxlnx/taste-skill
+/plugin install taste-skill@taste-skill</pre>
+  <p>Codex는 <code>codex plugin marketplace add Leonxlnx/taste-skill</code> 후 <code>codex plugin add taste-skill@taste-skill</code>. 다른 스킬(minimalist-ui 등)은 별도 저장소로 이동함(README의 Moved skills).</p>
+
+  <h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
+  <div class="grid">
+    <div class="card"><b>💻 PC 터미널 · 데스크톱 앱 <span class="badge b-ok">✅ 가능</span></b><span>Node와 Chrome 필요</span></div>
+    <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-lim">⚠️ 제한적(추정)</span></b><span>Chromium을 쓸 수 있으면 검사까지 가능해 보이나 설치가 세션에 남지 않을 수 있음</span></div>
+    <div class="card"><b>📱 모바일 · Remote Control <span class="badge b-ok">✅ 가능(추정)</span></b><span>PC에서 실행</span></div>
+  </div>
+
+  <h3>장점 / 주의할 점</h3>
+  <div class="pair">
+    <div class="hd">장점</div><div class="hd">주의할 점</div>
+    <div>디자인 기준과 검사 도구가 한 묶음, 키·추가 설치 불필요</div><div>결과 품질 주장("figma.com 수준")은 제작자 설명이며 직접 확인하지 않음</div>
+    <div>실제 사진 출처를 남기는 방식</div><div>README에 후원사 소개가 있음. 공식 코인·토큰은 없다고 명시(사칭 주의)</div>
+    <div>Claude Code, Codex 모두 지원</div><div>웹사이트용이라 앱·문서 디자인에는 맞지 않음. 버전(2.5.1)이 자주 바뀜</div>
+  </div>
+
+  <h3>나에게 쓸모 있는가? ★★★☆☆</h3>
+  <ul>
+    <li>회사·서비스 소개 사이트를 AI로 만들 일이 있으면 시험해 볼 만함</li>
+    <li>웹 디자인을 하지 않으면 필요 없음</li>
+  </ul>
+  <p>관련: ui-ux-pro-max-skill, vercel-labs/skills(설치 도구)</p>
+
+  <h3>🌐 사이트</h3>
+  <h4>공식</h4>
+  <div class="grid">
+    <a class="card link" href="https://github.com/Leonxlnx/taste-skill" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>원본, README</span></a>
+    <a class="card link" href="https://tasteskill.dev" target="_blank" rel="noopener"><b>tasteskill.dev</b><span>공식 사이트</span></a>
+  </div>
+
+</template>
 <template data-repo="obra/superpowers">
   <p class="meta">플러그인 · 스킬 모음 · ⭐ 337,090 · 포크 30,093 · MIT 무료 · 만든 날 2025-10-09 · 마지막 업데이트 2026-12-12 · README 기준 정리 (2026-12-13)</p>
   <p class="lead">코딩 에이전트가 바로 코드부터 짜지 않고 <b>질문 → 설계 확인 → 작업 계획 → 테스트 먼저 → 리뷰</b> 순서로 일하게 만드는 "스킬 묶음 + 개발 방법론".</p>
@@ -924,74 +1084,6 @@ npx skills add vercel-labs/agent-skills --skill web-design-guidelines -a claude-
   <div class="grid">
     <a class="card link" href="https://github.com/gsd-build/get-shit-done" target="_blank" rel="noopener"><b>GitHub 저장소(보관됨)</b><span>이전 안내문만 있음</span></a>
     <a class="card link" href="https://github.com/open-gsd/gsd-core" target="_blank" rel="noopener"><b>open-gsd/gsd-core</b><span>현재 개발이 이어지는 새 저장소</span></a>
-  </div>
-
-</template>
-<template data-repo="Leonxlnx/taste-skill">
-  <p class="meta">단일 스킬 · 웹 디자인 · ⭐ 128,862 · 포크 8,742 · MIT 무료 · 만든 날 2026-02-19 · 마지막 업데이트 2026-12-13 · README 기준 정리 (2026-12-13)</p>
-  <div class="warn">게시글의 "Taste"를 <b>Leonxlnx/taste-skill</b>로 판단했습니다(이름이 정확히 같고 가장 유명한 저장소). 다른 저장소를 뜻했다면 알려 주세요.</div>
-  <p class="lead">코딩 에이전트가 회사 웹사이트를 만들 때 <b>흔한 템플릿 같은 랜딩 페이지 대신, 디자인 기준(팔레트·글꼴·레이아웃·실제 사진)을 정해 놓고 만들게 하는 디자인 스킬</b>.</p>
-
-  <h3>먼저 알아 둘 용어</h3>
-  <div class="grid">
-    <div class="card"><b>랜딩 페이지</b><span>서비스·회사를 소개하는 웹 첫 화면</span></div>
-    <div class="card"><b>히어로(hero)</b><span>페이지 맨 위 큰 대표 영역</span></div>
-    <div class="card"><b>헤드리스 Chrome</b><span>화면 없이 도는 Chrome. 만든 페이지를 여러 화면 크기로 검사하는 데 씀</span></div>
-    <div class="card"><b>design-taste-frontend</b><span>이 저장소에 남은 단일 스킬 이름(설치 이름)</span></div>
-  </div>
-
-  <h3>이걸로 할 수 있는 일</h3>
-  <ul>
-    <li>"회사 사이트를 만들어 줘/다시 디자인해 줘"라고 시키면 스킬이 불러와져 <b>업종에 맞는 색·글꼴 조합과 히어로 레이아웃</b>을 정함(README)</li>
-    <li>실제 사진(공개 자료 출처를 표기), 실제 제품 화면 같은 UI 카드, 다이어그램을 넣음</li>
-    <li>만든 뒤 실제 브라우저로 5가지 화면 폭(1440~390px)에서 검사하고 통과해야 넘김</li>
-    <li>기존 사이트도 먼저 브라우저로 점검한 뒤 고침</li>
-  </ul>
-  <pre>npx skills add https://github.com/Leonxlnx/taste-skill --skill "design-taste-frontend"</pre>
-
-  <h3>준비물</h3>
-  <div class="grid">
-    <div class="card"><b>Node.js 22 이상</b><span>스킬의 스크립트 실행용</span></div>
-    <div class="card"><b>Chrome, Edge 또는 Chromium</b><span>페이지 검사용. 위치가 특이하면 <code>CHROME_PATH</code> 지정</span></div>
-    <div class="card"><b>ffmpeg (선택)</b><span>WebP 사진 변환용</span></div>
-    <div class="card"><b>비용</b><span>MIT 무료. README: 설치 시 추가 설치 없음, API 키 필요 없음</span></div>
-  </div>
-
-  <h3>설치 방법</h3>
-  <h4>A. skills 도구</h4>
-  <pre>npx skills add https://github.com/Leonxlnx/taste-skill --skill "design-taste-frontend"</pre>
-  <h4>B. Claude Code 플러그인</h4>
-  <pre>/plugin marketplace add Leonxlnx/taste-skill
-/plugin install taste-skill@taste-skill</pre>
-  <p>Codex는 <code>codex plugin marketplace add Leonxlnx/taste-skill</code> 후 <code>codex plugin add taste-skill@taste-skill</code>. 다른 스킬(minimalist-ui 등)은 별도 저장소로 이동함(README의 Moved skills).</p>
-
-  <h3>어디서 쓸 수 있나? (PC · 모바일 · 클라우드)</h3>
-  <div class="grid">
-    <div class="card"><b>💻 PC 터미널 · 데스크톱 앱 <span class="badge b-ok">✅ 가능</span></b><span>Node와 Chrome 필요</span></div>
-    <div class="card"><b>☁️ 클라우드 세션 <span class="badge b-lim">⚠️ 제한적(추정)</span></b><span>Chromium을 쓸 수 있으면 검사까지 가능해 보이나 설치가 세션에 남지 않을 수 있음</span></div>
-    <div class="card"><b>📱 모바일 · Remote Control <span class="badge b-ok">✅ 가능(추정)</span></b><span>PC에서 실행</span></div>
-  </div>
-
-  <h3>장점 / 주의할 점</h3>
-  <div class="pair">
-    <div class="hd">장점</div><div class="hd">주의할 점</div>
-    <div>디자인 기준과 검사 도구가 한 묶음, 키·추가 설치 불필요</div><div>결과 품질 주장("figma.com 수준")은 제작자 설명이며 직접 확인하지 않음</div>
-    <div>실제 사진 출처를 남기는 방식</div><div>README에 후원사 소개가 있음. 공식 코인·토큰은 없다고 명시(사칭 주의)</div>
-    <div>Claude Code, Codex 모두 지원</div><div>웹사이트용이라 앱·문서 디자인에는 맞지 않음. 버전(2.5.1)이 자주 바뀜</div>
-  </div>
-
-  <h3>나에게 쓸모 있는가? ★★★☆☆</h3>
-  <ul>
-    <li>회사·서비스 소개 사이트를 AI로 만들 일이 있으면 시험해 볼 만함</li>
-    <li>웹 디자인을 하지 않으면 필요 없음</li>
-  </ul>
-  <p>관련: ui-ux-pro-max-skill, vercel-labs/skills(설치 도구)</p>
-
-  <h3>🌐 사이트</h3>
-  <h4>공식</h4>
-  <div class="grid">
-    <a class="card link" href="https://github.com/Leonxlnx/taste-skill" target="_blank" rel="noopener"><b>GitHub 저장소</b><span>원본, README</span></a>
-    <a class="card link" href="https://tasteskill.dev" target="_blank" rel="noopener"><b>tasteskill.dev</b><span>공식 사이트</span></a>
   </div>
 
 </template>
