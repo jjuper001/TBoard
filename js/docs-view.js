@@ -67,7 +67,7 @@ function docMoveActions(mv, checked, docPath, name) {
   if (!req) return `<button class="btn doc-check-btn" type="button" data-move-req="${esc(name)}" title="${esc(checked.name)}(으)로 옮기기" aria-label="${esc(name)} 확인완료 (${esc(checked.name)}로 옮기기)">확인완료</button>`;
   if (req.devMovedAt) return '<span class="doc-check-mark" title="옮겼어요 (목록을 새로 읽으면 사라져요)">확인완료됨</span>';
   return `<span class="doc-check-mark" title="${esc(`${req.requestedBy ?? '관리자'}님이 요청함 · 정리할 때 ${checked.name}(으)로 옮겨져요`)}">확인완료 예정</span>
-        <button class="btn doc-del-btn" type="button" data-move-cancel="${esc(name)}" aria-label="${esc(name)} 확인완료 취소">↩ 취소</button>`;
+        <button class="btn doc-check-btn doc-check-cancel" type="button" data-move-cancel="${esc(name)}" aria-label="${esc(name)} 확인완료 취소">↩ 취소</button>`;
 }
 
 // 문서 게시판 그리기 → 그 게시판 주소 (메뉴에서 강조)

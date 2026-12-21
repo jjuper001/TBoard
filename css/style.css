@@ -959,3 +959,5 @@ body[data-screen="home"] .home-snow:not([hidden]) { position: fixed; inset: 0; z
 .home-img-edit[hidden] { display: none; }
 .home-img-full { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .88); cursor: zoom-out; }
 .home-img-full img { max-width: 100vw; max-height: 100vh; object-fit: contain; }
+.doc-check-cancel { border-color: var(--line); color: var(--text-sub); } /* ↩ 취소: 확인완료 단추와 같은 알약 모양, 색만 차분하게 (2026-12-21) */
+.doc-check-cancel:hover, .doc-check-cancel:focus-visible { background: var(--brand-soft); color: var(--brand-dark); }
