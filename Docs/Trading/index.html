@@ -127,12 +127,35 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
 .app > *{min-width:0;max-width:100%}
 .pick2{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;flex:0 1 420px}
 .pick2 label{flex:none}
-.pick2.sets{flex:0 1 auto;flex-wrap:wrap}
-.pick2.sets select{width:auto;min-width:110px;max-width:200px}
-.pick2.sets .seg{flex:none}
-.setedit{display:inline-flex;align-items:center;gap:6px}
-.setedit input{font:inherit;font-size:13px;padding:4px 8px;width:150px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
-#set-note{white-space:nowrap}
+.pick2.sets{flex:0 1 auto;flex-wrap:nowrap}
+.setnote{white-space:nowrap}
+/* 이름 붙여 저장하는 목록 상자(추세선 버전·지표 세트): 이름 옆 톱니바퀴, 맨 아래 "새로 만들기" */
+.combo{position:relative;min-width:0}
+.combo-btn{display:flex;align-items:center;gap:6px;width:100%;min-width:120px;max-width:220px;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:4px 8px;font-size:13px;font-weight:500;cursor:pointer;text-align:left}
+.combo-btn .combo-text{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.combo-btn::after{content:"";flex:none;border:4px solid transparent;border-top-color:var(--muted);margin-top:4px}
+.combo-pop{position:fixed;z-index:35;max-height:min(320px,60vh);overflow:auto;min-width:200px;max-width:min(320px,calc(100vw - 16px));background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:4px}
+.combo-row{display:flex;align-items:stretch;border-radius:5px}
+.combo-row:hover,.combo-row.sel{background:var(--accent-soft)}
+.combo-row.sel .combo-name{color:var(--accent);font-weight:600}
+.combo-name{flex:1 1 auto;min-width:0;border:0;background:transparent;text-align:left;padding:8px 8px;font-size:13.5px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.combo-gear{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;border:0;background:transparent;cursor:pointer;color:var(--muted);border-radius:5px}
+.combo-gear:hover{color:var(--accent)}
+.combo-gear svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round}
+.combo-new{display:block;width:100%;border:0;border-top:1px solid var(--line);background:transparent;text-align:left;padding:9px 8px;margin-top:4px;font-size:13.5px;cursor:pointer;color:var(--accent);font-weight:600}
+.combo-new:hover{background:var(--accent-soft)}
+.combo-none{display:block;padding:8px;font-size:13px;color:var(--muted)}
+.modal.small{width:min(420px,100%)}
+.icrow .spans button{padding:2px 9px;font-size:12px}
+.pairs{display:flex;flex-wrap:wrap;gap:6px;max-width:330px}
+.pair{width:40px;height:22px;padding:0;border:1px solid var(--line);border-radius:5px;cursor:pointer}
+.pair[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:1px}
+.setrow{display:flex;gap:8px}
+.setrow input{flex:1 1 auto;min-width:0;font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
+.setrow button{flex:none;border:1px solid var(--accent);background:var(--accent);color:var(--panel);font-weight:600;border-radius:6px;padding:6px 14px;cursor:pointer}
+#set-modal-del{color:var(--down)}
+#set-modal-done{margin-left:auto}
+#set-modal-foot{justify-content:flex-start}
 .pick2 select{font-size:13px;font-weight:500;padding:4px 6px;min-width:0;width:100%}
 .btbox{display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-height:320px;overflow:auto;min-width:0}
 .btcards{display:flex;flex-wrap:wrap;gap:6px 18px}
@@ -176,6 +199,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   .bar.open .seg{display:flex;flex-wrap:wrap}
   .bar.open .seg button{flex:1 1 auto;padding:10px 8px;font-size:15px}
   .bar.open .pick2{flex:0 0 auto}
+  .bar.open .combo{flex:1 1 auto} .bar.open .combo-btn{max-width:none;padding:9px 10px;font-size:15px}
   .barback:not([hidden]){display:block;position:fixed;inset:0;z-index:29;background:rgba(0,0,0,.45)}
   .app{height:auto;min-height:0;display:flex;flex-direction:column}
   .chartbox{height:max(460px,66vh)}
@@ -228,20 +252,15 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     <div class="seg" role="group" aria-label="실시간" id="live-seg" hidden>
       <button type="button" id="live-btn" aria-pressed="false" title="업비트에서 직접 받아 실시간으로 봅니다">실시간(업비트)</button>
     </div>
+    <div class="pick2 sets" id="indsets-box">
+      <span class="label">지표세트</span>
+      <div class="combo" id="indset-combo"></div>
+      <span class="label setnote" id="indset-note" aria-live="polite"></span>
+    </div>
     <div class="pick2 sets" id="sets-box">
-      <label class="label" for="set">추세선</label>
-      <select id="set" title="이 종목에 저장된 추세선 버전"></select>
-      <span class="seg" id="set-btns">
-        <button type="button" id="set-new" title="빈 화면으로 새 버전을 만듭니다">새로</button>
-        <button type="button" id="set-copy" title="지금 버전을 복사해 새 버전을 만듭니다">복사</button>
-        <button type="button" id="set-name" title="지금 버전의 이름을 바꿉니다">이름</button>
-        <button type="button" id="set-del" title="지금 버전을 지웁니다">지우기</button>
-      </span>
-      <span class="setedit" id="set-edit" hidden>
-        <input id="set-input" type="text" maxlength="30" placeholder="이름 (비우면 자동)" aria-label="추세선 버전 이름">
-        <span class="seg"><button type="button" id="set-ok">확인</button><button type="button" id="set-cancel">취소</button></span>
-      </span>
-      <span class="label" id="set-note" aria-live="polite"></span>
+      <span class="label">추세선</span>
+      <div class="combo" id="set-combo"></div>
+      <span class="label setnote" id="set-note" aria-live="polite"></span>
     </div>
     <div class="pick2">
       <label class="label" for="bt">백테스팅</label>
@@ -290,6 +309,22 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
         <button type="button" id="ind-back" hidden>＋ 다른 지표 추가</button>
         <button type="button" id="ind-del" hidden>이 지표 지우기</button>
         <button type="button" id="ind-done" class="primary">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="mback" id="set-modal" hidden>
+    <div class="modal small" role="dialog" aria-modal="true" aria-labelledby="set-modal-title">
+      <div class="mhead"><b id="set-modal-title"></b><button type="button" id="set-modal-close" aria-label="닫기">×</button></div>
+      <div class="mbody">
+        <label class="label" for="set-modal-name">이름</label>
+        <div class="setrow"><input id="set-modal-name" type="text" maxlength="30" autocomplete="off"><button type="button" id="set-modal-ok" class="primary"></button></div>
+        <span class="label" id="set-modal-note" aria-live="polite"></span>
+      </div>
+      <div class="mfoot" id="set-modal-foot">
+        <button type="button" id="set-modal-copy">복사</button>
+        <button type="button" id="set-modal-del">지우기</button>
+        <button type="button" id="set-modal-done">닫기</button>
       </div>
     </div>
   </div>
@@ -373,7 +408,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   // 차트 버전. 이 한 줄에서만 관리하고 화면 하단 문구가 이 값을 읽는다. 형식은 메인.가운데.끝자리 (J-Board 와 같은 기준, 사용자 지시 2026-12-20).
   //  - 끝자리: 개발 서버 배포 때 chart/build_site.py 가 올린다 (TTrading)  - 가운데: 운영 서버 배포 때 TSystem 이 올리고 끝자리는 0
   //  - 메인: 사용자가 올려 달라고 할 때만.  아래 한 줄의 모양(따옴표·세미콜론 포함)을 바꾸지 않는다. 배포 도구가 이 줄을 글자로 찾아 고친다.
-  var VERSION = '0.1.11';
+  var VERSION = '0.1.12';
   document.getElementById('ver').textContent = '트레이딩 차트 v' + VERSION;
 
   // ── 설정: 자료 폴더와 Supabase. 페이지에서 window.TCHART_CONFIG 로 바꿀 수 있다 ──
@@ -458,7 +493,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     { n: 'DMA', t: 'DMA', g: '추세', def: [10, 50, 10], labels: ['짧은 평균', '긴 평균', '차이 평균'] },
     { n: 'TRIX', t: 'TRIX', g: '추세', def: [12, 9], labels: ['기간', '신호선'] },
     { n: 'BOLL', t: '볼린저 밴드', g: '변동성', main: 1, def: [20, 2], labels: ['기간', '표준편차 배수'], step: [null, 0.1] },
-    { n: 'HHLL', t: '최고가·최저가', g: '변동성', main: 1, def: [20], labels: ['기간'] },
+    { n: 'HHLL', t: '최고가·최저가', g: '변동성', main: 1, def: [20], labels: ['기간'], max: 50000, spans: 1 },   // 분봉으로 길게 보려고 상한을 올리고(1분봉 한 달: 선물 28,980봉, 코인 43,200봉) 1일·1주일·1달 단추를 둔다 (사용자 지시 2026-12-22)
     { n: 'ATR', t: 'ATR', g: '변동성', def: [14], labels: ['기간'] },
     { n: 'MACD', t: 'MACD', g: '모멘텀', def: [12, 26, 9], labels: ['빠른 평균', '느린 평균', '신호선'] },
     { n: 'RSI', t: 'RSI', g: '모멘텀', def: [6, 12, 24], lab: '기간', list: 1 },
@@ -578,7 +613,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
       }
       metaSrc = db ? 'Supabase' : (file ? '파일' : '');
       SYMS = rows.filter(function (r) { return fileList(r.code, '1d').length || fileList(r.code, '1m').length || r.source === 'upbit'; })
-        .map(function (r) { return { id: r.code, sid: r.id, name: r.name, group: groupOf(r), prec: r.price_precision, src: r.source, market: r.market }; });
+        .map(function (r) { return { id: r.code, sid: r.id, name: r.name, group: groupOf(r), prec: r.price_precision, src: r.source, market: r.market, tz: r.timezone }; });
       symById = {}; symByName = {};
       SYMS.forEach(function (s) { symById[s.id] = s; symByName[s.name] = s; });
     });
@@ -1113,6 +1148,112 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     }).catch(function () { bt = null; drawBacktest(); showMsg('백테스팅 결과 파일을 읽지 못했습니다.'); setTimeout(function () { showMsg(''); }, 2500); });
   }
 
+  // ── 이름 붙여 저장하는 목록 상자와 설정 창 (추세선 버전·지표 세트가 같이 쓴다. 사용자 지시 2026-12-22) ──
+  // 목록 상자: 이름을 누르면 그 버전으로 바꾸고, 이름 옆 톱니바퀴를 누르면 설정 창(이름 수정·복사·지우기), 맨 아래 "새로 만들기"는 이름을 받는 창.
+  var GEAR = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M9.10 7.00 C9.10 8.16 8.16 9.10 7.00 9.10 C5.84 9.10 4.90 8.16 4.90 7.00 C4.90 5.84 5.84 4.90 7.00 4.90 C8.16 4.90 9.10 5.84 9.10 7.00 Z M11.20 7.00 C11.20 9.32 9.32 11.20 7.00 11.20 C4.68 11.20 2.80 9.32 2.80 7.00 C2.80 4.68 4.68 2.80 7.00 2.80 C9.32 2.80 11.20 4.68 11.20 7.00 Z M11.20 7.00 L13.30 7.00 M9.97 9.97 L11.45 11.45 M7.00 11.20 L7.00 13.30 M4.03 9.97 L2.55 11.45 M2.80 7.00 L0.70 7.00 M4.03 4.03 L2.55 2.55 M7.00 2.80 L7.00 0.70 M9.97 4.03 L11.45 2.55"/></svg>';
+  var comboOpen = null;
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function makeCombo(o) {
+    var box = $(o.box), btn = document.createElement('button'), text = document.createElement('span'), pop = document.createElement('div');
+    btn.type = 'button'; btn.className = 'combo-btn'; btn.id = o.box + '-btn'; btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+    btn.title = '저장된 ' + o.kind + ' 고르기';
+    text.className = 'combo-text'; btn.appendChild(text);
+    pop.className = 'combo-pop'; pop.id = o.box + '-pop'; pop.hidden = true; pop.setAttribute('role', 'listbox'); pop.setAttribute('aria-label', o.kind);
+    box.appendChild(btn); box.appendChild(pop);
+    function label(x) { return x.name + ' (' + o.count(x) + ')'; }
+    function close() { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (comboOpen === api) comboOpen = null; }
+    function place() {
+      var r = btn.getBoundingClientRect();
+      pop.style.minWidth = Math.max(200, r.width) + 'px';
+      var h = pop.offsetHeight, w = pop.offsetWidth, below = window.innerHeight - r.bottom;
+      pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+      pop.style.top = (below >= h + 8 || r.top < h + 8 ? r.bottom + 4 : r.top - h - 4) + 'px';
+    }
+    function render() {
+      var list = o.list(), act = o.active(), cur = null;
+      list.forEach(function (x) { if (x.id === act) cur = x; });
+      text.textContent = cur ? label(cur) : o.empty;
+      pop.textContent = '';
+      if (!list.length) { var none = document.createElement('span'); none.className = 'combo-none'; none.textContent = o.empty; pop.appendChild(none); }
+      list.forEach(function (x) {
+        var row = document.createElement('div'), name = document.createElement('button'), gear = document.createElement('button');
+        row.className = 'combo-row' + (x.id === act ? ' sel' : '');
+        name.type = 'button'; name.className = 'combo-name'; name.textContent = label(x); name.setAttribute('role', 'option'); name.setAttribute('aria-selected', x.id === act ? 'true' : 'false');
+        name.addEventListener('click', function () { close(); if (x.id !== o.active()) o.select(x.id); });
+        gear.type = 'button'; gear.className = 'combo-gear'; gear.innerHTML = GEAR; gear.title = '이름 수정·복사·지우기'; gear.setAttribute('aria-label', x.name + ' 설정');
+        gear.addEventListener('click', function () { close(); openSetModal(o, x.id); });
+        row.appendChild(name); row.appendChild(gear); pop.appendChild(row);
+      });
+      var add = document.createElement('button');
+      add.type = 'button'; add.className = 'combo-new'; add.textContent = '＋ 새로 만들기';
+      add.addEventListener('click', function () { close(); openSetModal(o, null); });
+      pop.appendChild(add);
+      if (!pop.hidden) place();
+    }
+    btn.addEventListener('click', function () {
+      if (!pop.hidden) { close(); return; }
+      if (comboOpen) comboOpen.close();
+      pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); comboOpen = api; render();
+    });
+    var api = { render: render, close: close };
+    return api;
+  }
+  document.addEventListener('pointerdown', function (e) { if (comboOpen && !(e.target.closest && e.target.closest('.combo'))) comboOpen.close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && comboOpen) comboOpen.close(); });
+  window.addEventListener('resize', function () { if (comboOpen) comboOpen.close(); });
+  // 설정 창: id 가 없으면 새로 만들기(이름 → 만들기), 있으면 이름 옆 "수정", 아래 "복사"·"지우기"
+  var setModal = { o: null, id: null, armed: null };
+  function setModalItem() { var m = setModal; return m.o && m.id ? m.o.list().filter(function (x) { return x.id === m.id; })[0] : null; }
+  function closeSetModal() { clearTimeout(setModal.armed); setModal = { o: null, id: null, armed: null }; $('set-modal').hidden = true; }
+  function openSetModal(o, id) {
+    clearTimeout(setModal.armed);
+    setModal = { o: o, id: id, armed: null };
+    var x = setModalItem(), inp = $('set-modal-name');
+    if (!x) setModal.id = null;
+    $('set-modal-title').textContent = x ? o.kind + ' 설정' : '새 ' + o.kind;
+    inp.value = x ? x.name : '';
+    inp.placeholder = x ? '이름' : '이름 (비우면 ' + o.nextName() + ')';
+    $('set-modal-ok').textContent = x ? '수정' : '만들기';
+    $('set-modal-copy').hidden = $('set-modal-del').hidden = !x;
+    $('set-modal-del').textContent = '지우기';
+    $('set-modal-note').textContent = x ? '' : '빈 ' + o.kind + '로 시작합니다. 지금 것을 이어 쓰려면 톱니바퀴의 "복사"를 쓰세요.';
+    $('set-modal').hidden = false;
+    inp.focus(); if (x) inp.select();
+  }
+  function submitSetModal() {
+    var m = setModal, x = setModalItem(), name = $('set-modal-name').value.trim().slice(0, 30);
+    if (!m.o) return;
+    if (!x) { var o = m.o; closeSetModal(); o.create(name || o.nextName()); return; }
+    if (!name) { $('set-modal-note').textContent = '이름을 입력해 주세요.'; return; }
+    var o2 = m.o, id = m.id;
+    closeSetModal();
+    if (name !== x.name) o2.rename(id, name);
+  }
+  $('set-modal-ok').addEventListener('click', submitSetModal);
+  $('set-modal-name').addEventListener('keydown', function (e) {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); submitSetModal(); } else if (e.key === 'Escape') closeSetModal();
+  });
+  $('set-modal-copy').addEventListener('click', function () {   // 입력 칸의 이름을 바꿔 두었으면 그 이름으로, 아니면 "이름 복사"로
+    var m = setModal, x = setModalItem(); if (!x) return;
+    var typed = $('set-modal-name').value.trim(), name = (typed && typed !== x.name ? typed : x.name + ' 복사').slice(0, 30), o = m.o, id = m.id;
+    closeSetModal(); o.copy(id, name);
+  });
+  $('set-modal-del').addEventListener('click', function () {   // 한 번 더 눌러야 지운다
+    var m = setModal, btn = this; if (!setModalItem()) return;
+    if (!m.armed) {
+      btn.textContent = '정말 지우기';
+      m.armed = setTimeout(function () { m.armed = null; btn.textContent = '지우기'; }, 3000);
+      return;
+    }
+    var o = m.o, id = m.id;
+    closeSetModal(); o.remove(id);
+  });
+  $('set-modal-close').addEventListener('click', closeSetModal);
+  $('set-modal-done').addEventListener('click', closeSetModal);
+  $('set-modal').addEventListener('pointerdown', function (e) { if (e.target === this) closeSetModal(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('set-modal').hidden) closeSetModal(); });
+
   // ── 보조지표 ──
   var indSel = null;   // 설정 칸을 열어 둔 지표의 id
   function indOf(id) { for (var i = 0; i < state.inds.length; i++) if (state.inds[i].id === id) return state.inds[i]; return null; }
@@ -1143,7 +1284,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   }
   function addInd(name) {
     var it = { id: 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: name };
-    state.inds.push(it); saveState(); mountInd(it);
+    state.inds.push(it); saveInds(); mountInd(it);
     renderInds(); fitPanes();
     openIndModal('edit', it.id);   // 더한 뒤 바로 그 지표의 설정을 보여 준다
   }
@@ -1151,7 +1292,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     chart.removeIndicator({ id: id });
     state.inds = state.inds.filter(function (x) { return x.id !== id; });
     if (indSel === id) { indSel = null; if (!$('ind-modal').hidden) openIndModal('add'); }
-    saveState(); renderInds(); fitPanes();
+    saveInds(); renderInds(); fitPanes();
   }
   function renderInds() {
     var box = $('ind-list');
@@ -1195,10 +1336,10 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     function apply(next) {
       if (JSON.stringify(next) === JSON.stringify(m.def)) delete it.p; else it.p = next;
       delete it.c;   // 선 개수가 달라질 수 있어 색은 기본으로 돌린다 (값만 바꾼 경우에는 아래에서 다시 입힌다)
-      saveState();
+      saveInds();
       chart.overrideIndicator({ id: it.id, calcParams: next });
     }
-    function okNum(v, step) { return isFinite(v) && v > 0 && v <= 1000 && (step || v === Math.round(v)); }
+    function okNum(v, step) { return isFinite(v) && v > 0 && v <= (m.max || 1000) && (step || v === Math.round(v)); }
     function commit() {
       var keep = it.c, next, ok = true;
       if (m.list) {
@@ -1216,7 +1357,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
       if (!ok) return;
       var same = next.length === indVals(it).length;
       apply(next);
-      if (same && keep) { it.c = keep; saveState(); setIndColors(it.id, keep); }
+      if (same && keep) { it.c = keep; saveInds(); setIndColors(it.id, keep); }
       renderInds();
     }
     if (m.list) {
@@ -1228,10 +1369,20 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
       vals.forEach(function (v, i) {
         var lab = document.createElement('label'), sp = document.createElement('span'), inp = document.createElement('input'), step = m.step && m.step[i];
         sp.textContent = indLabel(m, i);
-        inp.type = 'number'; inp.id = 'ip-' + it.id + '-' + i; inp.min = step || 1; inp.max = 1000; inp.step = step || 1; inp.value = v;
+        inp.type = 'number'; inp.id = 'ip-' + it.id + '-' + i; inp.min = step || 1; inp.max = m.max || 1000; inp.step = step || 1; inp.value = v;
         inp.setAttribute('aria-label', m.t + ' ' + indLabel(m, i));
         inputs.push(inp); lab.appendChild(sp); lab.appendChild(inp); row.appendChild(lab);
       });
+    }
+    if (m.spans && inputs.length) {   // 기간 옆 단추: 누르면 지금 종목·봉 주기의 1일·1주일·1달 봉 수가 들어간다
+      var seg = document.createElement('span'); seg.className = 'seg spans';
+      [['1일', 1], ['1주일', 5], ['1달', 21]].forEach(function (x) {
+        var sb = document.createElement('button'), n = Math.min(spanBars(x[1]), m.max || 1000);
+        sb.type = 'button'; sb.id = 'ip-span-' + x[1]; sb.textContent = x[0]; sb.title = n.toLocaleString('en-US') + '봉 (지금 종목·봉 주기 기준)';
+        sb.addEventListener('click', function () { inputs[0].value = n; commit(); });
+        seg.appendChild(sb);
+      });
+      row.appendChild(seg);
     }
     inputs.forEach(function (inp) {
       inp.addEventListener('change', commit);
@@ -1251,7 +1402,21 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     if (figs.length) {
       var crow = document.createElement('div'), ct = document.createElement('b');
       var colors = figs.map(function (f, i) { return (it.c || [])[i] || defs[i % defs.length]; });
-      crow.className = 'icrow'; ct.textContent = '선 색'; crow.appendChild(ct);
+      if (figs.length === 2) {   // 선이 두 개인 지표: 2색 조합 20개에서 고르고, 아래에서 하나씩 직접 고칠 수 있다 (사용자 지시 2026-12-22)
+        var prow = document.createElement('div'), pt = document.createElement('b'), grid = document.createElement('span');
+        prow.className = 'icrow'; pt.textContent = '색 조합'; prow.appendChild(pt);
+        grid.className = 'pairs'; grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', '2색 조합');
+        COLOR_PAIRS.forEach(function (pr, k) {
+          var pb = document.createElement('button'), on = colors[0].toLowerCase() === pr[0] && colors[1].toLowerCase() === pr[1];
+          pb.type = 'button'; pb.className = 'pair'; pb.id = 'ic-pair-' + k; pb.setAttribute('aria-pressed', on ? 'true' : 'false');
+          pb.setAttribute('aria-label', '색 조합 ' + (k + 1)); pb.title = String(figs[0].title || '').replace(/[:\s]+$/, '') + ' · ' + String(figs[1].title || '').replace(/[:\s]+$/, '');
+          pb.style.background = 'linear-gradient(90deg,' + pr[0] + ' 50%,' + pr[1] + ' 50%)';
+          pb.addEventListener('click', function () { it.c = [pr[0], pr[1]]; saveInds(); setIndColors(it.id, it.c); buildIndEdit(); });
+          grid.appendChild(pb);
+        });
+        prow.appendChild(grid); box.appendChild(prow);
+      }
+      crow.className = 'icrow'; ct.textContent = figs.length === 2 ? '직접 고르기' : '선 색'; crow.appendChild(ct);
       figs.forEach(function (f, i) {
         var lab = document.createElement('label'), sw = document.createElement('button'), t2 = document.createElement('span');
         var text = String(f.title || f.key || '').replace(/[:\s]+$/, '');
@@ -1262,7 +1427,11 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
         sw.addEventListener('click', function () {
           colorPop.toggle(sw, colors[i], function (c) {
             colors[i] = c; sw.style.background = c;
-            it.c = colors.slice(); saveState(); setIndColors(it.id, it.c);
+            it.c = colors.slice(); saveInds(); setIndColors(it.id, it.c);
+            COLOR_PAIRS.forEach(function (pr, k) {   // 직접 고친 뒤에는 조합 표시를 다시 맞춘다
+              var pb = $('ic-pair-' + k);
+              if (pb) pb.setAttribute('aria-pressed', colors.length === 2 && colors[0].toLowerCase() === pr[0] && colors[1].toLowerCase() === pr[1] ? 'true' : 'false');
+            });
           });
         });
         lab.appendChild(sw); lab.appendChild(t2); crow.appendChild(lab);
@@ -1270,13 +1439,37 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
       var creset = document.createElement('button');
       creset.type = 'button'; creset.className = 'reset'; creset.id = 'ic-reset'; creset.textContent = '기본색으로';
       creset.addEventListener('click', function () {
-        delete it.c; saveState();
+        delete it.c; saveInds();
         setIndColors(it.id, figs.map(function (f, i) { return defs[i % defs.length]; }));
         buildIndEdit();
       });
       crow.appendChild(creset); box.appendChild(crow);
     }
   }
+  // 1일·1주일·1달이 지금 종목·지금 봉 주기로 몇 봉인지 (사용자 지시 2026-12-22, 사용자가 준 표: CME 지수선물 1분봉 1일 1,380·1주 6,900·1달 28,980, 코스피200 선물 405·2,025·8,505)
+  // 하루 거래 시간(분): CME·NYMEX 선물 1,380(거의 23시간), 코스피200 선물 405(09:00~15:45), 미국·한국 주식과 지수 390, 일본·홍콩 330, 중국 240, 코인·환율 1,440.
+  // 1주일 = 5거래일, 1달 = 21거래일(코인은 7일, 30일).
+  function dayMinutes(sym) {
+    var mk = sym ? sym.market : '', tz = sym ? sym.tz : '';
+    if (mk === 'coin' || mk === 'fx') return 1440;
+    if (mk === 'future') return tz === 'Asia/Seoul' ? 405 : 1380;
+    if (tz === 'Asia/Tokyo' || tz === 'Asia/Hong_Kong') return 330;
+    if (tz === 'Asia/Shanghai') return 240;
+    return 390;
+  }
+  function spanBars(days) {   // days = 1, 5, 21 (거래일 수)
+    var sym = symById[state.sym], pd = PERIODS[state.period], coin = sym && sym.market === 'coin';
+    var d = coin ? (days === 1 ? 1 : days === 5 ? 7 : 30) : days;
+    if (pd.unit) return Math.max(1, Math.ceil(dayMinutes(sym) / pd.unit) * d);
+    if (pd.type === 'day') return d;
+    if (pd.type === 'week') return days === 21 ? 4 : 1;
+    return 1;
+  }
+  // 선이 두 개인 지표에 쓰는 2색 조합 20개 (앞 = 첫째 선, 뒤 = 둘째 선). 밝은·어두운 화면 모두에서 보이는 색만 골랐다
+  var COLOR_PAIRS = [['#ff9800', '#9c27b0'], ['#e53935', '#1e88e5'], ['#43a047', '#e53935'], ['#00acc1', '#fb8c00'], ['#1677ff', '#e91e63'],
+    ['#fdd835', '#3949ab'], ['#26a69a', '#ef5350'], ['#8e24aa', '#43a047'], ['#f4511e', '#00897b'], ['#5c6bc0', '#ffb300'],
+    ['#d81b60', '#00acc1'], ['#7cb342', '#5e35b1'], ['#ff7043', '#42a5f5'], ['#ab47bc', '#ffca28'], ['#2e7d32', '#c62828'],
+    ['#0277bd', '#ef6c00'], ['#8d6e63', '#26c6da'], ['#ec407a', '#66bb6a'], ['#9e9e9e', '#607d8b'], ['#00bfa5', '#ff5252']];
   // 지표 추가 창: 분류별 목록과 이름 찾기
   function buildPicker() {
     var box = $('ind-groups'), q = $('ind-search').value.trim().toLowerCase(), any = false;
@@ -1298,9 +1491,122 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
     });
     if (!any) { var none = document.createElement('span'); none.className = 'label'; none.textContent = '찾는 이름의 지표가 없습니다'; box.appendChild(none); }
   }
+  // ── 지표 세트 (사용자 지시 2026-12-22 "추세선 저장하는 것처럼 지표셋트도 저장"): 켜 둔 지표 묶음을 이름 붙여 여러 개 저장한다 ──
+  // 지표를 켜거나 끄거나 설정·색을 바꾸면 지금 세트에 바로 저장된다. 세트가 없을 때 처음 바꾸면 "지표세트1"이 저절로 생긴다.
+  // 추세선과 달리 종목마다 따로가 아니라 모든 종목에서 같이 쓴다(지표는 종목과 상관없이 켜 두는 것이라서).
+  // 저장하는 곳: 이 브라우저(tchart:indsets)와, 로그인돼 있으면 ttrading_chart_layouts 의 indicators 칸 = {v:1, active, sets:[{id,name,items}]}.
+  //   그 표는 회원·종목마다 한 줄이라 번호가 가장 작은 종목의 줄에 둔다. 읽을 때는 종목과 상관없이 가장 최근에 고친 것을 읽는다. 표 구조는 바꾸지 않는다.
+  var indsets = { active: null, list: [], unsynced: false }, indMigrated = false, indPushTimer = null, indPending = false, indRemoteAsked = false;
+  function copyOf(v) { return JSON.parse(JSON.stringify(v)); }
+  function indNextName() {
+    var n = 0;
+    indsets.list.forEach(function (x) { var m = /^지표세트(\d+)$/.exec(x.name); if (m) n = Math.max(n, +m[1]); });
+    return '지표세트' + (n + 1);
+  }
+  function activeIndSet() { for (var i = 0; i < indsets.list.length; i++) if (indsets.list[i].id === indsets.active) return indsets.list[i]; return null; }
+  function indNote(t) { $('indset-note').textContent = t || ''; }
+  function anchorSid() { var m = null; for (var k in symById) { var v = symById[k].sid; if (v != null && (m == null || v < m)) m = v; } return m; }
+  function persistIndSets() {
+    indsets.unsynced = true;
+    store.set('tchart:indsets', indsets);
+    indPending = true;
+    clearTimeout(indPushTimer); indPushTimer = setTimeout(flushIndPush, 700);
+  }
+  function flushIndPush() {
+    clearTimeout(indPushTimer);
+    if (!indPending) return Promise.resolve();
+    indPending = false;
+    var body = { v: 1, active: indsets.active, sets: indsets.list };
+    if (JSON.stringify(body).length > 190000) { indNote('세트가 너무 많아 서버에 저장하지 못했습니다'); return Promise.resolve(); }
+    return auth.token().then(function (tk) {
+      var uid = tk && jwtSub(tk), sid = anchorSid();
+      if (!uid || sid == null) { indNote('이 브라우저에만 저장됨'); return; }
+      return fetch(CFG.supabase + '/rest/v1/ttrading_chart_layouts?on_conflict=user_id,symbol_id', {
+        method: 'POST',
+        headers: { apikey: CFG.key, Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify([{ user_id: uid, symbol_id: sid, indicators: body, updated_at: new Date().toISOString() }])
+      }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        if (!indPending) { indsets.unsynced = false; store.set('tchart:indsets', indsets); }
+        indNote('저장됨');
+      });
+    }).catch(function () { indNote('서버 저장 실패 (이 브라우저에는 저장됨)'); });
+  }
+  function saveInds() {   // 켜 둔 지표가 바뀔 때마다: 화면 상태와 지금 세트에 같이 적는다
+    saveState();
+    var x = activeIndSet();
+    if (!x) {
+      if (!state.inds.length) return;
+      x = { id: newId(), name: indNextName(), items: [] };
+      indsets.list.push(x); indsets.active = x.id;
+    }
+    x.items = copyOf(state.inds);
+    persistIndSets(); indUI.render();
+  }
+  function showIndSet() {   // 지금 세트대로 지표를 다시 건다
+    var x = activeIndSet();
+    if (!$('ind-modal').hidden) closeIndModal();
+    state.inds.forEach(function (it) { chart.removeIndicator({ id: it.id }); });
+    state.inds = (x ? copyOf(x.items) : []).filter(function (it) { return it && IND_BY[it.n]; });
+    saveState();
+    state.inds.forEach(mountInd);
+    renderInds(); fitPanes(); indUI.render();
+  }
+  function initIndSets() {   // 이 브라우저에 저장된 세트를 읽는다. 없으면 지금 켜 둔 지표를 "지표세트1"로 옮긴다
+    var loc = store.get('tchart:indsets', null);
+    if (!loc || !Array.isArray(loc.list)) {
+      indMigrated = state.inds.length > 0;
+      loc = indMigrated ? { active: 'g1', list: [{ id: 'g1', name: '지표세트1', items: copyOf(state.inds) }], unsynced: false } : { active: null, list: [], unsynced: false };
+      store.set('tchart:indsets', loc);
+    }
+    indsets = { active: loc.active, list: loc.list, unsynced: !!loc.unsynced };
+    if (!activeIndSet() && indsets.list.length) indsets.active = indsets.list[0].id;
+    var x = activeIndSet();
+    if (x) { state.inds = copyOf(x.items).filter(function (it) { return it && IND_BY[it.n]; }); saveState(); }
+  }
+  function loadIndSetsRemote() {   // 종목 목록을 읽은 뒤 한 번: 서버에 저장된 세트와 맞춘다
+    if (indRemoteAsked) return;
+    indRemoteAsked = true;
+    auth.token().then(function (tk) {
+      var uid = tk && jwtSub(tk);
+      if (!uid) { if (indsets.list.length) indNote('이 브라우저에만 저장됨'); return; }
+      return fetch(CFG.supabase + '/rest/v1/ttrading_chart_layouts?select=indicators&user_id=eq.' + uid + '&indicators-%3E%3Ev=eq.1&order=updated_at.desc&limit=1',
+        { headers: { apikey: CFG.key, Authorization: 'Bearer ' + tk } }).then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) {
+        if (indPending) return;   // 그사이 지표를 바꿨다
+        var d = rows[0] && rows[0].indicators, remote = d && d.v === 1 && Array.isArray(d.sets) ? d : null;
+        if (indsets.unsynced && indsets.list.length) { persistIndSets(); return; }   // 이 브라우저에 못 올린 것이 있다 → 올린다
+        if (!remote) { if (indsets.list.length) persistIndSets(); return; }
+        if (JSON.stringify(remote.sets) === JSON.stringify(indsets.list) && remote.active === indsets.active) { indNote(indsets.list.length ? '저장됨' : ''); return; }
+        var mine = indMigrated && activeIndSet(), keep = null;
+        if (mine && !remote.sets.some(function (x) { return JSON.stringify(x.items) === JSON.stringify(mine.items); })) keep = mine;   // 이 기기에서만 켜 두던 지표는 버리지 않는다
+        indsets.list = remote.sets; indsets.active = remote.active;
+        if (!activeIndSet() && indsets.list.length) indsets.active = indsets.list[0].id;
+        if (keep) { indsets.list.push({ id: newId(), name: '이 기기 지표', items: keep.items }); persistIndSets(); }
+        else { indsets.unsynced = false; store.set('tchart:indsets', indsets); indNote(indsets.list.length ? '저장됨' : ''); }
+        indMigrated = false;
+        showIndSet();
+      });
+    }).catch(function () {});
+  }
+  var indUI = makeCombo({
+    box: 'indset-combo', kind: '지표세트', empty: '저장된 것 없음', nextName: indNextName,
+    list: function () { return indsets.list; }, active: function () { return indsets.active; }, count: function (x) { return x.items.length; },
+    select: function (id) { indsets.active = id; persistIndSets(); showIndSet(); },
+    create: function (name) { var x = { id: newId(), name: name, items: [] }; indsets.list.push(x); indsets.active = x.id; persistIndSets(); showIndSet(); },
+    rename: function (id, name) { indsets.list.forEach(function (x) { if (x.id === id) x.name = name; }); persistIndSets(); indUI.render(); },
+    copy: function (id, name) {
+      var src = indsets.list.filter(function (x) { return x.id === id; })[0]; if (!src) return;
+      var x = { id: newId(), name: name, items: copyOf(src.items) }; indsets.list.push(x); indsets.active = x.id; persistIndSets(); showIndSet();
+    },
+    remove: function (id) {
+      indsets.list = indsets.list.filter(function (x) { return x.id !== id; });
+      if (indsets.active === id) indsets.active = indsets.list.length ? indsets.list[indsets.list.length - 1].id : null;
+      persistIndSets(); showIndSet();
+    }
+  });
   function buildIndicators() {
     state.inds.forEach(mountInd);
-    renderInds(); fitPanes();
+    renderInds(); fitPanes(); indUI.render();
   }
 
   // ── 그리기 ──
@@ -1427,7 +1733,6 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   var sets = { sym: null, sid: null, active: null, list: [] };
   var pushTimer = null, pending = null;
   function setsKey(sym) { return 'tchart:sets:' + sym; }
-  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function nextName() {
     var n = 0;
     sets.list.forEach(function (s) { var m = /^추세선(\d+)$/.exec(s.name); if (m) n = Math.max(n, +m[1]); });
@@ -1435,16 +1740,23 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   }
   function activeSet() { for (var i = 0; i < sets.list.length; i++) if (sets.list[i].id === sets.active) return sets.list[i]; return null; }
   function setNote(t) { $('set-note').textContent = t || ''; }
-  function renderSets() {
-    var sel = $('set'); sel.innerHTML = '';
-    if (!sets.list.length) { var o = document.createElement('option'); o.value = ''; o.textContent = '저장된 것 없음'; sel.appendChild(o); }
-    sets.list.forEach(function (s) {
-      var o = document.createElement('option'); o.value = s.id; o.textContent = s.name + ' (' + s.items.length + ')'; sel.appendChild(o);
-    });
-    sel.value = sets.active || '';
-    sel.disabled = !sets.list.length;
-    ['set-copy', 'set-name', 'set-del'].forEach(function (id) { $(id).disabled = !activeSet(); });
-  }
+  function renderSets() { setsUI.render(); }
+  var setsUI = makeCombo({
+    box: 'set-combo', kind: '추세선', empty: '저장된 것 없음', nextName: nextName,
+    list: function () { return sets.list; }, active: function () { return sets.active; }, count: function (x) { return x.items.length; },
+    select: function (id) { sets.active = id; persistSets(); showSet(); },
+    create: function (name) { var ns = { id: newId(), name: name, items: [] }; sets.list.push(ns); sets.active = ns.id; persistSets(); showSet(); },
+    rename: function (id, name) { sets.list.forEach(function (x) { if (x.id === id) x.name = name; }); persistSets(); renderSets(); },
+    copy: function (id, name) {
+      var src = sets.list.filter(function (x) { return x.id === id; })[0]; if (!src) return;
+      var ns = { id: newId(), name: name, items: JSON.parse(JSON.stringify(src.items)) }; sets.list.push(ns); sets.active = ns.id; persistSets(); showSet();
+    },
+    remove: function (id) {
+      sets.list = sets.list.filter(function (x) { return x.id !== id; });
+      if (sets.active === id) sets.active = sets.list.length ? sets.list[sets.list.length - 1].id : null;
+      persistSets(); showSet();
+    }
+  });
   function persistSets() {
     store.set(setsKey(sets.sym), { active: sets.active, list: sets.list, unsynced: true });
     pending = { sym: sets.sym, sid: sets.sid, body: { v: 2, active: sets.active, sets: sets.list } };
@@ -1489,7 +1801,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   }
   function loadSets(sym, sid) {
     flushPush();
-    setNote(''); closeSetEdit();
+    setNote(''); setsUI.close();
     var loc = store.get(setsKey(sym), null);
     if (!loc) {   // 예전 방식(종목마다 한 벌)으로 저장된 선이 있으면 "추세선1"로 옮긴다
       var old = store.get('tchart:draw2:' + sym, []);
@@ -1515,52 +1827,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
       });
     }).catch(function () {});
   }
-  var setEditMode = null;
-  function closeSetEdit() { setEditMode = null; $('set-edit').hidden = true; $('set-btns').hidden = false; }
-  function openSetEdit(mode) {
-    setEditMode = mode;
-    var s = activeSet();
-    $('set-input').value = mode === 'name' && s ? s.name : '';
-    $('set-input').placeholder = mode === 'name' ? '새 이름' : '이름 (비우면 ' + nextName() + ')';
-    $('set-btns').hidden = true; $('set-edit').hidden = false; $('set-input').focus();
-  }
-  function submitSetEdit() {
-    var mode = setEditMode, name = $('set-input').value.trim().slice(0, 30), s = activeSet();
-    closeSetEdit();
-    if (mode === 'name') {
-      if (!s || !name || name === s.name) return;
-      s.name = name; persistSets(); renderSets(); return;
-    }
-    var items = mode === 'copy' && s ? JSON.parse(JSON.stringify(s.items)) : [];
-    var ns = { id: newId(), name: name || nextName(), items: items };
-    sets.list.push(ns); sets.active = ns.id;
-    persistSets(); showSet();
-  }
-  $('set').addEventListener('change', function () { if (!this.value) return; sets.active = this.value; persistSets(); showSet(); });
-  $('set-new').addEventListener('click', function () { openSetEdit('new'); });
-  $('set-copy').addEventListener('click', function () { openSetEdit('copy'); });
-  $('set-name').addEventListener('click', function () { openSetEdit('name'); });
-  $('set-ok').addEventListener('click', submitSetEdit);
-  $('set-cancel').addEventListener('click', closeSetEdit);
-  $('set-input').addEventListener('keydown', function (e) {
-    e.stopPropagation();
-    if (e.key === 'Enter') { e.preventDefault(); submitSetEdit(); } else if (e.key === 'Escape') closeSetEdit();
-  });
-  var delArmed = null;
-  $('set-del').addEventListener('click', function () {   // 한 번 더 눌러야 지운다
-    var btn = this, s = activeSet();
-    if (!s) return;
-    if (!delArmed) {
-      btn.textContent = '정말 지우기';
-      delArmed = setTimeout(function () { delArmed = null; btn.textContent = '지우기'; }, 3000);
-      return;
-    }
-    clearTimeout(delArmed); delArmed = null; btn.textContent = '지우기';
-    sets.list = sets.list.filter(function (x) { return x.id !== s.id; });
-    sets.active = sets.list.length ? sets.list[sets.list.length - 1].id : null;
-    persistSets(); showSet();
-  });
-  window.addEventListener('pagehide', function () { flushPush(); });
+  window.addEventListener('pagehide', function () { flushPush(); flushIndPush(); });
   function overlayDef(base, color) {
     base.groupId = 'draw';
     if (color) { base.extendData = { color: color }; base.styles = { line: { color: color } }; }
@@ -1591,6 +1858,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
   function restoreDrawings() {   // 종목별 (모든 봉 주기에서 같은 선). 같은 종목이면 다시 읽지 않고 지금 버전을 다시 그린다
     var s = symById[state.sym];
     if (sets.sym === state.sym) showSet(); else loadSets(state.sym, s ? s.sid : null);
+    loadIndSetsRemote();
   }
   function stepHistory(from, to) {
     if (!loadedKey || !from.length) return;
@@ -1758,6 +2026,7 @@ input[type="color"]{width:28px;height:22px;padding:0;border:1px solid var(--line
 
   buildRail();
   applyTheme();
+  initIndSets();
   buildIndicators();
   markTools();
   function start() {
