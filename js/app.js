@@ -2781,6 +2781,9 @@ async function renderAdmin(params, isCurrent) {
           <form class="home-img-edit" data-home-edit="${x.id}" hidden>
             <input class="input" name="name" maxlength="30" value="${esc(x.name)}" placeholder="그림 이름 (예: 겨울 산)" aria-label="그림 이름">
             <label class="home-img-snow"><input type="checkbox" name="snow"${x.effect === 'snow' ? ' checked' : ''}> ❄ 첫 화면에 눈 내림</label>
+            <label class="btn btn-small home-img-replace" for="home-replace-${x.id}">🖼 그림 바꾸기</label>
+            <input type="file" id="home-replace-${x.id}" name="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+            <span class="admin-help home-img-picked" aria-live="polite"></span>
             <button class="btn btn-small btn-primary" type="submit">저장</button>
             <button class="btn btn-small" type="button" data-home-edit-cancel>취소</button>
           </form>` : `<div class="home-img-title">${esc(x.name || '이름 없음')}</div>`}
@@ -2813,14 +2816,8 @@ async function renderAdmin(params, isCurrent) {
           if (!file) return;
           status.textContent = '올리는 중…';
           try {
-            const isGif = file.type === 'image/gif' || /\.gif$/i.test(file.name);
-            if (isGif) {
-              await api.adminUploadHomeImage(file, { mime: 'image/gif', ...(await imageSize(file)) });
-            } else {
-              const { prepareImage, IMAGE_RULES } = await import('./image-upload.js');
-              const ready = await prepareImage(file, { ...IMAGE_RULES, maxSide: 2560, maxBytes: 10 * 1024 * 1024 });
-              await api.adminUploadHomeImage(ready.blob, { mime: 'image/jpeg', width: ready.width, height: ready.height });
-            }
+            const { blob, meta } = await prepareHomeFile(file);
+            await api.adminUploadHomeImage(blob, meta);
             toast('그림을 올렸어요. "이 그림 쓰기"를 누르면 첫 화면이 바뀌어요.');
             render();
           } catch (err) { status.textContent = ''; toast(err.message); }
@@ -2831,10 +2828,26 @@ async function renderAdmin(params, isCurrent) {
           if (!form) return;
           e.preventDefault();
           try {
-            await withBusy(form.querySelector('button'), () => api.adminUpdateHomeImage(Number(form.dataset.homeEdit), { name: form.elements.name.value, effect: form.elements.snow.checked ? 'snow' : 'none' }));
-            toast('그림 이름·효과를 저장했어요.');
+            const id = Number(form.dataset.homeEdit);
+            const input = { name: form.elements.name.value, effect: form.elements.snow.checked ? 'snow' : 'none' };
+            const file = form.elements.file.files?.[0];
+            await withBusy(form.querySelector('button[type="submit"]'), async () => {
+              if (file) {
+                const { blob, meta } = await prepareHomeFile(file);
+                const wasCurrent = form.closest('.home-img-card').classList.contains('current');
+                await api.adminReplaceHomeImage(id, blob, meta, { ...input, wasCurrent, nameReady: true });
+              } else {
+                await api.adminUpdateHomeImage(id, input);
+              }
+            });
+            toast(file ? '그림을 바꿨어요.' : '그림 이름·효과를 저장했어요.');
             await applyHomeImage();
+            if (file) render();
           } catch (err) { toast(err.message); }
+        });
+        view.querySelector('.home-img-grid').addEventListener('change', (e) => {
+          const f = e.target.closest('input[name="file"]');
+          if (f) f.form.querySelector('.home-img-picked').textContent = f.files?.[0] ? `${f.files[0].name} (저장하면 바뀌어요)` : '';
         });
         view.querySelector('.home-img-grid').addEventListener('click', async (e) => {
           // 그림을 누르면 전체 보기, 다시 누르면(또는 Esc) 원래 화면으로
@@ -3408,6 +3421,15 @@ async function render() {
 // 새로 고칠 때 기본 그림이 잠깐 보이지 않게 마지막 주소를 이 기기에 기억해 먼저 쓴다
 const HOME_IMAGE_KEY = 'jb-home-image';
 const HOME_EFFECT_KEY = 'jb-home-effect';
+// 메인화면 관리: 고른 파일을 올릴 모양으로 (GIF는 그대로, 사진은 긴 쪽 2560px JPEG로 줄임)
+async function prepareHomeFile(file) {
+  const isGif = file.type === 'image/gif' || /\.gif$/i.test(file.name);
+  if (isGif) return { blob: file, meta: { mime: 'image/gif', ...(await imageSize(file)) } };
+  const { prepareImage, IMAGE_RULES } = await import('./image-upload.js');
+  const ready = await prepareImage(file, { ...IMAGE_RULES, maxSide: 2560, maxBytes: 10 * 1024 * 1024 });
+  return { blob: ready.blob, meta: { mime: 'image/jpeg', width: ready.width, height: ready.height } };
+}
+
 // 메인화면 관리: 그림 전체 보기 (누르면 닫힘, Esc로도)
 function openHomeImageFull(src) {
   const box = document.createElement('div');

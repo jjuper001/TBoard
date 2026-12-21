@@ -1920,6 +1920,20 @@ export function createApi(client, { now = () => new Date() } = {}) {
       if (!['none', 'snow'].includes(effect)) throw new Error('효과가 올바르지 않아요.');
       await adminRpc('admin_update_home_image', { p_id: id, p_name: clean, p_effect: effect });
     },
+    // 그림 바꾸기: DB에 "파일 교체" 함수가 없어 기존 함수로 — 새 그림 올리기 → 이름·효과 옮기기 → 쓰던 그림이면 새 그림을 쓰기 → 옛 그림 지우기.
+    // 중간에 실패하면 옛 그림은 그대로 남는다 (새 번호가 생기는 것만 다름)
+    async adminReplaceHomeImage(oldId, blob, meta, { name = '', effect = 'none', wasCurrent = false, nameReady = false } = {}) {
+      const newId = await api.adminUploadHomeImage(blob, meta);
+      try {
+        if (nameReady) await api.adminUpdateHomeImage(newId, { name, effect });
+        if (wasCurrent) await api.adminSetHomeImage(newId);
+      } catch (err) {
+        await api.adminDeleteHomeImage(newId).catch(() => {}); // 못 옮겼으면 새 그림을 도로 지우고 옛 그림 유지
+        throw err;
+      }
+      await api.adminDeleteHomeImage(oldId);
+      return newId;
+    },
     async adminDeleteHomeImage(id) {
       const path = await adminRpc('admin_delete_home_image', { p_id: id });
       if (path) await client.storage.from('tboard-home-images').remove([path]).catch(() => {});
