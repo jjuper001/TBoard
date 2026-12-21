@@ -277,6 +277,10 @@ button,.chip,.tab,.mi,.more,.fold,.theme,.mm-go,select{touch-action:manipulation
 @media (pointer:coarse){
   .chip,.more,.fold,.theme,.menu .mi,.tab,.mm-go{min-height:44px}
 }
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:8px 0}
+.shots figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.shots img{display:block;width:100%;height:auto}
+.shots figcaption{font-size:12px;padding:6px 8px;color:var(--muted,inherit)}
 
 .req-name{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:1px 8px;font-size:12px;font-weight:600;margin-bottom:3px}
 .round{margin-top:32px}
@@ -415,7 +419,13 @@ button,.chip,.tab,.mi,.more,.fold,.theme,.mm-go,select{touch-action:manipulation
   <div class="warn">게시글의 "unslop"을 <b>heydamir/unslop</b>으로 판단했습니다(이름이 정확히 같고 별이 가장 많은 저장소, 추정). 같은 이름의 다른 저장소로 <code>erkamyaman/unslop-anything</code>(별 4,878, UI)·<code>theclaymethod/unslop</code>(별 1,373, 글쓰기)가 있습니다. 다른 것을 뜻했다면 알려 주세요.</div>
 <p class="lead">AI가 만든 티가 나는 화면(보라 그라데이션, 빛 번짐, 이모지 라벨, 과장 문구, 들쭉날쭉한 간격)을 <b>디자이너가 손본 화면처럼 고쳐 주는 Claude 스킬</b>. 문제를 먼저 찾고, 방향을 정한 뒤, 한 단계씩 고친다(README).</p>
 
-<h3>먼저 알아 둘 용어</h3>
+  <h3>샘플 디자인 화면</h3>
+  <div class="shots"><figure><img loading="lazy" src="https://raw.githubusercontent.com/heydamir/unslop/HEAD/skills/unslop/references/refs/story-dashboard-frames.webp" alt="바이브코딩 대시보드가 단계별로 고쳐지는 과정(README 대표 그림)"><figcaption>바이브코딩 대시보드가 단계별로 고쳐지는 과정(README 대표 그림)</figcaption></figure></div>
+  <p class="hint">화면은 README 대표 그림을 그대로 불러온 것입니다. "샘플 리뷰" 영상·실제 라이브 데모 페이지는 README에 따로 없어 확인하지 못했습니다.</p>
+  <h3>샘플·리뷰 링크</h3>
+  <ul><li><a href="https://github.com/heydamir/unslop/tree/main/examples" target="_blank" rel="noopener">examples 폴더(AI 티 나는 화면 2개)</a> — README가 "직접 써 보라"고 한 샘플 화면</li><li><a href="https://heydamir.design/unslop" target="_blank" rel="noopener">heydamir.design/unslop</a> — 만든 사람의 서비스·소개 페이지(README 링크)</li><li><a href="https://x.com/heydamir/status/2115063463063998736" target="_blank" rel="noopener">Unslopping 시리즈(X)</a> — 전후 사례 연재(README 링크)</li></ul>
+
+  <h3>먼저 알아 둘 용어</h3>
 <div class="grid">
   <div class="card"><b>스킬</b><span>Claude에게 특정 작업 방법을 알려 주는 설명서 묶음. <code>/unslop</code>처럼 명령으로 부른다</span></div>
   <div class="card"><b>바이브코딩</b><span>AI에게 시켜 빠르게 만든 코드·화면. 그대로 두면 비슷한 "AI 느낌"이 난다는 뜻</span></div>
@@ -482,6 +492,12 @@ button,.chip,.tab,.mi,.more,.fold,.theme,.mm-go,select{touch-action:manipulation
   <p class="meta">단일 스킬 · 웹 디자인 · ⭐ 131,929 · 포크 8,976 · MIT 무료 · 만든 날 2026-02-19 · 마지막 업데이트 2026-12-21 · README 기준 정리 (2026-12-21)</p>
   <div class="warn">게시글의 "Taste"를 <b>Leonxlnx/taste-skill</b>로 판단했습니다(이름이 정확히 같고 가장 유명한 저장소). 다른 저장소를 뜻했다면 알려 주세요.</div>
   <p class="lead">코딩 에이전트가 회사 웹사이트를 만들 때 <b>흔한 템플릿 같은 랜딩 페이지 대신, 디자인 기준(팔레트·글꼴·레이아웃·실제 사진)을 정해 놓고 만들게 하는 디자인 스킬</b>.</p>
+
+    <h3>샘플 디자인 화면</h3>
+  <div class="shots"><figure><img loading="lazy" src="https://raw.githubusercontent.com/Leonxlnx/taste-skill/HEAD/examples/v2.6/launch/tracewell.webp" alt="Tracewell (개발 도구 소개)"><figcaption>Tracewell (개발 도구 소개)</figcaption></figure><figure><img loading="lazy" src="https://raw.githubusercontent.com/Leonxlnx/taste-skill/HEAD/examples/v2.6/launch/rimshot.webp" alt="Rimshot (드럼머신 앱)"><figcaption>Rimshot (드럼머신 앱)</figcaption></figure><figure><img loading="lazy" src="https://raw.githubusercontent.com/Leonxlnx/taste-skill/HEAD/examples/v2.6/launch/late-rally.webp" alt="Late Rally (탁구 모임 안내)"><figcaption>Late Rally (탁구 모임 안내)</figcaption></figure><figure><img loading="lazy" src="https://raw.githubusercontent.com/Leonxlnx/taste-skill/HEAD/examples/v2.6/launch/haus-august.webp" alt="Haus August (게스트하우스)"><figcaption>Haus August (게스트하우스)</figcaption></figure><figure><img loading="lazy" src="https://raw.githubusercontent.com/Leonxlnx/taste-skill/HEAD/examples/v2.6/launch/tracewell-phone.webp" alt="Tracewell 모바일"><figcaption>Tracewell 모바일</figcaption></figure><figure><img loading="lazy" src="https://raw.githubusercontent.com/Leonxlnx/taste-skill/HEAD/examples/v2.6/launch/rimshot-phone.webp" alt="Rimshot 모바일"><figcaption>Rimshot 모바일</figcaption></figure><figure><img loading="lazy" src="https://raw.githubusercontent.com/Leonxlnx/taste-skill/HEAD/examples/v2.6/launch/late-rally-phone.webp" alt="Late Rally 모바일"><figcaption>Late Rally 모바일</figcaption></figure><figure><img loading="lazy" src="https://raw.githubusercontent.com/Leonxlnx/taste-skill/HEAD/examples/v2.6/launch/haus-august-phone.webp" alt="Haus August 모바일"><figcaption>Haus August 모바일</figcaption></figure></div>
+  <p class="hint">화면은 README의 v2.6 샘플 이미지를 그대로 불러온 것입니다(인터넷 연결 필요). 이 이미지들이 이 스킬로 만든 결과물 예시입니다.</p>
+  <h3>샘플·리뷰 링크</h3>
+  <ul><li><a href="https://tasteskill.dev" target="_blank" rel="noopener">공식 사이트 tasteskill.dev</a> — 소개·샘플 (README 배지 주소)</li><li><a href="https://github.com/Leonxlnx/taste-skill/blob/main/examples/v2.6/launch/README.md" target="_blank" rel="noopener">샘플 설명(모션·프롬프트·크레딧)</a> — 샘플 4개를 어떤 요청으로 만들었는지</li><li><a href="https://github.com/Leonxlnx/taste-skill/tree/main/examples" target="_blank" rel="noopener">examples 폴더 전체</a> — 버전별 샘플 화면 모음</li><li><a href="https://github.com/Leonxlnx/taste-skill/releases/download/v2.6.0/taste-demos-2.6.0.zip" target="_blank" rel="noopener">인터랙티브 데모 2종 ZIP(v2.6.0)</a> — 받아서 내 PC 브라우저에서 열어 보는 샘플(README)</li></ul>
 
   <h3>먼저 알아 둘 용어</h3>
   <div class="grid">
