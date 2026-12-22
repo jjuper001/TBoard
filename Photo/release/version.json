@@ -1,6 +1,6 @@
 {
-  "versionCode": 148,
-  "versionName": "0.1.48",
+  "versionCode": 149,
+  "versionName": "0.1.49",
   "apkUrl": "J-Photo.apk",
-  "notes": "사진 상세: 큰 사진·전체 화면·좌우로 밀어 앞뒤 사진·폴더째 이동, 로딩 화면과 업데이트 확인"
+  "notes": "새 첫 화면 갤러리: 모든 사진 보기, 폴더·날짜·지도로 거르기"
 }
