@@ -1,6 +1,6 @@
 {
-  "versionCode": 150,
-  "versionName": "0.1.50",
+  "versionCode": 151,
+  "versionName": "0.1.51",
   "apkUrl": "J-Photo.apk",
-  "notes": "갤러리: 폴더·날짜별 묶음, 날짜 폴더·이벤트 폴더로 옮기기(빠른 이동·복사 이동)"
+  "notes": "갤러리 정리 버튼: 옮길 곳 표시, 하위 폴더 콤보박스(날짜·현재 폴더·기타·이벤트)"
 }
