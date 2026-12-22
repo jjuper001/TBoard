@@ -20,7 +20,7 @@ import {
   docSiteHref, isSafeSegment, listDocs, markdownToHtml, readDocText, docsRawPrefix, docExt,
   cachedDocDates, docDeletePath, docDeleteIndex, docDatesNote, fetchDocDates, formatDocDate, formatDocDateFull, sortDocs,
 } from './docs-board.js';
-import { arrangeDocBack, goDocList, opensInSameWindow, rememberDocScroll } from './doc-back.js';
+import { arrangeDocBack, goDocList, opensInSameWindow, rememberDocScroll, replaceDoc } from './doc-back.js';
 
 let sanitizer = null;
 const docsSanitizer = () => (sanitizer ??= createDocsSanitizer(createDOMPurify));
@@ -304,7 +304,7 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
     const a = e.target.closest('.doc-markdown a[href^="#/board/"]');
     if (!a || !a.getAttribute('href').startsWith(`${listHash}?file=`)) return;
     e.preventDefault();
-    location.replace(a.getAttribute('href'));
+    replaceDoc(a.getAttribute('href'));
   });
   document.title = `${docTitle(name)} - ${board.name} - J-Board`;
   const fail = (err) => {

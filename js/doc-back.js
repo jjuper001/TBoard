@@ -6,6 +6,7 @@ const SCROLL_KEY = 'jb-doc-scroll';
 let prevHash = null; // 바로 앞 화면의 주소 (null = 방금 켰다)
 let behindIsList = false; // 지금 문서의 앞 방문 기록이 그 게시판 목록인지
 let watcher = null;
+let replaced = false; // 문서 속 링크로 방문 기록을 바꿔치기해 온 것인지
 
 const dropWatcher = () => { watcher?.destroy?.(); watcher = null; };
 globalThis.window?.addEventListener('hashchange', (e) => {
@@ -19,19 +20,26 @@ export function opensInSameWindow(win = globalThis.window) {
   return ['standalone', 'minimal-ui'].some((mode) => Boolean(win.matchMedia?.(`(display-mode: ${mode})`).matches));
 }
 
+// 문서 속 다른 문서 링크: 방문 기록을 바꿔치기해 뒤로 가기 한 번이면 목록
+export function replaceDoc(href) {
+  replaced = true;
+  location.replace(href);
+}
+
 // 문서 보기 화면의 앞 방문 기록 정리. prev(앞 화면 주소)가 없거나 로그인·가입 화면이면 목록을 넣어야 한다
-export function docEntryPlan(state, prev, listHash, wasBehindList) {
+export function docEntryPlan(state, prev, listHash, wasBehindList, wasReplaced = false) {
   if (state?.docEntry) return { insert: false, behindIsList: Boolean(state.behindIsList), inserted: Boolean(state.inserted) };
   if (prev === null || /^#\/(login|signup)\b/.test(prev)) return { insert: true, behindIsList: true, inserted: true };
   const [path, query = ''] = prev.split('?');
   const samePlace = path === listHash;
-  const fromDoc = samePlace && new URLSearchParams(query).has('file'); // 문서 속 링크로 다른 문서 (기록을 바꿔치기한다)
-  return { insert: false, behindIsList: samePlace && (!fromDoc || wasBehindList), inserted: false };
+  const fromDoc = samePlace && new URLSearchParams(query).has('file'); // 바꿔치기가 아니면 앞 기록은 그 문서다
+  return { insert: false, behindIsList: samePlace && (!fromDoc || (wasReplaced && wasBehindList)), inserted: false };
 }
 
 // 문서 보기 화면을 그릴 때마다. onBack: 방문 기록 없이도 안드로이드 뒤로 가기를 받았을 때 (true를 주면 다시 기다린다)
 export function arrangeDocBack(listHash, onBack) {
-  const plan = docEntryPlan(history.state, prevHash, listHash, behindIsList);
+  const plan = docEntryPlan(history.state, prevHash, listHash, behindIsList, replaced);
+  replaced = false;
   behindIsList = plan.behindIsList;
   const mark = { docEntry: true, behindIsList: plan.behindIsList, inserted: plan.inserted };
   try {
