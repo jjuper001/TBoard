@@ -20,6 +20,7 @@ import {
   docSiteHref, isSafeSegment, listDocs, markdownToHtml, readDocText, docsRawPrefix, docExt,
   cachedDocDates, docDeletePath, docDeleteIndex, docDatesNote, fetchDocDates, formatDocDate, formatDocDateFull, sortDocs,
 } from './docs-board.js';
+import { arrangeDocBack, goDocList, opensInSameWindow, rememberDocScroll } from './doc-back.js';
 
 let sanitizer = null;
 const docsSanitizer = () => (sanitizer ??= createDocsSanitizer(createDOMPurify));
@@ -36,11 +37,14 @@ function errorBox(err, retryId) {
     </div>`;
 }
 
+// HTML 문서를 여는 곳: 설치한 앱(안드로이드)은 같은 창(뒤로 가기 = 목록), 그 밖은 새 창
+const htmlTarget = () => (opensInSameWindow() ? '' : ' target="_blank" rel="noopener noreferrer"');
+
 // 목록의 문서 제목 링크. HTML은 처음부터 원래 주소(사이트 기준 상대 주소)를 새 창으로, 나머지는 게시판 안 보기 화면
 export function docLink(board, path, f) {
   if (f.kind === 'html') {
     try {
-      return `<a class="post-title-link doc-newwin" href="${esc(docSiteHref(path, f.name))}" target="_blank" rel="noopener noreferrer">${esc(docTitle(f.name))}</a>`;
+      return `<a class="post-title-link doc-newwin" href="${esc(docSiteHref(path, f.name))}"${htmlTarget()}>${esc(docTitle(f.name))}</a>`;
     } catch { /* 이름이 안전하지 않으면 보기 화면의 안내로 */ }
   }
   return `<a class="post-title-link" href="${esc(fileHref(board.slug, f.name))}">${esc(docTitle(f.name))}</a>`;
@@ -157,6 +161,7 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
     delNote.textContent = state.delNote;
     ul.querySelectorAll('.doc-del-btn, .doc-check-btn').forEach((b) => { b.disabled = state.busy; });
   };
+  ul.addEventListener('click', (e) => { if (e.target.closest('.doc-card a.post-title-link')) rememberDocScroll(); });
   // 관리자: 대기 중인 확인완료(이동) 요청 읽기 (R0036 전이거나 관리자가 아니면 단추 없음)
   const loadMoves = async () => {
     if (!checked || !api?.docMoveRequests) return;
@@ -244,7 +249,10 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
   try { path = cleanDocsPath(board.docsPath ?? ''); } catch (err) { view.innerHTML = `<div class="empty"><p>${esc(err.message)}</p></div>`; return board.slug; }
   // 목록으로 돌아가기: 링크 글자 대신 단추 (사용자 지시로 문서 보기 화면에 링크 모양을 두지 않는다)
   const back = `<button class="btn btn-small doc-back" type="button" id="doc-back">‹ ${esc(board.name)}</button>`;
-  const bindBack = () => view.querySelector('#doc-back')?.addEventListener('click', () => { location.hash = `#/board/${encodeURIComponent(board.slug)}`; });
+  const listHash = `#/board/${encodeURIComponent(board.slug)}`;
+  const bindBack = () => view.querySelector('#doc-back')?.addEventListener('click', () => goDocList(listHash));
+  // 뒤로 가기가 앱을 끄지 않게. 전체 화면이 열려 있으면 그것만 닫는다
+  arrangeDocBack(listHash, () => { if (!docFullscreenOpen()) return false; closeDocFullscreen(); return true; });
   if (!isSafeSegment(name)) {
     view.innerHTML = `<div class="doc-toolbar">${back}</div><div class="empty"><p>파일 이름이 올바르지 않아요.</p></div>`;
     bindBack();
@@ -266,7 +274,7 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
         <h1 class="post-title"><span class="doc-kind" aria-hidden="true">${info.icon}</span>${esc(docTitle(name))}</h1>
         <div class="post-meta"><span>${esc(info.label)}</span></div>
       </header>
-      <div class="doc-body" id="doc-body"><a class="btn doc-open-new" id="doc-open-new" href="${esc(href)}" target="_blank" rel="noopener noreferrer">새 창에서 열기</a></div>
+      <div class="doc-body" id="doc-body"><a class="btn doc-open-new" id="doc-open-new" href="${esc(href)}"${htmlTarget()}>${opensInSameWindow() ? '문서 열기' : '새 창에서 열기'}</a></div>
     </article>`;
     bindBack();
     return board.slug;
@@ -291,6 +299,13 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
   view.querySelector('#doc-fs-open')?.addEventListener('click', (e) => openDocFullscreen(article, e.currentTarget));
   view.querySelector('#doc-fs-close').addEventListener('click', () => closeDocFullscreen());
   const body = view.querySelector('#doc-body');
+  // 문서 속 다른 문서 링크는 방문 기록을 바꿔치기한다 (뒤로 가기 한 번이면 목록)
+  body.addEventListener('click', (e) => {
+    const a = e.target.closest('.doc-markdown a[href^="#/board/"]');
+    if (!a || !a.getAttribute('href').startsWith(`${listHash}?file=`)) return;
+    e.preventDefault();
+    location.replace(a.getAttribute('href'));
+  });
   document.title = `${docTitle(name)} - ${board.name} - J-Board`;
   const fail = (err) => {
     if (!isCurrent()) return;

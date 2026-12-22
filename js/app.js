@@ -6,6 +6,7 @@ import {
   POST_SORTS, DEFAULT_POST_SORT, LIST_STYLES, DEFAULT_LIST_STYLE, FEED_PAGE_SIZE, BOARD_TYPES, DEFAULT_BOARD_TYPE, FIXED_NORMAL_BOARDS, boardTypeInfo, boardTypeOf, aggregateBoards, aggregateCalendars, aggregateDocsBoards, mergeAggregatePage,
 } from './api.js';
 import { renderDocsBoard, openDocsPicker, closeDocFullscreen, docLink } from './docs-view.js';
+import { takeDocScroll } from './doc-back.js';
 import { docsFullPath, cleanDocsPath, listDocs, cachedDocDates, fetchDocDates, DOC_KINDS, docExt, docTitle } from './docs-board.js';
 import { SUPABASE_URL, SUPABASE_KEY, DOCS_CHAT_ID, NAVER_MAP_CLIENT_ID } from './config.js';
 import { renderRich } from './rich-view.js';
@@ -3413,7 +3414,7 @@ async function render() {
   renderSidebar(await statsPromise, active);
   syncTopSearch(params);
   refreshHomeSnow(); // 첫 화면으로 오면 눈 내림을 다시 깨운다 (다른 화면에서는 멈춰 있음)
-  if (isCurrent()) window.scrollTo(0, 0);
+  if (isCurrent()) window.scrollTo(0, takeDocScroll()); // 문서를 보고 돌아온 목록은 보던 위치
 }
 
 // 첫 화면(메인) 그림 (R0037, 2026-12-20 사용자 요청 "메인화면 관리"): 관리자가 고른 그림을 회원·로그인 전 모두에게
