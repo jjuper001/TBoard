@@ -1,6 +1,6 @@
 {
-  "versionCode": 149,
-  "versionName": "0.1.49",
+  "versionCode": 150,
+  "versionName": "0.1.50",
   "apkUrl": "J-Photo.apk",
-  "notes": "새 첫 화면 갤러리: 모든 사진 보기, 폴더·날짜·지도로 거르기"
+  "notes": "갤러리: 폴더·날짜별 묶음, 날짜 폴더·이벤트 폴더로 옮기기(빠른 이동·복사 이동)"
 }
