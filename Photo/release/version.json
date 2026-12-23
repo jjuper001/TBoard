@@ -1,6 +1,6 @@
 {
-  "versionCode": 152,
-  "versionName": "0.1.52",
+  "versionCode": 153,
+  "versionName": "0.1.53",
   "apkUrl": "J-Photo.apk",
-  "notes": "복사 이동: 용량 확인, 전부 복사한 뒤 삭제, 1장 단위 진행 표시. 날짜 폴더 이름 띄어쓰기"
+  "notes": "갤러리: 폴더·년월·년월일 3단계와 접기, 폴더 목록을 정리 대상·정리 완료 순으로"
 }
