@@ -31,7 +31,7 @@ button:disabled{opacity:.5;cursor:default}
 #view{position:fixed;inset:0;display:flex;flex-direction:column}
 #bar{display:flex;align-items:center;gap:10px;padding:7px 10px;border-bottom:1px solid light-dark(#d5dae1,#2f3742);background:light-dark(#fff,#1a1f26)}
 #bar button{padding:5px 11px;flex:none}#bar b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#doc{flex:1;width:100%;border:0}
+#holder{flex:1;min-height:0}#holder iframe{display:block;width:100%;height:100%;border:0}
 </style>
 </head>
 <body>
@@ -50,7 +50,7 @@ button:disabled{opacity:.5;cursor:default}
 <main id="list" hidden><h1>TTrading 문서</h1><div id="items"></div></main>
 <div id="view" hidden>
   <div id="bar"><button type="button" class="plain" id="back">목록</button><b id="title"></b></div>
-  <iframe id="doc" title="문서" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe>
+  <div id="holder"></div>
 </div>
 <script src="../../vendor/supabase-2.119.0.js"></script>
 <script>
@@ -61,6 +61,13 @@ button:disabled{opacity:.5;cursor:default}
   var docs = null, seq = 0;
   function $(id) { return document.getElementById(id); }
   function show(id) { ['box', 'list', 'view'].forEach(function (x) { $(x).hidden = x !== id; }); }
+  // 문서 칸은 열 때마다 새로 만든다. 한 칸에 바꿔 넣으면 방문 기록에 끼어들어 뒤로 가기가 멈춘다
+  function openDoc(title, html) {
+    var f = document.createElement('iframe');
+    f.title = title; f.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox'); f.srcdoc = html;
+    $('title').textContent = title; $('holder').textContent = ''; $('holder').appendChild(f); show('view');
+  }
+  function closeDoc() { $('holder').textContent = ''; }
   var lib = window.supabase && window.supabase.createClient;
   // 게시판과 같은 설정으로 연결해 게시판 로그인을 같이 쓴다 (storageKey 를 바꾸지 않는다, signOut 을 부르지 않는다)
   var client = lib ? window.supabase.createClient(SB, KEY, { auth: { detectSessionInUrl: false } }) : null;
@@ -68,7 +75,7 @@ button:disabled{opacity:.5;cursor:default}
     return client.auth.getSession().then(function (r) { return (r.data && r.data.session && r.data.session.access_token) || null; }).catch(function () { return null; });
   }
   function showLogin(msg) {
-    docs = null; $('items').textContent = ''; $('doc').srcdoc = ''; show('box');
+    docs = null; $('items').textContent = ''; closeDoc(); show('box');
     $('note').textContent = msg || '관리자 계정으로 로그인해야 볼 수 있습니다. 게시판(J-Board)과 같은 계정입니다.';
     $('login').hidden = false; $('retry').hidden = true; $('login-go').disabled = false;
   }
@@ -93,16 +100,17 @@ button:disabled{opacity:.5;cursor:default}
     var my = ++seq;
     if (!client) { showError('로그인 모듈을 불러오지 못했습니다. 페이지를 새로 고쳐 주세요.'); return; }
     wait('불러오는 중…');
+    setTimeout(function () { if (my === seq && !$('box').hidden && $('login').hidden && $('retry').hidden) { $('note').textContent = '오래 걸리고 있습니다. 계속 이 화면이면 다시 시도를 눌러 주세요.'; $('retry').hidden = false; } }, 12000);
     token().then(function (tk) {
       if (my !== seq) return;
       if (!tk) { showLogin(''); return; }
       return (docs ? Promise.resolve(docs) : get('index.json?t=' + Date.now(), tk).then(function (j) { docs = j.docs; drawList(); return docs; })).then(function () {
         if (my !== seq) return;
         var id = location.hash.slice(1), d = docs.filter(function (x) { return x.id === id; })[0];
-        if (!d) { $('doc').srcdoc = ''; show('list'); return; }
+        if (!d) { closeDoc(); show('list'); return; }
         return get(d.id + '.json?v=' + encodeURIComponent(d.sha), tk).then(function (j) {
           if (my !== seq) return;
-          $('title').textContent = d.title; $('doc').title = d.title; $('doc').srcdoc = j.html; show('view');
+          openDoc(d.title, j.html);
         });
       });
     }).catch(function (e) {
