@@ -1,6 +1,6 @@
 {
-  "versionCode": 153,
-  "versionName": "0.1.53",
+  "versionCode": 154,
+  "versionName": "0.1.54",
   "apkUrl": "J-Photo.apk",
-  "notes": "갤러리: 폴더·년월·년월일 3단계와 접기, 폴더 목록을 정리 대상·정리 완료 순으로"
+  "notes": "정리 창에 경로 직접 입력, 한글 글자 인식 제외로 앱 크기 줄임(약 73MB → 60MB)"
 }
