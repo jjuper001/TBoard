@@ -1,6 +1,6 @@
 {
-  "versionCode": 154,
-  "versionName": "0.1.54",
+  "versionCode": 155,
+  "versionName": "0.1.55",
   "apkUrl": "J-Photo.apk",
-  "notes": "정리 창에 경로 직접 입력, 한글 글자 인식 제외로 앱 크기 줄임(약 73MB → 60MB)"
+  "notes": "갤러리 정리 창: 입력칸 아래 '전체 경로' 체크박스로 경로를 직접 고치기"
 }
