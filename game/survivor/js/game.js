@@ -3,7 +3,7 @@
 import {
   BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, MAX_LEVEL, SLOTS,
   xpFor, crowdFor, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText,
-} from './data.js?v=95e31f2';
+} from './data.js?v=1515bc6';
 
 export const STEP = 1 / 60;
 const PLAYER_SPEED = 112;

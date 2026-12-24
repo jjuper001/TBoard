@@ -1,5 +1,9 @@
-// 밤의 생존자 효과음: 소리 파일 없이 브라우저가 바로 만든다 (Web Audio)
+// 밤의 생존자 소리: 소리 파일 없이 브라우저가 바로 만든다 (Web Audio). 효과음은 여기, 배경음악은 music.js
+import { Music } from './music.js?v=1515bc6';
+
+const MUSIC_VOL = 0.34;
 let ctx = null; let on = true; let out = null;
+let music = null; let musicOut = null; let musicOn = true; let track = null; let quiet = false; let heat = 0;
 const last = {};
 
 /** 첫 누르기 안에서 불러야 휴대폰에서 소리가 난다 */
@@ -7,12 +11,37 @@ export function unlock() {
   try {
     if (!ctx) {
       ctx = new (window.AudioContext ?? window.webkitAudioContext)();
-      out = ctx.createGain(); out.gain.value = 0.22; out.connect(ctx.destination);
+      const limit = ctx.createDynamicsCompressor(); limit.connect(ctx.destination); // 소리가 겹쳐도 찢어지지 않게
+      out = ctx.createGain(); out.gain.value = 0.3; out.connect(limit);
+      musicOut = ctx.createGain(); musicOut.gain.value = 0; musicOut.connect(limit);
+      music = new Music(ctx, musicOut);
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state !== 'running' && !document.hidden) ctx.resume();
+    tune();
   } catch {}
 }
 export const setSound = (v) => { on = v; };
+
+/** 지금 상황에 맞게 배경음악을 맞춘다 */
+function tune() {
+  if (!music) return;
+  music.heat = heat;
+  music.play(musicOn ? track : null);
+  musicOut.gain.setTargetAtTime(MUSIC_VOL * (quiet ? 0.4 : 1), ctx.currentTime, 0.08);
+}
+export const setMusic = (v) => { musicOn = v; tune(); };
+/** 곡 바꾸기: 'title' | 'battle' | 'boss' | null(멈춤) */
+export function playMusic(name) { if (track !== name) { track = name; tune(); } }
+/** 고르는 창·멈춤에서는 작게 */
+export function hush(v) { if (quiet !== v) { quiet = v; tune(); } }
+/** 0~1: 시간이 흐를수록 악기가 늘어난다 */
+export function setHeat(v) { heat = v; if (music) music.heat = v; }
+
+// 다른 앱으로 가거나 화면을 끄면 소리를 모두 멈춘다
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {});
+});
 
 function tone(type, f0, f1, dur, vol, delay = 0) {
   const t = ctx.currentTime + delay;
@@ -62,3 +91,6 @@ export function play(name) {
   last[name] = ctx.currentTime;
   try { fn(); } catch {}
 }
+
+/** 화면 시험용: 지금 나오는 곡 */
+export const state = () => ({ track: music?.name ?? null, running: ctx?.state === 'running', volume: musicOut?.gain.value ?? 0 });

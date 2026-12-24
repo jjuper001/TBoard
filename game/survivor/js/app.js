@@ -1,18 +1,18 @@
 // 밤의 생존자 화면: 캐릭터 고르기 → 게임(HUD·레벨 업·상자·멈춤) → 결과
-import { World, STEP } from './game.js?v=95e31f2';
-import { HEROES, WEAPONS, PASSIVES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, xpFor, statText } from './data.js?v=95e31f2';
-import { ATLAS, ATLAS_SIZE } from './atlas.js?v=95e31f2';
-import { Renderer, ATLAS_URL } from './render.js?v=95e31f2';
-import * as store from './storage.js?v=95e31f2';
-import * as sound from './sound.js?v=95e31f2';
+import { World, STEP } from './game.js?v=1515bc6';
+import { HEROES, WEAPONS, PASSIVES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, xpFor, statText } from './data.js?v=1515bc6';
+import { ATLAS, ATLAS_SIZE } from './atlas.js?v=1515bc6';
+import { Renderer, ATLAS_URL } from './render.js?v=1515bc6';
+import * as store from './storage.js?v=1515bc6';
+import * as sound from './sound.js?v=1515bc6';
 
 const $ = (s) => document.querySelector(s);
 const screen = $('#screen'); const hud = $('#hud'); const touch = $('#touch'); const stick = $('#stick');
 const renderer = new Renderer($('#view'));
 const saved = store.load();
 let hero = HEROES[saved.hero] ? saved.hero : 'leon';
-let soundOn = saved.sound;
-sound.setSound(soundOn);
+let soundOn = saved.sound; let musicOn = saved.music;
+sound.setSound(soundOn); sound.setMusic(musicOn);
 let world = null; let paused = false; let input = { x: 0, y: 0 }; let shownAt = 0; let view = { w: 400, h: 700 };
 
 const clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
@@ -26,18 +26,20 @@ function toast(text, big) {
   const t = $('#toast'); t.textContent = text; t.className = big ? 'show big' : 'show';
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = ''; }, big ? 2600 : 1700);
 }
-const soundButton = () => `<button class="round" data-a="sound" aria-label="소리 ${soundOn ? '끄기' : '켜기'}">${soundOn ? '🔊' : '🔇'}</button>`;
+const soundButton = () => `<button class="round" data-a="sound" aria-label="효과음 ${soundOn ? '끄기' : '켜기'}">${soundOn ? '🔊' : '🔇'}</button>`;
+const musicButton = () => `<button class="round${musicOn ? '' : ' off'}" data-a="music" aria-label="배경음악 ${musicOn ? '끄기' : '켜기'}">🎵</button>`;
 
 // ───── 처음 화면 ─────
 function showTitle() {
   world = null; hud.hidden = true; touch.hidden = true; document.body.className = 'title';
+  sound.playMusic('title'); sound.hush(false);
   drawTitle();
 }
 function drawTitle() {
   const { best } = store.load(); const h = HEROES[hero]; const w = WEAPONS[h.weapon]; const b = best[hero];
   screen.innerHTML = `
   <div class="menu">
-    <header><a class="round" href="../" aria-label="게임 목록으로">‹</a><h1>밤의 생존자</h1>${soundButton()}</header>
+    <header><a class="round" href="../" aria-label="게임 목록으로">‹</a><h1>밤의 생존자</h1><span class="sounds">${musicButton()}${soundButton()}</span></header>
     <p class="lead">15분 동안 몰려오는 괴물을 버티고 밤의 군주를 쓰러뜨리세요</p>
     <div class="heroes" role="radiogroup" aria-label="캐릭터">
       ${Object.entries(HEROES).map(([id, x]) => `<button role="radio" aria-checked="${id === hero}" data-hero="${id}" class="hero${id === hero ? ' on' : ''}">
@@ -65,6 +67,7 @@ function drawTitle() {
 
 // ───── 게임 ─────
 function start() {
+  sound.setHeat(0); sound.playMusic('battle'); sound.hush(false);
   sound.unlock();
   store.save({ hero });
   renderer.reset();
@@ -88,7 +91,8 @@ function drawHud() {
   hud.querySelector('.kills').textContent = `💀 ${w.kills.toLocaleString()}`;
   const key = JSON.stringify([w.weapons.map((x) => [x.id, x.level, x.evolved]), w.passives]);
   if (key !== slotKey) { slotKey = key; hud.querySelector('.slots').innerHTML = slots(22); }
-  const boss = w.enemies.find((e) => e.boss && !e.dead); const bar = hud.querySelector('.boss');
+  const boss = w.enemies.find((e) => e.boss && !e.dead);
+  sound.setHeat(Math.min(1, w.t / 420)); sound.playMusic(boss ? 'boss' : 'battle'); const bar = hud.querySelector('.boss');
   bar.hidden = !boss;
   if (boss) { bar.querySelector('b').textContent = boss.name; bar.querySelector('i').style.width = `${(boss.hp / boss.maxHp) * 100}%`; }
 }
@@ -98,7 +102,7 @@ function slots(size, levels) {
   return row(world.weapons, (w) => cell(w.evolved ? `${w.id}2` : w.id, w.level, w.evolved)) + row(world.passives, (p) => cell(`p_${p.id}`, p.level));
 }
 
-function openPanel(html) { $('#toast').className = ''; screen.innerHTML = `<div class="shade"><div class="panel">${html}</div></div>`; shownAt = performance.now(); dropStick(); }
+function openPanel(html) { $('#toast').className = ''; screen.innerHTML = `<div class="shade"><div class="panel">${html}</div></div>`; shownAt = performance.now(); dropStick(); sound.hush(true); }
 
 function showLevelUp() {
   openPanel(`<h2>레벨 ${world.level - world.pendingLevels + 1}!</h2><p class="sub">하나를 고르세요</p>
@@ -125,12 +129,13 @@ function pause() {
     <dl class="stats">${[['체력', `${Math.ceil(world.p.hp)} / ${s.maxHp}`], ['피해', `${Math.round(s.might * 100)}%`], ['범위', `${Math.round(s.area * 100)}%`],
       ['재사용 시간', `${Math.round(s.cooldown * 100)}%`], ['이동 속도', `${Math.round(s.move * 100)}%`], ['방어', s.armor]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
     <button class="go" data-a="resume">이어서 하기</button>
-    <div class="row">${soundButton()}<button class="ghost" data-a="quit">그만하기</button></div>`);
+    <div class="row">${musicButton()}${soundButton()}<button class="ghost" data-a="quit">그만하기</button></div>`);
 }
-function resume() { paused = false; screen.innerHTML = ''; input = { x: 0, y: 0 }; keys.clear(); }
+function resume() { paused = false; sound.hush(false); screen.innerHTML = ''; input = { x: 0, y: 0 }; keys.clear(); }
 
 function showResult() {
   const w = world; const win = w.phase === 'win';
+  sound.playMusic(null);
   const { record, ok } = store.finish(hero, { time: Math.floor(w.t), kills: w.kills, level: w.level, win });
   const total = w.weapons.reduce((s, x) => s + x.dealt, 0) || 1;
   openPanel(`<h2 class="${win ? 'win' : 'lose'}">${win ? '아침이 밝았어요!' : '쓰러졌어요'}</h2>
@@ -145,6 +150,7 @@ const tap = (e) => performance.now() - shownAt > (e?.detail === 0 ? 120 : 350); 
 screen.addEventListener('click', act); hud.addEventListener('click', act);
 function act(ev) {
   const b = ev.target.closest('button'); if (!b) return;
+  sound.unlock(); // 휴대폰은 누른 다음부터 소리를 낼 수 있다
   if (b.dataset.hero) { hero = b.dataset.hero; const y = scrollY; drawTitle(); scrollTo(0, y); $(`[data-hero="${hero}"]`).focus({ preventScroll: true }); return; }
   if (b.dataset.pick !== undefined) { if (tap(ev)) pick(Number(b.dataset.pick)); return; }
   switch (b.dataset.a) {
@@ -154,7 +160,8 @@ function act(ev) {
     case 'quit': case 'title': leave(); break;
     case 'reroll': if (tap(ev) && world.reroll()) showLevelUp(); break;
     case 'close-chest': if (tap(ev)) { world.closeChest(); afterChoice(); } break;
-    case 'sound': soundOn = !soundOn; sound.setSound(soundOn); sound.unlock(); store.save({ sound: soundOn }); b.outerHTML = soundButton(); break;
+    case 'sound': soundOn = !soundOn; sound.setSound(soundOn); store.save({ sound: soundOn }); b.outerHTML = soundButton(); break;
+    case 'music': musicOn = !musicOn; sound.setMusic(musicOn); store.save({ music: musicOn }); b.outerHTML = musicButton(); break;
     default:
   }
 }
@@ -248,4 +255,4 @@ renderer.load().then(() => requestAnimationFrame((t) => { before = t; frame(t); 
   screen.innerHTML = '<div class="menu"><p class="lead">그림을 불러오지 못했어요. 연결을 확인하고 새로고침해 주세요</p></div>';
 });
 // 화면 시험용 (?local)
-if (new URLSearchParams(location.search).has('local')) window.__survivor = { get world() { return world; }, renderer };
+if (new URLSearchParams(location.search).has('local')) window.__survivor = { get world() { return world; }, renderer, sound };

@@ -1,5 +1,5 @@
 // 밤의 생존자 그리기 (캔버스). world를 읽기만 하고, world.events로 번쩍임·숫자를 만든다
-import { ATLAS, ATLAS_VERSION } from './atlas.js?v=95e31f2';
+import { ATLAS, ATLAS_VERSION } from './atlas.js?v=1515bc6';
 
 const TAU = Math.PI * 2;
 export const ATLAS_URL = `${new URL('../img/atlas.png', import.meta.url).href.split('?')[0]}?v=${ATLAS_VERSION}`;

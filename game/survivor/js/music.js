@@ -1,0 +1,136 @@
+// 밤의 생존자 배경음악: 이 게임을 위해 새로 지은 곡 세 개를 브라우저가 바로 연주한다 (음악 파일 없음). DOM 없음
+// 한 마디 = 8칸(8분음표). 가락은 음 이름, '-' 앞 음을 이어 감, '.' 쉼. chords는 마디마다 화음 하나
+
+export const TRACKS = {
+  // 처음 화면: 느리고 쓸쓸하게
+  title: {
+    bpm: 84, lead: 'triangle', leadVol: 0.2, drums: 0,
+    chords: 'Am F C G Am F E E',
+    melody: `
+      E4 - - - A4 - B4 -   C5 - - - A4 - - -   G4 - - - E4 - G4 -   D5 - - - B4 - - -
+      C5 - - - B4 - A4 -   F4 - - - A4 - - -   G#4 - - - B4 - - -  E4 - - - . . . .`,
+  },
+  // 전투: 빠르게 몰아침. 앞 8마디와 뒤 8마디가 번갈아 나온다
+  battle: {
+    bpm: 146, lead: 'square', leadVol: 0.085, drums: 1,
+    chords: 'Am Am F G Am C Dm E  F G Em Am F G E E',
+    melody: `
+      A4 - C5 E5 - D5 C5 B4   C5 - A4 - E4 - A4 B4   C5 - F5 - E5 D5 C5 A4   B4 - D5 - G5 - F5 D5
+      E5 - - C5 A4 - C5 E5    G5 - E5 - C5 - D5 E5   F5 - D5 - A4 - D5 F5    E5 - D5 - B4 - G#4 -
+      A5 - G5 F5 - C5 F5 -    G5 - F5 D5 - B4 D5 -   E5 - G5 - B4 - E5 -     C5 - B4 A4 - . A4 C5
+      F5 - E5 - C5 - A4 C5    D5 - G5 - F5 - D5 -    E5 - F5 E5 D5 - B4 -    G#4 - B4 - E5 - . .`,
+  },
+  // 보스: 더 빠르고 낮게 으르렁거림
+  boss: {
+    bpm: 168, lead: 'sawtooth', leadVol: 0.075, drums: 2,
+    chords: 'Dm Dm A# A Dm Gm A# A',
+    melody: `
+      D5 D5 . D5 F5 - E5 D5   C#5 - D5 - A4 - . A4   A#4 - D5 - F5 - D5 -    E5 - C#5 - A4 - C#5 -
+      D5 - A5 - G5 F5 E5 F5   G5 - F5 D5 - A#4 D5 -  F5 - E5 D5 - A#4 D5 F5  E5 - - - C#5 - A4 -`,
+  },
+};
+
+const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+/** 음 이름 → 반음 번호 (A4 = 69) */
+export function midi(name) {
+  const m = /^([A-G])(#?)(\d)$/.exec(name);
+  if (!m) throw new Error(`없는 음: ${name}`);
+  return SEMI[m[1]] + (m[2] ? 1 : 0) + (Number(m[3]) + 1) * 12;
+}
+export const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+
+/** 글로 적은 곡을 칸마다의 음으로 */
+export function compile(t) {
+  const chords = t.chords.trim().split(/\s+/).map((c) => {
+    const minor = c.endsWith('m'); const root = midi(`${minor ? c.slice(0, -1) : c}2`);
+    return { root, notes: [0, minor ? 3 : 4, 7, 12] };
+  });
+  const cells = t.melody.trim().split(/\s+/); const notes = [];
+  cells.forEach((c, i) => {
+    if (c === '-' || c === '.') return;
+    let len = 1; while (cells[i + len] === '-') len++;
+    notes[i] = { note: midi(c), len };
+  });
+  return { ...t, chords, notes, steps: cells.length, stepSec: 30 / t.bpm };
+}
+const SONGS = Object.fromEntries(Object.entries(TRACKS).map(([k, t]) => [k, compile(t)]));
+
+const noises = new WeakMap();
+function noise(ctx) {
+  if (!noises.has(ctx)) {
+    const b = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.3), ctx.sampleRate); const d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    noises.set(ctx, b);
+  }
+  return noises.get(ctx);
+}
+function tone(ctx, out, type, f, t, dur, vol, to = f) {
+  const o = ctx.createOscillator(); const g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (to !== f) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.008);
+  g.gain.setValueAtTime(vol, t + Math.max(0.009, dur * 0.55)); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.01);
+}
+function hiss(ctx, out, t, dur, vol, type, freq) {
+  const s = ctx.createBufferSource(); const f = ctx.createBiquadFilter(); const g = ctx.createGain();
+  s.buffer = noise(ctx); f.type = type; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+  s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + dur);
+}
+
+/** 한 칸 연주. heat 0~1 = 게임이 흐를수록 악기가 늘어난다 */
+export function playStep(ctx, out, name, index, t, heat = 1) {
+  const s = SONGS[name]; const i = index % s.steps; const beat = i % 8; const sec = s.stepSec;
+  const { root, notes } = s.chords[Math.floor(i / 8)];
+  const lead = s.notes[i];
+  if (lead) {
+    const dur = lead.len * sec * 0.94;
+    tone(ctx, out, s.lead, hz(lead.note), t, dur, s.leadVol);
+    if (s.drums && heat > 0.55) tone(ctx, out, 'square', hz(lead.note - 12), t, dur, s.leadVol * 0.4);
+  }
+  if (!s.drums) { // 처음 화면: 하프처럼 흩어지는 화음
+    if (beat === 0) tone(ctx, out, 'sine', hz(root), t, sec * 7.5, 0.22);
+    tone(ctx, out, 'sine', hz(root + 24 + notes[[0, 1, 2, 3, 2, 1, 2, 1][beat]]), t, sec * 1.6, 0.07);
+    return;
+  }
+  // 낮은 음: 둥둥둥둥
+  tone(ctx, out, 'triangle', hz(root + (beat % 4 === 3 ? 12 : 0)), t, sec * 0.8, 0.26);
+  // 잘게 쪼갠 화음 (한 칸에 두 번)
+  if (heat > 0.2) for (let k = 0; k < 2; k++) tone(ctx, out, 'square', hz(root + 24 + notes[(beat * 2 + k) % 4]), t + (k * sec) / 2, sec * 0.38, 0.022);
+  // 북
+  const kick = s.drums === 2 ? beat % 2 === 0 : beat === 0 || beat === 4 || beat === 5;
+  if (kick) tone(ctx, out, 'sine', 150, t, 0.13, 0.42, 42);
+  if (beat === 2 || beat === 6) hiss(ctx, out, t, 0.13, 0.17, 'bandpass', 1900);
+  if (heat > 0.35 || s.drums === 2) hiss(ctx, out, t, 0.035, beat % 2 ? 0.075 : 0.045, 'highpass', 7500);
+}
+
+/** 곡을 이어서 연주하는 기계. 소리는 조금 앞서 예약해 화면이 바빠도 박자가 흔들리지 않는다 */
+export class Music {
+  constructor(ctx, out) {
+    this.ctx = ctx; this.out = out; this.name = null; this.heat = 0; this.timer = null; this.bus = null;
+  }
+
+  play(name) {
+    if (this.name === name) return;
+    this.stop(0.35);
+    if (!name) return;
+    this.name = name; this.step = 0; this.next = this.ctx.currentTime + 0.12;
+    this.bus = this.ctx.createGain(); this.bus.connect(this.out);
+    this.timer = setInterval(() => this.fill(), 60);
+    this.fill();
+  }
+
+  fill() {
+    const now = this.ctx.currentTime; const sec = SONGS[this.name].stepSec;
+    if (this.next < now - 0.05) this.next = now + 0.05; // 멈춰 있었으면 밀린 음을 한꺼번에 내지 않는다
+    while (this.next < now + 0.28) { playStep(this.ctx, this.bus, this.name, this.step++, this.next, this.heat); this.next += sec; }
+  }
+
+  stop(fade = 0.2) {
+    clearInterval(this.timer); this.name = null;
+    const b = this.bus; this.bus = null;
+    if (!b) return;
+    const t = this.ctx.currentTime; b.gain.setValueAtTime(1, t); b.gain.linearRampToValueAtTime(0, t + fade);
+    setTimeout(() => b.disconnect(), fade * 1000 + 400);
+  }
+}

@@ -20,6 +20,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .menu header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 h1 { margin: 0; font-size: 1.7rem; font-weight: 900; color: var(--gold); text-shadow: 0 3px 0 #000a; }
 .round { width: 44px; height: 44px; display: grid; place-items: center; flex: none; border-radius: 12px; border: 2px solid var(--gold); background: var(--deep); color: var(--ink); font-size: 1.1rem; text-decoration: none; padding: 0; }
+.round.off { opacity: .4; }
+.sounds { display: flex; gap: 6px; }
 .lead { color: var(--muted); text-align: center; margin: 10px 0 14px; word-break: keep-all; }
 .heroes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .hero { position: relative; display: grid; justify-items: center; gap: 2px; padding: 8px 2px; border-radius: 10px; border: 2px solid #475583; background: var(--panel); }

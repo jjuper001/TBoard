@@ -1,14 +1,14 @@
 // 밤의 생존자 기록·설정 (localStorage). 저장할 수 없는 환경에서도 게임은 계속된다
-// 형식: { best: { leon: { time, kills, level, win } }, hero: 'leon', sound: true }
+// 형식: { best: { leon: { time, kills, level, win } }, hero: 'leon', sound: true, music: true }
 
 const KEY = 'tgame-survivor';
 
 export function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY));
-    if (d && typeof d === 'object') return { best: d.best ?? {}, hero: d.hero ?? 'leon', sound: d.sound !== false };
+    if (d && typeof d === 'object') return { best: d.best ?? {}, hero: d.hero ?? 'leon', sound: d.sound !== false, music: d.music !== false };
   } catch {}
-  return { best: {}, hero: 'leon', sound: true };
+  return { best: {}, hero: 'leon', sound: true, music: true };
 }
 
 export function save(patch) {
