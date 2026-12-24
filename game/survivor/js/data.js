@@ -1,0 +1,217 @@
+// 밤의 생존자: 캐릭터·무기·보조 아이템·몬스터·시간표. 규칙(game.js)과 화면이 같이 읽는다. DOM 없음
+
+export const MAX_LEVEL = 8;      // 무기 최고 레벨
+export const SLOTS = 6;          // 무기·보조 아이템을 각각 몇 개까지 들 수 있나
+export const GAME_SECONDS = 900; // 15분에 마지막 보스
+
+/** 능력치 기본값. 1은 100%, 0은 더하기 */
+export const BASE_STATS = {
+  maxHp: 100, regen: 0, armor: 0, move: 1, might: 1, area: 1, speed: 1, duration: 1, cooldown: 1, amount: 0, magnet: 1, luck: 1, growth: 1,
+};
+export const STAT_NAMES = {
+  maxHp: '최대 체력', regen: '초당 회복', armor: '방어', move: '이동 속도', might: '피해', area: '범위', speed: '투사체 속도',
+  duration: '지속 시간', cooldown: '재사용 시간', amount: '개수', magnet: '줍는 거리', luck: '행운', growth: '경험치',
+};
+const FLAT = new Set(['maxHp', 'regen', 'armor', 'amount']);
+export const statText = (key, v) => `${STAT_NAMES[key]} ${v > 0 ? '+' : '−'}${FLAT.has(key) ? Math.abs(v) : `${Math.round(Math.abs(v) * 100)}%`}`;
+
+/** 캐릭터: 처음 무기 하나 + 타고난 능력 */
+export const HEROES = {
+  leon:  { name: '레온', job: '뱀파이어 사냥꾼', weapon: 'whip', bonus: { maxHp: 20, regen: 0.2 } },
+  iris:  { name: '이리스', job: '견습 마법사', weapon: 'wand', bonus: { cooldown: -0.1 } },
+  kain:  { name: '카인', job: '그림자 도적', weapon: 'knife', bonus: { move: 0.15, maxHp: -10 } },
+  bron:  { name: '브론', job: '드워프 전사', weapon: 'axe', bonus: { might: 0.15, armor: 1, move: -0.05 } },
+  morga: { name: '모르가', job: '밤의 수확자', weapon: 'scythe', bonus: { luck: 0.3, area: 0.1, maxHp: -10 } },
+  elio:  { name: '엘리오', job: '떠돌이 사서', weapon: 'book', bonus: { growth: 0.15 } },
+  igni:  { name: '이그니', job: '불꽃 술사', weapon: 'fire', bonus: { might: 0.2, maxHp: -10 } },
+  sera:  { name: '세라', job: '빛의 사제', weapon: 'aura', bonus: { regen: 0.5, armor: 1 } },
+  toxi:  { name: '톡시', job: '독 연금술사', weapon: 'poison', bonus: { duration: 0.2, magnet: 0.25 } },
+  volt:  { name: '볼트', job: '천둥 기사', weapon: 'bolt', bonus: { area: 0.2, maxHp: 10 } },
+  yuki:  { name: '유키', job: '서리 무녀', weapon: 'ice', bonus: { speed: 0.2, armor: 1 } },
+  silvi: { name: '실비', job: '숲의 궁수', weapon: 'bow', bonus: { move: 0.1, speed: 0.15 } },
+};
+
+/**
+ * 무기. base = 1레벨 수치, up = 2~8레벨에서 더해지는 것, pair = 진화에 필요한 보조 아이템, evo = 진화했을 때 바뀌는 수치
+ * dmg 피해, cd 재사용(초), n 개수, area 범위 배율, speed 속도, dur 지속(초), pierce 꿰뚫는 수, knock 밀치기
+ */
+export const WEAPONS = {
+  whip: {
+    name: '가시 채찍', desc: '바라보는 쪽을 넓게 휘둘러요. 개수가 늘면 뒤쪽도 때려요', pair: 'heart',
+    base: { dmg: 14, cd: 1.25, n: 1, area: 1, speed: 1, dur: 0.18, pierce: 999, knock: 60 },
+    up: [{ n: 1 }, { dmg: 5 }, { dmg: 5, area: 0.1 }, { dmg: 5 }, { area: 0.15, cd: -0.1 }, { dmg: 6 }, { dmg: 8, area: 0.15 }],
+    evo: { name: '핏빛 채찍', desc: '때릴 때마다 체력을 조금 훔쳐요', set: { dmg: 58, cd: 1.0, n: 2, area: 1.65 } },
+  },
+  wand: {
+    name: '마법 지팡이', desc: '가장 가까운 적에게 마법탄을 쏴요', pair: 'tome',
+    base: { dmg: 10, cd: 1.1, n: 1, area: 1, speed: 260, dur: 2.2, pierce: 1, knock: 30 },
+    up: [{ n: 1 }, { cd: -0.15 }, { n: 1 }, { dmg: 8 }, { n: 1 }, { pierce: 1 }, { dmg: 8, cd: -0.1 }],
+    evo: { name: '무지개 지팡이', desc: '쉬지 않고 마법탄을 쏟아내요', set: { dmg: 27, cd: 0.42, n: 4, pierce: 2, speed: 330 } },
+  },
+  knife: {
+    name: '투척 단검', desc: '바라보는 방향으로 빠르게 던져요', pair: 'glove',
+    base: { dmg: 12, cd: 0.9, n: 2, area: 1, speed: 400, dur: 1.4, pierce: 1, knock: 25 },
+    up: [{ n: 1 }, { dmg: 4 }, { n: 1 }, { pierce: 1 }, { n: 1 }, { dmg: 5 }, { pierce: 1, n: 1 }],
+    evo: { name: '천 개의 칼날', desc: '틈 없이 칼날이 날아가요', set: { dmg: 23, cd: 0.32, n: 4, pierce: 3, speed: 470 } },
+  },
+  axe: {
+    name: '손도끼', desc: '위로 높이 던져 떨어지며 여러 적을 꿰뚫어요', pair: 'candle',
+    base: { dmg: 24, cd: 1.9, n: 1, area: 1, speed: 330, dur: 3, pierce: 4, knock: 50 },
+    up: [{ n: 1 }, { dmg: 12 }, { pierce: 2 }, { n: 1 }, { dmg: 12 }, { pierce: 3, area: 0.2 }, { dmg: 16, n: 1 }],
+    evo: { name: '재앙의 도끼', desc: '사방으로 회전하며 모든 것을 꿰뚫어요', set: { dmg: 72, cd: 1.9, n: 9, pierce: 999, area: 1.7, speed: 190 } },
+  },
+  scythe: {
+    name: '회전 낫', desc: '적에게 날아갔다가 되돌아오며 두 번 베어요', pair: 'clover',
+    base: { dmg: 13, cd: 1.7, n: 1, area: 1, speed: 330, dur: 2.6, pierce: 999, knock: 35 },
+    up: [{ dmg: 7 }, { n: 1 }, { area: 0.15, speed: 40 }, { dmg: 8 }, { n: 1 }, { cd: -0.2 }, { dmg: 10, area: 0.2 }],
+    evo: { name: '사신의 낫', desc: '거대한 낫 네 자루가 사방을 휩쓸어요', set: { dmg: 56, cd: 1.35, n: 4, area: 1.9, speed: 400 } },
+  },
+  book: {
+    name: '수호의 책', desc: '내 둘레를 돌며 다가오는 적을 밀쳐내요', pair: 'spell',
+    base: { dmg: 11, cd: 3.4, n: 2, area: 1, speed: 2.7, dur: 3, pierce: 999, knock: 110 },
+    up: [{ n: 1 }, { area: 0.2, speed: 0.4 }, { dmg: 7, dur: 0.5 }, { n: 1 }, { area: 0.15, speed: 0.4 }, { dmg: 8, dur: 0.5 }, { n: 1 }],
+    evo: { name: '금단의 서', desc: '책이 사라지지 않고 계속 돌아요', set: { dmg: 40, cd: 1, n: 7, area: 1.5, speed: 3.6, dur: 1e9 } },
+  },
+  fire: {
+    name: '화염구', desc: '맞으면 터져서 둘레의 적까지 태워요', pair: 'might',
+    base: { dmg: 19, cd: 2, n: 1, area: 1, speed: 210, dur: 2.5, pierce: 1, knock: 50 },
+    up: [{ dmg: 9 }, { n: 1 }, { area: 0.2 }, { dmg: 10, cd: -0.2 }, { n: 1 }, { area: 0.25 }, { dmg: 15, cd: -0.2 }],
+    evo: { name: '지옥불', desc: '화면을 뒤덮는 큰 폭발을 일으켜요', set: { dmg: 78, cd: 1.35, n: 4, area: 2, speed: 240 } },
+  },
+  aura: {
+    name: '빛의 성역', desc: '내 둘레의 적을 계속 태워요', pair: 'regen',
+    base: { dmg: 5, cd: 0.5, n: 1, area: 1, speed: 1, dur: 1, pierce: 999, knock: 14 },
+    up: [{ area: 0.25 }, { dmg: 3 }, { area: 0.2 }, { dmg: 3, cd: -0.05 }, { area: 0.2 }, { dmg: 4 }, { dmg: 4, area: 0.25 }],
+    evo: { name: '태양의 성역', desc: '성역 안에서 쓰러뜨리면 체력을 회복해요', set: { dmg: 30, cd: 0.38, area: 2.5 } },
+  },
+  poison: {
+    name: '독병', desc: '가까운 땅에 깨뜨려 독 웅덩이를 만들어요', pair: 'magnet',
+    base: { dmg: 7, cd: 3.4, n: 1, area: 1, speed: 1, dur: 2.6, pierce: 999, knock: 0 },
+    up: [{ n: 1, area: 0.15 }, { dmg: 5, dur: 0.4 }, { area: 0.2 }, { n: 1 }, { dmg: 5, dur: 0.4 }, { area: 0.2 }, { n: 1, dmg: 6 }],
+    evo: { name: '죽음의 안개', desc: '독 안개가 나를 따라 움직이며 번져요', set: { dmg: 28, cd: 2.4, n: 5, area: 1.9, dur: 4.2 } },
+  },
+  bolt: {
+    name: '번개 반지', desc: '화면 안 아무 적에게나 벼락을 내려요', pair: 'ring',
+    base: { dmg: 21, cd: 2.3, n: 2, area: 1, speed: 1, dur: 0.25, pierce: 999, knock: 0 },
+    up: [{ n: 1 }, { dmg: 10, area: 0.2 }, { n: 1 }, { dmg: 12 }, { n: 1, area: 0.2 }, { dmg: 14 }, { n: 2 }],
+    evo: { name: '천둥의 심판', desc: '같은 자리에 벼락이 두 번 떨어져요', set: { dmg: 78, cd: 1.7, n: 9, area: 1.9 } },
+  },
+  ice: {
+    name: '고드름', desc: '적을 꿰뚫고 느리게 만들어요', pair: 'armor',
+    base: { dmg: 13, cd: 1.5, n: 1, area: 1, speed: 310, dur: 1.6, pierce: 4, knock: 15 },
+    up: [{ n: 1 }, { dmg: 6 }, { pierce: 3 }, { n: 1 }, { dmg: 7, area: 0.15 }, { n: 1 }, { dmg: 8, pierce: 4 }],
+    evo: { name: '영원한 겨울', desc: '사방으로 퍼지며 맞은 적을 얼려요', set: { dmg: 40, cd: 1.3, n: 12, pierce: 999, area: 1.4, speed: 330 } },
+  },
+  bow: {
+    name: '사냥꾼의 활', desc: '가까운 적 쪽으로 화살을 부채꼴로 쏴요', pair: 'boots',
+    base: { dmg: 14, cd: 1.35, n: 2, area: 1, speed: 370, dur: 1.5, pierce: 2, knock: 35 },
+    up: [{ dmg: 5 }, { n: 1 }, { cd: -0.15 }, { n: 1 }, { dmg: 6 }, { pierce: 2 }, { n: 2 }],
+    evo: { name: '황금 태양궁', desc: '독화살이 폭풍처럼 쏟아져요', set: { dmg: 34, cd: 0.75, n: 8, pierce: 6, speed: 440 } },
+  },
+};
+
+const UP_NAMES = { dmg: '피해', n: '개수', pierce: '꿰뚫기', cd: '재사용', area: '범위', speed: '속도', dur: '지속' };
+/** 다음 레벨(2~8)에서 좋아지는 점 */
+export function upText(id, level) {
+  const w = WEAPONS[id];
+  return Object.entries(w.up[level - 2]).map(([k, v]) => {
+    const name = UP_NAMES[k];
+    if (k === 'cd') return `${name} ${v}초`.replace('-', '−');
+    if (k === 'dur') return `${name} +${v}초`;
+    if (k === 'area') return `${name} +${Math.round(v * 100)}%`;
+    if (k === 'speed') return `${name} +${Math.round((v / w.base.speed) * 100)}%`;
+    return `${name} +${v}`;
+  }).join(', ');
+}
+
+/** 보조 아이템: 레벨마다 능력이 더해진다. icon = 그림 이름 */
+export const PASSIVES = {
+  heart:  { name: '붉은 심장', stat: 'maxHp', per: 20, max: 5 },
+  tome:   { name: '빈 책', stat: 'cooldown', per: -0.07, max: 5 },
+  glove:  { name: '강철 장갑', stat: 'speed', per: 0.12, max: 5 },
+  candle: { name: '밤의 등불', stat: 'area', per: 0.1, max: 5 },
+  clover: { name: '행운의 부적', stat: 'luck', per: 0.15, max: 5 },
+  spell:  { name: '주문 묶음', stat: 'duration', per: 0.12, max: 5 },
+  might:  { name: '힘의 검', stat: 'might', per: 0.1, max: 5 },
+  regen:  { name: '생명의 돌', stat: 'regen', per: 0.3, max: 5 },
+  magnet: { name: '끌어당기는 고리', stat: 'magnet', per: 0.35, max: 5 },
+  ring:   { name: '복제 반지', stat: 'amount', per: 1, max: 2 },
+  armor:  { name: '판금 갑옷', stat: 'armor', per: 1, max: 5 },
+  boots:  { name: '바람 장화', stat: 'move', per: 0.08, max: 5 },
+  crown:  { name: '지혜의 투구', stat: 'growth', per: 0.1, max: 5 },
+};
+
+/** 몬스터. r = 몸 반지름, xp = 경험치, fly = 배경 위를 난다(통통 튀지 않음), shoot = 총알 쏘는 간격(초) */
+export const ENEMIES = {
+  bat:       { hp: 6, speed: 62, dmg: 5, xp: 1, r: 9, fly: true },
+  jelly:     { hp: 11, speed: 38, dmg: 6, xp: 1, r: 10 },
+  zrat:      { hp: 14, speed: 56, dmg: 6, xp: 1, r: 9 },
+  skel:      { hp: 22, speed: 46, dmg: 8, xp: 2, r: 9 },
+  spider:    { hp: 18, speed: 64, dmg: 7, xp: 2, r: 9 },
+  mush:      { hp: 52, speed: 32, dmg: 10, xp: 3, r: 12 },
+  zhound:    { hp: 34, speed: 72, dmg: 9, xp: 3, r: 11 },
+  ghost:     { hp: 32, speed: 58, dmg: 9, xp: 3, r: 10, fly: true },
+  skelw:     { hp: 66, speed: 48, dmg: 12, xp: 4, r: 11 },
+  wolf:      { hp: 48, speed: 86, dmg: 11, xp: 4, r: 11 },
+  eye:       { hp: 44, speed: 40, dmg: 10, xp: 5, r: 9, fly: true, shoot: 4.5 },
+  ghoul:     { hp: 88, speed: 56, dmg: 13, xp: 5, r: 11 },
+  mummy:     { hp: 150, speed: 38, dmg: 16, xp: 7, r: 13 },
+  flyskull:  { hp: 62, speed: 84, dmg: 12, xp: 5, r: 10, fly: true },
+  imp:       { hp: 80, speed: 76, dmg: 13, xp: 6, r: 10 },
+  wraith:    { hp: 110, speed: 64, dmg: 14, xp: 7, r: 11, fly: true },
+  lich:      { hp: 140, speed: 42, dmg: 14, xp: 9, r: 11, shoot: 4 },
+  firebat:   { hp: 90, speed: 96, dmg: 14, xp: 7, r: 11, fly: true },
+  hellhound: { hp: 150, speed: 88, dmg: 16, xp: 9, r: 13 },
+  golem:     { hp: 380, speed: 34, dmg: 22, xp: 14, r: 15 },
+  devil:     { hp: 200, speed: 70, dmg: 18, xp: 11, r: 12 },
+  dknight:   { hp: 290, speed: 60, dmg: 20, xp: 14, r: 13 },
+  thorn:     { hp: 60, speed: 0, dmg: 9, xp: 3, r: 13 },
+};
+
+/** 1분마다 나오는 몬스터 (앞에 여러 번 적을수록 자주) */
+export const WAVES = [
+  ['bat', 'bat', 'jelly'],
+  ['bat', 'jelly', 'zrat', 'zrat'],
+  ['zrat', 'skel', 'skel', 'bat'],
+  ['skel', 'spider', 'spider', 'mush'],
+  ['spider', 'zhound', 'mush', 'skel'],
+  ['zhound', 'ghost', 'ghost', 'skelw'],
+  ['skelw', 'wolf', 'ghost', 'eye'],
+  ['wolf', 'skelw', 'ghoul', 'eye'],
+  ['ghoul', 'mummy', 'flyskull', 'flyskull'],
+  ['flyskull', 'imp', 'ghoul', 'lich'],
+  ['imp', 'wraith', 'mummy', 'imp'],
+  ['wraith', 'firebat', 'lich', 'golem'],
+  ['firebat', 'hellhound', 'wraith', 'golem'],
+  ['hellhound', 'devil', 'devil', 'firebat'],
+  ['devil', 'dknight', 'hellhound', 'dknight'],
+];
+
+/** 보스. at = 나오는 시각(초). 마지막 보스를 잡으면 이긴다 */
+export const BOSSES = [
+  { at: 180, id: 'b_treant', name: '성난 고목', hp: 900, speed: 38, dmg: 14, r: 28, scale: 2.4, shoot: 3.8, shots: 7 },
+  { at: 360, id: 'b_spider', name: '거미 여왕', hp: 3800, speed: 54, dmg: 19, r: 30, scale: 2.6, shoot: 3.4, shots: 9 },
+  { at: 540, id: 'b_lich', name: '고대의 리치', hp: 10500, speed: 50, dmg: 26, r: 30, scale: 2.6, shoot: 2.4, shots: 14 },
+  { at: 720, id: 'b_dragon', name: '뼈의 용', hp: 22000, speed: 66, dmg: 32, r: 38, scale: 3.1, shoot: 2.4, shots: 16 },
+  { at: GAME_SECONDS, id: 'b_vampire', name: '밤의 군주', hp: 48000, speed: 74, dmg: 38, r: 36, scale: 3.2, shoot: 1.8, shots: 20, last: true },
+];
+
+/** 다음 레벨까지 필요한 경험치 */
+export const xpFor = (level) => {
+  if (level < 20) return 5 + (level - 1) * 8;
+  if (level < 40) return 157 + (level - 19) * 25;
+  return 657 + (level - 39) * 60 + Math.round((level - 39) ** 2 * 2.5);
+};
+
+/** 몬스터 공격력 배율 (처음 몇 분은 조금 약하다) */
+export const dmgScale = (seconds) => Math.min(1.1, 0.75 + (seconds / 60) * 0.035);
+/** 몬스터 이동 속도 배율 (후반에는 걸어서 떼어 내기 어렵다) */
+export const speedScale = (seconds) => 1 + (seconds / 60) * 0.018;
+
+/** 화면에 채워 둘 몬스터 수: 시간이 지날수록, 그리고 내 레벨이 오를수록 많아진다 */
+export const crowdFor = (seconds, level) => Math.min(340, Math.round(14 + (seconds / 60) * 8 + (level - 1) * 3.2));
+/** 한 번에 몰려나오는 수와 간격(초)도 레벨을 따라간다 */
+export const packFor = (level) => 2 + Math.floor(level / 4);
+export const gapFor = (seconds, level) => Math.max(0.22, 1.1 - seconds / 1500 - level * 0.012);
+/** 몬스터 체력 배율 */
+export const hpScale = (seconds, level) => 1 + (seconds / 60) * 0.07 + (level - 1) * 0.02;

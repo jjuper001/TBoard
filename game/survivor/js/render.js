@@ -1,0 +1,216 @@
+// 밤의 생존자 그리기 (캔버스). world를 읽기만 하고, world.events로 번쩍임·숫자를 만든다
+import { ATLAS, ATLAS_VERSION } from './atlas.js?v=95e31f2';
+
+const TAU = Math.PI * 2;
+export const ATLAS_URL = `${new URL('../img/atlas.png', import.meta.url).href.split('?')[0]}?v=${ATLAS_VERSION}`;
+const LEFT_ART = new Set(['s_arrow']); // 왼쪽을 보고 그려진 화살
+const hash = (x, y) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
+const make = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+
+export class Renderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.c = canvas.getContext('2d', { alpha: false });
+    this.fx = []; this.nums = []; this.shake = 0; this.flash = 0;
+    this.time = 0;
+  }
+
+  async load() {
+    const img = new Image();
+    img.src = ATLAS_URL;
+    await img.decode();
+    this.img = img;
+    // 맞았을 때 번쩍이는 하얀 그림
+    this.white = make(img.width, img.height);
+    const w = this.white.getContext('2d');
+    w.drawImage(img, 0, 0); w.globalCompositeOperation = 'source-in'; w.fillStyle = '#fff'; w.fillRect(0, 0, img.width, img.height);
+    // 땅: 풀 타일 16×16칸을 한 장으로
+    this.ground = make(512, 512);
+    const g = this.ground.getContext('2d');
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const h = hash(x + 5, y + 9) % 40;
+      const [sx, sy, sw, sh] = ATLAS[h < 3 ? `g${3 + h}` : `g${h % 3}`];
+      g.drawImage(img, sx, sy, sw, sh, x * 32, y * 32, 32, 32);
+    }
+    g.fillStyle = 'rgba(120,170,90,.16)'; g.fillRect(0, 0, 512, 512);
+    this.gem = ['#4aa3ff', '#46d160', '#ff4d5e'].map((color, i) => {
+      const s = 10 + i * 2; const o = make(s, s + 3); const q = o.getContext('2d');
+      const path = (m) => { q.beginPath(); q.moveTo(s / 2, m); q.lineTo(s - m, (s + 3) / 2); q.lineTo(s / 2, s + 3 - m); q.lineTo(m, (s + 3) / 2); q.closePath(); };
+      path(0); q.fillStyle = '#0b1020'; q.fill(); path(1.6); q.fillStyle = color; q.fill();
+      q.fillStyle = 'rgba(255,255,255,.75)'; q.fillRect(s / 2 - 1.5, 3.5, 2, 3);
+      return o;
+    });
+  }
+
+  /** 화면 크기에 맞추고, 보이는 세계 크기를 돌려준다 */
+  resize(w, h) {
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.w = w; this.h = h;
+    this.canvas.width = Math.round(w * this.dpr); this.canvas.height = Math.round(h * this.dpr);
+    this.zoom = Math.max(Math.min(w, h) / 380, Math.max(w, h) / 860);
+    return { w: w / this.zoom, h: h / this.zoom };
+  }
+
+  reset() { this.fx = []; this.nums = []; this.shake = 0; this.flash = 0; }
+
+  sprite(name, x, y, { scale = 1, rot = 0, flip = false, white = false, alpha = 1, sy = 1 } = {}) {
+    const a = ATLAS[name]; const c = this.c; const [ax, ay, w, h] = a;
+    c.save();
+    c.translate(x, y);
+    if (rot) c.rotate(rot);
+    c.scale(flip ? -scale : scale, scale * sy);
+    if (alpha !== 1) c.globalAlpha = alpha;
+    c.drawImage(white ? this.white : this.img, ax, ay, w, h, -w / 2, -h / 2, w, h);
+    c.restore();
+  }
+
+  /** 이번 장면에 생긴 일 → 번쩍임·숫자 */
+  take(events) {
+    for (const e of events) {
+      if (e.type === 'dmg') { if (this.nums.length < 70) this.nums.push({ x: e.x + (Math.random() - 0.5) * 12, y: e.y, n: e.n, age: 0, color: '#fff' }); }
+      else if (e.type === 'heal') this.nums.push({ self: true, x: 0, y: -24, n: `+${e.n}`, age: 0, color: '#6dff8a' });
+      else if (e.type === 'hurt') { this.shake = 0.18; }
+      else if (e.type === 'bomb') this.flash = 0.35;
+      else if (e.type === 'levelup') this.fx.push({ type: 'ring', self: true, age: 0, life: 0.5 });
+      else if (['slash', 'boom', 'bolt', 'kill'].includes(e.type) && this.fx.length < 160) {
+        this.fx.push({ ...e, age: 0, life: { slash: 0.2, boom: 0.35, bolt: 0.25, kill: 0.22 }[e.type], seed: Math.random() * 1000 });
+      }
+    }
+  }
+
+  draw(world, dt) {
+    this.time += dt;
+    const { c, dpr, zoom, w, h } = this; const p = world.p;
+    this.shake = Math.max(0, this.shake - dt); this.flash = Math.max(0, this.flash - dt);
+    const vw = w / zoom; const vh = h / zoom;
+    c.setTransform(dpr * zoom, 0, 0, dpr * zoom, 0, 0);
+    c.imageSmoothingEnabled = false;
+    const left = p.x - vw / 2 + (this.shake ? Math.sin(this.time * 90) * 3 : 0); const top = p.y - vh / 2;
+    c.translate(-left, -top);
+
+    for (let gx = Math.floor(left / 512) * 512; gx < left + vw; gx += 512) for (let gy = Math.floor(top / 512) * 512; gy < top + vh; gy += 512) c.drawImage(this.ground, gx, gy, 512.5, 512.5);
+    // 나무·기둥 (자리는 좌표로 정해져 늘 같다, 부딪히지 않음)
+    const D = 150;
+    for (let cx = Math.floor((left - 40) / D); cx <= (left + vw + 40) / D; cx++) for (let cy = Math.floor((top - 40) / D); cy <= (top + vh + 40) / D; cy++) {
+      const k = hash(cx, cy); if (k % 100 > 46 || (!cx && !cy)) continue;
+      const kind = [0, 0, 2, 2, 7, 7, 7, 1, 9, 3, 4, 5, 6, 8][(k >>> 8) % 14];
+      this.sprite(`d${kind}`, cx * D + (k >>> 12) % 110, cy * D + (k >>> 20) % 110, { scale: kind < 3 || kind === 9 ? 1.9 : 1.25, alpha: 0.92 });
+    }
+
+    for (const z of world.zones) {
+      const a = Math.min(1, z.life * 2.5) * 0.62; const s = (z.r * 2) / 30;
+      this.sprite(Math.floor(this.time * 5 + z.max) % 2 ? 'c_poison' : 'c_poison2', z.x, z.y, { scale: s, alpha: a });
+      c.strokeStyle = `rgba(140,255,120,${a * 0.7})`; c.lineWidth = 1.2; c.beginPath(); c.arc(z.x, z.y, z.r, 0, TAU); c.stroke();
+    }
+    const aura = world.weapon('aura');
+    if (aura?.radius) {
+      const r = aura.radius * (1 + Math.sin(this.time * 5) * 0.02);
+      const g = c.createRadialGradient(p.x, p.y, r * 0.2, p.x, p.y, r);
+      const col = aura.evolved ? '255,190,70' : '255,240,150';
+      g.addColorStop(0, `rgba(${col},.08)`); g.addColorStop(0.85, `rgba(${col},.26)`); g.addColorStop(1, `rgba(${col},.05)`);
+      c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.fill();
+      c.strokeStyle = `rgba(${col},.55)`; c.lineWidth = 1.5; c.stroke();
+    }
+    const seen = (o, m = 40) => o.x > left - m && o.x < left + vw + m && o.y > top - m && o.y < top + vh + m;
+    for (const g of world.gems) if (seen(g, 10)) { const im = this.gem[g.v < 3 ? 0 : g.v < 12 ? 1 : 2]; c.drawImage(im, g.x - im.width / 2, g.y - im.height / 2); }
+    for (const it of world.items) {
+      if (!seen(it)) continue;
+      const up = Math.sin(this.time * 4 + it.x) * 2;
+      if (it.kind === 'chest') this.chest(it.x, it.y + up, it.boss); else this.sprite(it.kind, it.x, it.y + up, { scale: 0.85 });
+    }
+
+    // 몬스터와 나는 아래쪽에 있는 것이 앞에 오게
+    const list = world.enemies.filter((e) => seen(e, 70));
+    list.push(p);
+    list.sort((a, b) => a.y - b.y);
+    for (const e of list) {
+      if (e === p) { if (world.enemies.length <= 60) this.hero(world); continue; }
+      const wob = this.time * (e.speed / 9) + e.id;
+      const still = e.freeze > 0 || e.fixed;
+      const fly = e.kind === 'bat' || e.kind === 'firebat' || e.kind === 'ghost' || e.kind === 'eye' || e.kind === 'flyskull' || e.kind === 'wraith';
+      const o = { scale: e.scale, flip: e.face > 0, rot: still ? 0 : Math.sin(wob) * (fly ? 0.05 : 0.1), sy: fly && !still ? 1 + Math.sin(wob * 2.2) * 0.12 : 1, white: e.flash > 0 };
+      const y = e.y - (still ? 0 : Math.abs(Math.sin(wob)) * (fly ? 4 : 2.5)) - (e.scale - 1) * 8;
+      if (e.elite) { c.fillStyle = 'rgba(255,205,70,.28)'; c.beginPath(); c.ellipse(e.x, e.y + 6 * e.scale + 7, 17 * e.scale, 7 * e.scale, 0, 0, TAU); c.fill(); }
+      this.sprite(e.kind, e.x, y, o);
+      if (e.freeze > 0 || e.slow > 0) { c.fillStyle = e.freeze > 0 ? 'rgba(150,220,255,.38)' : 'rgba(120,190,255,.2)'; c.beginPath(); c.ellipse(e.x, e.y, e.r * 1.1, e.r * 1.25, 0, 0, TAU); c.fill(); }
+    }
+
+    for (const b of world.shots) {
+      if (!seen(b)) continue;
+      this.sprite(b.sprite, b.x, b.y, { scale: b.scale * (b.orbit ? Math.min(1, b.age * 4, b.life > 1e6 ? 1 : b.life * 4) : 1), rot: b.rot + (LEFT_ART.has(b.sprite) ? Math.PI : 0) });
+    }
+    for (const b of world.bullets) this.sprite('s_orb', b.x, b.y, { scale: 0.62, rot: this.time * 4 });
+
+    this.drawFx(p, dt);
+    if (world.enemies.length > 60) this.hero(world); // 붐비면 내 캐릭터를 맨 위에
+    this.drawNums(p, dt);
+
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (this.flash) { c.fillStyle = `rgba(255,255,255,${this.flash * 1.8})`; c.fillRect(0, 0, w, h); }
+    if (this.shake) { c.fillStyle = `rgba(210,20,30,${this.shake})`; c.fillRect(0, 0, w, h); }
+  }
+
+  hero(world) {
+    const { c } = this; const p = world.p;
+    c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(p.x, p.y + 14, 10, 3.5, 0, 0, TAU); c.fill();
+    // 몬스터 사이에서도 내 캐릭터가 바로 보이게 발밑에 밝은 고리
+    c.strokeStyle = 'rgba(255,240,170,.85)'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(p.x, p.y + 14, 15, 6, 0, 0, TAU); c.stroke();
+    const step = p.moving ? [0, 1, 0, 2][Math.floor(p.walked / 11) % 4] : 0;
+    const blink = p.hurt > 0 && Math.floor(this.time * 18) % 2 === 0;
+    this.sprite(`${world.hero}${step}`, p.x, p.y - (step ? 1.5 : 0), { flip: p.face > 0, white: blink, rot: p.moving ? Math.sin(p.walked / 7) * 0.04 : 0, scale: 1.08 });
+    const w = 30; const r = Math.max(0, p.hp / world.stats.maxHp);
+    c.fillStyle = '#16080a'; c.fillRect(p.x - w / 2 - 1, p.y + 19, w + 2, 5);
+    c.fillStyle = r > 0.35 ? '#e2343f' : '#ff7b2e'; c.fillRect(p.x - w / 2, p.y + 20, w * r, 3);
+  }
+
+  chest(x, y, boss) {
+    const { c } = this; const body = boss ? '#b8412f' : '#9a5b22';
+    c.fillStyle = `rgba(255,215,90,${0.25 + Math.sin(this.time * 6) * 0.1})`; c.beginPath(); c.arc(x, y, 20, 0, TAU); c.fill();
+    c.fillStyle = '#1c0f06'; c.fillRect(x - 13, y - 10, 26, 20);
+    c.fillStyle = body; c.fillRect(x - 11, y - 8, 22, 7); c.fillRect(x - 11, y, 22, 8);
+    c.fillStyle = '#ffd35a'; c.fillRect(x - 11, y - 1.5, 22, 2); c.fillRect(x - 3, y - 4, 6, 7); c.fillRect(x - 11, y - 8, 3, 16); c.fillRect(x + 8, y - 8, 3, 16);
+    c.fillStyle = '#1c0f06'; c.fillRect(x - 1, y - 2, 2, 3);
+  }
+
+  drawFx(p, dt) {
+    const { c } = this;
+    for (const f of this.fx) {
+      f.age += dt; const k = Math.min(1, f.age / f.life);
+      if (f.type === 'slash') {
+        const x = p.x + f.side * 6; const reach = f.len * Math.min(1, k * 2.4);
+        c.save(); c.translate(x, f.y); c.scale(f.side, 1); c.globalAlpha = 1 - k * k;
+        c.beginPath(); c.moveTo(0, 6); c.quadraticCurveTo(reach * 0.55, -f.half * 1.5, reach, -f.half * 0.1); c.quadraticCurveTo(reach * 0.6, -f.half * 0.3, 0, 6); c.closePath();
+        c.fillStyle = f.evolved ? '#ff4a5a' : '#fff'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = f.evolved ? '#7d0d1c' : '#8fb7ff'; c.stroke();
+        c.beginPath(); c.moveTo(0, 6); c.quadraticCurveTo(reach * 0.6, f.half * 1.5, reach * 0.95, f.half * 0.2); c.quadraticCurveTo(reach * 0.55, f.half * 0.6, 0, 6);
+        c.globalAlpha *= 0.6; c.fill(); c.restore();
+      } else if (f.type === 'boom') {
+        this.sprite('c_fire', f.x, f.y, { scale: (f.r * 2 / 30) * (0.5 + k * 0.5), alpha: 1 - k, rot: f.seed });
+        c.strokeStyle = `rgba(255,220,120,${1 - k})`; c.lineWidth = 2; c.beginPath(); c.arc(f.x, f.y, f.r * (0.4 + 0.6 * k), 0, TAU); c.stroke();
+      } else if (f.type === 'bolt') {
+        c.globalAlpha = 1 - k; c.lineJoin = 'round';
+        for (const [lw, col] of [[7, 'rgba(90,150,255,.45)'], [2.4, '#e9fbff']]) {
+          c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(f.x + 20, f.y - 260);
+          for (let i = 1; i < 8; i++) c.lineTo(f.x + 20 * (1 - i / 8) + Math.sin(f.seed + i * 2.7) * 13, f.y - 260 + (260 * i) / 8);
+          c.lineTo(f.x, f.y); c.stroke();
+        }
+        c.fillStyle = 'rgba(160,220,255,.4)'; c.beginPath(); c.ellipse(f.x, f.y, f.r, f.r * 0.55, 0, 0, TAU); c.fill(); c.globalAlpha = 1;
+      } else if (f.type === 'kill') this.sprite(f.kind, f.x, f.y - k * 8, { scale: f.scale * (1 - k * 0.4), flip: f.face > 0, white: true, alpha: 0.8 * (1 - k) });
+      else if (f.type === 'ring') { c.strokeStyle = `rgba(255,225,120,${1 - k})`; c.lineWidth = 4; c.beginPath(); c.arc(p.x, p.y, 14 + k * 70, 0, TAU); c.stroke(); }
+    }
+    this.fx = this.fx.filter((f) => f.age < f.life);
+  }
+
+  drawNums(p, dt) {
+    const { c } = this;
+    c.textAlign = 'center'; c.lineWidth = 2.6; c.strokeStyle = 'rgba(10,10,20,.85)'; c.lineJoin = 'round';
+    for (const n of this.nums) {
+      n.age += dt; const k = n.age / 0.55; if (k >= 1) continue;
+      const x = n.self ? p.x : n.x; const y = (n.self ? p.y + n.y : n.y) - 14 * k;
+      const size = typeof n.n === 'number' ? Math.min(17, 9 + Math.log10(n.n + 1) * 3) : 13;
+      c.font = `800 ${size}px system-ui, sans-serif`; c.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1;
+      c.strokeText(n.n, x, y); c.fillStyle = n.color; c.fillText(n.n, x, y);
+    }
+    c.globalAlpha = 1;
+    this.nums = this.nums.filter((n) => n.age < 0.55);
+  }
+}

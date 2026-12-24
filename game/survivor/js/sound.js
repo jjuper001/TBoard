@@ -1,0 +1,64 @@
+// 밤의 생존자 효과음: 소리 파일 없이 브라우저가 바로 만든다 (Web Audio)
+let ctx = null; let on = true; let out = null;
+const last = {};
+
+/** 첫 누르기 안에서 불러야 휴대폰에서 소리가 난다 */
+export function unlock() {
+  try {
+    if (!ctx) {
+      ctx = new (window.AudioContext ?? window.webkitAudioContext)();
+      out = ctx.createGain(); out.gain.value = 0.22; out.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+  } catch {}
+}
+export const setSound = (v) => { on = v; };
+
+function tone(type, f0, f1, dur, vol, delay = 0) {
+  const t = ctx.currentTime + delay;
+  const o = ctx.createOscillator(); const g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.02);
+}
+let noiseBuf = null;
+function noise(dur, vol, freq) {
+  if (!noiseBuf) {
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.6, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t = ctx.currentTime; const s = ctx.createBufferSource(); const f = ctx.createBiquadFilter(); const g = ctx.createGain();
+  s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(80, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + dur);
+}
+const chord = (list, step, dur = 0.25, type = 'square', vol = 0.16) => list.forEach((f, i) => tone(type, f, f, dur, vol, i * step));
+
+// 이름 → [다시 낼 수 있는 간격(초), 소리]
+const SOUNDS = {
+  shoot: [0.09, () => tone('square', 720, 340, 0.07, 0.05)],
+  throw: [0.12, () => tone('triangle', 300, 560, 0.12, 0.12)],
+  whip: [0.12, () => noise(0.09, 0.16, 5200)],
+  fire: [0.15, () => noise(0.2, 0.15, 1400)],
+  ice: [0.12, () => tone('sine', 1500, 900, 0.1, 0.09)],
+  glass: [0.15, () => { tone('triangle', 1900, 700, 0.09, 0.08); noise(0.12, 0.07, 6000); }],
+  bolt: [0.12, () => noise(0.25, 0.22, 3200)],
+  boom: [0.1, () => noise(0.28, 0.26, 700)],
+  kill: [0.05, () => tone('square', 190, 70, 0.06, 0.05)],
+  gem: [0.045, () => tone('sine', 1050 + Math.random() * 250, 1500, 0.06, 0.09)],
+  hurt: [0.2, () => tone('sawtooth', 220, 70, 0.18, 0.2)],
+  heal: [0.2, () => chord([523, 784], 0.07, 0.15, 'sine')],
+  levelup: [0.3, () => chord([523, 659, 784, 1047], 0.07)],
+  chest: [0.3, () => chord([392, 523, 659, 784, 1047, 1319], 0.08)],
+  boss: [1, () => chord([110, 104, 98], 0.22, 0.4, 'sawtooth', 0.22)],
+  over: [1, () => chord([392, 330, 262, 196], 0.2, 0.4, 'triangle', 0.25)],
+  win: [1, () => chord([523, 659, 784, 1047, 784, 1047, 1319], 0.12, 0.35)],
+};
+
+export function play(name) {
+  if (!on || !ctx || ctx.state !== 'running' || !SOUNDS[name]) return;
+  const [gap, fn] = SOUNDS[name];
+  if (ctx.currentTime - (last[name] ?? -9) < gap) return;
+  last[name] = ctx.currentTime;
+  try { fn(); } catch {}
+}
