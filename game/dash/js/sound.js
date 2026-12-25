@@ -1,4 +1,4 @@
-// 달려라, 모찌! 소리: 소리 파일 없이 브라우저가 바로 만든다 (Web Audio). 음악은 새로 지은 짧은 곡 둘(달리기·달빛 질주)
+// 판타지 런 소리: 소리 파일 없이 브라우저가 바로 만든다 (Web Audio). 음악은 새로 지은 짧은 곡 둘(달리기·달빛 질주)
 let ctx = null; let out = null; let musicOut = null; let on = true; let musicOn = true; let song = null; let next = 0; let beat = 0; let timer = null; const last = {};
 export function unlock() { try { if (!ctx) { ctx = new (window.AudioContext ?? window.webkitAudioContext)(); const lim = ctx.createDynamicsCompressor(); lim.connect(ctx.destination); out = ctx.createGain(); out.gain.value = 0.3; out.connect(lim); musicOut = ctx.createGain(); musicOut.gain.value = 0.2; musicOut.connect(lim); } if (ctx.state !== 'running' && !document.hidden) ctx.resume(); } catch {} }
 export const setSound = (v) => { on = v; }; export const setMusic = (v) => { musicOn = v; if (!v) stop(); else if (song) start(); };
@@ -15,12 +15,12 @@ export const SOUNDS = {
 };
 export function play(e) { const s = SOUNDS[e.type]; if (!on || !ctx || ctx.state !== 'running' || !s) return; if (ctx.currentTime - (last[e.type] ?? -9) < s[0]) return; last[e.type] = ctx.currentTime; try { s[1](e); } catch {} }
 
-// 음악: 8마디를 되풀이한다. 숫자 = 다장조에서의 반음 (0 = 도), null = 쉼
+// 음악: 단조로 지은 짧은 가락을 되풀이한다. 숫자 = 도에서 반음 몇 개 위인지 (9 = 라), null = 쉼
 const NOTE = (n) => 261.63 * 2 ** (n / 12);
 export const SONGS = {
-  run: { bpm: 152, bass: [0, 7, 9, 5], lead: [12, null, 16, 19, null, 16, 12, 14, 16, null, 14, 12, 7, null, 9, null, 12, null, 16, 21, null, 19, 16, 12, 17, 16, 14, 11, 12, null, 7, null] },
-  fever: { bpm: 176, bass: [5, 7, 4, 9], lead: [17, 21, 24, 21, 17, 24, 21, 24, 19, 23, 26, 23, 19, 26, 23, 26, 16, 19, 23, 19, 16, 23, 19, 23, 21, 24, 28, 24, 26, 24, 23, 19] },
-  title: { bpm: 104, bass: [0, 9, 5, 7], lead: [12, null, null, 16, null, null, 19, null, 21, null, null, 19, null, null, 16, null, 17, null, null, 21, null, null, 19, null, 14, null, null, 16, null, null, 11, null] },
+  run: { bpm: 156, bass: [9, 5, 0, 4], lead: [21, null, 16, 12, 21, null, 24, 23, 21, null, 17, 12, 17, null, 21, 19, 16, null, 12, 7, 12, null, 16, 19, 23, null, 20, 16, 20, null, 23, 26] },
+  fever: { bpm: 180, bass: [5, 7, 9, 9], lead: [17, 21, 24, 21, 29, 24, 21, 24, 19, 23, 26, 23, 31, 26, 23, 26, 21, 24, 28, 24, 33, 28, 24, 28, 33, 28, 24, 21, 24, 28, 33, 28] },
+  title: { bpm: 100, bass: [9, 5, 0, 4], lead: [21, null, null, 16, null, null, 24, null, 21, null, null, 17, null, null, 12, null, 19, null, null, 16, null, null, 24, null, 23, null, null, 20, null, null, 16, null] },
 };
 function start() { if (timer) return; next = 0; timer = setInterval(() => {
   if (!ctx || ctx.state !== 'running' || !song) return; if (next < ctx.currentTime) next = ctx.currentTime + 0.05; const s = SONGS[song]; const step = 30 / s.bpm;

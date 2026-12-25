@@ -1,6 +1,6 @@
 // 특별 스테이지: 혼자 하기·함께 버티기에서 깨면 다음 지역으로 넘어간다. 숫자는 data.js의 MISSIONS·TOUR. DOM·네트워크 없음
 // w.mission = { kind, need, got, left, r, points: [{ x, y, done }] } 또는 null. 판을 여는 기기에서만 돌고 상태로 함께 보낸다 (codec.js)
-import { MISSIONS, TOUR, party } from './data.js?v=46c870ec';
+import { MISSIONS, TOUR, party } from './data.js?v=58fccee1';
 
 export const KINDS = Object.keys(MISSIONS);
 const TAU = Math.PI * 2;

@@ -1,6 +1,6 @@
 // 더블 클릭 기술이 세상에 일으키는 일(피해·밀치기·느려지기). 움직임은 skill.js, 숫자는 data.js의 SKILLS
 // 규칙이 도는 기기(혼자 하기는 나, 같이 하기는 판을 연 사람)에서만 돈다. world.p = 기술을 쓴 사람
-import { shot } from './weapons.js?v=46c870ec';
+import { shot } from './weapons.js?v=58fccee1';
 
 const TAU = Math.PI * 2;
 

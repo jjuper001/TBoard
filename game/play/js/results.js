@@ -6,9 +6,9 @@
 // - 임시 방(오락실 게시판에 방 글이 없는 방 = 게임 화면 아래 채팅이 숨는 방)인지는 서버가 판단해 적지 않는다 (null을 돌려줌)
 // - 같은 판을 여러 번 보내도(판정 담당이 바뀜·다시 그림) 서버가 열쇠(key)로 한 줄로 합친다. 나중에 온 등수로 바꾼다
 // - 오류(함수 없음 PGRST202 = R0015 적용 전, 연결 실패 등)는 조용히 넘어간다 → R0015 전에도 같이 하기는 그대로
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=46c870ec';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=46c870ec';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=46c870ec';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=58fccee1';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=58fccee1';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=58fccee1';
 
 export const RESULT_RPC = 'tgame_result_post';
 export const MAX_RANKS = 20;   // 서버 검사와 같다
@@ -163,4 +163,10 @@ export function createFinisher(send, amHost) {
     try { send(result); } catch {}
     return true;
   };
+}
+
+/** 🏃 판타지 런(DashRace): 모두 끝났을 때, 멀리 간 순. 도중에 나간 사람도 거기까지 */
+export function dashResult(race, channel) {
+  if (race?.phase !== 'over') return null; const list = race.ranking(); const n = (v) => v.toLocaleString('ko-KR');
+  return pack('dash', channel, `${race.round}:${race.at}`, `${list.length}명`, rankRows(list, { score: (p) => `${n(p.distance)}m${p.out ? ' (나감)' : ` · ${n(p.score)}점`}`, same: (a, b) => a.rank === b.rank }));
 }

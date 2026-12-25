@@ -1,7 +1,7 @@
-// 달려라, 모찌! 규칙: 달리기·뛰기·미끄러지기·매달리기, 부딪힘, 아이템. DOM 없음 (시험에서도 import)
+// 판타지 런 규칙: 달리기·뛰기·미끄러지기·매달리기, 부딪힘, 아이템. DOM 없음 (시험에서도 import)
 // 화면은 run을 읽어 그리고, run.events에 쌓인 일(소리·번쩍임)을 매 장면 꺼내 간다
-import { STEP, SPEED, JUMP, BODY, HP, SAFE, FEVER, POWER, STAGES, STAGE_SEC, HEROES } from './data.js?v=46c870ec';
-import { PATTERNS } from './patterns.js?v=46c870ec';
+import { STEP, JUMP, BODY, HP, SAFE, FEVER, POWER, STAGES, STAGE_SEC, HEROES, DEFAULT_HERO, speedAt, timeAt } from './data.js?v=58fccee1';
+import { PATTERNS } from './patterns.js?v=58fccee1';
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -48,7 +48,7 @@ export function move(b, input, objs, speed, dt, solid = false) {
 }
 
 export const BOX = { spike: { half: 11, y0: 0, y1: 30 }, wall: { half: 12, y0: 0, y1: 84 }, bar: { half: 0, y0: 30, y1: 300 } };
-/** 부딪힌 장애물. big = 왕떡이면 몸이 크다 */
+/** 부딪힌 장애물. big = 거인이면 몸이 크다 */
 export function hits(b, objs, big = 1) {
   const top = b.y + (b.slide ? BODY.low : BODY.tall) * big;
   for (const o of objs) { const q = BOX[o.kind]; if (!q || o.broken) continue; const x0 = o.x - q.half; const x1 = o.x + (o.w ?? 0) + q.half; if (b.x + BODY.half * big > x0 && b.x - BODY.half * big < x1 && top > q.y0 && b.y < q.y1) return o; }
@@ -60,10 +60,10 @@ export function lay(pattern, x, speed, id = () => 0) {
 }
 
 export class Run {
-  constructor(hero = 'mochi', { seed = (Math.random() * 2 ** 32) >>> 0 } = {}) {
+  constructor(hero = DEFAULT_HERO, { seed = (Math.random() * 2 ** 32) >>> 0 } = {}) {
     this.hero = hero; const h = HEROES[hero]; this.h = h; this.rand = rng(seed); this.nextId = 1;
     this.b = newBody(h.jumps ?? 2); this.objs = []; this.madeTo = 700; this.last = '';
-    this.t = 0; this.speed = SPEED.start; this.boost = 0; this.maxHp = HP.max * (h.hp ?? 1); this.hp = this.maxHp; this.safe = 0;
+    this.t = 0; this.speed = speedAt(0); this.boost = 0; this.maxHp = HP.max * (h.hp ?? 1); this.hp = this.maxHp; this.safe = 0;
     this.score = 0; this.candy = 0; this.combo = 0; this.fever = 0; this.feverLeft = 0; this.power = { magnet: 0, giant: 0, turbo: 0 }; this.potionAt = 9; this.powerAt = 14;
     this.stage = 0; this.over = false; this.events = []; this.lift = 0; this.falls = 0; this.hitCount = 0; this.grabs = 0;
     this.make();
@@ -74,12 +74,15 @@ export class Run {
   get distance() { return Math.floor(this.b.x / 50); }
   get need() { return Math.round(FEVER.need * (this.h.fever ?? 1)); }
 
-  /** 앞길을 이어 붙인다 */
+  /** 지금 자리가 몇 번째 배경인지 (0부터) */
+  get place() { return timeAt(this.b.x) / STAGE_SEC; }
+
+  /** 앞길을 이어 붙인다. 자리만 보고 정해서 같은 시드면 누가 달려도 같은 길이다 */
   make() {
     while (this.madeTo < this.b.x + 2600) {
-      const level = Math.floor(this.t / STAGE_SEC); const list = PATTERNS.filter((p) => p[1] <= level && p[0] !== this.last && (p[0] !== '쉬는 길' || this.rand() < 0.5));
-      const p = list[Math.floor(this.rand() * list.length)]; this.last = p[0]; const speed = this.speed; const objs = lay(p, this.madeTo, speed, () => this.nextId++);
-      const eta = this.t + (this.madeTo - this.b.x) / speed; const spot = objs.filter((o) => o.kind === 'candy');
+      const eta = timeAt(this.madeTo); const level = Math.floor(eta / STAGE_SEC); const list = PATTERNS.filter((p) => p[1] <= level && p[0] !== this.last && (p[0] !== '쉬는 길' || this.rand() < 0.5));
+      const p = list[Math.floor(this.rand() * list.length)]; this.last = p[0]; const speed = speedAt(this.madeTo); const objs = lay(p, this.madeTo, speed, () => this.nextId++);
+      const spot = objs.filter((o) => o.kind === 'candy');
       if (spot.length && eta > this.potionAt) { this.potionAt = eta + 12 + this.rand() * 4; const o = spot[Math.floor(spot.length / 2)]; o.kind = 'potion'; }
       else if (spot.length && eta > this.powerAt) { this.powerAt = eta + 13 + this.rand() * 8; const o = spot[Math.floor(spot.length / 2)]; o.kind = ['magnet', 'giant', 'turbo'][Math.floor(this.rand() * 3)]; }
       this.objs.push(...objs); this.madeTo += (p[2] + Math.max(0.12, 0.4 - level * 0.05)) * speed;
@@ -91,9 +94,9 @@ export class Run {
     if (this.over) return; const { b } = this;
     this.t += dt; this.safe = Math.max(0, this.safe - dt); this.boost *= Math.max(0, 1 - 2.2 * dt);
     for (const k of Object.keys(this.power)) this.power[k] = Math.max(0, this.power[k] - dt);
-    this.speed = Math.min(SPEED.max, SPEED.start + this.t * SPEED.more); const rate = (this.feverLeft > 0 ? FEVER.speed : this.power.turbo > 0 ? 1.7 : 1) + this.boost;
+    this.speed = speedAt(b.x); const rate = (this.feverLeft > 0 ? FEVER.speed : this.power.turbo > 0 ? 1.7 : 1) + this.boost;
     const near = this.objs.filter((o) => o.x < b.x + 160 && o.x + (o.w ?? 0) > b.x - 160);
-    if (this.lift > 0) { // 구덩이에 빠지면 풍선이 건너편으로 옮겨 준다
+    if (this.lift > 0) { // 구덩이에 빠지면 박쥐들이 건너편으로 옮겨 준다
       this.lift -= dt; b.x += this.speed * 1.3 * dt; b.y += (120 - b.y) * Math.min(1, dt * 7); b.vy = 0; b.ground = false; b.left = b.jumps; if (this.lift <= 0) this.lift = this.objs.some((o) => o.kind === 'pit' && b.x > o.x - 20 && b.x < o.x + o.w + 40) ? 0.05 : 0;
     } else {
       for (const what of move(b, input, near, this.speed * rate, dt, this.rush || this.power.giant > 0)) { if (what === 'perfect') { this.boost = 0.7; this.score += 300; } if (what === 'grab' || what === 'swing') this.grabs++; this.emit(what); }
@@ -105,7 +108,7 @@ export class Run {
     this.score += this.speed * rate * dt * 0.1;
     if (this.feverLeft > 0) { this.feverLeft -= dt; if (this.feverLeft <= 0) { this.feverLeft = 0; this.safe = SAFE; this.emit('calm'); } }
     else this.hp -= (HP.drain + this.t * HP.drainMore) * dt;
-    const stage = Math.floor(this.t / STAGE_SEC); if (stage !== this.stage) { this.stage = stage; this.emit('stage', { name: STAGES[stage % STAGES.length].name }); }
+    const stage = Math.floor(this.place); if (stage > this.stage) { this.stage = stage; this.emit('stage', { name: STAGES[stage % STAGES.length].name }); }
     if (this.hp <= 0) { this.hp = 0; this.over = true; this.emit('over'); return; }
     this.make();
   }
@@ -123,7 +126,7 @@ export class Run {
         this.candy++; this.combo++; this.score += 10 + Math.min(40, Math.floor(this.combo / 10) * 2); this.emit('candy', { x: o.x, y: o.y, n: this.combo });
         if (!this.feverLeft && ++this.fever >= this.need) { this.fever = 0; this.feverLeft = FEVER.sec + (this.h.feverSec ?? 0); b.hang = null; this.lift = 0; this.emit('fever'); }
       } else if (o.kind === 'potion') { this.hp = Math.min(this.maxHp, this.hp + HP.potion * (this.h.potion ?? 1)); this.score += 50; this.emit('potion', { x: o.x, y: o.y }); }
-      else { this.power[o.kind] = POWER[o.kind].sec * (o.kind === 'magnet' ? this.h.magnet ?? 1 : 1); if (o.kind === 'turbo') b.hang = null; this.emit('power', { kind: o.kind, x: o.x, y: o.y }); }
+      else { this.power[o.kind] = POWER[o.kind].sec * (this.h.long?.[o.kind] ?? 1); if (o.kind === 'turbo') b.hang = null; this.emit('power', { kind: o.kind, x: o.x, y: o.y }); }
     }
     if (gone) this.objs = this.objs.filter((o) => !o.got);
   }

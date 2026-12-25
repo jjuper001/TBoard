@@ -1,5 +1,5 @@
 // 길의 구간들. 가로 자리를 "초"로 적고 놓을 때의 빠르기를 곱한다 → 빨라져도 뛰는 박자가 같다. 구간마다 안 맞고 지나갈 길이 있는지 시험한다
-// add(종류, 초, 값): pit 구덩이 w초 / spike 낮은 가시 / wall 높은 벽 / bar 머리 위 막대(미끄러지기) w초 / wire 줄(매달려 미끄러짐) w초 / rope 흔들리는 덩굴 / candy 별사탕 y
+// add(종류, 초, 값): pit 구덩이 w초 / spike 낮은 가시 / wall 높은 벽 / bar 머리 위 막대(미끄러지기) w초 / wire 줄(매달려 미끄러짐) w초 / rope 흔들리는 덩굴 / candy 마나석 y
 const arc = (add, at, sec, top, n = 6, base = 26) => { for (let i = 0; i < n; i++) { const q = (i + 0.5) / n; add('candy', at + sec * q, { y: base + top * 4 * q * (1 - q) }); } };
 const line = (add, at, sec, y = 26, gap = 0.11) => { for (let t = 0; t <= sec + 1e-6; t += gap) add('candy', at + t, { y }); };
 
