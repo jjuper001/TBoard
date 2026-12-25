@@ -1,0 +1,66 @@
+// 실제 저장소: Supabase (표·함수는 요청서 R0040). 건강 값과 키를 브라우저 저장소에 남기지 않는다
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { empty } from './model.js';
+import { addDays, kstDay } from './rules/dates.js';
+let client;
+// 게시판과 같은 설정이라 같은 주소에서는 게시판 로그인을 함께 쓴다 (storageKey를 바꾸지 않는다)
+export const sb = () => (client ??= window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { detectSessionInUrl: false } }) : null);
+export async function session() { const r = await sb()?.auth.getSession(); return r?.data?.session ?? null; }
+export async function login(email, password) {
+  const { error } = await sb().auth.signInWithPassword({ email, password });
+  if (error) throw new Error(/invalid/i.test(error.message) ? '아이디나 비밀번호가 맞지 않아요.' : '로그인하지 못했어요. 연결을 확인해 주세요.');
+}
+const ok = (r) => {
+  if (!r.error) return r.data;
+  const none = ['42P01', 'PGRST205', 'PGRST202'].includes(r.error.code);
+  throw Object.assign(new Error(none ? '아직 저장할 곳이 준비되지 않았어요.' : '저장하거나 읽지 못했어요. 연결을 확인하고 다시 해 주세요.'), { kind: none ? 'no_tables' : 'db' });
+};
+const num = (v) => (v == null ? null : Number(v));
+export function remoteStore(userId) {
+  const S = empty(), T = (t) => sb().from(t), up = async (t, row, on) => ok(await T(t).upsert({ ...row, user_id: userId, updated_at: new Date().toISOString() }, on ? { onConflict: on } : undefined));
+  async function all(t, col, from) { // 1000줄씩 끊어 받는다
+    const out = [];
+    for (let i = 0; ; i += 1000) { const d = ok(await T(t).select('*').gte(col, from).order(col).range(i, i + 999)); out.push(...d); if (d.length < 1000) return out; }
+  }
+  async function loadGarmin() {
+    const from = addDays(kstDay(Date.now()), -400);
+    const [n, a, g] = await Promise.all([all('thealth_garmin_days', 'day', from), all('thealth_activities', 'day', from), T('thealth_garmin_state').select('*').maybeSingle().then(ok)]);
+    S.nights = Object.fromEntries(n.map((x) => [x.day, { sleepMin: x.sleep_min, sleepScore: x.sleep_score, bed: x.bed_min, wake: x.wake_min, hrv: x.hrv, rhr: x.rhr, vo2: x.vo2max, weight: num(x.weight_kg), steps: x.steps, stress: x.stress, battery: x.battery, kcal: x.kcal }]));
+    S.acts = a.map((x) => ({ id: x.id, day: x.day, start: x.start_min, sport: x.sport, km: num(x.km), min: num(x.min), hr: x.hr, climb: x.climb_m }));
+    S.garmin = g ? { connected: g.connected, last4: g.last4, expiresOn: g.expires_on, lastOkAt: g.last_ok_at ? Date.parse(g.last_ok_at) : null, lastError: g.last_error, seen: g.seen ?? {} } : null;
+  }
+  return {
+    sample: false, now: () => Date.now(),
+    async load() {
+      const from = addDays(kstDay(Date.now()), -400);
+      const [st, card, days, meals, plans, months, can] = await Promise.all([
+        T('thealth_settings').select('data').maybeSingle().then(ok), T('thealth_health_card').select('*').maybeSingle().then(ok), all('thealth_days', 'day', from), all('thealth_meals', 'day', addDays(from, 340)), all('thealth_plans', 'day', from), all('thealth_months', 'month', from), sb().rpc('thealth_garmin_can').then(ok), loadGarmin(),
+      ]);
+      S.settings = st?.data ?? {}; S.canGarmin = can === true;
+      S.card = card ? { heart: card.heart, metabolic: card.metabolic, foodAvoid: card.food_avoid, meds: card.meds, injuries: card.injuries, checked: card.checked } : null;
+      S.days = Object.fromEntries(days.map((d) => [d.day, { ...d.data, weight: num(d.weight_kg) ?? undefined }]));
+      S.meals = meals.map((m) => ({ id: m.id, day: m.day, slot: m.slot, source: m.source, data: m.data }));
+      S.weeks = Object.fromEntries(plans.filter((p) => p.kind === 'week').map((p) => [p.day, p.data]));
+      S.months = Object.fromEntries(months.map((m) => [m.month, m.data]));
+      return S;
+    },
+    putSettings: () => up('thealth_settings', { data: S.settings }),
+    putCard: () => { const c = S.card; return up('thealth_health_card', { heart: c.heart, metabolic: c.metabolic, food_avoid: c.foodAvoid, meds: c.meds, injuries: c.injuries, checked: c.checked === true }); },
+    putDay: (day) => { const { weight, ...data } = S.days[day]; return up('thealth_days', { day, data, weight_kg: weight ?? null }); },
+    addMeal: async (m) => { const d = ok(await T('thealth_meals').insert({ ...m, user_id: userId }).select('id').single()); return { id: d.id, ...m }; },
+    delMeal: async (id) => ok(await T('thealth_meals').delete().eq('id', id)),
+    putWeek: (monday) => up('thealth_plans', { kind: 'week', day: monday, data: S.weeks[monday] }),
+    putAdvice: (day, data) => up('thealth_plans', { kind: 'advice', day, data }),
+    putMonth: (month) => up('thealth_months', { month, data: S.months[month] }),
+    deleteAll: async () => { ok(await sb().rpc('thealth_delete_all')); Object.assign(S, empty(), { canGarmin: S.canGarmin }); },
+    /** 키는 이 요청 본문으로만 나간다. 저장·기록하지 않는다 */
+    async garmin(action, body = {}) {
+      const s = await session(); if (!s) throw new Error('로그인이 끝났어요. 다시 로그인해 주세요.');
+      let res, j = {};
+      try { res = await fetch(`${SUPABASE_URL}/functions/v1/thealth-garmin`, { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...body }) }); j = await res.json(); } catch { throw new Error('서버에 닿지 못했어요. 연결을 확인해 주세요.'); }
+      if (!res.ok) { if (j.kind) await loadGarmin().catch(() => {}); throw Object.assign(new Error(j.error || '서버에서 처리하지 못했어요.'), { kind: j.kind }); }
+      await loadGarmin();
+      return j;
+    },
+  };
+}
