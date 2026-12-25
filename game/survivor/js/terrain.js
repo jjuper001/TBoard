@@ -1,7 +1,7 @@
 // 땅: 지역(풀숲·사막·호수·설산·돌산)마다 느려지는 곳과, 겨루기에서 지역이 이어지는 경계(강·수풀). DOM·네트워크 없음. 숫자는 data.js의 MAPS·MIX
 // 자리는 좌표만으로 정해져 모든 기기에서 같다 (땅 이름만 주고받으면 된다)
 //   땅 이름: 'forest' 같은 지역 하나 | 'tour:번호' 다섯 지역을 차례로(함께 버티기·혼자 하기) | 'mix:번호' 다섯 지역이 한 땅에(겨루기)
-import { MAPS, MIX } from './data.js?v=92667b5';
+import { MAPS, MIX } from './data.js?v=7213fb1d';
 
 const TAU = Math.PI * 2;
 export const REGIONS = Object.keys(MAPS);

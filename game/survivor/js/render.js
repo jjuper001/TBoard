@@ -1,16 +1,19 @@
 // 밤의 생존자 그리기 (캔버스). world(혼자·판을 여는 사람은 World, 참가한 사람은 Replica)를 읽기만 하고, 생긴 일로 번쩍임·숫자를 만든다
-import { grow, isMine } from './codec.js?v=92667b5';
-import { ATLAS, ATLAS_VERSION } from './atlas.js?v=92667b5';
-import { cloudFrom } from './pvp.js?v=92667b5';
-import { gemSize } from './game.js?v=92667b5';
-import { BOSS_POWER, BOSS_MOVES, HEROES, ULTS, ULT_COLOR } from './data.js?v=92667b5';
-import { drawUlt } from './ultfx.js?v=92667b5';
-import { MOVES } from './boss.js?v=92667b5';
-import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=92667b5';
-import { boomLife, drawBoom, drawFireball, drawBurning, drawRune, drawMeteor } from './firefx.js?v=92667b5';
-import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=92667b5';
+import { grow, isMine } from './codec.js?v=7213fb1d';
+import { ATLAS, ATLAS_VERSION } from './atlas.js?v=7213fb1d';
+import { cloudFrom } from './pvp.js?v=7213fb1d';
+import { gemSize } from './game.js?v=7213fb1d';
+import { BOSS_POWER, BOSS_MOVES, HEROES, ULTS, ULT_COLOR } from './data.js?v=7213fb1d';
+import { drawUlt } from './ultfx.js?v=7213fb1d';
+import { PFX, PFX_VERSION } from './pfx.js?v=7213fb1d';
+import { MOVES } from './boss.js?v=7213fb1d';
+import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=7213fb1d';
+import { boomLife, drawBoom, drawFireball, drawBurning, drawRune, drawMeteor } from './firefx.js?v=7213fb1d';
+import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=7213fb1d';
 
 const TAU = Math.PI * 2;
+const PFX_URL = `${new URL('../img/pfx.webp', import.meta.url).href.split('?')[0]}?v=${PFX_VERSION}`;
+const waveLife = (e) => (e.tone === 1 ? 0.8 : e.tone === 2 && e.r > 80 ? 0.95 : 0.38);
 export const ATLAS_URL = `${new URL('../img/atlas.png', import.meta.url).href.split('?')[0]}?v=${ATLAS_VERSION}`;
 const FIREBALL = { s_flame: 8, s_flame2: 11 }; const RUNES = new Set(['mine', 'mine2']); // 불 이펙트로 그리는 것
 const LEFT_ART = new Set(['s_arrow', 's_spear']); // 왼쪽을 보고 그려진 화살
@@ -51,6 +54,8 @@ export class Renderer {
       d.addColorStop(0, `rgba(${rgb},.95)`); d.addColorStop(0.55, `rgba(${rgb},.7)`); d.addColorStop(1, `rgba(${rgb},0)`);
       q.fillStyle = d; q.fillRect(0, 0, 96, 96); return o;
     });
+    // 이펙트 그림(pixelfx)은 크므로 게임을 막지 않고 뒤에서 받는다. 받기 전·못 받으면 코드로 그린 이펙트
+    const fx = new Image(); fx.src = PFX_URL; fx.decode().then(() => { this.pfx = fx; }, () => {});
     this.gem = ['#4aa3ff', '#46d160', '#ff4d5e'].map((color, i) => {
       const s = 10 + i * 2; const o = make(s, s + 3); const q = o.getContext('2d');
       const path = (m) => { q.beginPath(); q.moveTo(s / 2, m); q.lineTo(s - m, (s + 3) / 2); q.lineTo(s / 2, s + 3 - m); q.lineTo(m, (s + 3) / 2); q.closePath(); };
@@ -138,6 +143,18 @@ export class Renderer {
     c.restore();
   }
 
+  /** 뽑아 둔 이펙트 한 장. k = 0~1(한 번) 또는 흐른 초(되풀이). 아직 못 받았으면 false */
+  effect(name, k, x, y, { scale = 1, alpha = 1 } = {}) {
+    if (!this.pfx) return false; const f = PFX[name]; const i = f.loop ? Math.floor(((k / f.loop) % 1) * f.n) : Math.min(f.n - 1, Math.floor(k * f.n)); const [sx, sy] = f.at[i]; const { c } = this;
+    c.globalAlpha = Math.max(0, Math.min(1, alpha)); c.drawImage(this.pfx, sx, sy, f.w, f.h, x - f.ox * scale, y - f.oy * scale, f.w * scale, f.h * scale); c.globalAlpha = 1; return true;
+  }
+
+  /** 옆에서 본 얼음을 작게 나눠 위에서 본 원 안 곳곳에서 솟게 한다 (가운데부터 바깥으로, 뒤에서 앞으로) */
+  frost(k, x, y, r) {
+    const n = this.busy ? 7 : 15; const list = Array.from({ length: n }, (_, i) => { const d = Math.sqrt((i + 0.4) / n); const a = i * 2.4; return [x + Math.cos(a) * d * r * 0.86, y + Math.sin(a) * d * r * 0.86 + 8, d, i]; }).sort((a, b) => a[1] - b[1]);
+    for (const [px, py, d, i] of list) { const q = (k - d * 0.16) / 0.84; if (q > 0 && q < 1) this.effect('frost', q, px, py, { scale: (0.85 + (i % 3) * 0.2) * Math.min(1, 0.4 + q * 6), alpha: 1 }); }
+  }
+
   /** 이번 장면에 생긴 일 → 번쩍임·숫자 */
   /** me = 내 번호. 회복·맞음 같은 내 일은 나에게만 보인다 */
   take(events, me = 0) {
@@ -151,13 +168,13 @@ export class Renderer {
       else if (e.type === 'pick') this.addPick(e.kind);
       else if (e.type === 'ult') { const { name, sec } = ULTS[e.cls]; this.fx.push({ ...e, age: 0, life: sec * 1.06, seed: Math.random() * 100, self: e.pl === me }); if (e.pl === me) this.nums.push({ self: true, x: 0, y: -64, n: name, age: 0, life: 1.4, size: 26, color: '#fff0a0' }); }
       else if (e.type === 'chest') { if (e.boss) this.shake = 0.3; this.addPick(e.boss ? 'boss' : 'chest'); }
-      else if (e.type === 'drop') this.fx.push({ type: 'pick', kind: 'drop', x: e.x, y: e.y, age: 0, life: 1.1, seed: Math.random() * 100 });
+      else if (e.type === 'drop') this.fx.push({ type: 'pick', kind: 'drop', x: e.x, y: e.y, age: 0, life: 1.1, seed: Math.random() * 100 }, { type: 'dark', x: e.x, y: e.y, age: 0, life: 1.3 });
       else if (e.type === 'star') this.fx.push({ type: 'pick', kind: 'gem', size: 0, x: e.x, y: e.y, age: 0, life: 0.5, seed: Math.random() * 100 }, { type: 'wave', x: e.x, y: e.y, r: 70, tone: 2, age: 0, life: 0.45 });
-      else if (e.type === 'levelup') this.fx.push({ type: 'ring', self: true, age: 0, life: 0.5 });
+      else if (e.type === 'levelup') this.fx.push({ type: 'ring', self: true, age: 0, life: 1.1 });
       else if (e.type === 'skill' && e.kind === 'stay') this.fx.push({ ...e, type: 'wave', r: 46, tone: 4, age: 0, life: 0.3 });
-      else if (e.type === 'skill') this.fx.push({ ...e, type: e.kind === 'blink' ? 'blink' : 'puff', age: 0, life: e.kind === 'blink' ? 0.45 : 0.35 });
+      else if (e.type === 'skill') this.fx.push({ ...e, type: e.kind === 'blink' ? 'blink' : 'puff', age: 0, life: e.kind === 'blink' ? 0.6 : 0.35 });
       else if (['slash', 'boom', 'bolt', 'kill', 'wave', 'beam', 'meteor'].includes(e.type) && this.fx.length < 160) {
-        this.fx.push({ ...e, age: 0, life: { slash: 0.2, boom: boomLife(e.r), bolt: 0.25, kill: 0.22, wave: 0.38, beam: 0.24, meteor: 0.7 }[e.type], seed: Math.random() * 1000 });
+        this.fx.push({ ...e, age: 0, life: { slash: 0.2, boom: boomLife(e.r), bolt: 0.42, kill: 0.22, wave: waveLife(e), beam: 0.24, meteor: 0.7 }[e.type], seed: Math.random() * 1000 });
       }
     }
   }
@@ -203,6 +220,7 @@ export class Renderer {
       const a = Math.min(1, z.life * 2.5) * 0.62; const s = (z.r * 2) / 30;
       const [one, two, rim] = [['c_poison', 'c_poison2', '140,255,120'], ['c_fire', 'c_fire2', '255,170,70'], ['c_dark', 'c_dark2', '190,130,255']][z.look ?? 0];
       if (z.look === 1) { drawBurning(c, z, a / 0.62, this.time, burning); continue; }
+      if (z.look === 2 && this.effect('hole', this.time * 2.5, z.x, z.y + 62, { scale: 1.15, alpha: a * 1.6 })) continue;
       this.sprite(Math.floor(this.time * 5 + z.max) % 2 ? one : two, z.x, z.y, { scale: s, alpha: a, rot: z.look === 2 ? this.time * 5 : 0 });
       c.strokeStyle = `rgba(${rim},${a * 0.7})`; c.lineWidth = 1.2; c.beginPath(); c.arc(z.x, z.y, z.r, 0, TAU); c.stroke();
     }
@@ -258,7 +276,7 @@ export class Renderer {
     for (const b of world.bullets) this.sprite('s_orb', b.x, b.y, { scale: 0.62, rot: this.time * 4 });
 
     if (world.zone) this.drawCloud(world.zone, left, top, vw, vh);
-    for (const it of world.items) if (it.boss && seen(it, 60)) drawTreasureGlow(c, it.x, it.y, this.time);
+    for (const it of world.items) if (it.boss && seen(it, 60)) { this.effect('beam', this.time, it.x, it.y + 10, { scale: 1.5 }); drawTreasureGlow(c, it.x, it.y, this.time); }
     this.drawFx(world, fxDt);
     if (world.marks?.length) this.drawMarkTop(world.marks);
     if (crowded || world.zone) for (const o of people) this.hero(world, o); // 붐비면 사람을 맨 위에 (겨루기는 구름 속에서도 보이게)
@@ -441,7 +459,7 @@ export class Renderer {
   }
 
   drawFx(world, dt) {
-    const { c } = this; const p = world.me; const booms = this.fx.filter((f) => f.type === 'boom').length;
+    const { c } = this; const p = world.me; let bolts = 0; const booms = this.fx.filter((f) => f.type === 'boom').length;
     for (const f of this.fx) {
       f.age += dt; const k = Math.min(1, f.age / f.life);
       if (f.type === 'slash') {
@@ -452,6 +470,7 @@ export class Renderer {
         c.beginPath(); c.moveTo(0, 6); c.quadraticCurveTo(reach * 0.6, f.half * 1.5, reach * 0.95, f.half * 0.2); c.quadraticCurveTo(reach * 0.55, f.half * 0.6, 0, 6);
         c.globalAlpha *= 0.6; c.fill(); c.restore();
       } else if (f.type === 'boom') { if (f.self) { f.x = p.x; f.y = p.y; } drawBoom(c, f, k, this.busy || (booms > 14 && f.r < 80));
+      } else if (f.type === 'bolt' && !(this.busy && ++bolts > 4) && this.effect('bolt', k, f.x, f.y, { scale: Math.max(0.8, Math.min(1.35, f.r / 30)) })) {
       } else if (f.type === 'bolt') {
         c.globalAlpha = 1 - k; c.lineJoin = 'round';
         for (const [lw, col] of [[7, 'rgba(90,150,255,.45)'], [2.4, '#e9fbff']]) {
@@ -462,8 +481,8 @@ export class Renderer {
         c.fillStyle = 'rgba(160,220,255,.4)'; c.beginPath(); c.ellipse(f.x, f.y, f.r, f.r * 0.55, 0, 0, TAU); c.fill(); c.globalAlpha = 1;
       } else if (f.type === 'kill') this.sprite(f.kind, f.x, f.y - k * 8, { scale: f.scale * (1 - k * 0.4), flip: f.face > 0, white: true, alpha: 0.8 * (1 - k) });
       else if (f.type === 'wave') { // 퍼지는 고리: 흰·갈색(땅)·하늘(얼음)·초록(독)·금색(빛)
-        const rgb = ['255,255,255', '255,190,110', '150,220,255', '170,255,130', '255,225,120'][f.tone] ?? '255,255,255'; const rr = f.r * (0.25 + 0.75 * Math.sqrt(k));
-        c.fillStyle = `rgba(${rgb},${0.2 * (1 - k)})`; c.beginPath(); c.arc(f.x, f.y, rr, 0, TAU); c.fill(); c.strokeStyle = `rgba(${rgb},${1 - k})`; c.lineWidth = 5 * (1 - k) + 1; c.stroke();
+        const rgb = ['255,255,255', '255,190,110', '150,220,255', '170,255,130', '255,225,120'][f.tone] ?? '255,255,255'; if (f.life > 0.5 && f.tone === 1) this.effect('slam', k, f.x, f.y + f.r * 0.12, { scale: (f.r * 2.1) / PFX.slam.w, alpha: 0.92 }); else if (f.life > 0.5) this.frost(k, f.x, f.y, f.r); const w = Math.min(1, f.age / 0.38); if (w >= 1) continue; const rr = f.r * (0.25 + 0.75 * Math.sqrt(w));
+        c.fillStyle = `rgba(${rgb},${0.2 * (1 - w)})`; c.beginPath(); c.arc(f.x, f.y, rr, 0, TAU); c.fill(); c.strokeStyle = `rgba(${rgb},${1 - w})`; c.lineWidth = 5 * (1 - w) + 1; c.stroke();
       } else if (f.type === 'beam') {
         c.save(); c.translate(f.x, f.y); c.rotate(f.a); const h = f.wide * (1 - k * 0.7);
         for (const [m, col] of [[1.7, f.evolved ? 'rgba(255,190,90,.35)' : 'rgba(200,110,255,.35)'], [0.9, f.evolved ? 'rgba(255,225,150,.8)' : 'rgba(235,170,255,.8)'], [0.35, '#fff']]) { c.globalAlpha = 1 - k; c.fillStyle = col; c.fillRect(-f.len / 2, -h * m, f.len, h * m * 2); }
@@ -472,12 +491,15 @@ export class Renderer {
       }
       else if (f.type === 'puff') { // 땅을 박차는 먼지
         c.fillStyle = `rgba(235,225,200,${0.5 * (1 - k)})`; for (let i = 0; i < 5; i++) { const a = Math.atan2(-f.dy, -f.dx) + (i - 2) * 0.45; c.beginPath(); c.arc(f.x + Math.cos(a) * k * 34, f.y + 12 + Math.sin(a) * k * 20, 7 * (1 - k * 0.5), 0, TAU); c.fill(); }
+      } else if (f.type === 'blink' && this.effect('blink', f.arrive ? k : 1 - k, f.x, f.y + 16, { scale: 1.15 })) {
+      } else if (f.type === 'dark') { this.effect('dark', k, f.x, f.y + 20, { scale: 1.25 });
       } else if (f.type === 'blink') { // 사라지고 나타나는 빛
         const r = f.arrive ? 8 + k * 34 : 34 * (1 - k); c.strokeStyle = `rgba(190,150,255,${1 - k})`; c.lineWidth = 4; c.beginPath(); c.arc(f.x, f.y, Math.max(1, r), 0, TAU); c.stroke();
         c.fillStyle = `rgba(235,215,255,${1 - k})`; for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + k * 2; c.fillRect(f.x + Math.cos(a) * r * 1.2 - 2, f.y + Math.sin(a) * r * 1.2 - 2 - k * 14, 4, 4); }
       }
       else if (f.type === 'ult') { const who = world.players[f.pl]; const seenBy = who && !(world.pvp && world.hides(who)) ? who : null; const hero = (seenBy ?? p).hero; const { weapon } = HEROES[hero]; if (seenBy) { f.x = who.x; f.y = who.y; } if (seenBy) drawUlt(c, f, k, f.x, f.y, { sprite: (...a) => this.sprite(...a), icon: weapon, hero, rgb: ULT_COLOR[weapon], vw: this.w / this.zoom, vh: this.h / this.zoom, time: this.time }); if (f.self && k > 0.88) this.shake = Math.max(this.shake, 0.04); }
-      else if (f.type === 'pick') drawPick(c, f, k, f.self ? p.x : f.x, f.self ? p.y : f.y, (...a) => this.sprite(...a));
+      else if (f.type === 'pick') { if (f.kind === 'chest' || f.kind === 'boss') this.effect('chest', Math.min(1, k * 1.15), p.x, p.y - 34, { scale: f.kind === 'boss' ? 1.5 : 1.05 }); drawPick(c, f, k, f.self ? p.x : f.x, f.self ? p.y : f.y, (...a) => this.sprite(...a)); }
+      else if (f.type === 'ring' && this.effect('level', k, p.x, p.y + 16, { alpha: 1.6 * (1 - k * 0.6) })) {}
       else if (f.type === 'ring') { c.strokeStyle = `rgba(255,225,120,${1 - k})`; c.lineWidth = 4; c.beginPath(); c.arc(p.x, p.y, 14 + k * 70, 0, TAU); c.stroke(); }
     }
     this.fx = this.fx.filter((f) => f.age < f.life);

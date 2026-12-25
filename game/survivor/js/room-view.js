@@ -5,21 +5,21 @@
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (party.js)
 // - 싸움은 판을 여는 사람(host) 기기에서만 돌고, 1초에 15번 각자 화면만큼 잘라 직접 연결(net.js)로 보낸다. 받은 사람은 replica.js로 이어 그린다
 // - 자기 캐릭터는 각자 기기에서 바로 움직이고 자리만 알려 준다. 맞음·경험치·선택지는 host가 정한다
-import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=92667b5';
-import { Arena } from './pvp.js?v=92667b5';
-import { Party, seatsMax, seatsMin } from './party.js?v=92667b5';
-import { HEROES, MAPS, PVP, SKILL_COOLDOWN, CLASS_BONUS_TEXT } from './data.js?v=92667b5';
-import { Replica } from './replica.js?v=92667b5';
-import { encode, decode, isMine, audible } from './codec.js?v=92667b5';
-import { openLinks } from './net.js?v=92667b5';
-import { Renderer } from './render.js?v=92667b5';
-import { STAGE, clock, icon, slots, makeToast, heroGrid, heroInfo, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, Hud, Controls } from './ui.js?v=92667b5';
-import { makePanels, makeSoundButtons } from './panels.js?v=92667b5';
-import * as store from './storage.js?v=92667b5';
-import * as sound from './sound.js?v=92667b5';
-import { esc } from '../../common/util.js?v=92667b5';
-import { createSession } from '../../common/session.js?v=92667b5';
-import { createFinisher, survivorResult } from '../../play/js/results.js?v=92667b5';
+import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=7213fb1d';
+import { Arena } from './pvp.js?v=7213fb1d';
+import { Party, seatsMax, seatsMin } from './party.js?v=7213fb1d';
+import { HEROES, MAPS, PVP, SKILL_COOLDOWN, CLASS_BONUS_TEXT } from './data.js?v=7213fb1d';
+import { Replica } from './replica.js?v=7213fb1d';
+import { encode, decode, isMine, audible } from './codec.js?v=7213fb1d';
+import { openLinks } from './net.js?v=7213fb1d';
+import { Renderer } from './render.js?v=7213fb1d';
+import { STAGE, clock, icon, slots, makeToast, heroGrid, heroInfo, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, Hud, Controls } from './ui.js?v=7213fb1d';
+import { makePanels, makeSoundButtons } from './panels.js?v=7213fb1d';
+import * as store from './storage.js?v=7213fb1d';
+import * as sound from './sound.js?v=7213fb1d';
+import { esc } from '../../common/util.js?v=7213fb1d';
+import { createSession } from '../../common/session.js?v=7213fb1d';
+import { createFinisher, survivorResult } from '../../play/js/results.js?v=7213fb1d';
 
 const SEND = 1 / 15;         // 상태 보내기 간격 (보석은 세 번에 한 번)
 const REPORT = 1 / 20;       // 내 자리 알리기 간격

@@ -1,12 +1,12 @@
 // 밤의 생존자 혼자 하기 화면: 캐릭터 고르기 → 게임(레벨 업·상자·멈춤) → 결과
-import { World, STEP } from './game.js?v=92667b5';
-import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=92667b5';
-import { Renderer } from './render.js?v=92667b5';
-import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, heroInfo, pairList, statList, dealtList, Hud, Controls } from './ui.js?v=92667b5';
-import { makePanels, makeSoundButtons } from './panels.js?v=92667b5';
-import { randomLand } from './terrain.js?v=92667b5';
-import * as store from './storage.js?v=92667b5';
-import * as sound from './sound.js?v=92667b5';
+import { World, STEP } from './game.js?v=7213fb1d';
+import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=7213fb1d';
+import { Renderer } from './render.js?v=7213fb1d';
+import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, heroInfo, pairList, statList, dealtList, Hud, Controls } from './ui.js?v=7213fb1d';
+import { makePanels, makeSoundButtons } from './panels.js?v=7213fb1d';
+import { randomLand } from './terrain.js?v=7213fb1d';
+import * as store from './storage.js?v=7213fb1d';
+import * as sound from './sound.js?v=7213fb1d';
 
 const root = document.getElementById('sv');
 root.innerHTML = STAGE;
@@ -50,7 +50,7 @@ function drawTitle() {
       <li>보스가 기술을 쓰기 전에 바닥에 표시가 차올라요. <b>노랑은 약, 주황은 중, 빨강은 강</b>. 다 차기 전에 벗어나세요</li></ul>
       <h2>무기와 짝 아이템</h2>${pairList()}
     </details>
-    <p class="credit">그림: Dungeon Crawl Stone Soup 타일 (CC0)</p>
+    <p class="credit">그림: Dungeon Crawl Stone Soup 타일 (CC0) · 이펙트 일부: pixelfx (MIT)</p>
   </div>`;
 }
 
