@@ -1,5 +1,5 @@
 // 밤의 생존자 소리: 소리 파일 없이 브라우저가 바로 만든다 (Web Audio). 효과음은 여기, 배경음악은 music.js
-import { Music } from './music.js?v=35560f9';
+import { Music } from './music.js?v=e1eaf3b';
 
 const MUSIC_VOL = 0.34;
 let ctx = null; let on = true; let out = null;
@@ -51,17 +51,18 @@ function tone(type, f0, f1, dur, vol, delay = 0) {
   o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.02);
 }
 let noiseBuf = null;
-function noise(dur, vol, freq) {
+function noise(dur, vol, freq, delay = 0) {
   if (!noiseBuf) {
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.6, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  const t = ctx.currentTime; const s = ctx.createBufferSource(); const f = ctx.createBiquadFilter(); const g = ctx.createGain();
+  const t = ctx.currentTime + delay; const s = ctx.createBufferSource(); const f = ctx.createBiquadFilter(); const g = ctx.createGain();
   s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(80, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + dur);
 }
-const chord = (list, step, dur = 0.25, type = 'square', vol = 0.16) => list.forEach((f, i) => tone(type, f, f, dur, vol, i * step));
+const chord = (list, step, dur = 0.25, type = 'square', vol = 0.16, delay = 0) => list.forEach((f, i) => tone(type, f, f, dur, vol, delay + i * step));
+const bite = (delay, freq, vol) => noise(0.075, vol, freq, delay); // 베어 무는 소리
 
 // 이름 → [다시 낼 수 있는 간격(초), 소리]
 const SOUNDS = {
@@ -74,16 +75,58 @@ const SOUNDS = {
   bolt: [0.12, () => noise(0.25, 0.22, 3200)],
   boom: [0.1, () => noise(0.28, 0.26, 700)],
   kill: [0.05, () => tone('square', 190, 70, 0.06, 0.05)],
-  gem: [0.045, () => tone('sine', 1050 + Math.random() * 250, 1500, 0.06, 0.09)],
+  // 보석은 클수록 높고 길게
+  gem0: [0.045, () => tone('sine', 1050 + Math.random() * 250, 1500, 0.06, 0.09)],
+  gem1: [0.08, () => chord([1175, 1568], 0.045, 0.1, 'sine', 0.13)],
+  gem2: [0.12, () => chord([1319, 1760, 2349], 0.05, 0.16, 'triangle', 0.16)],
+  // 먹은 아이템마다 다른 소리 (음식은 뒤에 회복 소리가 겹친다)
+  apple: [0.1, () => { bite(0, 6500, 0.3); bite(0.11, 5200, 0.22); tone('triangle', 900, 1400, 0.08, 0.1, 0.02); }],
+  meat: [0.1, () => { for (let i = 0; i < 3; i++) bite(i * 0.13, 1500 - i * 250, 0.4); chord([262, 330, 392], 0.09, 0.28, 'triangle', 0.2); }],
+  vacuum: [0.3, () => { tone('sine', 160, 1500, 0.7, 0.2); tone('triangle', 240, 2200, 0.7, 0.1, 0.06); chord([1568, 1760, 2093, 2637], 0.07, 0.14, 'sine', 0.1); }],
+  bomb: [0.3, () => { noise(0.6, 0.6, 2400); tone('sine', 150, 28, 0.65, 0.5); tone('square', 90, 30, 0.35, 0.16); }],
+  chest: [0.3, () => { noise(0.07, 0.25, 1800); chord([392, 523, 659, 784, 1047, 1319], 0.08); }],
+  evolve: [0.5, () => { tone('sawtooth', 220, 1760, 0.55, 0.1, 0.35); chord([1047, 1319, 1568, 2093, 2637], 0.06, 0.4, 'sine', 0.16, 0.8); }],
+  // 보스 보물: 떨어질 때와 열 때
+  drop: [0.5, () => { tone('sine', 110, 55, 0.4, 0.4); chord([784, 988, 1175, 1568], 0.09, 0.35, 'triangle', 0.18, 0.1); }],
+  treasure: [0.8, () => {
+    noise(0.35, 0.35, 900); tone('sine', 98, 49, 0.7, 0.42);
+    chord([392, 392, 392, 523], 0.13, 0.2, 'square', 0.13); chord([262, 262, 262, 330], 0.13, 0.2, 'sawtooth', 0.08);
+    for (const f of [523, 659, 784, 1047]) tone('square', f, f, 0.95, 0.09, 0.56);
+    chord([1568, 2093, 2637, 3136, 2637, 3136, 4186], 0.075, 0.22, 'sine', 0.09, 0.66);
+  }],
   hurt: [0.2, () => tone('sawtooth', 220, 70, 0.18, 0.2)],
   heal: [0.2, () => chord([523, 784], 0.07, 0.15, 'sine')],
   levelup: [0.3, () => chord([523, 659, 784, 1047], 0.07)],
-  chest: [0.3, () => chord([392, 523, 659, 784, 1047, 1319], 0.08)],
   boss: [1, () => chord([110, 104, 98], 0.22, 0.4, 'sawtooth', 0.22)],
+  dash: [0.2, () => { noise(0.22, 0.3, 2600); tone('sawtooth', 150, 420, 0.18, 0.1); }],
+  jump: [0.2, () => tone('sine', 260, 720, 0.22, 0.2)],
+  blink: [0.2, () => chord([880, 1320, 1760], 0.035, 0.16, 'sine', 0.14)],
+  warn0: [0.3, () => tone('triangle', 520, 520, 0.12, 0.16)],
+  warn1: [0.3, () => { tone('square', 440, 440, 0.12, 0.1); tone('square', 440, 440, 0.12, 0.1, 0.18); }],
+  warn2: [0.3, () => { for (let i = 0; i < 3; i++) tone('sawtooth', 330, 300, 0.16, 0.16, i * 0.2); }],
+  stay: [0.2, () => chord([196, 294, 392], 0.05, 0.3, 'triangle', 0.22)],
+  quake: [0.15, () => noise(0.3, 0.26, 500)],
+  beam: [0.15, () => tone('sawtooth', 1200, 300, 0.16, 0.07)],
+  wave: [0.12, () => noise(0.22, 0.2, 900)],
+  meteor: [0.5, () => tone('sawtooth', 900, 90, 0.7, 0.16)],
   cloud: [1, () => { noise(0.55, 0.34, 420); tone('sawtooth', 70, 46, 0.9, 0.2); }],
   over: [1, () => chord([392, 330, 262, 196], 0.2, 0.4, 'triangle', 0.25)],
   win: [1, () => chord([523, 659, 784, 1047, 784, 1047, 1319], 0.12, 0.35)],
 };
+
+/** 게임에서 생긴 일 → 소리 이름들 */
+export const soundsOf = (e) => {
+  switch (e.type) {
+    case 'sfx': return [e.name];
+    case 'skill': case 'pick': return [e.kind];
+    case 'warn': return [`warn${e.p}`];
+    case 'gem': return [`gem${e.size}`];
+    case 'chest': return [e.boss ? 'treasure' : 'chest', ...(e.evolved ? ['evolve'] : [])];
+    default: return [e.type];
+  }
+};
+export const has = (name) => name in SOUNDS;
+export const playEvent = (e) => soundsOf(e).forEach(play);
 
 export function play(name) {
   if (!on || !ctx || ctx.state !== 'running' || !SOUNDS[name]) return;

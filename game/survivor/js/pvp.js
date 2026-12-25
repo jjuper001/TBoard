@@ -2,9 +2,11 @@
 // 같이 하기와 다른 점만 여기에 있다 (몬스터·무기·레벨 업은 game.js 그대로). 숫자는 data.js의 PVP
 // - 경험치·레벨·몬스터·상자는 사람마다 따로. 고르는 동안에도 움직이고 맞는다
 // - 상대의 자리는 규칙에서부터 숨긴다: 화면 안에 들어온 상대만 보이고(sees), 자동 공격도 보이는 상대만 노린다
-import { World, STEP } from './game.js?v=35560f9';
-import { PVP, ENEMIES, WAVES, xpFor, crowdFor, packFor, gapFor, party } from './data.js?v=35560f9';
+import { World, STEP } from './game.js?v=e1eaf3b';
+import { PVP, ENEMIES, WAVES, xpFor, crowdFor, packFor, gapFor, party } from './data.js?v=e1eaf3b';
+import { dodges } from './skill.js?v=e1eaf3b';
 
+const GROUND = new Set(['whip', 'aura', 'poison', 'hammer', 'trail', 'skill']); // 점프로 넘을 수 있는 무기
 const TAU = Math.PI * 2;
 export { PVP };
 
@@ -99,7 +101,7 @@ export class Arena extends World {
 
   strike(pl, dmg, w, { slow = 0, freeze = 0 } = {}) {
     const by = w?.owner;
-    if (!by || by === pl || by.down || pl.down || this.alive.length < 2) return;
+    if (!by || by === pl || by.down || pl.down || this.alive.length < 2 || dodges(pl, !GROUND.has(w.id))) return;
     const n = Math.min(pl.budget, PVP.hitScale * dmg ** PVP.hitPow * (1 - Math.min(0.4, pl.stats.armor * PVP.armor)));
     if (slow || freeze) pl.slow = Math.max(pl.slow, slow, freeze * 2);
     if (n < 0.2) return;
@@ -112,7 +114,7 @@ export class Arena extends World {
   /** 몬스터에게 맞음 */
   hurt(dmg, from) {
     const p = this.p;
-    if (p.hurt > 0 || p.down || this.phase !== 'play') return;
+    if (p.hurt > 0 || p.down || this.phase !== 'play' || dodges(p, from === 'bullet')) return;
     const n = Math.max(1, dmg - this.stats.armor * 1.5);
     p.hp -= n; p.hurt = 0.6;
     this.emit('hurt', { pl: p.index, n, from });
@@ -126,7 +128,7 @@ export class Arena extends World {
     if (left < 2) { pl.hp = Math.max(1, pl.hp); return; }
     const by = pl.by && !pl.by.down && this.t - pl.byAt < PVP.credit ? pl.by : null;
     if (by) by.ko++;
-    Object.assign(pl, { hp: 0, down: true, moving: false, aura: null, rank: left, phase: 'play', pendingLevels: 0, pendingChests: [], choices: [], chest: null });
+    Object.assign(pl, { hp: 0, down: true, act: null, moving: false, aura: null, rank: left, phase: 'play', pendingLevels: 0, pendingChests: [], choices: [], chest: null });
     this.shots = this.shots.filter((b) => b.o !== pl); this.zones = this.zones.filter((z) => z.o !== pl);
     for (const g of this.gems) if (g.to === pl) { g.pull = 0; g.to = null; }
     for (const e of this.enemies) if (e.home === pl) e.life = Math.min(e.life ?? Infinity, 6 + this.rand() * 4); // 이 사람을 쫓던 무리는 흩어진다

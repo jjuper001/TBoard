@@ -1,8 +1,9 @@
 // 밤의 생존자 화면 부품: 혼자 하기(app.js)와 같이 하기(room-view.js)가 같이 쓴다
-import { HEROES, WEAPONS, PASSIVES, BOSSES, SLOTS, statText } from './data.js?v=35560f9';
-import { ATLAS, ATLAS_SIZE } from './atlas.js?v=35560f9';
-import { ATLAS_URL } from './render.js?v=35560f9';
-import { esc } from '../../common/util.js?v=35560f9';
+import { HEROES, MAPS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, BOSSES, SLOTS, statText } from './data.js?v=e1eaf3b';
+import { ATLAS, ATLAS_SIZE } from './atlas.js?v=e1eaf3b';
+import { ATLAS_URL } from './render.js?v=e1eaf3b';
+import { skillOf } from './skill.js?v=e1eaf3b';
+import { esc } from '../../common/util.js?v=e1eaf3b';
 
 export const clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 /** 그림 한 칸을 글자처럼 넣는다 */
@@ -34,17 +35,19 @@ export function slots(b, size, levels) {
 }
 
 export function heroGrid(hero, best = {}) {
-  return `<div class="heroes" role="radiogroup" aria-label="캐릭터">
-    ${Object.entries(HEROES).map(([id, x]) => `<button role="radio" aria-checked="${id === hero}" data-hero="${id}" class="hero${id === hero ? ' on' : ''}">
-      ${best[id]?.win ? '<em title="이긴 캐릭터">👑</em>' : ''}${icon(`${id}0`, 56)}<b>${x.name}</b></button>`).join('')}
+  return `<div role="radiogroup" aria-label="캐릭터">${Object.entries(CLASSES).map(([cls, k]) => `<h3 class="cls">${k.icon} ${k.name}</h3><div class="heroes">
+    ${Object.entries(HEROES).filter(([, x]) => x.cls === cls).map(([id, x]) => `<button role="radio" aria-checked="${id === hero}" data-hero="${id}" class="hero${id === hero ? ' on' : ''}">
+      ${best[id]?.win ? '<em title="이긴 캐릭터">👑</em>' : ''}<i title="${skillOf(id).name}">${skillOf(id).icon}</i>${icon(`${id}0`, 48)}<b>${x.name}</b></button>`).join('')}</div>`).join('')}
   </div>`;
 }
+export const mapPicker = (map) => `<div class="maps" role="radiogroup" aria-label="맵">${Object.entries(MAPS).map(([id, m]) => `<button role="radio" aria-checked="${id === map}" data-map="${id}" class="${id === map ? 'on' : ''}">${icon(m.icon, 40)}<b>${m.name}</b></button>`).join('')}</div><p class="map-note">${MAPS[map].desc}</p>`;
 export function heroInfo(hero, more = '') {
-  const h = HEROES[hero]; const w = WEAPONS[h.weapon];
+  const h = HEROES[hero]; const w = WEAPONS[h.weapon]; const k = CLASSES[h.cls]; const sk = skillOf(hero);
   return `<section class="info">
-    <div class="who">${icon(`${hero}0`, 88)}<div><b>${h.name}</b><small>${h.job}</small>
+    <div class="who">${icon(`${hero}0`, 88)}<div><b>${h.name}</b><small>${k.name} · ${h.job}</small>
       <ul>${Object.entries(h.bonus).map(([k, v]) => `<li class="${(k === 'cooldown' ? v < 0 : v > 0) ? 'up' : 'down'}">${statText(k, v)}</li>`).join('')}</ul></div></div>
-    <div class="arm">${icon(h.weapon, 40)}<div><b>${w.name}</b><small>${w.desc}</small></div></div>${more}
+    <div class="arm">${icon(h.weapon, 40)}<div><b>${w.name}</b><small>${w.desc}</small></div></div>
+    <div class="arm"><i class="emo">${sk.icon}</i><div><b>${sk.name}</b><small>${sk.desc}. 더블 클릭, ${SKILL_COOLDOWN}초마다</small></div></div>${more}
   </section>`;
 }
 export const pairList = () => `<ul class="pairs">${Object.entries(WEAPONS).map(([id, x]) => `<li>${icon(id, 26)}<span>+</span>${icon(`p_${x.pair}`, 26)}<span>→</span>${icon(`${id}2`, 26)}<small>${x.name} + ${PASSIVES[x.pair].name} = <b>${x.evo.name}</b></small></li>`).join('')}</ul>`;
@@ -64,8 +67,8 @@ export const levelUpPanel = (b, level, sec) => `<h2>레벨 ${level}!</h2><p clas
     <em>${c.tag}</em></button>`).join('')}</div>
   <button class="ghost" data-a="reroll" ${b.rerolls ? '' : 'disabled'}>🎲 다시 뽑기 (${b.rerolls}번 남음)</button>
   <div class="mine">${slots(b, 24, true)}</div>`;
-export const chestPanel = (b, sec) => `<h2>${b.chest.some((c) => c.evolved) ? '무기가 진화했어요!' : '보물 상자!'}</h2>${countdown(sec)}
-  <div class="choices loot">${b.chest.map((c, i) => `<div class="${c.evolved ? 'evolved' : ''}" style="animation-delay:${i * 0.18}s">${icon(c.icon, 44)}<span><b>${c.name}</b><small>${c.text}</small></span><em>${c.tag}</em></div>`).join('')}</div>
+export const chestPanel = (b, sec) => `${b.chestBoss ? `<div class="treasure" aria-hidden="true"><i class="glory"></i><b>👑</b>${Array.from({ length: 16 }, (_, i) => `<s style="--a:${i * 22.5}deg;--d:${90 + (i * 37) % 80}px;animation-delay:${(i % 4) * 0.05}s"></s>`).join('')}</div><p class="sub">보스를 쓰러뜨린 보상</p>` : ''}<h2>${b.chestBoss ? '보스의 보물!' : b.chest.some((c) => c.evolved) ? '무기가 진화했어요!' : '보물 상자!'}</h2>${countdown(sec)}
+  <div class="choices loot${b.chestBoss ? ' royal' : ''}">${b.chest.map((c, i) => `<div class="${c.evolved ? 'evolved' : ''}" style="animation-delay:${i * 0.18}s">${icon(c.icon, 44)}<span><b>${c.name}</b><small>${c.text}</small></span><em>${c.tag}</em></div>`).join('')}</div>
   <button class="cta" data-a="close-chest">받기</button>`;
 export const statList = (hp, s) => `<dl class="stats">${[['체력', `${Math.ceil(hp)} / ${s.maxHp}`], ['피해', `${Math.round(s.might * 100)}%`], ['범위', `${Math.round(s.area * 100)}%`],
   ['재사용 시간', `${Math.round(s.cooldown * 100)}%`], ['이동 속도', `${Math.round(s.move * 100)}%`], ['방어', s.armor]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
@@ -85,12 +88,22 @@ export class Hud {
     this.el = el; this.key = '';
     el.innerHTML = `<div class="xp"><i></i><b></b></div>
       <div class="top"><span class="kills"></span><span class="time"></span><button class="round" data-a="pause" aria-label="${menuLabel}">${menuIcon}</button></div>
-      <div class="zone" hidden></div><div class="slots"></div><div class="boss" hidden><b></b><div><i></i></div></div>`;
-    this.q = Object.fromEntries(['.xp i', '.xp b', '.time', '.kills', '.zone', '.slots', '.boss', '.boss b', '.boss i'].map((s) => [s, el.querySelector(s)]));
+      <button class="skill" data-a="skill" hidden><i></i><b></b></button><div class="zone" hidden></div><div class="slots"></div><div class="boss" hidden><b></b><div><i></i></div></div>`;
+    this.q = Object.fromEntries(['.xp i', '.xp b', '.time', '.kills', '.zone', '.skill', '.skill i', '.skill b', '.slots', '.boss', '.boss b', '.boss i'].map((s) => [s, el.querySelector(s)]));
+  }
+  /** 직업 스킬 단추. skill = { hero, cool } 또는 없음(구경 중) */
+  drawSkill(skill) {
+    const { q } = this; const left = skill ? Math.ceil(skill.cool) : -1; const key = skill ? `${skill.hero}:${left}` : '';
+    if (key === this.skillKey) return; this.skillKey = key;
+    q['.skill'].hidden = !skill; if (!skill) return;
+    const s = skillOf(skill.hero);
+    q['.skill'].className = `skill${left ? ' wait' : ''}`; q['.skill'].style.setProperty('--left', `${(skill.cool / SKILL_COOLDOWN) * 100}%`);
+    q['.skill'].setAttribute('aria-label', left ? `${s.name} ${left}초 뒤` : `${s.name} 쓰기`); q['.skill i'].textContent = s.icon; q['.skill b'].textContent = left || '';
   }
   /** xp 0~1, boss = { kind, ratio } 또는 없음, build = { weapons, passives }, 겨루기: zone = 구름·남은 사람 한 줄, ko = 쓰러뜨린 사람 */
-  draw({ xp, level, t, kills, boss, build, zone = '', ko }) {
+  draw({ xp, level, t, kills, boss, build, zone = '', ko, skill }) {
     const { q } = this;
+    this.drawSkill(skill);
     q['.xp i'].style.width = `${Math.min(100, xp * 100)}%`;
     q['.xp b'].textContent = `레벨 ${level}`; q['.time'].textContent = clock(t); q['.kills'].textContent = `${ko === undefined ? '' : `⚔ ${ko}  `}💀 ${kills.toLocaleString()}`;
     if (q['.zone'].textContent !== zone) { q['.zone'].textContent = zone; q['.zone'].hidden = !zone; }
@@ -103,14 +116,23 @@ export class Hud {
 
 const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
 const REACH = 46;
-/** 손가락(아무 곳이나 누르고 끌기)과 방향키·WASD. active()일 때만 키를 받는다 */
+const TAP_MS = 250; const DOUBLE_MS = 350; const TAP_MOVE = 14; const DOUBLE_NEAR = 70;
+/**
+ * 손가락(아무 곳이나 누르고 끌기)과 방향키·WASD. active()일 때만 키를 받는다
+ * onDouble: 짧게 두 번 누르기(더블 클릭) 또는 스페이스. 한 손가락으로 달리면서 다른 손가락으로 두 번 눌러도 된다
+ */
 export class Controls {
-  constructor(touch, { active, onTouch = () => {} }) {
+  constructor(touch, { active, onTouch = () => {}, onDouble = () => {} }) {
+    const downs = new Map(); let last = null; // 짧게 누른 마지막 자리
     this.keys = new Set(); this.finger = null; this.input = { x: 0, y: 0 };
     this.stick = touch.querySelector('.stick'); this.knob = this.stick.firstElementChild;
     this.off = new AbortController(); const opt = { signal: this.off.signal };
     touch.addEventListener('pointerdown', (e) => {
-      if (this.finger || !active()) return;
+      if (!active()) return;
+      const now = performance.now(); const near = last && now - last.at < DOUBLE_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE_NEAR;
+      last = null; if (near) onDouble();
+      downs.set(e.pointerId, { x: e.clientX, y: e.clientY, at: now, near });
+      if (this.finger) return;
       onTouch();
       this.finger = { id: e.pointerId, x: e.clientX, y: e.clientY };
       try { touch.setPointerCapture(e.pointerId); } catch {}
@@ -124,10 +146,17 @@ export class Controls {
       this.input = { x: dx * k, y: dy * k };
       this.knob.style.transform = `translate(${dx}px, ${dy}px)`;
     }, opt);
+    touch.addEventListener('pointerup', (e) => {
+      const d = downs.get(e.pointerId); downs.delete(e.pointerId); const now = performance.now();
+      if (d && !d.near && now - d.at < TAP_MS && Math.hypot(e.clientX - d.x, e.clientY - d.y) < TAP_MOVE) last = { x: d.x, y: d.y, at: now };
+    }, opt);
+    touch.addEventListener('pointercancel', (e) => downs.delete(e.pointerId), opt);
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) touch.addEventListener(t, (e) => { if (this.finger?.id === e.pointerId) this.drop(); }, opt);
     touch.addEventListener('contextmenu', (e) => e.preventDefault(), opt);
     addEventListener('keydown', (e) => {
-      if (!KEYS[e.code] || e.ctrlKey || e.metaKey || e.altKey || !active()) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || !active()) return;
+      if (e.code === 'Space' && !e.target.closest?.('button')) { e.preventDefault(); if (!e.repeat) onDouble(); return; }
+      if (!KEYS[e.code]) return;
       this.keys.add(e.code); e.preventDefault();
     }, opt);
     addEventListener('keyup', (e) => this.keys.delete(e.code), opt);

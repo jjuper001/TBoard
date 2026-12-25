@@ -1,4 +1,4 @@
-// 밤의 생존자 규칙: 움직임·자동 공격·몬스터·경험치·레벨 업 선택지·진화. DOM 없음 (테스트에서도 import)
+// 밤의 생존자 규칙: 움직임·몬스터·경험치·레벨 업 선택지·진화 (무기는 weapons.js, 기술은 skill.js, 보스 기술은 boss.js). DOM 없음 (테스트에서도 import)
 // 화면은 world를 읽어 그리고, world.events에 쌓인 일(소리·숫자·번쩍임)을 매 장면 꺼내 간다.
 //
 // 사람은 world.players에 있다. 혼자 하기는 한 명, 같이 하기(coop)는 2~6명이고 규칙은 판을 여는 한 사람의 기기에서만 돈다.
@@ -9,7 +9,12 @@
 import {
   BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, MAX_LEVEL, SLOTS,
   MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText,
-} from './data.js?v=35560f9';
+} from './data.js?v=e1eaf3b';
+import { use, advance, canUse, dodges, skillOf } from './skill.js?v=e1eaf3b';
+import { footing } from './terrain.js?v=e1eaf3b';
+import { runFx } from './skillfx.js?v=e1eaf3b';
+import { bossTurn, runMarks } from './boss.js?v=e1eaf3b';
+import { runWeapon, moveShots, runZones } from './weapons.js?v=e1eaf3b';
 
 export const STEP = 1 / 60;
 export const PLAYER_SPEED = 112;
@@ -20,6 +25,9 @@ const MAX_GEMS = 260;       // 넘으면 가까운 보석에 합친다
 const CELL = 40;
 const TAU = Math.PI * 2;
 export const PICK_SECONDS = 10;   // 같이 하기: 이 안에 안 고르면 첫 번째 것
+export const TREASURE_SECONDS = 0.9; // 보스 보물을 먹고 창이 열리기까지
+/** 보석 크기 0~2 (색·소리) */
+export const gemSize = (v) => (v < 3 ? 0 : v < 12 ? 1 : 2);
 export const CHEST_SECONDS = 6;   // 같이 하기: 상자 창이 저절로 닫힘
 export const REVIVE_SECONDS = 3;  // 쓰러진 친구 옆에 서 있어야 하는 시간
 export const REVIVE_RANGE = 48;
@@ -42,9 +50,10 @@ export class World {
   /**
    * @param {string|{id, name, color, hero}[]} who 캐릭터 이름(혼자 하기) 또는 같이 하는 사람들
    */
-  constructor(who, { seed = (Math.random() * 2 ** 32) >>> 0, view = { w: 400, h: 700 }, max = MAX_PARTY } = {}) {
+  constructor(who, { seed = (Math.random() * 2 ** 32) >>> 0, view = { w: 400, h: 700 }, max = MAX_PARTY, map = 'forest' } = {}) {
     const list = typeof who === 'string' ? [{ id: 'me', hero: who }] : who.slice(0, max);
     for (const x of list) if (!HEROES[x.hero]) throw new Error(`없는 캐릭터: ${x.hero}`);
+    this.map = map;
     this.coop = typeof who !== 'string';
     this.rand = rng(seed);
     this.t = 0;
@@ -57,7 +66,9 @@ export class World {
     this.zones = [];
     this.bullets = [];
     this.gems = [];
+    this.grid = new Map(); // 몬스터 자리표 (첫 장면에 기술을 써도 되게 처음부터 둔다)
     this.items = [];
+    this.marks = [];       // 보스 기술 안내 (boss.js)
     this.maxGems = MAX_GEMS; this.maxItems = 12;
     this.later = [];       // 조금 뒤에 할 일 { at, run }
     this.nextId = 1;
@@ -71,8 +82,8 @@ export class World {
       ...startAt(index), hp: 1, maxHp: 1, face: 1, dx: 1, dy: 0, moving: false, hurt: 0, walked: 0,
       phase: 'play',       // play | levelup | chest
       timer: 0,            // 같이 하기: 고르는 창이 저절로 끝날 때까지
-      down: false, revive: 0, gone: false, remote: false,
-      kills: 0, pendingLevels: 0, pendingChests: [], rerolls: 3, choices: [], chest: null, stats: null, aura: null,
+      down: false, revive: 0, gone: false, remote: false, cool: 0, act: null, ghost: 0, guard: 0,
+      kills: 0, pendingLevels: 0, pendingChests: [], rerolls: 3, choices: [], chest: null, chestBoss: false, stats: null, aura: null,
       weapons: [],         // { id, level, evolved, timer, dealt }
       passives: [],        // { id, level }
     }));
@@ -161,7 +172,9 @@ export class World {
   update(input, dt = STEP) {
     if (this.phase !== 'play') return;
     this.t += dt;
-    if (!this.p.down && !this.safe(this.p)) this.movePlayer(input, dt);
+    const leap = !!this.p.act;
+    for (const p of this.players) advance(p, dt, p === this.p && !this.safe(p));
+    if (!leap && !this.p.down && !this.safe(this.p)) this.movePlayer(input, dt);
     for (const p of this.players) p.hurt = Math.max(0, p.hurt - dt);
     if (this.later.length) {
       const due = this.later.filter((l) => l.at <= this.t);
@@ -170,10 +183,11 @@ export class World {
     this.spawn(dt);
     this.buildGrid();
     this.moveEnemies(dt);
-    for (const pl of this.alive) this.as(pl, () => { for (const w of this.weapons) this.runWeapon(w, dt); });
-    this.moveShots(dt);
-    this.runZones(dt);
+    for (const pl of this.alive) this.as(pl, () => { for (const w of this.weapons) runWeapon(this, w, dt); });
+    moveShots(this, dt);
+    runZones(this, dt);
     this.moveBullets(dt);
+    runMarks(this, dt);
     this.enemies = this.enemies.filter((e) => !e.dead);
     this.collect(dt);
     if (this.coop) this.tend(dt);
@@ -185,6 +199,15 @@ export class World {
         else if (pl.phase === 'play' && pl.pendingLevels > 0) this.openLevelUp();
       });
     }
+  }
+
+  /** 직업 스킬. dir = 달리던 방향(없으면 바라보던 쪽). 다른 기기 사람은 시계 차이를 조금 봐준다 */
+  useSkill(pl = this.players[0], dir = pl) {
+    const own = pl === this.players[0];
+    if (this.phase !== 'play' || this.safe(pl) || !canUse(pl, own ? 0 : 1) || ![dir.dx, dir.dy].every(Number.isFinite)) return false;
+    const [from, ...rest] = use(pl, dir.dx, dir.dy, own); for (const { type, ...e } of [from, ...rest]) this.emit(type, e);
+    this.as(pl, () => runFx(this, skillOf(pl.hero), from));
+    return true;
   }
 
   /** 다른 기기에서 움직이는 사람의 자리 */
@@ -218,7 +241,7 @@ export class World {
     if (len > 1) { x /= len; y /= len; }
     p.moving = len > 0.08;
     if (!p.moving) return;
-    const v = PLAYER_SPEED * this.stats.move;
+    const v = PLAYER_SPEED * this.stats.move * footing(this.map, p.x, p.y);
     p.x += x * v * dt;
     p.y += y * v * dt;
     p.walked += Math.min(1, len) * v * dt;
@@ -365,13 +388,15 @@ export class World {
       e.slow = Math.max(0, e.slow - dt);
       if (e.life !== undefined && (e.life -= dt) <= 0) { e.dead = true; continue; }
       const dx = p.x - e.x; const dy = p.y - e.y; const d = Math.hypot(dx, dy) || 1;
-      if (!e.rush && !e.fixed && (Math.abs(dx) > farX || Math.abs(dy) > farY)) { Object.assign(e, this.spot(undefined, e)); continue; } // 멀리 뒤처지면 앞에서 다시
+      if (!e.rush && !e.fixed && !e.run && !e.leap && (Math.abs(dx) > farX || Math.abs(dy) > farY)) { Object.assign(e, this.spot(undefined, e)); continue; } // 멀리 뒤처지면 앞에서 다시
+      const busy = e.boss && !this.pvp && bossTurn(this, e, p, dt);
       if (e.freeze > 0) e.freeze -= dt;
-      else if (!e.fixed) {
-        const v = e.speed * (e.slow > 0 ? 0.55 : 1) * dt;
+      else if (!e.fixed && !busy) {
+        const v = e.speed * (e.slow > 0 ? 0.55 : 1) * (e.boss || e.rush || ENEMIES[e.kind].fly ? 1 : footing(this.map, e.x, e.y)) * dt;
         if (e.rush) { e.x += e.rush.x * v; e.y += e.rush.y * v; e.face = e.rush.x >= 0 ? 1 : -1; }
         else if (d > e.r) { e.x += (dx / d) * v; e.y += (dy / d) * v; if (Math.abs(dx) > 4) e.face = dx > 0 ? 1 : -1; }
       }
+      if (busy) e.kx = e.ky = 0;
       if (e.kx || e.ky) {
         e.x += e.kx * dt; e.y += e.ky * dt;
         const f = Math.max(0, 1 - 9 * dt); e.kx *= f; e.ky *= f;
@@ -392,9 +417,9 @@ export class World {
           }
         }
       }
-      if (d < e.r + PLAYER_R && e.freeze <= 0) this.as(p, () => this.hurt(e.dmg, e.kind));
+      if (d < e.r + PLAYER_R && e.freeze <= 0 && !e.air && !e.run) this.as(p, () => this.hurt(e.dmg, e.kind));
       if (this.phase !== 'play') return;
-      if (e.shoot > 0 && e.freeze <= 0 && (e.shoot -= dt) <= 0) this.enemyShoot(e, dx / d, dy / d);
+      if (e.shoot > 0 && !busy && e.freeze <= 0 && (e.shoot -= dt) <= 0) this.enemyShoot(e, dx / d, dy / d);
     }
   }
 
@@ -425,7 +450,7 @@ export class World {
 
   hurt(dmg, from) {
     const p = this.p;
-    if (p.hurt > 0 || p.down || this.phase !== 'play' || this.safe(p)) return;
+    if (p.hurt > 0 || p.down || this.phase !== 'play' || this.safe(p) || dodges(p, from === 'bullet')) return;
     const n = Math.max(1, dmg - this.stats.armor * 1.5);
     p.hp -= n;
     p.hurt = HURT_GAP;
@@ -467,6 +492,7 @@ export class World {
     this.emit('kill', { x: e.x, y: e.y, kind: e.kind, scale: e.scale, face: e.face });
     if (e.last) { this.ended = 'win'; this.emit('win'); return; }
     if (e.boss || e.elite) this.items.push({ id: this.nextId++, kind: 'chest', x: e.x, y: e.y, boss: !!e.boss });
+    if (e.boss) this.emit('drop', { x: e.x, y: e.y });
     if (e.xp) this.dropGem(e.x, e.y, e.xp);
     if (!e.boss && !e.elite && this.rand() < 0.0035 * this.stats.luck) this.dropItem(e.x, e.y);
   }
@@ -493,7 +519,7 @@ export class World {
       const a = this.rand() * TAU; const d = 120 + this.rand() * 90;
       if (this.items.length < this.maxItems) this.dropItem(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d);
     }
-    const got = new Map();
+    const got = new Map(); const big = new Map(); // big = 이번에 주운 가장 큰 보석
     for (const g of this.gems) {
       if (!g.pull) {
         for (const p of list) if ((p.x - g.x) ** 2 + (p.y - g.y) ** 2 < (PICK_RANGE * p.stats.magnet) ** 2) { g.pull = 120; g.to = p; break; }
@@ -503,11 +529,11 @@ export class World {
       const p = g.to; const dx = p.x - g.x; const dy = p.y - g.y; const d = Math.hypot(dx, dy);
       g.pull += 900 * dt;
       const v = g.pull * dt;
-      if (d <= v + 8) { got.set(p, (got.get(p) ?? 0) + g.v); g.v = 0; } else { g.x += (dx / d) * v; g.y += (dy / d) * v; }
+      if (d <= v + 8) { big.set(p, Math.max(big.get(p) ?? 0, gemSize(g.v))); got.set(p, (got.get(p) ?? 0) + g.v); g.v = 0; } else { g.x += (dx / d) * v; g.y += (dy / d) * v; }
     }
     if (got.size) {
       this.gems = this.gems.filter((g) => g.v > 0);
-      for (const [p, v] of got) this.as(p, () => { this.gainXp(v); this.emit('gem', { pl: p.index }); });
+      for (const [p, v] of got) this.as(p, () => { this.gainXp(v); this.emit('gem', { pl: p.index, size: big.get(p) }); });
     }
     for (const p of list) this.as(p, () => this.pickItems());
     this.items = this.items.filter((it) => !it.taken);
@@ -518,11 +544,11 @@ export class World {
     for (const it of this.items) {
       if (it.taken || (it.x - p.x) ** 2 + (it.y - p.y) ** 2 > 24 * 24 || this.phase !== 'play') continue;
       it.taken = true;
+      if (it.kind !== 'chest') this.emit('pick', { pl: p.index, kind: it.kind });
       if (it.kind === 'apple') this.heal(30);
       else if (it.kind === 'meat') this.heal(50);
-      else if (it.kind === 'vacuum') { for (const g of this.gems) if (!g.pull && this.canPull(g)) { g.pull = 260; g.to = p; } this.emit('vacuum', { pl: p.index }); }
+      else if (it.kind === 'vacuum') { for (const g of this.gems) if (!g.pull && this.canPull(g)) { g.pull = 260; g.to = p; } }
       else if (it.kind === 'bomb') {
-        this.emit('bomb', { pl: p.index });
         for (const e of this.enemies) if (!e.dead && this.onScreen(e)) this.hit(e, e.boss ? 300 + this.t : 200 + this.t * 2, null);
       } else if (this.coop) this.giveChest(it.boss);
       else this.openChest(it.boss);
@@ -584,7 +610,7 @@ export class World {
       };
     }
     const p = PASSIVES[o.id];
-    const mate = Object.keys(WEAPONS).find((id) => WEAPONS[id].pair === o.id);
+    const mates = Object.keys(WEAPONS).filter((id) => WEAPONS[id].pair === o.id); const mate = mates.find((id) => this.weapon(id)) ?? mates[0]; // 짝이 여럿이면 가진 무기부터
     return {
       ...o, icon: `p_${o.id}`, name: p.name, text: statText(p.stat, p.per), tag: o.level === 1 ? '새 아이템' : `레벨 ${o.level}`,
       pair: mate ? { icon: mate, name: WEAPONS[mate].name, have: !!this.weapon(mate) } : null,
@@ -657,10 +683,10 @@ export class World {
       this.gain(c);
       got.push(c);
     }
-    this.p.chest = got;
+    this.p.chest = got; this.p.chestBoss = !!boss;
     this.p.phase = 'chest';
     this.p.timer = CHEST_SECONDS;
-    this.emit('chest', { pl: this.p.index, evolved: got.some((g) => g.evolved) });
+    this.emit('chest', { pl: this.p.index, evolved: got.some((g) => g.evolved), boss: !!boss });
   }
 
   closeChest() {
@@ -668,204 +694,5 @@ export class World {
     this.p.chest = null;
     this.p.phase = 'play';
     this.p.hurt = Math.max(this.p.hurt, this.coop ? 1 : 0.4);
-  }
-
-  // ───── 무기 ─────
-  runWeapon(w, dt) {
-    const s = w.now;
-    w.timer -= dt;
-    if (w.timer > 0) return;
-    if (w.id === 'book' && w.evolved && this.shots.filter((b) => b.w === w).length === s.n) { w.timer = 1; return; }
-    w.timer = s.cd + (w.id === 'book' && !w.evolved ? s.dur : 0);
-    this[`fire_${w.id}`](w, s);
-  }
-
-  shot(w, s, x, y, vx, vy, extra) {
-    const b = {
-      id: this.nextId++, o: this.p, w, x, y, vx, vy, r: 8 * s.area, dmg: s.dmg, pierce: s.pierce, life: s.dur, age: 0, knock: s.knock, sprite: 's_dart', scale: s.area, rot: Math.atan2(vy, vx), spin: 0,
-      hits: new Map(), again: Infinity, ...extra,
-    };
-    this.shots.push(b);
-    return b;
-  }
-
-  /** 가까운 적 쪽 방향. 적이 없으면 바라보는 쪽 */
-  aim(from = this.p) {
-    const e = this.nearest(600);
-    return e ? Math.atan2(e.y - from.y, e.x - from.x) : Math.atan2(this.p.dy, this.p.dx);
-  }
-
-  fire_whip(w, s) {
-    for (let i = 0; i < s.n; i++) {
-      this.delay(i * 0.11, () => {
-        const p = this.p; const side = i % 2 ? -p.face : p.face;
-        const len = 92 * s.area; const half = 21 * s.area; const cy = p.y - Math.floor(i / 2) * 20;
-        const cx = p.x + side * (len / 2 + 6);
-        this.emit('slash', { pl: p.index, x: p.x, y: cy, dy: cy - p.y, side, len, half, evolved: w.evolved });
-        this.near(cx, cy, len / 2 + 10, (e) => {
-          if (Math.abs(e.y - cy) < half + e.r && Math.abs(e.x - cx) < len / 2 + e.r) {
-            this.hit(e, s.dmg, w, { knock: s.knock, fx: side, fy: 0 });
-            if (w.evolved) this.heal(0.25, true);
-          }
-        });
-      });
-    }
-    this.emit('sfx', { pl: this.p.index, name: 'whip' });
-  }
-
-  fire_wand(w, s) {
-    for (let i = 0; i < s.n; i++) {
-      this.delay(i * 0.07, () => {
-        const a = this.aim() + (i ? (this.rand() - 0.5) * 0.35 : 0);
-        this.shot(w, s, this.p.x, this.p.y, Math.cos(a) * s.speed, Math.sin(a) * s.speed, { spin: 9, scale: w.evolved ? 1.35 : 1, hue: w.evolved });
-      });
-    }
-    this.emit('sfx', { pl: this.p.index, name: 'shoot' });
-  }
-
-  fire_knife(w, s) {
-    for (let i = 0; i < s.n; i++) {
-      this.delay(i * 0.06, () => {
-        const { x, y, dx, dy } = this.p; const o = (this.rand() - 0.5) * 24;
-        this.shot(w, s, x - dy * o, y + dx * o, dx * s.speed, dy * s.speed, { sprite: 's_knife', r: 7 * s.area, scale: 1.1 * s.area });
-      });
-    }
-    this.emit('sfx', { pl: this.p.index, name: 'shoot' });
-  }
-
-  fire_axe(w, s) {
-    for (let i = 0; i < s.n; i++) {
-      if (w.evolved) {
-        const a = (i / s.n) * TAU + this.t;
-        this.shot(w, s, this.p.x, this.p.y, Math.cos(a) * s.speed, Math.sin(a) * s.speed, { sprite: 's_axe', spin: 12, r: 12 * s.area, life: 2.6 });
-      } else {
-        this.delay(i * 0.12, () => this.shot(w, s, this.p.x, this.p.y, (this.rand() - 0.5) * 170 + this.p.face * 25, -s.speed, { sprite: 's_axe', spin: 11, r: 12 * s.area, scale: 1.2 * s.area, gravity: 520 }));
-      }
-    }
-    this.emit('sfx', { pl: this.p.index, name: 'throw' });
-  }
-
-  fire_scythe(w, s) {
-    const base = this.aim();
-    for (let i = 0; i < s.n; i++) {
-      const a = base + (i / s.n) * TAU;
-      this.shot(w, s, this.p.x, this.p.y, Math.cos(a) * s.speed, Math.sin(a) * s.speed,
-        { sprite: w.evolved ? 'scythe2' : 'scythe', spin: 13, r: 15 * s.area, scale: 1.1 * s.area, back: { x: -Math.cos(a) * 420, y: -Math.sin(a) * 420 }, again: 0.45 });
-    }
-    this.emit('sfx', { pl: this.p.index, name: 'throw' });
-  }
-
-  fire_book(w, s) {
-    this.shots = this.shots.filter((b) => b.w !== w);
-    for (let i = 0; i < s.n; i++) {
-      this.shot(w, s, this.p.x, this.p.y, 0, 0, { sprite: w.evolved ? 'book2' : 'book', orbit: { a: (i / s.n) * TAU, rad: 62 * s.area, v: s.speed }, r: 12, scale: 0.8, rot: 0, again: 0.5 });
-    }
-  }
-
-  fire_fire(w, s) {
-    for (let i = 0; i < s.n; i++) {
-      this.delay(i * 0.1, () => {
-        const seen = this.targets().filter((e) => !e.dead && this.onScreen(e));
-        const e = i === 0 ? this.nearest(600) : seen[Math.floor(this.rand() * seen.length)];
-        const a = e ? Math.atan2(e.y - this.p.y, e.x - this.p.x) : this.aim();
-        this.shot(w, s, this.p.x, this.p.y, Math.cos(a) * s.speed, Math.sin(a) * s.speed, { sprite: w.evolved ? 's_flame2' : 's_flame', spin: 5, r: 8, scale: w.evolved ? 1.7 : 1.3, burst: 36 * s.area });
-      });
-    }
-    this.emit('sfx', { pl: this.p.index, name: 'fire' });
-  }
-
-  fire_aura(w, s) {
-    w.radius = 48 * s.area; this.p.aura = { radius: w.radius, evolved: w.evolved };
-    this.near(this.p.x, this.p.y, w.radius, (e) => {
-      this.hit(e, s.dmg, w, { knock: s.knock, fx: e.x - this.p.x, fy: e.y - this.p.y });
-      if (w.evolved && e.dead) this.heal(0.3, true);
-    });
-  }
-
-  fire_poison(w, s) {
-    const seen = this.targets().filter((e) => !e.dead && Math.hypot(e.x - this.p.x, e.y - this.p.y) < 190);
-    for (let i = 0; i < s.n; i++) {
-      let to;
-      if (w.evolved) { const a = (i / s.n) * TAU + this.t; to = { x: this.p.x + Math.cos(a) * 75, y: this.p.y + Math.sin(a) * 75 }; }
-      else if (seen.length) to = seen[Math.floor(this.rand() * seen.length)];
-      else { const a = this.rand() * TAU; to = { x: this.p.x + Math.cos(a) * 80, y: this.p.y + Math.sin(a) * 80 }; }
-      const { x, y } = to;
-      this.delay(i * 0.12, () => this.zones.push({ id: this.nextId++, o: this.p, w, x, y, dx: x - this.p.x, dy: y - this.p.y, follow: w.evolved, r: 34 * s.area, dmg: s.dmg, life: s.dur, max: s.dur, tick: 0 }));
-    }
-    this.emit('sfx', { pl: this.p.index, name: 'glass' });
-  }
-
-  fire_bolt(w, s) {
-    const seen = this.targets().filter((e) => !e.dead && this.onScreen(e, -6));
-    for (let i = 0; i < s.n && seen.length; i++) {
-      const e = seen.splice(Math.floor(this.rand() * seen.length), 1)[0];
-      const strike = (x, y) => {
-        this.emit('bolt', { x, y, r: 24 * s.area });
-        this.near(x, y, 24 * s.area, (o) => { this.hit(o, s.dmg, w); });
-      };
-      this.delay(i * 0.05, () => { const { x, y } = e; strike(x, y); if (w.evolved) this.delay(0.25, () => strike(x, y)); });
-    }
-    this.emit('sfx', { pl: this.p.index, name: 'bolt' });
-  }
-
-  fan(w, s, spread, extra) {
-    const base = this.aim();
-    for (let i = 0; i < s.n; i++) {
-      const a = spread === TAU ? base + (i / s.n) * TAU : base + (i - (s.n - 1) / 2) * spread;
-      this.shot(w, s, this.p.x, this.p.y, Math.cos(a) * s.speed, Math.sin(a) * s.speed, extra);
-    }
-  }
-
-  fire_ice(w, s) {
-    this.fan(w, s, w.evolved ? TAU : 0.2, { sprite: 's_ice', r: 9 * s.area, scale: 1.15 * s.area, slow: 1.6, freeze: w.evolved ? 0.7 : 0 });
-    this.emit('sfx', { pl: this.p.index, name: 'ice' });
-  }
-
-  fire_bow(w, s) {
-    this.fan(w, s, w.evolved ? 0.16 : 0.13, { sprite: w.evolved ? 's_poison' : 's_arrow', r: 8, scale: w.evolved ? 1.4 : 1.1 });
-    this.emit('sfx', { pl: this.p.index, name: 'shoot' });
-  }
-
-  moveShots(dt) {
-    for (const b of this.shots) {
-      const p = b.o;
-      b.age += dt; b.life -= dt;
-      if (b.orbit) {
-        b.orbit.a += b.orbit.v * dt;
-        const grow = Math.min(1, b.age * 4, b.life > 1e6 ? 1 : b.life * 4);
-        b.x = p.x + Math.cos(b.orbit.a) * b.orbit.rad * grow; b.y = p.y + Math.sin(b.orbit.a) * b.orbit.rad * grow;
-      } else {
-        if (b.gravity) b.vy += b.gravity * dt;
-        if (b.back) { b.vx += b.back.x * dt; b.vy += b.back.y * dt; }
-        b.x += b.vx * dt; b.y += b.vy * dt;
-        if (Math.abs(b.x - p.x) > p.view.w || Math.abs(b.y - p.y) > p.view.h) b.life = 0;
-      }
-      b.rot += b.spin * dt;
-      if (b.life <= 0) continue;
-      this.near(b.x, b.y, b.r, (e) => {
-        const last = b.hits.get(e.id);
-        if (last !== undefined && b.age - last < b.again) return;
-        b.hits.set(e.id, b.age);
-        if (b.burst) { this.explode(b); b.life = 0; return false; }
-        const out = b.orbit ? { fx: e.x - p.x, fy: e.y - p.y } : { fx: b.vx, fy: b.vy };
-        this.hit(e, b.dmg, b.w, { knock: b.knock, slow: b.slow, freeze: b.freeze, ...out });
-        if (--b.pierce <= 0) { b.life = 0; return false; }
-      }, b.o);
-    }
-    this.shots = this.shots.filter((b) => b.life > 0);
-  }
-
-  explode(b) {
-    this.emit('boom', { x: b.x, y: b.y, r: b.burst });
-    this.near(b.x, b.y, b.burst, (e) => { this.hit(e, b.dmg, b.w, { knock: b.knock, fx: e.x - b.x, fy: e.y - b.y }); }, b.o);
-  }
-
-  runZones(dt) {
-    for (const z of this.zones) {
-      z.life -= dt; z.tick -= dt;
-      if (z.follow) { z.x = z.o.x + z.dx; z.y = z.o.y + z.dy; }
-      if (z.tick <= 0) { z.tick = 0.4; this.near(z.x, z.y, z.r, (e) => { this.hit(e, z.dmg, z.w); }, z.o); }
-    }
-    this.zones = this.zones.filter((z) => z.life > 0);
   }
 }

@@ -5,20 +5,21 @@
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (party.js)
 // - 싸움은 판을 여는 사람(host) 기기에서만 돌고, 1초에 15번 각자 화면만큼 잘라 직접 연결(net.js)로 보낸다. 받은 사람은 replica.js로 이어 그린다
 // - 자기 캐릭터는 각자 기기에서 바로 움직이고 자리만 알려 준다. 맞음·경험치·선택지는 host가 정한다
-import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=35560f9';
-import { Arena } from './pvp.js?v=35560f9';
-import { Party, seatsMax, seatsMin } from './party.js?v=35560f9';
-import { HEROES, PVP } from './data.js?v=35560f9';
-import { Replica } from './replica.js?v=35560f9';
-import { encode, decode, isMine, audible } from './codec.js?v=35560f9';
-import { openLinks } from './net.js?v=35560f9';
-import { Renderer } from './render.js?v=35560f9';
-import { STAGE, clock, icon, slots, makeToast, heroGrid, heroInfo, levelUpPanel, chestPanel, levelUpTray, chestTray, statList, teamList, rankList, Hud, Controls } from './ui.js?v=35560f9';
-import * as store from './storage.js?v=35560f9';
-import * as sound from './sound.js?v=35560f9';
-import { esc } from '../../common/util.js?v=35560f9';
-import { createSession } from '../../common/session.js?v=35560f9';
-import { createFinisher, survivorResult } from '../../play/js/results.js?v=35560f9';
+import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=e1eaf3b';
+import { Arena } from './pvp.js?v=e1eaf3b';
+import { Party, seatsMax, seatsMin } from './party.js?v=e1eaf3b';
+import { HEROES, PVP, SKILL_COOLDOWN } from './data.js?v=e1eaf3b';
+import { Replica } from './replica.js?v=e1eaf3b';
+import { encode, decode, isMine, audible } from './codec.js?v=e1eaf3b';
+import { openLinks } from './net.js?v=e1eaf3b';
+import { Renderer } from './render.js?v=e1eaf3b';
+import { STAGE, clock, icon, slots, makeToast, heroGrid, heroInfo, mapPicker, levelUpTray, chestTray, statList, teamList, rankList, Hud, Controls } from './ui.js?v=e1eaf3b';
+import { makePanels, makeSoundButtons } from './panels.js?v=e1eaf3b';
+import * as store from './storage.js?v=e1eaf3b';
+import * as sound from './sound.js?v=e1eaf3b';
+import { esc } from '../../common/util.js?v=e1eaf3b';
+import { createSession } from '../../common/session.js?v=e1eaf3b';
+import { createFinisher, survivorResult } from '../../play/js/results.js?v=e1eaf3b';
 
 const SEND = 1 / 15;         // 상태 보내기 간격 (보석은 세 번에 한 번)
 const REPORT = 1 / 20;       // 내 자리 알리기 간격
@@ -29,8 +30,7 @@ const LOST_MS = 25000;       // 판을 여는 사람 소식이 이만큼 없으�
 export function mountSurvivor(root, { channel, me, creating = false, leader = null, onLeave = () => {}, onFinish = null }) {
   root.innerHTML = '<div class="sv coop"><div class="lobby-box"></div><div class="stage" hidden></div></div>';
   const lobby = root.querySelector('.lobby-box'); const stage = root.querySelector('.stage');
-  const saved = store.load(); let soundOn = saved.sound; let musicOn = saved.music;
-  sound.setSound(soundOn); sound.setMusic(musicOn);
+  const saved = store.load(); const sounds = makeSoundButtons();
   let run = null; let closed = false; let lobbyKey = ''; let askedHero = false;
 
   const session = createSession({
@@ -93,6 +93,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
     return `<h2>🦇 밤의 생존자</h2>
       <div class="modes" role="group" aria-label="방식">${[['coop', '🤝 함께 버티기', `2~${seatsMax('coop')}명`], ['pvp', '⚔️ 겨루기', `${PVP.min}~${PVP.max}명`]].map(([m, name, n]) => `<button data-mode="${m}" aria-pressed="${g.mode === m}" ${mine ? '' : 'disabled'}><b>${name}</b><small>${n}</small></button>`).join('')}</div>
       <p class="lead">${pvp ? '암흑의 구름이 땅을 좁혀 와요. 마지막까지 살아남으세요' : '함께 15분을 버티고 밤의 군주를 쓰러뜨리세요'}</p>
+      ${mapPicker(g.map)}
       <ul class="party" aria-label="같이 하는 사람">${Array.from({ length: most }, (_, i) => {
         const p = g.players[seats[i]];
         return p ? `<li style="--c:${p.color}">${icon(`${p.hero}0`, 48)}<b>${esc(p.name)}</b>${state(seats[i])}</li>` : '<li class="empty">빈자리</li>';
@@ -101,11 +102,13 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       ${ready ? '' : `${heroGrid(mine.hero)}${heroInfo(mine.hero)}`}
       <button class="${ready ? 'ghost' : 'cta ready'}" data-a="ready">${ready ? '캐릭터 다시 고르기' : '준비 완료'}</button>${go}`}
       ${!amHost() && links.failing ? '<p class="alert">친구 기기와 직접 연결이 안 되고 있어요. 두 사람이 같은 와이파이를 쓰거나, 와이파이 ↔ 데이터를 바꿔 보세요. 계속 다시 시도하는 중이에요.</p>' : ''}
+      <ul class="tips"><li><b>더블 클릭</b>하면 달리던 방향으로 그 캐릭터의 기술을 써요 (${SKILL_COOLDOWN}초마다)</li></ul>
       ${pvp ? `<ul class="tips"><li>서로 멀리 떨어진 곳에서 시작해요. 몬스터를 잡아 각자 자라세요</li>
       <li>상대가 어디 있는지는 알려 주지 않아요. 화면 안에 들어와야 보이고, 내 무기는 상대도 맞혀요</li>
       <li>화살표와 숫자는 가장 가까운 암흑의 구름이에요. 구름 속에 있으면 체력이 계속 줄어요</li>
       <li>고르는 동안에도 움직일 수 있어요. 그동안에도 맞아요</li>
       <li>시작을 누른 사람의 기기에서 게임이 돌아요. 그 사람이 나가면 판이 끝나요</li></ul>` : `<ul class="tips"><li>경험치와 레벨은 함께 오르고, 무기는 각자 골라요. 고르는 ${PICK_SECONDS}초 동안은 맞지 않아요</li>
+      <li>보스 기술은 바닥에 먼저 표시돼요. 노랑은 약, 주황은 중, 빨강은 강이에요</li>
       <li>쓰러진 친구 옆에 3초 서 있으면 일으킬 수 있어요. 모두 쓰러지면 끝나요</li>
       <li>화면 밖 친구는 가장자리에 화살표로 보여요</li>
       <li>시작을 누른 사람의 기기에서 게임이 돌아요. 그 사람이 나가면 판이 끝나요</li></ul>`}`;
@@ -123,7 +126,8 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
   lobby.addEventListener('click', (e) => {
     const b = e.target.closest('button'); const g = session.game; if (!b || !g) return;
     sound.unlock();
-    if (b.dataset.mode) session.request({ type: 'mode', mode: b.dataset.mode });
+    if (b.dataset.map) session.request({ type: 'map', map: b.dataset.map });
+    else if (b.dataset.mode) session.request({ type: 'mode', mode: b.dataset.mode });
     else if (b.dataset.hero) { store.save({ hero: b.dataset.hero }); session.request({ type: 'hero', hero: b.dataset.hero }); }
     else if (b.dataset.a === 'ready') session.request({ type: 'ready', on: !g.ready.includes(me.id) });
     else if (b.dataset.a === 'again') session.request({ type: 'again' });
@@ -136,20 +140,26 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
   // ───── 싸움 ─────
   function begin(g) {
     const roster = g.seats.map((id) => ({ id, name: g.players[id].name, color: g.players[id].color, hero: g.players[id].hero }));
-    run = startRun({ pvp: g.mode === 'pvp', roster, index: g.seats.indexOf(me.id), hosting: g.host === me.id });
+    run = startRun({ pvp: g.mode === 'pvp', map: g.map, roster, index: g.seats.indexOf(me.id), hosting: g.host === me.id });
   }
   function finish() { run.stop(); run = null; linkingSince.clear(); }
 
-  function startRun({ pvp, roster, index, hosting }) {
+  function startRun({ pvp, map, roster, index, hosting }) {
     stage.hidden = false; stage.innerHTML = STAGE;
     const $ = (s) => stage.querySelector(s);
     const screen = $('.screen'); const hudEl = $('.hud'); hudEl.hidden = false; $('.touch').hidden = false;
     const toast = makeToast($('.toast')); const hud = new Hud(hudEl, '메뉴', '☰'); const renderer = new Renderer($('.view'));
     let view = renderer.resize(innerWidth, innerHeight); let alive = true; let ready = false;
-    const world = hosting ? new (pvp ? Arena : World)(roster, { view }) : new Replica(roster, index, pvp);
+    const world = hosting ? new (pvp ? Arena : World)(roster, { view, map }) : new Replica(roster, index, pvp, map);
     let build = hosting ? world.players[0] : null;   // 내 무기·선택지
-    let shown = ''; let menu = false; let shownAt = 0;
-    const controls = new Controls($('.touch'), { active: () => alive && (pvp || !shown) && !menu, onTouch: sound.unlock });
+    let shown = ''; let menu = false;
+    const controls = new Controls($('.touch'), { active: () => alive && (pvp || !shown) && !menu, onTouch: sound.unlock, onDouble: () => useSkill() });
+    const panels = makePanels({ screen, toast, controls, renderer });
+    // 직업 스킬: 참가한 사람은 바로 움직이고 여는 사람에게 알린다 (무적·쿨타임은 여는 사람이 본다)
+    function useSkill() {
+      if (hosting) { world.useSkill(); return; }
+      const dir = world.useSkill(); if (dir) links.sure(roster[0].id, { type: 'skill', ...dir });
+    }
     sound.setHeat(0); sound.playMusic('battle'); sound.hush(false);
     toast(pvp ? '모두 멀리 흩어졌어요. 마지막까지 살아남으세요!' : roster.length > 1 ? '친구와 멀어지지 마세요!' : '몬스터가 몰려옵니다!');
     let lock = null; const stayAwake = () => navigator.wakeLock?.request('screen').then((l) => { if (alive) lock = l; else l.release(); }).catch(() => {});
@@ -160,7 +170,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
     const guests = hosting ? world.players.slice(1).map((pl) => ({ pl, heard: performance.now(), silent: 0, told: '', events: [] })) : [];
     let sendIn = 0; let round = 0; let ended = 0;
     const buildOf = (pl) => ({
-      phase: pl.phase, weapons: pl.weapons.map(({ id, level, evolved }) => ({ id, level, evolved })), passives: pl.passives, choices: pl.choices, chest: pl.chest, rerolls: pl.rerolls, stats: pl.stats,
+      phase: pl.phase, weapons: pl.weapons.map(({ id, level, evolved }) => ({ id, level, evolved })), passives: pl.passives, choices: pl.choices, chest: pl.chest, chestBoss: pl.chestBoss, rerolls: pl.rerolls, stats: pl.stats,
       level: (pl.level ?? world.level) - pl.pendingLevels + 1, slow: pl.slow > 0, down: pl.down, rank: pl.rank, watch: pl.watch?.index, key: `${pl.phase}:${pl.pendingLevels}:${pl.rerolls}:${pl.level ?? world.level}:${pl.pendingChests.length}`,
     });
     function broadcast() {
@@ -187,6 +197,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
         const o = guests.find((x) => x.pl.id === id); if (!o) return;
         o.heard = performance.now(); o.silent = 0; if (o.pl.gone) { o.pl.gone = false; o.told = ''; }
         if (m.type === 'at' && Array.isArray(m.p)) { const [x, y, dx, dy, moving, walked, w, h] = m.p; if (pvp || o.pl.phase === 'play') world.place(o.pl, { x, y, dx, dy, moving, walked, view: { w, h } }); }
+        else if (m.type === 'skill') world.useSkill(o.pl, { dx: m.dx, dy: m.dy });
         else if (m.key === buildOf(o.pl).key) world.as(o.pl, () => { if (m.type === 'pick') world.choose(m.i); else if (m.type === 'reroll') world.reroll(); else if (m.type === 'close') world.closeChest(); });
       } else if (id === roster[0].id) {
         heardHost = performance.now();
@@ -198,51 +209,43 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
     function notice(e) { if (!SAY[e.type]) return; const [text, big] = SAY[e.type](e); toast(text, big); sound.play(e.type === 'down' ? 'hurt' : e.type === 'revive' ? 'heal' : e.type); }
 
     // ── 창 ──
-    const openPanel = (html) => { toast.hide(); screen.innerHTML = `<div class="shade"><div class="panel">${html}</div></div>`; shownAt = performance.now(); controls.reset(); sound.hush(true); };
-    const closePanel = () => { screen.innerHTML = ''; controls.reset(); sound.hush(false); };
-    // 겨루기: 아래쪽 작은 창. 움직임을 막지 않는다
-    const openTray = (html) => { screen.innerHTML = `<div class="tray">${html}</div>`; shownAt = performance.now(); renderer.safeBottom = screen.firstElementChild.offsetHeight + 74; };
-    const closeTray = () => { screen.innerHTML = ''; renderer.safeBottom = undefined; };
-    function panels() {
+    function showChoice() {
       if (!build) return;
       const b = hosting ? buildOf(build) : build;
       const want = b.phase === 'play' ? '' : b.key;
       if (pvp) {
         if (menu || want === shown) return; // 메뉴를 보는 동안에는 저절로 골라진다
         shown = want;
-        if (b.phase === 'levelup') openTray(levelUpTray(b, PVP.pick)); else if (b.phase === 'chest') openTray(chestTray(b, PVP.chest)); else closeTray();
+        if (b.phase === 'levelup') panels.openTray(levelUpTray(b, PVP.pick)); else if (b.phase === 'chest') panels.openTray(chestTray(b, PVP.chest)); else panels.closeTray();
         return;
       }
       if (want === shown) return;
       shown = want; menu = false;
-      if (b.phase === 'levelup') openPanel(levelUpPanel(b, b.level, PICK_SECONDS)); else if (b.phase === 'chest') openPanel(chestPanel(b, CHEST_SECONDS)); else closePanel();
+      panels.choice(b, b.level, { pick: PICK_SECONDS, chest: CHEST_SECONDS });
     }
-    const musicButton = () => `<button class="round${musicOn ? '' : ' off'}" data-a="music" aria-label="배경음악 ${musicOn ? '끄기' : '켜기'}">🎵</button>`;
-    const soundButton = () => `<button class="round" data-a="sound" aria-label="효과음 ${soundOn ? '끄기' : '켜기'}">${soundOn ? '🔊' : '🔇'}</button>`;
     function openMenu() {
       if ((shown && !pvp) || !build) return;
       menu = true; shown = '';
-      openPanel(`<h2>메뉴</h2><p class="sub">같이 하는 중이라 게임은 멈추지 않아요</p><div class="mine">${slots(build, 28, true)}</div>${statList(world.players[index].hp, build.stats)}
-        <button class="cta" data-a="resume">이어서 하기</button><div class="row">${musicButton()}${soundButton()}<button class="ghost" data-a="leave">대기실로</button></div>`);
+      panels.open(`<h2>메뉴</h2><p class="sub">같이 하는 중이라 게임은 멈추지 않아요</p><div class="mine">${slots(build, 28, true)}</div>${statList(world.players[index].hp, build.stats)}
+        <button class="cta" data-a="resume">이어서 하기</button><div class="row">${sounds.html()}<button class="ghost" data-a="leave">대기실로</button></div>`);
     }
     const tell = (type, more = {}) => {
-      if (performance.now() - shownAt < 350) return; // 움직이던 손가락이 바로 고르지 않게
+      if (!panels.settled()) return;
       if (!hosting) { links.sure(roster[0].id, { type, key: shown, ...more }); return; }
       world.as(build, () => { if (type === 'pick') world.choose(more.i); else if (type === 'reroll') world.reroll(); else world.closeChest(); });
-      panels();
+      showChoice();
     };
     const click = (e) => {
       const b = e.target.closest('button'); if (!b) return;
-      sound.unlock();
+      sound.unlock(); if (sounds.click(b)) return;
       if (b.dataset.pick !== undefined) { tell('pick', { i: Number(b.dataset.pick) }); return; }
       switch (b.dataset.a) {
         case 'pause': openMenu(); break;
-        case 'resume': menu = false; closePanel(); break;
-        case 'leave': menu = false; closePanel(); onLeave(); break;
+        case 'skill': if (!menu) useSkill(); break;
+        case 'resume': menu = false; panels.close(); break;
+        case 'leave': menu = false; panels.close(); onLeave(); break;
         case 'reroll': tell('reroll'); break;
         case 'close-chest': tell('close'); break;
-        case 'music': musicOn = !musicOn; sound.setMusic(musicOn); store.save({ music: musicOn }); b.outerHTML = musicButton(); break;
-        case 'sound': soundOn = !soundOn; sound.setSound(soundOn); store.save({ sound: soundOn }); b.outerHTML = soundButton(); break;
         default:
       }
     };
@@ -250,8 +253,8 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
     const onKey = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (/^(Digit|Numpad)[1-4]$/.test(e.code) && build?.phase === 'levelup') tell('pick', { i: Number(e.code.slice(-1)) - 1 });
-      else if ((e.code === 'Enter' || e.code === 'Space') && build?.phase === 'chest') { e.preventDefault(); tell('close'); }
-      else if (e.code === 'Escape') { if (menu) { menu = false; closePanel(); } else openMenu(); }
+      else if ((e.code === 'Enter' || (e.code === 'Space' && !pvp)) && build?.phase === 'chest') { e.preventDefault(); tell('close'); }
+      else if (e.code === 'Escape') { if (menu) { menu = false; panels.close(); } else openMenu(); }
     };
     const onResize = () => { view = renderer.resize(innerWidth, innerHeight); if (hosting) world.view = view; };
     const onShow = () => { if (!document.hidden) stayAwake(); };
@@ -314,14 +317,14 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
         else if (ended && now - ended > 3000) ended = 0; // 못 갔으면 다시
       }
       const eye = world.me.index; events = hosting ? audible(world, events) : events;
-      for (const e of events) { if (SAY[e.type]) { if (hosting) notice(e); } else if (isMine(e, eye)) sound.play(e.type === 'sfx' ? e.name : e.type); }
+      for (const e of events) { if (SAY[e.type]) { if (hosting) notice(e); } else if (isMine(e, eye)) sound.playEvent(e); }
       renderer.take(events, eye);
       const boss = hosting ? world.enemies.find((e) => e.boss && !e.dead) : world.bosses[0];
       const final = world.zone?.stage >= PVP.stages.length - 2; // 땅이 아주 좁아지면 음악이 바뀐다
       sound.setHeat(Math.min(1, world.t / (pvp ? 200 : 420))); sound.playMusic(world.ended ? null : boss || final ? 'boss' : 'battle');
       const mine = pvp && hosting ? world.as(world.me, () => ({ xp: world.xp / world.xpNeed, level: world.level })) : { xp: hosting ? world.xp / world.xpNeed : world.xp, level: world.level };
-      if (build) hud.draw({ ...mine, t: world.t, kills: pvp ? world.me.kills : world.kills, ko: pvp ? (hosting ? world.me.ko : world.ko) : undefined, zone: zoneText(), boss: boss && { kind: boss.kind, ratio: boss.ratio ?? boss.hp / boss.maxHp }, build });
-      if (!world.ended) panels(); if (pvp) showWatching();
+      if (build) hud.draw({ ...mine, t: world.t, kills: pvp ? world.me.kills : world.kills, ko: pvp ? (hosting ? world.me.ko : world.ko) : undefined, zone: zoneText(), skill: eye === index && !world.players[index].down ? { hero: roster[index].hero, cool: world.players[index].cool } : null, boss: boss && { kind: boss.kind, ratio: boss.ratio ?? boss.hp / boss.maxHp }, build });
+      panels.tick(); if (!world.ended) showChoice(); if (pvp) showWatching();
       if (ready) renderer.draw(world, dt);
     }
     requestAnimationFrame(frame);

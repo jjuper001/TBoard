@@ -84,6 +84,14 @@ html.solo { background: #141a2b; }
 .sv .choices .new em { color: var(--gold); }
 .sv .choices .pair { margin-top: 3px; font-size: .78rem; color: var(--muted); } .sv .choices .pair.have { color: var(--good); }
 .sv .loot > * { animation: sv-pop .3s backwards; }
+/* 보스의 보물: 왕관 뒤로 빛이 돌고 금가루가 터진다 */
+.sv .treasure { position: relative; height: 84px; display: grid; place-items: center; } .sv .treasure b { position: relative; font-size: 3.4rem; line-height: 1; animation: sv-crown .5s cubic-bezier(.2,1.8,.4,1) backwards; }
+.sv .treasure .glory { position: absolute; left: 50%; top: 50%; width: 260px; height: 260px; margin: -130px; border-radius: 50%; background: repeating-conic-gradient(#ffd35a88 0 12deg, #0000 12deg 30deg); -webkit-mask: radial-gradient(#000 10%, #0000 68%); mask: radial-gradient(#000 10%, #0000 68%); animation: sv-turn 9s linear infinite; }
+.sv .treasure s { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4px; background: #ffd35a; opacity: 0; animation: sv-spark .9s ease-out; } .sv .treasure s:nth-of-type(3n) { background: #ff7ac8; } .sv .treasure s:nth-of-type(3n+1) { background: #7ad8ff; }
+@keyframes sv-crown { from { transform: scale(0) rotate(-40deg); } } @keyframes sv-turn { to { transform: rotate(1turn); } }
+@keyframes sv-spark { from { transform: rotate(var(--a)) translateX(10px); opacity: 1; } to { transform: rotate(var(--a)) translateX(var(--d)) scale(.3); opacity: 0; } }
+.sv .panel:has(.treasure) { overflow: hidden; background: linear-gradient(#5a3a0e, var(--panel) 46%); box-shadow: 0 0 0 3px #0b1020, 0 0 44px #ffd35a99; } .sv .panel:has(.treasure) :is(h2, .sub, .choices, .cta, .count) { position: relative; }
+.sv .loot.royal > * { border-color: var(--gold); background: #46340f; }
 .sv .loot .evolved { border-color: var(--gold); background: #5b4312; } .sv .loot .evolved em { color: var(--gold); }
 .sv .ghost { width: 100%; min-height: 44px; margin-top: 10px; border: 2px solid #5a6aa0; border-radius: 10px; background: none; font-weight: 700; }
 .sv .together { display: grid; place-items: center; color: inherit; text-decoration: none; }
@@ -144,3 +152,23 @@ html.solo { background: #141a2b; }
 .sv.coop .sv-watching { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 9px 16px; border-radius: 12px; background: #0b1020e0; font-weight: 700; text-align: center; white-space: pre-line; word-break: keep-all; pointer-events: none; }
 .sv .team strong { width: 1.6em; text-align: center; font-size: 1.15rem; }
 .sv .team .first { background: #5b4312; }
+
+/* 직업과 더블 클릭 스킬 */
+.sv .cls { display: flex; align-items: baseline; gap: 8px; margin: 12px 2px 6px; font-size: 1rem; }
+.sv .cls small { color: var(--muted); font-weight: 600; font-size: .82rem; }
+.sv .emo { flex: none; width: 40px; font-style: normal; font-size: 1.7rem; text-align: center; }
+.sv .hud .skill { position: absolute; right: 8px; top: calc(78px + env(safe-area-inset-top)); width: 48px; height: 48px; display: grid; place-items: center; padding: 0; overflow: hidden; border-radius: 50%; border: 2px solid var(--gold); background: var(--deep); box-shadow: 0 0 10px #e0b64c99; pointer-events: auto; }
+.sv .hud .skill i { font-style: normal; font-size: 1.4rem; line-height: 1; }
+.sv .hud .skill b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.sv .hud .skill.wait { border-color: #5a6aa0; box-shadow: none; }
+.sv .hud .skill.wait i { opacity: .3; }
+.sv .hud .skill.wait::before { content: ""; position: absolute; inset: auto 0 0; height: var(--left); background: #0b1020b0; }
+
+/* 맵 고르기 */
+.sv .maps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sv .maps button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 6px 4px; border: 2px solid #475583; border-radius: 10px; background: var(--panel); }
+.sv .maps button.on { border-color: var(--gold); background: #46568a; box-shadow: 0 0 0 1px var(--gold); }
+.sv .maps .ico { border-radius: 6px; }
+.sv .map-note { margin: 6px 0 10px; color: var(--muted); font-size: .86rem; text-align: center; word-break: keep-all; }
+.sv .hero i:not(.ico) { position: absolute; left: 5px; top: 3px; font-style: normal; font-size: .85rem; }
+.sv .hero { padding: 6px 2px; } .sv .hero b { font-size: .88rem; }
