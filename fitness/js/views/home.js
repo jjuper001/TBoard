@@ -24,6 +24,7 @@ export function homeView({ S, H, ui }) {
   ${task === 'morning' || !M.rec.morning ? card('어젯밤', n ? h`${row('g', '수면 점수', n.sleepScore, fourWeeks('sleepScore') ? `4주 평균 ${fourWeeks('sleepScore')}` : '')}${row('g', 'HRV, 7일 평균', n1(M.sig.hrv.avg) && Math.round(M.sig.hrv.avg), band(M))}` : note('Garmin 값이 아직 없어요. 느낌만으로 볼게요. 잠은 아침 체크에서 적을 수 있어요.'), { to: 'health/flow' }) : ''}
   ${card('이번 주', W ? h`${row('c', '달린 거리', h`${n1(W.km)}<span class="of"> / ${wk.runKm}km</span>`)}${row('c', '근력', h`${W.strength}<span class="of"> / ${wk.strength}회</span>`)}${must ? row('c', '이번 주 꼭 할 것', `${DOW[dow(must.day)]} ${must.name}`, W.must ? '했어요' : '나머지는 못 해도 괜찮아요') : ''}` : note('주간 계획이 아직 없어요.'), { to: 'workout/week' })}
   ${race ? card('목표', row('c', race.name || goalName(S, race.kind), `${Math.ceil(diffDays(race.date, day) / 7)}주 남음`, mdw(race.date)), { to: 'goals' }) : ''}
+  ${S.canGarmin && !S.garmin?.connected ? card('Garmin 키 넣기', note('넣으면 잠, HRV, 운동이 저절로 들어와요. 준비되면 눌러서 넣어 주세요.'), { to: 'me/connect', cls: 'dim' }) : ''}
   <details class="fold alertfold" ${ui.homeSym ? h`open` : ''}><summary>${icon('alert', 18)}아픈 곳·이상 있어요</summary><div>${symptomFields(ui.draft)}<div class="acts">${btn('오늘 운동 다시 정하기', 'saveSymptoms')}</div></div></details>`;
 }
 const bowl = (b) => ({ 0.5: '반 공기', 1: '한 공기', 1.5: '한 공기 반', 2: '두 공기' }[b] ?? `${b}공기`);

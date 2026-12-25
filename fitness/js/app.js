@@ -187,6 +187,7 @@ const ACT = {
     const body = { key: el.value, expiresOn: addDays(kstDay(now()), Number(exp)) }; el.value = ''; // 보내자마자 화면에서 지운다
     await garmin('connect', body, (r) => (r?.later ? '키를 저장했어요. 값은 조금 뒤 다시 가져와 주세요' : '연결했어요')); ui.changing = false; draw();
   },
+  garminLater: () => { if (S.settings.garminLater) return go('home'); return save(() => { S.settings.garminLater = true; }, () => [putSet], '나중에 넣어도 돼요').then((ok) => ok && go('home')); },
   garminSync: async () => { await garmin('sync', {}, () => '새로 가져왔어요'); draw(); }, garminChange: () => { ui.changing = true; draw(); }, garminCancel: () => { ui.changing = false; draw(); },
   cutAsk: () => { ui.cutting = true; draw(); }, cutCancel: () => { ui.cutting = false; draw(); }, garminCut: async (v) => { await garmin('disconnect', { wipe: v === 'all' }, () => '연결을 끊고 키를 지웠어요'); ui.cutting = false; draw(); },
   wipeAsk: () => { ui.wiping = true; draw(); }, wipeCancel: () => { ui.wiping = false; draw(); },

@@ -56,8 +56,8 @@ export function connectView({ S, H, ui }) {
   const g = S.garmin, d = ui.draft, on = g?.connected, left = g?.expiresOn ? diffDays(g.expiresOn, H.day) : null, seen = g?.seen ?? {}, last = (k) => (seen[k] ? (seen[k] === H.day ? '오늘' : md(seen[k])) : h`<span class="none">안 옴</span>`);
   const form = h`${pick(d, 'exp', '키를 만들 때 고른 기한', EXP, { cls: 'seg', hint: '끝나기 2주 전에 알려 드려요' })}
   <div class="ask"><label for="garmin-key">Garmin 개인 API 키</label><input id="garmin-key" class="keyin" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="복사한 키를 붙여 넣기"></div>
-  <div class="acts">${btn(ui.busy ? '확인하는 중' : '연결 확인하고 저장', 'garminConnect', { off: ui.busy })}${on ? btn('그만두기', 'garminCancel', { cls: 'quiet' }) : ''}</div>
-  ${note('키는 서버로 한 번 보내 Garmin에 확인한 뒤 암호화해 저장해요. 저장한 뒤에는 끝 네 글자만 보여요. Garmin 아이디와 비밀번호는 받지 않아요.')}`;
+  <div class="acts">${btn(ui.busy ? '확인하는 중' : '연결 확인하고 저장', 'garminConnect', { off: ui.busy })}${on ? btn('그만두기', 'garminCancel', { cls: 'quiet' }) : btn('나중에 넣기', 'garminLater', { cls: 'ghost' })}</div>
+  ${on ? '' : note('키가 없어도 모든 화면을 쓸 수 있어요. 잠과 운동은 손으로 적고, 키는 언제든 오른쪽 위 사람 모양 단추에서 넣으면 돼요.')}${note('키는 서버로 한 번 보내 Garmin에 확인한 뒤 암호화해 저장해요. 저장한 뒤에는 끝 네 글자만 보여요. Garmin 아이디와 비밀번호는 받지 않아요.')}`;
   const how = h`<details class="fold" ${on ? '' : h`open`}><summary>키 만드는 방법</summary><div><ol class="how"><li>컴퓨터나 휴대폰 브라우저로 <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener noreferrer">Garmin Connect의 개인 API 키 화면</a>을 열고 로그인해요.</li><li>Create Key를 누르고 약관을 읽은 뒤 동의해요.</li><li>기한을 골라요. 1년이 가장 길어요.</li><li>Create를 누르면 키가 <b>한 번만</b> 보여요. 바로 복사해요.</li><li>이 화면에 붙여 넣고 저장해요.</li></ol>${note('키는 나만 쓰는 것이라 대화나 메모에 남기지 마세요. 잃어버리면 Garmin에서 지우고 새로 만들면 돼요.')}</div></details>`;
   return h`${!S.canGarmin ? card('Garmin', note('이 계정에서는 아직 Garmin 연결을 쓸 수 없어요. 모든 화면은 손으로 적어도 쓸 수 있어요.')) : on ? h`
   ${left != null && left <= 14 ? note(left < 0 ? '키 기한이 지났어요. 새로 만들어 바꿔 주세요.' : `키가 ${left}일 뒤에 끝나요. 새로 만들어 바꿔 주세요.`, 'warn') : ''}

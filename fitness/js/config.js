@@ -2,4 +2,4 @@
 // 무엇을 할 수 있는지는 DB의 RLS가 정한다. 비밀 키와 Garmin 키는 절대 여기에 넣지 않는다
 export const SUPABASE_URL = 'https://ohikfsjqzppapvmpjkbd.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_GSOK-65ySg4CLnEKQeIstQ_Eh0pviMT';
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
