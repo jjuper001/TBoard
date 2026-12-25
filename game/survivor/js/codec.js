@@ -1,9 +1,9 @@
 // 같이 하기: 판을 여는 기기의 세상을 받는 사람 화면만큼 잘라 작은 바이트로 묶고 푼다. DOM·네트워크 없음
 // 자리는 받는 사람을 가운데로 한 상대 위치(1/8 단위)라 어디까지 걸어가도 2바이트면 된다
-import { ENEMIES, BOSSES, CLASSES } from './data.js?v=58fccee1';
-import { KINDS as SKILLS } from './skill.js?v=58fccee1';
-import { KINDS as MISSIONS } from './mission.js?v=58fccee1';
-import { REGIONS } from './terrain.js?v=58fccee1';
+import { ENEMIES, BOSSES, CLASSES } from './data.js?v=bacea02';
+import { KINDS as SKILLS } from './skill.js?v=bacea02';
+import { KINDS as MISSIONS } from './mission.js?v=bacea02';
+import { REGIONS } from './terrain.js?v=bacea02';
 
 const VERSION = 5; const VERSION_PVP = 6; // 겨루기는 뒤에 구름 정보가 더 붙는다
 export const KINDS = [...Object.keys(ENEMIES), ...BOSSES.map((b) => b.id)];

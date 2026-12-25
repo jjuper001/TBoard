@@ -1,7 +1,7 @@
 // 직업 스킬 (더블 클릭): 전사 무적 대시 · 도적 점프 · 마법사 점멸가 기본이고, 캐릭터마다 다른 기술도 있다. DOM·네트워크 없음
 // 여기는 움직임과 무적만. 피해 같은 효과는 skillfx.js. 숫자는 data.js의 CLASSES·SKILLS
 // p.cool = 다시 쓸 때까지 남은 초, p.act = 쓰는 중 { kind, t, dur, dist, dx, dy } (점멸는 바로 끝난다)
-import { CLASSES, SKILLS, SKILL_COOLDOWN, HEROES } from './data.js?v=58fccee1';
+import { CLASSES, SKILLS, SKILL_COOLDOWN, HEROES } from './data.js?v=bacea02';
 
 export const KINDS = ['dash', 'jump', 'blink', 'stay'];
 const GRACE = 0.15; // 끝난 뒤 잠깐은 안 맞는다 (몬스터 위에 내려도 바로 맞지 않게, 기기 사이 지연도 덮는다)

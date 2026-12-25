@@ -9,14 +9,14 @@
 import {
   BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, MAX_LEVEL, SLOTS,
   MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText, CLASS_BONUS, isMyClass, TOUR,
-} from './data.js?v=58fccee1';
-import { use, advance, canUse, dodges, skillOf } from './skill.js?v=58fccee1';
-import { footing, openLand } from './terrain.js?v=58fccee1';
-import { runMission } from './mission.js?v=58fccee1';
-import { ultimate } from './ultimate.js?v=58fccee1';
-import { runFx } from './skillfx.js?v=58fccee1';
-import { bossTurn, runMarks } from './boss.js?v=58fccee1';
-import { runWeapon, moveShots, runZones } from './weapons.js?v=58fccee1';
+} from './data.js?v=bacea02';
+import { use, advance, canUse, dodges, skillOf } from './skill.js?v=bacea02';
+import { footing, openLand } from './terrain.js?v=bacea02';
+import { runMission } from './mission.js?v=bacea02';
+import { ultimate } from './ultimate.js?v=bacea02';
+import { runFx } from './skillfx.js?v=bacea02';
+import { bossTurn, runMarks } from './boss.js?v=bacea02';
+import { runWeapon, moveShots, runZones } from './weapons.js?v=bacea02';
 
 export const STEP = 1 / 60;
 export const PLAYER_SPEED = 112;

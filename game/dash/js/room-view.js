@@ -3,18 +3,19 @@
 // - 준비·출발·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (race.js)
 // - 달리기는 각자 자기 기기에서 돈다. 길은 시드가 같아 모두 같고, 서로 부딪히지 않는다
 // - 친구의 자리는 기기끼리 직접 연결(survivor/js/net.js)로 1초에 10번. 연결이 안 돼도 게임과 결과는 그대로 되고, 친구 모습만 안 보인다
-import { HEROES } from './data.js?v=58fccee1';
-import { Run } from './run.js?v=58fccee1';
-import { DashRace, MAX_RUNNERS, COUNT_SEC } from './race.js?v=58fccee1';
-import { makeStage, STAGE_HTML, fmt } from './play.js?v=58fccee1';
-import { poseOf } from './render.js?v=58fccee1';
-import { heroGrid, heroInfo, face, paintFaces, soundButtons, soundClick, HOW } from './ui.js?v=58fccee1';
-import * as store from './storage.js?v=58fccee1';
-import * as sound from './sound.js?v=58fccee1';
-import { openLinks } from '../../survivor/js/net.js?v=58fccee1';
-import { esc } from '../../common/util.js?v=58fccee1';
-import { createSession } from '../../common/session.js?v=58fccee1';
-import { createFinisher, dashResult } from '../../play/js/results.js?v=58fccee1';
+import { HEROES } from './data.js?v=bacea02';
+import { Run } from './run.js?v=bacea02';
+import { DashRace, MAX_RUNNERS, COUNT_SEC } from './race.js?v=bacea02';
+import { makeStage, STAGE_HTML, fmt } from './play.js?v=bacea02';
+import { poseOf } from './render.js?v=bacea02';
+import { heroGrid, heroInfo, face, paintFaces, soundButtons, soundClick, HOW } from './ui.js?v=bacea02';
+import * as store from './storage.js?v=bacea02';
+import * as sound from './sound.js?v=bacea02';
+import { openLinks } from '../../survivor/js/net.js?v=bacea02';
+import { netPanel, takenHTML } from '../../survivor/js/net-view.js?v=bacea02';
+import { esc } from '../../common/util.js?v=bacea02';
+import { createSession } from '../../common/session.js?v=bacea02';
+import { createFinisher, dashResult } from '../../play/js/results.js?v=bacea02';
 
 const POSES = ['run', 'jump', 'slide', 'hang'];
 const SEND_MS = 100;       // 자리 알리기 간격
@@ -29,8 +30,13 @@ export function mountDash(root, { channel, me, creating = false, leader = null, 
 
   const session = createSession({ channel, me, Game: DashRace, leader, create: () => (creating ? DashRace.create() : null), hooks: { onEvent: () => sync(), onState: () => sync(), onChange: () => sync() } });
   const report = createFinisher(onFinish, () => session.amHost());
-  const links = openLinks({ channel, me, hostId: () => (session.game ? session.hostId() : null), onMessage, onLinks: () => {} });
+  const links = openLinks({ channel, me, hostId: () => (session.game ? session.hostId() : null), onMessage, onLinks: () => {}, onTaken: () => taken(), maxRelay: MAX_RUNNERS - 1 });
   const present = () => (session.game?.order ?? []).filter((id) => session.alive(id));
+
+  const others = () => { const g = session.game; const host = session.hostId(); return !g ? [] : (host === me.id ? present().filter((id) => id !== me.id) : [host]).filter((id) => g.players[id]).map((id) => ({ id, name: g.players[id].name })); };
+  const panel = netPanel(links, others, () => session.hostId() === me.id); lobby.after(panel.el);
+  /** 같은 계정으로 다른 화면에 들어옴: 이 화면은 멈춘다 */
+  function taken() { if (closed) return; stop(); root.innerHTML = `<div class="dash race"><div class="dash-lobby">${takenHTML}</div></div>`; root.querySelector('[data-a="here"]').addEventListener('click', () => location.reload()); }
 
   // ───── 준비·결과 화면 ─────
   function sync() {
@@ -100,7 +106,7 @@ export function mountDash(root, { channel, me, creating = false, leader = null, 
     box.hidden = false; box.innerHTML = `${STAGE_HTML}<ol class="rivals" aria-label="지금 순서"></ol><div class="screen"></div>`; const screen = box.querySelector('.screen'); const rivals = box.querySelector('.rivals');
     const friends = () => { const now = session.game; if (!now) return []; const list = []; const t = performance.now(); for (const id of now.seats) { const n = news.get(id); if (id === me.id || !n || newsRound !== round) continue; const p = now.players[id]; list.push({ id, name: p.name, color: p.color, hero: p.hero, x: n.shownX, y: n.shownY, pose: n.pose, over: n.over || !!now.done[id], old: t - n.at > 3000 }); } return list; };
     /** 받은 자리 사이를 부드럽게 잇는다 */
-    function glide(dt) { const t = performance.now(); for (const n of news.values()) { const at = n.x + (n.over ? 0 : n.v * Math.min(0.4, (t - n.at) / 1000)); n.shownX = Math.max(n.shownX, n.shownX + (at - n.shownX) * Math.min(1, dt * 12)); n.shownY += (n.y - n.shownY) * Math.min(1, dt * 16); } }
+    function glide(dt) { const t = performance.now(); const far = links.gap(session.hostId()) || session.amHost() ? 1.2 : 0.4; /* 서버를 거치면 소식이 뜸하다 */ for (const n of news.values()) { const at = n.x + (n.over ? 0 : n.v * Math.min(far, (t - n.at) / 1000)); n.shownX = Math.max(n.shownX, n.shownX + (at - n.shownX) * Math.min(1, dt * 12)); n.shownY += (n.y - n.shownY) * Math.min(1, dt * 16); } }
     const stage = makeStage(box, { others: friends, onOver: end, active: () => !menu, onStep: (run, dt) => { glide(dt); table(run); } });
     const rows = (run) => { const now = session.game; return now.seats.map((id) => { const p = now.players[id]; const done = now.done[id]; const n = newsRound === round ? news.get(id) : null; return { id, name: p.name, color: p.color, hero: p.hero, over: !!done || (id === me.id ? run.over : !!n?.over), distance: done?.distance ?? (id === me.id ? run.distance : n ? Math.floor(n.shownX / 50) : null) }; }).sort((a, b) => (b.distance ?? -1) - (a.distance ?? -1)); };
     const line = (p) => `<li style="--c:${p.color}" class="${p.id === me.id ? 'me' : ''} ${p.over ? 'end' : ''}"><b>${esc(p.name)}</b><span>${p.distance === null ? '달리는 중' : `${p.over ? '🏁 ' : ''}${fmt(p.distance)}m`}</span></li>`;
@@ -122,10 +128,11 @@ export function mountDash(root, { channel, me, creating = false, leader = null, 
     game = { round, stage, sync() { if (stage.run?.over) wait(); }, stop() { alive = false; clearInterval(slow); stage.stop(); lock?.release?.(); box.removeEventListener('click', click); document.removeEventListener('visibilitychange', hide); box.innerHTML = ''; box.hidden = true; } };
   }
 
+  function stop() { closed = true; clearInterval(sender); clearInterval(watcher); panel.stop(); game?.stop(); game = null; links.close(); session.close(); }
   sync();
   if (new URLSearchParams(location.search).has('local')) window.__dashRace = { session, links, news, get game() { return game; } };
   return {
-    sync: () => session.refresh(),
-    stop() { closed = true; clearInterval(sender); clearInterval(watcher); game?.stop(); game = null; links.close(); session.close(); },
+    sync: () => { links.reset(); return session.refresh(); },
+    stop,
   };
 }

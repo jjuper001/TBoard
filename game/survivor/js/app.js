@@ -1,12 +1,12 @@
 // 판타지 서바이벌 혼자 하기 화면: 캐릭터 고르기 → 게임(레벨 업·상자·멈춤) → 결과
-import { World, STEP } from './game.js?v=58fccee1';
-import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=58fccee1';
-import { Renderer } from './render.js?v=58fccee1';
-import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, heroInfo, pairList, statList, dealtList, Hud, Controls } from './ui.js?v=58fccee1';
-import { makePanels, makeSoundButtons } from './panels.js?v=58fccee1';
-import { randomLand } from './terrain.js?v=58fccee1';
-import * as store from './storage.js?v=58fccee1';
-import * as sound from './sound.js?v=58fccee1';
+import { World, STEP } from './game.js?v=bacea02';
+import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=bacea02';
+import { Renderer } from './render.js?v=bacea02';
+import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, heroInfo, pairList, statList, dealtList, Hud, Controls } from './ui.js?v=bacea02';
+import { makePanels, makeSoundButtons } from './panels.js?v=bacea02';
+import { randomLand } from './terrain.js?v=bacea02';
+import * as store from './storage.js?v=bacea02';
+import * as sound from './sound.js?v=bacea02';
 
 const root = document.getElementById('sv');
 root.innerHTML = STAGE;

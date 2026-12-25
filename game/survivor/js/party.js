@@ -1,8 +1,8 @@
 // 같이 하기 준비·결과 규칙 (네트워크·DOM 없음). 싸움 자체는 여기에 없다: 판을 여는 사람(host)의 기기에서 game.js의 World가 돈다
 // phase: 'pick' 캐릭터 고르기 → 'run' 싸우는 중 → 'over' 결과 → (한 판 더) 'pick'
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=58fccee1';
-import { isLand, randomLand } from './terrain.js?v=58fccee1';
-import { HEROES, WEAPONS, MAX_PARTY, SLOTS, PVP } from './data.js?v=58fccee1';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=bacea02';
+import { isLand, randomLand } from './terrain.js?v=bacea02';
+import { HEROES, WEAPONS, MAX_PARTY, SLOTS, PVP } from './data.js?v=bacea02';
 
 export { MAX_PARTY };
 /** 방식: coop 함께 버티기 | pvp 겨루기 (마지막 한 사람) */
@@ -23,18 +23,19 @@ export function isResult(r) {
 }
 
 export class Party {
-  constructor({ seq = 0, round = 1, phase = 'pick', mode = 'coop', map = null, players = {}, order = [], ready = [], seats = [], host = null, result = null } = {}) {
-    Object.assign(this, { seq, round, phase, mode, map, players: structuredClone(players), order: order.slice(), ready: ready.slice(), seats: seats.slice(), host, result: structuredClone(result) });
+  constructor({ seq = 0, round = 1, phase = 'pick', mode = 'coop', map = null, players = {}, order = [], ready = [], seats = [], host = null, result = null, lead = null, led = [] } = {}) {
+    // lead = 판을 열 사람 (없으면 방의 판정 담당), led = 저절로 바꿔 보는 동안 이미 해 본 사람
+    Object.assign(this, { seq, round, phase, mode, map, players: structuredClone(players), order: order.slice(), ready: ready.slice(), seats: seats.slice(), host, result: structuredClone(result), lead, led: led.slice() });
   }
   static create() { return new Party(); }
   snapshot() {
-    const { seq, round, phase, mode, map, players, order, ready, seats, host, result } = this;
-    return structuredClone({ seq, round, phase, mode, map, players, order, ready, seats, host, result });
+    const { seq, round, phase, mode, map, players, order, ready, seats, host, result, lead, led } = this;
+    return structuredClone({ seq, round, phase, mode, map, players, order, ready, seats, host, result, lead, led });
   }
   static fromSnapshot(s) { return new Party(s); }
   static isValidSnapshot(s) {
     return !!s && Number.isInteger(s.seq) && s.seq >= 0 && Number.isInteger(s.round) && ['pick', 'run', 'over'].includes(s.phase) && MODES.includes(s.mode ?? 'coop') && (!s.map || isLand(s.map))
-      && isIds(s.order) && isIds(s.ready) && isIds(s.seats, seatsMax(s.mode)) && (s.host === null || isId(s.host)) && (s.result === null || isResult(s.result))
+      && isIds(s.order) && isIds(s.ready) && isIds(s.seats, seatsMax(s.mode)) && (s.host === null || isId(s.host)) && (s.lead == null || isId(s.lead)) && isIds(s.led ?? []) && (s.result === null || isResult(s.result))
       && !!s.players && s.order.every((id) => isValidPlayer(s.players[id]) && isHero(s.players[id].hero))
       && s.seats.every((id) => s.players[id]) && (s.phase !== 'run' || (s.seats.length > 0 && s.seats[0] === s.host));
   }
@@ -54,6 +55,9 @@ export class Party {
       case 'hero': return this.phase === 'pick' && isHero(req.hero) && req.hero !== p.hero && !this.ready.includes(id) ? this.#emit({ type: 'hero', player: id, hero: req.hero }) : null;
       case 'mode': return this.phase === 'pick' && MODES.includes(req.mode) && req.mode !== this.mode ? this.#emit({ type: 'mode', player: id, mode: req.mode }) : null;
       case 'ready': return this.phase === 'pick' && typeof req.on === 'boolean' && req.on !== this.ready.includes(id) ? this.#emit({ type: 'ready', player: id, on: req.on }) : null;
+      case 'lead': // 판을 열 사람 바꾸기: 누구나. auto = 이어지지 않아 저절로 (같은 사람에게 두 번 가지 않는다)
+        if (this.phase !== 'pick' || !this.players[req.id] || req.id === this.lead || (req.auto && this.led.includes(req.id)) || (req.from && !this.players[req.from])) return null;
+        return this.#emit({ type: 'lead', player: id, lead: req.id, led: req.auto ? [...new Set([...this.led, ...(req.from ? [req.from] : []), req.id])] : [] });
       case 'go': { // 판을 여는 사람만. seats = 이어진 사람들 (여는 사람이 첫 번째)
         if (this.phase !== 'pick' || !isIds(req.seats, seatsMax(this.mode)) || req.seats.length < seatsMin(this.mode) || req.seats[0] !== id || !req.seats.every((x) => this.players[x])) return null;
         return this.#emit({ type: 'go', player: id, seats: req.seats, map: randomLand(this.mode === 'pvp' ? 'mix' : 'tour') }); // 땅은 무작위
@@ -86,6 +90,7 @@ export class Party {
       case 'hero': if (!p || !isHero(e.hero)) return 'gap'; p.hero = e.hero; break;
       case 'mode': if (!MODES.includes(e.mode)) return 'gap'; this.mode = e.mode; this.ready = []; break; // 방식이 바뀌면 다시 준비
       case 'ready': this.ready = this.ready.filter((x) => x !== e.player); if (e.on) this.ready.push(e.player); break;
+      case 'lead': if (!this.players[e.lead] || !isIds(e.led)) return 'gap'; this.lead = e.lead; this.led = e.led.slice(); break;
       case 'go': if (!isIds(e.seats, seatsMax(this.mode)) || !e.seats.every((x) => this.players[x]) || !isLand(e.map)) return 'gap'; Object.assign(this, { phase: 'run', map: e.map, seats: e.seats.slice(), host: e.player, result: null }); break;
       case 'over': if (!isResult(e.result)) return 'gap'; Object.assign(this, { phase: 'over', result: structuredClone(e.result) }); break;
       case 'again': Object.assign(this, { phase: 'pick', ready: [], seats: [], host: null, result: null, round: this.round + 1 }); break;

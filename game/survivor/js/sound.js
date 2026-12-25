@@ -1,5 +1,5 @@
 // 판타지 서바이벌 소리: 소리 파일 없이 브라우저가 바로 만든다 (Web Audio). 효과음은 여기, 배경음악은 music.js
-import { Music } from './music.js?v=58fccee1';
+import { Music } from './music.js?v=bacea02';
 
 const MUSIC_VOL = 0.34;
 let ctx = null; let on = true; let out = null;

@@ -1,10 +1,10 @@
 // 같이 하기에서 참가한 사람의 세상: 받은 상태 두 개 사이를 이어 부드럽게 보여 주고, 내 캐릭터는 기다리지 않고 바로 움직인다
 // (DOM·네트워크 없음. render.js가 World와 똑같이 읽는다)
-import { PLAYER_SPEED, startAt } from './game.js?v=58fccee1';
-import { footing, openLand } from './terrain.js?v=58fccee1';
-import { use, advance, canUse, skillOf } from './skill.js?v=58fccee1';
+import { PLAYER_SPEED, startAt } from './game.js?v=bacea02';
+import { footing, openLand } from './terrain.js?v=bacea02';
+import { use, advance, canUse, skillOf } from './skill.js?v=bacea02';
 
-const DELAY = 0.12;     // 이만큼 지난 모습을 그린다 (늦게 온 상태를 기다릴 여유)
+const DELAY = 0.12;     // 이만큼 지난 모습을 그린다 (늦게 온 상태를 기다릴 여유). 서버를 거치면 소식이 뜸해 더 길게 (wait)
 const mix = (a, b, k) => a + (b - a) * k;
 const TAU = Math.PI * 2;
 
@@ -19,11 +19,14 @@ export class Replica {
     this.t = 0; this.level = 1; this.xp = 0; this.bosses = [];
     this.players = roster.map((p, i) => ({ ...p, index: i, ...startAt(i), hp: 1, maxHp: 1, face: 1, dx: 1, dy: 0, moving: false, walked: 0, hurt: 0, kills: 0, revive: 0, aura: null, down: false, gone: false, cool: 0, act: null, ghost: 0, guard: 0 }));
     this.enemies = []; this.shots = []; this.zones = []; this.bullets = []; this.items = []; this.gems = []; this.marks = [];
+    this.delay = DELAY;
     this.move = 1;      // 내 이동 속도 배율 (build로 받음)
     this.busy = false;  // 고르는 중이면 움직이지 않는다
     this.ended = null;
   }
 
+  /** 소식이 오는 간격(밀리초, 직접 연결은 0)에 맞춰 얼마나 늦춰 그릴지 */
+  wait(gap) { this.delay = gap ? Math.min(0.75, DELAY + (gap / 1000) * 1.3) : DELAY; }
   get me() { return this.players[this.eye]; }
   /** 겨루기: 화면 밖 상대는 자리를 받지 못한다 */
   hides(o) { return !!o.hidden; }
@@ -83,7 +86,7 @@ export class Replica {
     }
     const last = this.queue.at(-1); if (!last) return;
     // 그리는 시각: 받은 것보다 조금 뒤. 멀어지면 천천히 따라가고, 크게 벌어지면 바로 맞춘다
-    const want = last.t - DELAY;
+    const want = last.t - this.delay;
     if (this.time === null || Math.abs(want - this.time) > 0.6) this.time = want;
     else this.time = Math.min(last.t, this.time + dt * (1 + Math.max(-0.3, Math.min(0.3, (want - this.time) * 2))));
     this.sample();
@@ -102,7 +105,9 @@ export class Replica {
       Object.assign(this.players[i], p, { x: far ? p.x : mix(o.x, p.x, k), y: far ? p.y : mix(o.y, p.y, k), walked: Math.abs(p.walked - o.walked) > 200 ? p.walked : mix(o.walked, p.walked, k) });
     });
     if (!this.pvp) { this.map = b.map; this.stage = b.stage; this.mission = b.mission && { ...b.mission, left: Math.max(0, b.mission.left - (t - b.t)) }; }
-    this.marks = b.marks.map((m) => ({ ...m, t: Math.min(m.dur, Math.max(0, m.t + t - b.t)) })); // 받은 뒤 흐른 만큼 더 채운다
+    // 보스 기술 안내: 받은 뒤 흐른 만큼 더 채운다. 많이 늦춰 그릴 때는 피할 틈이 줄지 않게 가장 새 것을 바로 보여 준다
+    const slow = this.delay > 0.2; const c = slow ? q.at(-1) : b; const more = slow ? Math.max(0, t + this.delay - c.t) : t - b.t;
+    this.marks = c.marks.map((m) => ({ ...m, t: Math.min(m.dur, Math.max(0, m.t + more)) }));
     if (b.zone) { const f = a.zone; const g = b.zone; this.zone = { ...g, x: mix(f.x, g.x, k), y: mix(f.y, g.y, k), r: mix(f.r, g.r, k) }; }
     const place = (o) => { if (o.owner >= 0) { const p = this.players[o.owner]; if (p) { o.x = p.x + o.dx; o.y = p.y + o.dy; } } return o; };
     const blend = (from, to, kk = k) => {
@@ -122,6 +127,6 @@ export class Replica {
     for (const name of ['enemies', 'shots', 'zones', 'bullets', 'items']) this[name] = blend(a[name], b[name]);
     // 보석은 가끔만 온다
     const g = this.gemsAt; const h = this.gemsBefore;
-    if (g) this.gems = h ? blend(h.gems, g.gems, Math.max(0, Math.min(1, (t + DELAY - g.t) / Math.max(0.05, g.t - h.t)))) : g.gems;
+    if (g) this.gems = h ? blend(h.gems, g.gems, Math.max(0, Math.min(1, (t + this.delay - g.t) / Math.max(0.05, g.t - h.t)))) : g.gems;
   }
 }

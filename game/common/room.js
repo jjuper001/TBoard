@@ -7,23 +7,27 @@
 //   handlers.onMessage(msg)   다른 사람이 보낸 메시지 (msg.from = 보낸 사람 id). 내가 보낸 것은 오지 않는다
 //   handlers.onPeers(list)    지금 방에 있는 사람들 (나 포함, 들어온 순서)
 //   handlers.onStatus(s)      'connecting' | 'online' | 'offline'
-import { getClient, isLocalMode } from './supabase.js?v=58fccee1';
+//   handlers.onBytes(buf)     (선택) sendBytes(buf)로 보낸 바이트 묶음 (보낸 사람 표시는 없음)
+// options.presence = false 면 접속자 목록을 쓰지 않는다 (서버의 접속자 목록 한도가 작아서: 한 사람이 30초에 5번)
+import { getClient, isLocalMode } from './supabase.js?v=bacea02';
 
 // 들어온 순서로 정렬 (같은 시각이면 id 순)
 const byJoin = (a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1);
 
-export function openRoom(channelName, me, handlers) {
-  return isLocalMode() ? openLocal(channelName, me, handlers) : openSupabase(channelName, me, handlers);
+export function openRoom(channelName, me, handlers, { presence = true } = {}) {
+  return isLocalMode() ? openLocal(channelName, me, handlers) : openSupabase(channelName, me, handlers, presence);
 }
 
-async function openSupabase(channelName, me, { onMessage, onPeers, onStatus }) {
+async function openSupabase(channelName, me, { onMessage, onPeers, onStatus, onBytes }, presence) {
+  let joined = false;
   onStatus('connecting');
   const client = await getClient();
   const channel = client.channel(channelName, {
-    config: { broadcast: { self: false }, presence: { key: me.id } },
+    config: { broadcast: { self: false }, ...(presence ? { presence: { key: me.id } } : {}) },
   });
   channel.on('broadcast', { event: 'm' }, ({ payload }) => onMessage(payload));
-  channel.on('presence', { event: 'sync' }, () => {
+  if (onBytes) channel.on('broadcast', { event: 'b' }, ({ payload }) => { if (payload instanceof ArrayBuffer) onBytes(payload); });
+  if (presence) channel.on('presence', { event: 'sync' }, () => {
     // 같은 사람(같은 id)이 탭·기기 여러 개로 들어와 있으면 그중 가장 먼저 들어온 기록을 쓴다
     // (metas[0]은 화면마다 받은 순서가 달라 사람 순서·판정 담당이 화면마다 달라질 수 있었음)
     const list = Object.values(channel.presenceState())
@@ -32,8 +36,9 @@ async function openSupabase(channelName, me, { onMessage, onPeers, onStatus }) {
     onPeers(list.sort(byJoin));
   });
   channel.subscribe(async (status) => {
-    if (status === 'SUBSCRIBED') {
-      await channel.track({ id: me.id, name: me.name, joinedAt: me.joinedAt });
+    joined = status === 'SUBSCRIBED';
+    if (joined) {
+      if (presence) await channel.track({ id: me.id, name: me.name, joinedAt: me.joinedAt });
       onStatus('online');
     } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
       onStatus('offline');
@@ -43,6 +48,7 @@ async function openSupabase(channelName, me, { onMessage, onPeers, onStatus }) {
     send(msg) {
       channel.send({ type: 'broadcast', event: 'm', payload: { ...msg, from: me.id } });
     },
+    sendBytes(buf) { if (joined) channel.send({ type: 'broadcast', event: 'b', payload: buf }); },
     close() {
       client.removeChannel(channel);
     },
@@ -50,7 +56,7 @@ async function openSupabase(channelName, me, { onMessage, onPeers, onStatus }) {
 }
 
 // 서버 없이 같은 브라우저의 탭끼리 (테스트용). 1초마다 신호를 보내고 3.5초 동안 없으면 나간 것으로 본다
-async function openLocal(channelName, me, { onMessage, onPeers, onStatus }) {
+async function openLocal(channelName, me, { onMessage, onPeers, onStatus, onBytes }) {
   const bc = new BroadcastChannel(channelName);
   const peers = new Map([[me.id, { ...me, seen: Infinity }]]);
   let last = '';
@@ -63,7 +69,9 @@ async function openLocal(channelName, me, { onMessage, onPeers, onStatus }) {
   };
   const ping = () => bc.postMessage({ type: '_ping', from: me.id, name: me.name, joinedAt: me.joinedAt });
   bc.onmessage = ({ data }) => {
-    if (!data || data.from === me.id) return;
+    if (!data) return;
+    if (data.type === '_bytes') { onBytes?.(data.buf); return; }
+    if (data.from === me.id && data.type.startsWith('_')) return; // 같은 사람의 다른 탭. 글은 실제 서버처럼 받는다
     if (data.type === '_ping') {
       const isNew = !peers.has(data.from);
       peers.set(data.from, { id: data.from, name: data.name, joinedAt: data.joinedAt, seen: Date.now() });
@@ -82,6 +90,7 @@ async function openLocal(channelName, me, { onMessage, onPeers, onStatus }) {
   setTimeout(() => onStatus('online'), 0);
   return {
     send(msg) { bc.postMessage({ ...msg, from: me.id }); },
+    sendBytes(buf) { bc.postMessage({ type: '_bytes', buf }); },
     close() {
       clearInterval(timer);
       bc.postMessage({ type: '_bye', from: me.id });

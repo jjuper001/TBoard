@@ -21,7 +21,7 @@
 //   snapshot(), isNewer(s), players: { id: { name, member, ... } }
 //   handle(from, req, { fromHost }) → ev | null   방장만 부른다. ev를 바로 적용까지 한다
 //   apply(ev) → 'ok' | 'old' | 'gap'
-import { openRoom } from './room.js?v=58fccee1';
+import { openRoom } from './room.js?v=bacea02';
 
 // leader(): (선택) 판정 담당으로 삼고 싶은 사람 id
 // autoCreate(): (선택) 아무도 없는 방이면 새 상태를 만든다 (방 이름으로 들어왔는데 처음인 경우)
@@ -121,6 +121,8 @@ export function createSession({ channel, me, Game, create = null, open = openRoo
         // to가 있으면 그 사람에게 직접 묻는 것 (방장이 둘일 때 앞선 쪽에 물음)
         if (msg.to) { if (msg.to === me.id && game) send({ type: 'state', snap: game.snapshot() }); break; }
         if (amHost() && game) send(msg.force ? { type: 'state', snap: game.snapshot(), force: true, to: msg.from } : { type: 'state', snap: game.snapshot() });
+        // 판정 담당이 새로고침해서 상태가 없으면: 남은 사람 중 첫 번째가 알려 준다 (예전엔 서로 기다리며 멈췄음)
+        else if (game && msg.from === hostId() && peers.find((p) => p.id !== msg.from && !silent.has(p.id))?.id === me.id) send({ type: 'state', snap: game.snapshot() });
         break;
       case 'state':
         if (!Game.isValidSnapshot(msg.snap)) break;

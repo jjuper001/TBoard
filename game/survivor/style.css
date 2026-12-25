@@ -168,3 +168,10 @@ html.solo { background: #141a2b; }
 
 .sv .hero i:not(.ico) { position: absolute; left: 5px; top: 3px; font-style: normal; font-size: .85rem; }
 .sv .hero { padding: 6px 2px; } .sv .hero b { font-size: .88rem; }
+
+/* 연결 상태 (대기방 아래 펼쳐 보는 칸, 판타지 런도 같은 모양: dash/style.css) */
+.sv.coop .net-state { margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: var(--bg); color: var(--muted); font-size: .86rem; }
+.sv.coop .net-state summary { cursor: pointer; min-height: 28px; line-height: 28px; }
+.sv.coop .net-state pre { margin: 6px 0 8px; font: inherit; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sv.coop .net-state .ghost { min-height: 40px; }
+.sv.coop .ghost.small { min-height: 40px; font-size: .88rem; }
