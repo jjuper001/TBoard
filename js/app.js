@@ -8,7 +8,7 @@ import {
 import { renderDocsBoard, openDocsPicker, closeDocFullscreen, docLink } from './docs-view.js';
 import { takeDocScroll } from './doc-back.js';
 import { docsFullPath, cleanDocsPath, listDocs, cachedDocDates, fetchDocDates, DOC_KINDS, docExt, docTitle } from './docs-board.js';
-import { SUPABASE_URL, SUPABASE_KEY, DOCS_CHAT_ID, NAVER_MAP_CLIENT_ID } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, DOCS_CHAT_ID, NAVER_MAP_CLIENT_ID, TSUMMON_URL } from './config.js';
 import { renderRich } from './rich-view.js';
 import { roomState } from './chat-rich.js';
 import { liveStatusHtml, mountChatPanel, roomBadge, watchRooms } from './chat-panel.js';
@@ -376,6 +376,13 @@ function renderSidebar(stats, activeBoard) {
 }
 
 // 왼쪽 예전 메뉴 상자(💬 채팅·오락실): 로그인하지 않은 사람에게는 채팅을 숨기고 오락실만 둔다
+// fitness/ 폴더가 이 사이트에 있는지 한 번 물어본다. 운영 서버처럼 아직 없는 곳에서는 메뉴가 나오지 않고, 올라가면 저절로 나온다
+let hasFitness = false;
+async function findFitness() {
+  hasFitness = await fetch('fitness/', { method: 'HEAD' }).then((r) => r.ok, () => false);
+  if (hasFitness) syncExtraMenu(menuActive);
+}
+
 function syncExtraMenu(activeBoard) {
   // 메뉴 쪽 "글쓰기" 단추는 없앴다 (2026-12-03 사용자 지시). 글쓰기는 게시판마다 검색 단추 옆의 글쓰기 단추로 들어간다 (renderList의 .list-write)
   // 예전 "💬 채팅" 메뉴는 DB에 게시판 종류(R0003)가 없을 때만 보인다 (그 뒤에는 채팅형 게시판이 게시판 목록에 있다)
@@ -388,9 +395,19 @@ function syncExtraMenu(activeBoard) {
   // 예전 "오락실" 메뉴(game/ 링크)는 오락실 게시판(R0006)이 없을 때만 보인다 (그 뒤에는 오락실 게시판이 게시판 목록에 있다)
   const legacyArcade = document.getElementById('arcade-menu-item');
   if (legacyArcade) legacyArcade.hidden = hasArcadeBoard();
+  // J-Fitness: 이 사이트에 있고 로그인(비회원 입장 포함)했을 때만. 로그인 전에는 오락실 하나만 보인다 (2026-12-17 사용자 결정)
+  const fitness = document.getElementById('fitness-menu-item');
+  if (fitness) fitness.hidden = !hasFitness || anon;
+  // TSummon: 사용자만 열 수 있는 비공개 페이지라 관리자에게만
+  const summon = document.getElementById('summon-menu-item');
+  if (summon) {
+    summon.hidden = !currentIsAdmin || anon || !TSUMMON_URL;
+    if (summon.hidden) summon.firstElementChild.removeAttribute('href');
+    else summon.firstElementChild.href = TSUMMON_URL;
+  }
   // 상자 안에 보이는 메뉴가 하나도 없으면 상자도 숨긴다
   const extraMenu = document.getElementById('extra-menu');
-  if (extraMenu) extraMenu.hidden = [legacyChat, legacyArcade].every((el) => !el || el.hidden);
+  if (extraMenu) extraMenu.hidden = [legacyChat, legacyArcade, fitness, summon].every((el) => !el || el.hidden);
 }
 
 // ── 목록 ────────────────────────────────────────────────
@@ -3555,6 +3572,7 @@ function start() {
   // 유리 사이드바 (2026-12-20): 접기·펼치기·끌기·휴대폰 서랍. "게시판 보기 ↓"는 없앴다
   initSidebar({ onCollapsedGroup: openMenuGroup, onOpenGroup: openMenuGroup });
   initTopSearch();
+  findFitness(); // 메뉴의 J-Fitness 바로가기
   startHomeWidget(); // 첫 화면 오른쪽 위 시간·서울 날씨
   try { const saved = localStorage.getItem(HOME_IMAGE_KEY); if (saved && /^https:\/\//.test(saved)) setHomeImage(saved, localStorage.getItem(HOME_EFFECT_KEY) || 'none'); } catch { /* 무시 */ }
   applyHomeImage(); // 관리자가 고른 첫 화면 그림 (R0037)

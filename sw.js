@@ -24,11 +24,13 @@ self.addEventListener('notificationclick', (event) => {
   const target = new URL(hash.startsWith('#') ? hash : '#/', self.registration.scope).href;
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const same = wins.find((w) => w.url.startsWith(self.registration.scope));
-    if (same) {
-      await same.focus();
-      if ('navigate' in same) return same.navigate(target).catch(() => same.postMessage({ type: 'open', url: hash }));
-      return same.postMessage({ type: 'open', url: hash });
+    // 게시판 창(사이트 맨 위 화면)만 쓴다. 게임(game/)·J-Fitness(fitness/)·문서(Docs/) 등 같은 주소 아래의 다른 화면은 건드리지 않는다 (2026-12-25 사용자 요청)
+    const home = new URL(self.registration.scope).pathname;
+    const board = wins.find((w) => [home, `${home}index.html`].includes(new URL(w.url).pathname));
+    if (board) {
+      await board.focus().catch(() => {});
+      // 여기서 바로 옮기지 않고 창에 맡긴다: 쓰던 글이 있으면 먼저 묻는다 (js/push.js startPush)
+      return board.postMessage({ type: 'open', url: hash });
     }
     return self.clients.openWindow(target);
   })());

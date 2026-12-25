@@ -1,6 +1,7 @@
 // 웹 푸시 기기·웹앱 설치 (R0032, 기획 v1.7 "내 정보 → 알림": 기기 관리 + 게시판별 설정 모아 보기)
 // 서비스 워커 sw.js를 등록하고, 회원 정보 화면의 "알림"·"앱 설치" 칸과 캘린더 위 설치 띠를 그린다
 import { ALERT_ITEMS, BOARDS, boardTypeInfo, alertItemsFor } from './api.js';
+import { hasUnsavedInput } from './writing.js';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 let installPrompt = null; // 크롬이 주는 "앱 설치" 이벤트 (나중에 단추로 띄운다)
@@ -37,7 +38,9 @@ export function startPush() {
   if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
   navigator.serviceWorker.register('sw.js', { scope: './' }).catch((err) => console.warn('서비스 워커 등록 실패', err));
   navigator.serviceWorker.addEventListener('message', (e) => {
-    if (e.data?.type === 'open' && typeof e.data.url === 'string' && e.data.url.startsWith('#/')) location.hash = e.data.url;
+    if (e.data?.type !== 'open' || typeof e.data.url !== 'string' || !e.data.url.startsWith('#/') || e.data.url === location.hash) return;
+    if (hasUnsavedInput() && !confirm('쓰던 내용이 있어요. 알림 화면으로 가면 사라져요.\n이동할까요? (취소해도 알림은 🔔 알림함에 남아요)')) return;
+    location.hash = e.data.url;
   });
 }
 

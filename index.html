@@ -70,7 +70,7 @@
            "💬 채팅"은 DB에 게시판 종류(R0003)가 없을 때만, "오락실"(게임 모음 game/, TGame은 claude/TGame 브랜치)은 오락실 게시판(R0006)이 없을 때만 보인다
            (그 뒤에는 채팅형 게시판·오락실 게시판이 위 게시판 목록에 있다)
            관리자 메뉴는 없앴다: 위쪽 회원 메뉴의 "⚙️ 관리자"를 누르면 관리자 화면으로 간다 (2026-12-03) -->
-      <nav class="side-box menu chat-menu" aria-label="오락실 메뉴" id="extra-menu" hidden><!-- 처음엔 숨김: 게시판 목록을 받은 뒤 syncExtraMenu가 필요할 때만 보인다 (로딩 중 깜빡임, 2026-12-20) -->
+      <nav class="side-box menu chat-menu" aria-label="앱 메뉴" id="extra-menu" hidden><!-- 처음엔 숨김: 게시판 목록을 받은 뒤 syncExtraMenu가 필요할 때만 보인다 (로딩 중 깜빡임, 2026-12-20) -->
         <ul>
           <li id="chat-menu-item" hidden><a href="#/chat" id="chat-link"><span class="mi-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8"/></svg></span><span class="mi-name">채팅</span></a></li>
           <li id="arcade-menu-item"><a href="game/" class="arcade-link"><span class="mi-icon"><svg class="arcade-icon" viewBox="0 0 20 24" aria-hidden="true">
@@ -84,6 +84,10 @@
             <rect x="5" y="18" width="10" height="3.5" rx=".6" fill="#a5322a"/>
             <rect x="9" y="18.8" width="2" height="1.9" fill="#f2b33d"/>
           </svg></span><span class="mi-name">오락실</span></a></li>
+          <!-- J-Fitness(fitness/, THealth가 따로 올림): 이 사이트에 fitness/가 있을 때만 보인다 (js/app.js findFitness, 2026-12-25 사용자 요청) -->
+          <li id="fitness-menu-item" hidden><a href="fitness/" id="fitness-link"><span class="mi-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 6v12M17 6v12M4 9v6M20 9v6M7 12h10"/></svg></span><span class="mi-name">J-Fitness</span></a></li>
+          <!-- TSummon: 관리자에게만, 새 창. 주소는 js/config.js의 TSUMMON_URL (2026-12-25 사용자 요청) -->
+          <li id="summon-menu-item" hidden><a id="summon-link" target="_blank" rel="noopener noreferrer"><span class="mi-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></svg></span><span class="mi-name">TSummon</span></a></li>
         </ul>
       </nav>
 
