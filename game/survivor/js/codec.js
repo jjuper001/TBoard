@@ -1,9 +1,9 @@
 // 같이 하기: 판을 여는 기기의 세상을 받는 사람 화면만큼 잘라 작은 바이트로 묶고 푼다. DOM·네트워크 없음
 // 자리는 받는 사람을 가운데로 한 상대 위치(1/8 단위)라 어디까지 걸어가도 2바이트면 된다
-import { ENEMIES, BOSSES, CLASSES } from './data.js?v=7213fb1d';
-import { KINDS as SKILLS } from './skill.js?v=7213fb1d';
-import { KINDS as MISSIONS } from './mission.js?v=7213fb1d';
-import { REGIONS } from './terrain.js?v=7213fb1d';
+import { ENEMIES, BOSSES, CLASSES } from './data.js?v=46c870ec';
+import { KINDS as SKILLS } from './skill.js?v=46c870ec';
+import { KINDS as MISSIONS } from './mission.js?v=46c870ec';
+import { REGIONS } from './terrain.js?v=46c870ec';
 
 const VERSION = 5; const VERSION_PVP = 6; // 겨루기는 뒤에 구름 정보가 더 붙는다
 export const KINDS = [...Object.keys(ENEMIES), ...BOSSES.map((b) => b.id)];
@@ -12,7 +12,7 @@ export const SPRITES = ['s_dart', 's_knife', 's_axe', 'scythe', 'scythe2', 'book
 const ITEMS = ['apple', 'meat', 'vacuum', 'bomb', 'chest'];
 const SFX = ['whip', 'shoot', 'throw', 'fire', 'glass', 'bolt', 'ice', 'quake', 'beam'];
 /** 화면에 보일 일. 나에게 생긴 것만 받는 것(own)과 가까이에서 생기면 받는 것 */
-const EVENTS = ['dmg', 'kill', 'boom', 'bolt', 'slash', 'heal', 'hurt', 'levelup', 'pick', 'gem', 'chest', 'sfx', 'skill', 'wave', 'beam', 'meteor', 'warn', 'drop', 'star', 'ult'];
+const EVENTS = ['dmg', 'kill', 'boom', 'bolt', 'slash', 'heal', 'hurt', 'levelup', 'pick', 'gem', 'chest', 'sfx', 'skill', 'wave', 'beam', 'warn', 'drop', 'star', 'ult'];
 const CLS = Object.keys(CLASSES);
 const OWN = new Set(['heal', 'hurt', 'levelup', 'pick', 'gem', 'chest', 'sfx']);
 const MAX = { enemies: 300, shots: 170, zones: 80, bullets: 120, gems: 220, items: 20, events: 90 };
@@ -98,13 +98,13 @@ export function encode(world, to, events = [], withGems = true) {
     else if (e.type === 'ult') { w.u8(hidden[e.pl] ? 255 : e.pl); w.u8(CLS.indexOf(e.cls)); }
     else if (e.type === 'pick') w.u8(ITEMS.indexOf(e.kind)); else if (e.type === 'gem') w.u8(e.size); else if (e.type === 'chest') w.u8(bits(e.evolved, e.boss));
     else if (e.type === 'sfx') w.u8(SFX.indexOf(e.name));
-    else if (e.type === 'wave') { w.u16(e.r); w.u8(e.tone); } else if (e.type === 'meteor') w.u16(e.r); else if (e.type === 'warn') w.u8(e.p);
+    else if (e.type === 'wave') { w.u16(e.r); w.u8(e.tone); } else if (e.type === 'warn') w.u8(e.p);
     else if (e.type === 'beam') { w.i16(e.a * 1000); w.u16(e.len); w.u8(e.wide); w.u8(e.evolved ? 1 : 0); }
     else if (e.type === 'skill') { w.u8(hidden[e.pl] ? 255 : e.pl); w.u8(SKILLS.indexOf(e.kind)); w.u8(e.arrive ? 1 : 0); w.i16(e.dx * 1000); w.i16(e.dy * 1000); }
   }
   if (!pvp) { // 보스 기술 안내
     const marks = world.marks.filter((m) => inView(m, m.r)).slice(0, 40); w.u8(marks.length);
-    for (const m of marks) { w.u8(m.s | (m.p << 2) | (m.name << 4)); w.at(m.x, m.y); w.u16(m.r); w.i16(m.a * 1000); w.u8(m.w); w.u8((m.t / m.dur) * 255); w.u8(m.dur * 100); }
+    for (const m of marks) { w.u8(m.s | (m.p << 2) | (m.name << 4)); w.at(m.x, m.y); w.u16(m.r); w.i16(m.a * 1000); w.u8(m.w); w.u8((m.t / m.dur) * 255); w.u8(m.dur * 50); }
     const q = world.mission; w.u8(REGIONS.indexOf(world.map)); w.u8(world.stage); w.u8(q ? MISSIONS.indexOf(q.kind) + 1 : 0); // 지역과 특별 스테이지
     if (q) { w.u16(q.need); w.u16(q.got * 10); w.u16(q.left * 100); w.u8(q.r); w.u8(q.points.length); for (const o of q.points) { w.at(o.x, o.y); w.u8(o.done ? 1 : 0); } }
   }
@@ -153,12 +153,12 @@ export function decode(buf) {
       else if (e.type === 'ult') { e.pl = r.u8(); e.cls = CLS[r.u8()]; }
       else if (e.type === 'pick') e.kind = ITEMS[r.u8()]; else if (e.type === 'gem') e.size = r.u8(); else if (e.type === 'chest') { const f = r.u8(); e.evolved = !!(f & 1); e.boss = !!(f & 2); }
       else if (e.type === 'sfx') e.name = SFX[r.u8()];
-      else if (e.type === 'wave') { e.r = r.u16(); e.tone = r.u8(); } else if (e.type === 'meteor') e.r = r.u16(); else if (e.type === 'warn') e.p = r.u8();
+      else if (e.type === 'wave') { e.r = r.u16(); e.tone = r.u8(); } else if (e.type === 'warn') e.p = r.u8();
       else if (e.type === 'beam') { e.a = r.i16() / 1000; e.len = r.u16(); e.wide = r.u8(); e.evolved = !!r.u8(); }
       else if (e.type === 'skill') { e.pl = r.u8(); e.kind = SKILLS[r.u8()]; e.arrive = !!r.u8(); e.dx = r.i16() / 1000; e.dy = r.i16() / 1000; }
       return e;
     }, r.u8());
-    s.marks = pvp ? [] : list(() => { const f = r.u8(); const m = r.at({ s: f & 3, p: (f >> 2) & 3, name: f >> 4 }); m.r = r.u16(); m.a = r.i16() / 1000; m.w = r.u8(); const k = r.u8() / 255; m.dur = r.u8() / 100; m.t = k * m.dur; return m; }, r.u8());
+    s.marks = pvp ? [] : list(() => { const f = r.u8(); const m = r.at({ s: f & 3, p: (f >> 2) & 3, name: f >> 4 }); m.r = r.u16(); m.a = r.i16() / 1000; m.w = r.u8(); const k = r.u8() / 255; m.dur = r.u8() / 50; m.t = k * m.dur; return m; }, r.u8());
     if (!pvp) {
       s.map = REGIONS[r.u8()]; s.stage = r.u8(); const k = r.u8(); if (!s.map || k > MISSIONS.length) return null;
       s.mission = k ? { kind: MISSIONS[k - 1], need: r.u16(), got: r.u16() / 10, left: r.u16() / 100, r: r.u8(), points: list(() => { const o = r.at({}); o.done = !!r.u8(); return o; }, r.u8()) } : null;

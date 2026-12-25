@@ -1,5 +1,5 @@
-// 밤의 생존자 소리: 소리 파일 없이 브라우저가 바로 만든다 (Web Audio). 효과음은 여기, 배경음악은 music.js
-import { Music } from './music.js?v=7213fb1d';
+// 판타지 서바이벌 소리: 소리 파일 없이 브라우저가 바로 만든다 (Web Audio). 효과음은 여기, 배경음악은 music.js
+import { Music } from './music.js?v=46c870ec';
 
 const MUSIC_VOL = 0.34;
 let ctx = null; let on = true; let out = null;
@@ -110,12 +110,12 @@ const SOUNDS = {
   blink: [0.2, () => chord([880, 1320, 1760], 0.035, 0.16, 'sine', 0.14)],
   warn0: [0.3, () => tone('triangle', 520, 520, 0.12, 0.16)],
   warn1: [0.3, () => { tone('square', 440, 440, 0.12, 0.1); tone('square', 440, 440, 0.12, 0.1, 0.18); }],
+  warn3: [0.3, () => { for (let i = 0; i < 4; i++) { tone('sawtooth', 660, 220, 0.2, 0.17, i * 0.17); tone('square', 110, 80, 0.2, 0.14, i * 0.17); } }],
   warn2: [0.3, () => { for (let i = 0; i < 3; i++) tone('sawtooth', 330, 300, 0.16, 0.16, i * 0.2); }],
   stay: [0.2, () => chord([196, 294, 392], 0.05, 0.3, 'triangle', 0.22)],
   quake: [0.15, () => noise(0.3, 0.26, 500)],
   beam: [0.15, () => tone('sawtooth', 1200, 300, 0.16, 0.07)],
   wave: [0.12, () => noise(0.22, 0.2, 900)],
-  meteor: [0.5, () => tone('sawtooth', 900, 90, 0.7, 0.16)],
   cloud: [1, () => { noise(0.55, 0.34, 420); tone('sawtooth', 70, 46, 0.9, 0.2); }],
   over: [1, () => chord([392, 330, 262, 196], 0.2, 0.4, 'triangle', 0.25)],
   win: [1, () => chord([523, 659, 784, 1047, 784, 1047, 1319], 0.12, 0.35)],

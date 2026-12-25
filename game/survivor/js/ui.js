@@ -1,9 +1,9 @@
-// 밤의 생존자 화면 부품: 혼자 하기(app.js)와 같이 하기(room-view.js)가 같이 쓴다
-import { HEROES, MAPS, MISSIONS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, BOSSES, SLOTS, CLASS_BONUS_TEXT, statText } from './data.js?v=7213fb1d';
-import { ATLAS, ATLAS_SIZE } from './atlas.js?v=7213fb1d';
-import { ATLAS_URL } from './render.js?v=7213fb1d';
-import { skillOf } from './skill.js?v=7213fb1d';
-import { esc } from '../../common/util.js?v=7213fb1d';
+// 판타지 서바이벌 화면 부품: 혼자 하기(app.js)와 같이 하기(room-view.js)가 같이 쓴다
+import { HEROES, MAPS, MISSIONS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, BOSSES, SLOTS, CLASS_BONUS_TEXT, statText } from './data.js?v=46c870ec';
+import { ATLAS, ATLAS_SIZE } from './atlas.js?v=46c870ec';
+import { ATLAS_URL } from './render.js?v=46c870ec';
+import { skillOf } from './skill.js?v=46c870ec';
+import { esc } from '../../common/util.js?v=46c870ec';
 
 export const clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 /** 그림 한 칸을 글자처럼 넣는다 */

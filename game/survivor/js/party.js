@@ -1,8 +1,8 @@
 // 같이 하기 준비·결과 규칙 (네트워크·DOM 없음). 싸움 자체는 여기에 없다: 판을 여는 사람(host)의 기기에서 game.js의 World가 돈다
 // phase: 'pick' 캐릭터 고르기 → 'run' 싸우는 중 → 'over' 결과 → (한 판 더) 'pick'
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=7213fb1d';
-import { isLand, randomLand } from './terrain.js?v=7213fb1d';
-import { HEROES, WEAPONS, MAX_PARTY, SLOTS, PVP } from './data.js?v=7213fb1d';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=46c870ec';
+import { isLand, randomLand } from './terrain.js?v=46c870ec';
+import { HEROES, WEAPONS, MAX_PARTY, SLOTS, PVP } from './data.js?v=46c870ec';
 
 export { MAX_PARTY };
 /** 방식: coop 함께 버티기 | pvp 겨루기 (마지막 한 사람) */

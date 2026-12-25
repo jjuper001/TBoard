@@ -1,12 +1,12 @@
-// 밤의 생존자 혼자 하기 화면: 캐릭터 고르기 → 게임(레벨 업·상자·멈춤) → 결과
-import { World, STEP } from './game.js?v=7213fb1d';
-import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=7213fb1d';
-import { Renderer } from './render.js?v=7213fb1d';
-import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, heroInfo, pairList, statList, dealtList, Hud, Controls } from './ui.js?v=7213fb1d';
-import { makePanels, makeSoundButtons } from './panels.js?v=7213fb1d';
-import { randomLand } from './terrain.js?v=7213fb1d';
-import * as store from './storage.js?v=7213fb1d';
-import * as sound from './sound.js?v=7213fb1d';
+// 판타지 서바이벌 혼자 하기 화면: 캐릭터 고르기 → 게임(레벨 업·상자·멈춤) → 결과
+import { World, STEP } from './game.js?v=46c870ec';
+import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=46c870ec';
+import { Renderer } from './render.js?v=46c870ec';
+import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, heroInfo, pairList, statList, dealtList, Hud, Controls } from './ui.js?v=46c870ec';
+import { makePanels, makeSoundButtons } from './panels.js?v=46c870ec';
+import { randomLand } from './terrain.js?v=46c870ec';
+import * as store from './storage.js?v=46c870ec';
+import * as sound from './sound.js?v=46c870ec';
 
 const root = document.getElementById('sv');
 root.innerHTML = STAGE;
@@ -32,7 +32,7 @@ function drawTitle() {
   const { best } = store.load(); const b = best[hero];
   screen.innerHTML = `
   <div class="menu">
-    <header><a class="round" href="../" aria-label="게임 목록으로">‹</a><h1>밤의 생존자</h1><span class="sounds">${sounds.html()}</span></header>
+    <header><a class="round" href="../" aria-label="게임 목록으로">‹</a><h1>판타지 서바이벌</h1><span class="sounds">${sounds.html()}</span></header>
     <p class="lead">15분 동안 몰려오는 괴물을 버티고 밤의 군주를 쓰러뜨리세요</p>
     ${heroGrid(hero, best)}
     ${heroInfo(hero, `<p class="best">${b ? `최고 기록 ${b.win ? '👑 승리 ' : ''}${clock(b.time)} · 레벨 ${b.level} · ${b.kills.toLocaleString()}마리` : '아직 기록이 없어요'}</p>`)}
@@ -47,7 +47,7 @@ function drawTitle() {
       <li>무기를 레벨 ${MAX_LEVEL}까지 키우고 짝이 되는 아이템을 들고 상자를 열면 무기가 진화해요</li>
       <li>레벨이 오를수록 괴물도 많아져요. ${BOSSES.map((x) => x.at / 60).join('·')}분에 보스가 나와요</li>
       <li>지역은 판마다 무작위예요. 중간에 열리는 <b>특별 스테이지</b>를 깨면 다음 지역으로 넘어가요. 하늘색 화살표가 목표를 가리켜요</li>
-      <li>보스가 기술을 쓰기 전에 바닥에 표시가 차올라요. <b>노랑은 약, 주황은 중, 빨강은 강</b>. 다 차기 전에 벗어나세요</li></ul>
+      <li>보스가 기술을 쓰기 전에 바닥에 표시가 차올라요. <b>노랑은 약, 주황은 중, 빨강은 강, 분홍 💀은 한 방에 쓰러져요</b>. 뒤로 갈수록 넓고 빨라져요. 더블 클릭 기술로 피하세요. 다 차기 전에 벗어나세요</li></ul>
       <h2>무기와 짝 아이템</h2>${pairList()}
     </details>
     <p class="credit">그림: Dungeon Crawl Stone Soup 타일 (CC0) · 이펙트 일부: pixelfx (MIT)</p>

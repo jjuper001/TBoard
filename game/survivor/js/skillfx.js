@@ -1,6 +1,6 @@
-// 더블 클릭 기술이 세상에 일으키는 일(피해·얼리기·끌어당기기·회복). 움직임은 skill.js, 숫자는 data.js의 SKILLS
+// 더블 클릭 기술이 세상에 일으키는 일(피해·밀치기·느려지기). 움직임은 skill.js, 숫자는 data.js의 SKILLS
 // 규칙이 도는 기기(혼자 하기는 나, 같이 하기는 판을 연 사람)에서만 돈다. world.p = 기술을 쓴 사람
-import { shot } from './weapons.js?v=7213fb1d';
+import { shot } from './weapons.js?v=46c870ec';
 
 const TAU = Math.PI * 2;
 
@@ -33,25 +33,5 @@ export const FX = {
   },
   smoke(w, src, from) { w.delay(0, () => { blast(w, src, from.x, from.y, 110, 8, { slow: 4, tone: 3 }); w.zones.push({ id: w.nextId++, o: w.p, w: src, x: from.x, y: from.y, dx: 0, dy: 0, follow: false, r: 105, dmg: power(w, 11), life: 4, max: 4, tick: 0, look: 0 }); }); },
   fan(w, src, from, spec) { for (let k = 0; k < 2; k++) w.delay(spec.time * k, () => { const o = at(from, spec, k); for (let i = 0; i < 12; i++) throwOne(w, src, o.x, o.y, ((i + k / 2) / 12) * TAU, 420, 17, { sprite: 's_knife', r: 8 }); }); },
-  meteor(w, src, from) {
-    const x = from.x + from.dx * 150; const y = from.y + from.dy * 150;
-    w.delay(0, () => w.emit('meteor', { x, y, r: 130 }));
-    w.delay(0.7, () => { w.emit('boom', { x, y, r: 130 }); blast(w, src, x, y, 130, 95, { knock: 150, tone: 1 }); w.zones.push({ id: w.nextId++, o: w.p, w: src, x, y, dx: 0, dy: 0, follow: false, r: 80, dmg: power(w, 9), life: 2.4, max: 2.4, tick: 0.3, look: 1 }); });
-  },
-  /** 둘레의 몬스터를 빨아들이다가 터진다 */
-  hole(w, src, from) {
-    const x = from.x + from.dx * 130; const y = from.y + from.dy * 130;
-    w.delay(0, () => w.zones.push({ id: w.nextId++, o: w.p, w: src, x, y, dx: 0, dy: 0, follow: false, r: 46, dmg: power(w, 10), life: 2.4, max: 2.4, tick: 0, look: 2 }));
-    for (let i = 0; i < 24; i++) w.delay(i * 0.1, () => w.near(x, y, 210, (e) => { if (e.pl || e.boss || e.fixed) return; const d = Math.hypot(x - e.x, y - e.y) || 1; const v = Math.min(300, d * 5); e.kx = ((x - e.x) / d) * v; e.ky = ((y - e.y) / d) * v; }));
-    w.delay(2.4, () => blast(w, src, x, y, 100, 60, { knock: 80, tone: 3 }));
-  },
-  freeze(w, src, from) { w.delay(0, () => blast(w, src, from.x, from.y, 200, 28, { freeze: 2.6, slow: 4, tone: 2 })); },
-  /** 나와(함께 버티기에서는 가까운 친구도) 체력을 회복한다 */
-  heal(w, src, from, spec) {
-    w.delay(0, () => {
-      const o = at(from, spec, 1); blast(w, src, o.x, o.y, 120, 24, { knock: 60, tone: 4 });
-      for (const pl of w.alive) if (pl === w.p || (!w.pvp && Math.hypot(pl.x - o.x, pl.y - o.y) < 200)) w.as(pl, () => w.heal(pl.maxHp * 0.35));
-    });
-  },
 };
 export const runFx = (w, spec, from) => { if (spec.fx) FX[spec.fx](w, { id: 'skill', owner: w.p, dealt: 0 }, from, spec); };

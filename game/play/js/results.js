@@ -6,9 +6,9 @@
 // - 임시 방(오락실 게시판에 방 글이 없는 방 = 게임 화면 아래 채팅이 숨는 방)인지는 서버가 판단해 적지 않는다 (null을 돌려줌)
 // - 같은 판을 여러 번 보내도(판정 담당이 바뀜·다시 그림) 서버가 열쇠(key)로 한 줄로 합친다. 나중에 온 등수로 바꾼다
 // - 오류(함수 없음 PGRST202 = R0015 적용 전, 연결 실패 등)는 조용히 넘어간다 → R0015 전에도 같이 하기는 그대로
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=7213fb1d';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=7213fb1d';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=7213fb1d';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=46c870ec';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=46c870ec';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=46c870ec';
 
 export const RESULT_RPC = 'tgame_result_post';
 export const MAX_RANKS = 20;   // 서버 검사와 같다
@@ -114,7 +114,7 @@ export function drawResult(game, channel) {
 }
 
 /**
- * 🦇 밤의 생존자(Party): 판이 끝났을 때. 겨루기는 살아남은 순서, 함께 버티기는 몬스터를 많이 잡은 순 (한 팀이라 승패는 설명 칸에)
+ * 🦇 판타지 서바이벌(Party): 판이 끝났을 때. 겨루기는 살아남은 순서, 함께 버티기는 몬스터를 많이 잡은 순 (한 팀이라 승패는 설명 칸에)
  * 연결이 끊겨 끝난 판(lost)은 남기지 않는다. (게임 이름 survivor는 DB 요청 R0039/D0038로 서버가 받음)
  */
 export function survivorResult(party, channel) {

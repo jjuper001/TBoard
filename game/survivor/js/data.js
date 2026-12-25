@@ -1,4 +1,4 @@
-// 밤의 생존자: 캐릭터·무기·보조 아이템·몬스터·시간표. 규칙(game.js)과 화면이 같이 읽는다. DOM 없음
+// 판타지 서바이벌: 캐릭터·무기·보조 아이템·몬스터·시간표. 규칙(game.js)과 화면이 같이 읽는다. DOM 없음
 
 export const MAX_LEVEL = 8;      // 무기 최고 레벨
 export const SLOTS = 6;          // 무기·보조 아이템을 각각 몇 개까지 들 수 있나
@@ -16,14 +16,14 @@ const FLAT = new Set(['maxHp', 'regen', 'armor', 'amount']);
 export const statText = (key, v) => `${STAT_NAMES[key]} ${v > 0 ? '+' : '−'}${FLAT.has(key) ? Math.abs(v) : `${Math.round(Math.abs(v) * 100)}%`}`;
 
 /**
- * 직업과 더블 클릭 스킬 (사용자 요청 2026-12-25). dist = 가는 거리(16 = 1m), time = 걸리는 초
- * dash 대시: 가는 동안 아무것도 안 맞음 / jump 점프: 몬스터와 땅 위의 것을 넘음(날아오는 것에는 맞음) / blink 텔레포트: 바로 옮겨 감
+ * 직업과 더블 클릭 스킬 (사용자 요청 2026-12-25). 보스 기술을 피하는 데 쓰는 것이라 모두 피하는 움직임이나 무적이 있어야 한다. dist = 가는 거리(16 = 1m), time = 걸리는 초
+ * dash 대시: 가는 동안 아무것도 안 맞음 / jump 점프: 몬스터와 땅 위의 것, 보스 기술을 넘음(날아오는 탄에는 맞음) / blink 점멸: 바로 옮겨 감
  */
 export const SKILL_COOLDOWN = 30;
 export const CLASSES = {
   warrior: { name: '전사', icon: '🛡️', skill: { kind: 'dash', name: '무적 대시', icon: '💨', dist: 170, time: 0.32, desc: '달리던 방향으로 돌진해요. 그동안 맞지 않아요' } },
-  rogue: { name: '도적', icon: '🗡️', skill: { kind: 'jump', name: '점프', icon: '🤸', dist: 210, time: 0.6, desc: '달리던 방향으로 몬스터를 뛰어넘어요. 날아오는 것에는 맞아요' } },
-  mage: { name: '마법사', icon: '🔮', skill: { kind: 'blink', name: '텔레포트', icon: '✨', dist: 260, time: 0, desc: '달리던 방향으로 멀리 순간 이동해요' } },
+  rogue: { name: '도적', icon: '🗡️', skill: { kind: 'jump', name: '점프', icon: '🤸', dist: 210, time: 0.6, desc: '달리던 방향으로 몬스터와 보스 기술을 뛰어넘어요. 날아오는 탄에는 맞아요' } },
+  mage: { name: '마법사', icon: '🔮', skill: { kind: 'blink', name: '점멸', icon: '✨', dist: 260, time: 0, desc: '달리던 방향으로 멀리 순간 이동해요' } },
 };
 
 /**
@@ -39,10 +39,6 @@ export const SKILLS = {
   bombs: { kind: 'jump', name: '폭탄 구르기', icon: '🧨', dist: 190, time: 0.5, fx: 'bombs', desc: '뛰어넘으며 폭탄 세 개를 떨어뜨려요' },
   smoke: { kind: 'jump', name: '독 연막', icon: '☁️', dist: 200, time: 0.5, fx: 'smoke', desc: '뛰어 빠져나가며 독 연기를 남겨요' },
   fan: { kind: 'jump', name: '칼날 꽃', icon: '🌸', dist: 180, time: 0.6, fx: 'fan', desc: '뛰어오를 때와 내릴 때 칼날이 사방으로 피어나요' },
-  meteor: { kind: 'stay', name: '운석 낙하', icon: '☄️', dist: 0, time: 0, fx: 'meteor', desc: '달리던 쪽 앞에 커다란 운석을 떨어뜨려요' },
-  hole: { kind: 'stay', name: '검은 구멍', icon: '🕳️', dist: 0, time: 0, fx: 'hole', desc: '달리던 쪽에 구멍을 열어 몬스터를 빨아들이고 터뜨려요' },
-  freeze: { kind: 'blink', name: '얼음 폭풍', icon: '❄️', dist: 180, time: 0, fx: 'freeze', desc: '있던 자리 둘레를 모두 얼리고 순간 이동해요' },
-  heal: { kind: 'blink', name: '불사조의 온기', icon: '🕊️', dist: 160, time: 0, fx: 'heal', desc: '순간 이동하며 체력을 35% 회복해요. 가까운 친구도요' },
 };
 
 /**
@@ -93,10 +89,10 @@ export const HEROES = {
   miko:  { name: '미코', cls: 'rogue', job: '폭탄 장인', weapon: 'mine', skill: 'bombs', bonus: { area: 0.15 } },
   loka:  { name: '로카', cls: 'rogue', job: '연막 술사', weapon: 'poison', skill: 'smoke', bonus: { duration: 0.15, luck: 0.15 } },
   nari:  { name: '나리', cls: 'rogue', job: '바람 곡예사', weapon: 'scythe', skill: 'fan', bonus: { speed: 0.15, magnet: 0.25 } },
-  orion: { name: '오리온', cls: 'mage', job: '별 점성술사', weapon: 'beam', skill: 'meteor', bonus: { area: 0.1, luck: 0.1 } },
-  selene: { name: '셀렌', cls: 'mage', job: '영혼 인도자', weapon: 'spirit', skill: 'hole', bonus: { duration: 0.2, maxHp: -10 } },
-  frey:  { name: '프레이', cls: 'mage', job: '빙결 현자', weapon: 'ice', skill: 'freeze', bonus: { cooldown: -0.08 } },
-  ember: { name: '엠버', cls: 'mage', job: '불꽃 무녀', weapon: 'trail', skill: 'heal', bonus: { regen: 0.4, might: 0.1 } },
+  orion: { name: '오리온', cls: 'mage', job: '별 점성술사', weapon: 'beam', bonus: { area: 0.1, luck: 0.1 } },
+  selene: { name: '셀렌', cls: 'mage', job: '영혼 인도자', weapon: 'spirit', bonus: { duration: 0.2, maxHp: -10 } },
+  frey:  { name: '프레이', cls: 'mage', job: '빙결 현자', weapon: 'ice', bonus: { cooldown: -0.08 } },
+  ember: { name: '엠버', cls: 'mage', job: '불꽃 무녀', weapon: 'trail', bonus: { regen: 0.4, might: 0.1 } },
   silvi: { name: '실비', cls: 'rogue', job: '숲의 궁수', weapon: 'bow', bonus: { move: 0.1, speed: 0.15 } },
 };
 
@@ -303,18 +299,23 @@ export const WAVES = [
 
 /** 보스 기술의 세기: wind = 안내가 차오르는 초(셀수록 길다), dmg = 보스 공격력의 배수 */
 export const BOSS_POWER = [
-  { name: '약', color: '255,225,80', wind: 0.8, dmg: 0.7 },
-  { name: '중', color: '255,150,40', wind: 1.1, dmg: 1.1 },
-  { name: '강', color: '255,55,55', wind: 1.6, dmg: 1.7 },
+  { name: '약', color: '255,225,80', wind: 0.8, hit: 0.16 },
+  { name: '중', color: '255,150,40', wind: 1.1, hit: 0.28 },
+  { name: '강', color: '255,55,55', wind: 1.6, hit: 0.45 },
+  { name: '즉사', color: '255,60,235', wind: 1.9, hit: 1 }, // 체력·방어와 상관없이 한 방
 ];
 export const BOSS_MOVES = { slam: '내려찍기', charge: '돌진', jump: '점프 공격', missile: '미사일', breath: '숨결' };
-/** 보스. every = 기술 사이 초, moves = [기술, 세기 0 약·1 중·2 강]. at = 나오는 시각(초). 마지막 보스를 잡으면 이긴다 */
+/**
+ * 보스. every = 기술 사이 초, moves = [기술, 세기 0 약·1 중·2 강·3 즉사]. at = 나오는 시각(초). 마지막 보스를 잡으면 이긴다
+ * rage = 뒤로 갈수록 어렵게 (사용자 요청 2026-12-25): hit 아픔·area 범위·wind 안내가 차는 시간의 배율.
+ * 강·즉사는 안내가 뜨고 0.25초 뒤에 뛰어도 기본 걸음으로 벗어날 수 있어야 한다 (tests/survivor-boss.test.js)
+ */
 export const BOSSES = [
-  { at: 180, id: 'b_treant', name: '성난 고목', hp: 900, speed: 38, dmg: 14, r: 28, scale: 2.4, shoot: 3.8, shots: 7, every: 4.6, moves: [['slam', 0], ['missile', 0], ['jump', 1]] },
-  { at: 360, id: 'b_spider', name: '거미 여왕', hp: 3800, speed: 54, dmg: 19, r: 30, scale: 2.6, shoot: 3.4, shots: 9, every: 4.2, moves: [['jump', 1], ['charge', 0], ['missile', 1]] },
-  { at: 540, id: 'b_lich', name: '고대의 리치', hp: 10500, speed: 50, dmg: 26, r: 30, scale: 2.6, shoot: 2.4, shots: 14, every: 4, moves: [['missile', 1], ['breath', 1], ['slam', 0], ['missile', 2]] },
-  { at: 720, id: 'b_dragon', name: '뼈의 용', hp: 22000, speed: 66, dmg: 32, r: 38, scale: 3.1, shoot: 2.4, shots: 16, every: 3.8, moves: [['charge', 1], ['breath', 2], ['jump', 2], ['slam', 0]] },
-  { at: GAME_SECONDS, id: 'b_vampire', name: '밤의 군주', hp: 48000, speed: 74, dmg: 38, r: 36, scale: 3.2, shoot: 1.8, shots: 20, every: 3.2, moves: [['charge', 1], ['missile', 2], ['jump', 2], ['breath', 1], ['slam', 0]], last: true },
+  { at: 180, id: 'b_treant', name: '성난 고목', hp: 900, speed: 38, dmg: 14, r: 28, scale: 2.4, shoot: 3.8, shots: 7, every: 4.6, rage: { hit: 0.6, area: 1, wind: 1 }, moves: [['slam', 0], ['missile', 0], ['jump', 1]] },
+  { at: 360, id: 'b_spider', name: '거미 여왕', hp: 3800, speed: 54, dmg: 19, r: 30, scale: 2.6, shoot: 3.4, shots: 9, every: 4.2, rage: { hit: 0.8, area: 1.05, wind: 0.96 }, moves: [['jump', 1], ['charge', 0], ['missile', 1]] },
+  { at: 540, id: 'b_lich', name: '고대의 리치', hp: 10500, speed: 50, dmg: 26, r: 30, scale: 2.6, shoot: 2.4, shots: 14, every: 3.8, rage: { hit: 1.2, area: 1.1, wind: 0.92 }, moves: [['missile', 1], ['breath', 2], ['slam', 1], ['missile', 2]] },
+  { at: 720, id: 'b_dragon', name: '뼈의 용', hp: 22000, speed: 66, dmg: 32, r: 38, scale: 3.1, shoot: 2.4, shots: 16, every: 3.4, rage: { hit: 1.7, area: 1.15, wind: 0.88 }, moves: [['charge', 2], ['breath', 3], ['jump', 3], ['slam', 1], ['missile', 1]] },
+  { at: GAME_SECONDS, id: 'b_vampire', name: '밤의 군주', hp: 48000, speed: 74, dmg: 38, r: 36, scale: 3.2, shoot: 1.8, shots: 20, every: 3, rage: { hit: 2, area: 1.25, wind: 0.8 }, moves: [['charge', 2], ['missile', 2], ['jump', 3], ['breath', 3], ['slam', 2]], last: true },
 ];
 
 /** 다음 레벨까지 필요한 경험치 */

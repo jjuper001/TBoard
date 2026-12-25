@@ -4,11 +4,11 @@
 // - 누구나 뒤로(‹)를 누르면 대기실 이동 확인(vote): 확인한 사람이 과반수(절반 초과)가 되면 바로 대기실
 //   (2명이면 2명, 3명이면 2명, 4명이면 3명. 사용자 결정 2026-12-12), 취소한 사람이 많아 과반수가 될 수 없으면 끝,
 //   요청한 사람이 취소해도 끝, 30초 안에 과반수가 안 되면 끝(판정 담당 화면이 expire). 혼자면 바로 대기실 (참가자 유지, 사용자 요청 2026-12-07)
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=7213fb1d';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=7213fb1d';
-import { COUNTS, DEFAULT_COUNT, isCount } from '../../zip/js/race.js?v=7213fb1d';
-import { isBotLevel, isEnd, MAX_SEATS } from '../../pickle/js/pickle.js?v=7213fb1d';
-import { isDrawOpts, DRAW_DEFAULTS } from '../../draw/js/words.js?v=7213fb1d';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=46c870ec';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=46c870ec';
+import { COUNTS, DEFAULT_COUNT, isCount } from '../../zip/js/race.js?v=46c870ec';
+import { isBotLevel, isEnd, MAX_SEATS } from '../../pickle/js/pickle.js?v=46c870ec';
+import { isDrawOpts, DRAW_DEFAULTS } from '../../draw/js/words.js?v=46c870ec';
 
 export { COUNTS };
 
@@ -19,7 +19,7 @@ export const GAMES = {
   zip: { name: '잇다', emoji: '〰️', desc: '같은 판들을 누가 먼저 다 푸나 스피드런' },
   ladder: { name: '사다리 타기', emoji: '🪜', desc: '각자 자리를 고르고 같이 공개' },
   pickle: { name: '피클 다섯개', emoji: '🥒', desc: '2~8명 카드 · 마지막 판에 지면 이겨요', hidden: true },
-  survivor: { name: '밤의 생존자', emoji: '🦇', desc: '2~6명 · 함께 버티기 또는 겨루기' },
+  survivor: { name: '판타지 서바이벌', emoji: '🦇', desc: '2~6명 · 함께 버티기 또는 겨루기' },
   draw: { name: '그림 맞히기', emoji: '✏️', desc: '2~10명 · 그리고 채팅으로 맞혀요', hidden: true },
 };
 

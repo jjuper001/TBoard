@@ -4,8 +4,8 @@
 // - 맞히기: 친 글에서 띄어쓰기를 빼고 소문자로 바꾼 글에 정답 단어가 들어 있으면 정답. 맞힌 순서대로 10·8·6·5·4…(최소 3), 그린 사람은 1명당 3점
 // - 판정 담당이 시간(tick)·정답(guess)을 판정. 그림 선(ink)도 판정 담당을 거쳐 모두에게 (늦게 온 사람·동기화 단추는 상태의 strokes로 전체 그림)
 // - 한계: 정답 단어가 상태에 들어 있어(채팅에 보내기 전에 ○○○로 가리려면 각자 화면이 알아야 함) 개발자 도구로 볼 수 있음 (친구끼리 용도)
-import { COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=7213fb1d';
-import { wordPool, TURNS, SECS, isCat, cleanWord, WORD_MAX } from './words.js?v=7213fb1d';
+import { COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=46c870ec';
+import { wordPool, TURNS, SECS, isCat, cleanWord, WORD_MAX } from './words.js?v=46c870ec';
 
 export const MAX_DRAWERS = 10;
 export const PICK_MS = 10000;     // 단어 고르기

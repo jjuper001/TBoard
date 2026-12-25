@@ -1,7 +1,7 @@
 // 같이 하기: 휴대폰끼리 직접 연결 (WebRTC). 서버(Supabase 방 채널)는 처음 서로를 찾아 이을 때 짧은 글 두 번만 쓴다
 // 모양은 별: 판을 여는 사람(가운데) ↔ 참가한 사람마다 하나씩
 // 길 두 개: fast = 늦게 온 것은 버리는 길(위치) · sure = 빠짐없이 순서대로 가는 길(고르기·결과)
-import { openRoom } from '../../common/room.js?v=7213fb1d';
+import { openRoom } from '../../common/room.js?v=46c870ec';
 
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 const TRY_MS = 9000;       // 이 안에 안 이어지면 다시

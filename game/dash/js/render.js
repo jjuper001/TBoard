@@ -1,6 +1,6 @@
 // 달려라, 모찌! 그리기 (캔버스). 그림 파일 없이 모두 코드로 그린다. run을 읽기만 한다
-import { STAGES, HEROES, BODY, FEVER } from './data.js?v=7213fb1d';
-import { ropeEnd, REST } from './run.js?v=7213fb1d';
+import { STAGES, HEROES, BODY, FEVER } from './data.js?v=46c870ec';
+import { ropeEnd, REST } from './run.js?v=46c870ec';
 
 const TAU = Math.PI * 2;
 const hash = (n) => { const k = Math.sin(n * 127.1) * 43758.5; return k - Math.floor(k); };

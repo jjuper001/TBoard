@@ -1,9 +1,9 @@
 // 달려라, 모찌! 화면: 떡 친구 고르기 → 달리기(멈춤) → 결과
-import { STEP, HEROES, STAGES, POWER, FEVER } from './data.js?v=7213fb1d';
-import { Run } from './run.js?v=7213fb1d';
-import { Renderer, drawHero } from './render.js?v=7213fb1d';
-import * as store from './storage.js?v=7213fb1d';
-import * as sound from './sound.js?v=7213fb1d';
+import { STEP, HEROES, STAGES, POWER, FEVER } from './data.js?v=46c870ec';
+import { Run } from './run.js?v=46c870ec';
+import { Renderer, drawHero } from './render.js?v=46c870ec';
+import * as store from './storage.js?v=46c870ec';
+import * as sound from './sound.js?v=46c870ec';
 
 const root = document.getElementById('dash');
 root.innerHTML = `<canvas class="view" aria-label="게임 화면"></canvas><div class="touch" hidden></div>

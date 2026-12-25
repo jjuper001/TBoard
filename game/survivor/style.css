@@ -1,4 +1,4 @@
-/* 밤의 생존자: 어두운 남색 판 + 금색 테두리 */
+/* 판타지 서바이벌: 어두운 남색 판 + 금색 테두리 */
 .sv { --bg: #141a2b; --panel: #2b3658; --deep: #1c2440; --gold: #e0b64c; --ink: #f4f1e6; --muted: #a9b3d0; --good: #7fe08a; --bad: #ff8d8d; }
 .sv, .sv * { box-sizing: border-box; }
 .sv [hidden] { display: none !important; }

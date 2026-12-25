@@ -1,25 +1,25 @@
-// 🦇 밤의 생존자 같이 하기 화면 (같이 하기 방 play/ 안에 들어가는 부품)
+// 🦇 판타지 서바이벌 같이 하기 화면 (같이 하기 방 play/ 안에 들어가는 부품)
 // mountSurvivor(root, { channel, me, creating, leader, onLeave, onFinish })
 //   onFinish(result): 판이 끝나면 결과를 방 화면에 알림 (판정 담당 화면에서 한 번, 그 방의 오락실 글 아래 결과 목록 — play/js/results.js)
 //   방식(함께 버티기 | 겨루기) 고르기 → 캐릭터 고르기·준비 → 싸움(화면 전체) → 결과 → 한 판 더
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (party.js)
 // - 싸움은 판을 여는 사람(host) 기기에서만 돌고, 1초에 15번 각자 화면만큼 잘라 직접 연결(net.js)로 보낸다. 받은 사람은 replica.js로 이어 그린다
 // - 자기 캐릭터는 각자 기기에서 바로 움직이고 자리만 알려 준다. 맞음·경험치·선택지는 host가 정한다
-import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=7213fb1d';
-import { Arena } from './pvp.js?v=7213fb1d';
-import { Party, seatsMax, seatsMin } from './party.js?v=7213fb1d';
-import { HEROES, MAPS, PVP, SKILL_COOLDOWN, CLASS_BONUS_TEXT } from './data.js?v=7213fb1d';
-import { Replica } from './replica.js?v=7213fb1d';
-import { encode, decode, isMine, audible } from './codec.js?v=7213fb1d';
-import { openLinks } from './net.js?v=7213fb1d';
-import { Renderer } from './render.js?v=7213fb1d';
-import { STAGE, clock, icon, slots, makeToast, heroGrid, heroInfo, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, Hud, Controls } from './ui.js?v=7213fb1d';
-import { makePanels, makeSoundButtons } from './panels.js?v=7213fb1d';
-import * as store from './storage.js?v=7213fb1d';
-import * as sound from './sound.js?v=7213fb1d';
-import { esc } from '../../common/util.js?v=7213fb1d';
-import { createSession } from '../../common/session.js?v=7213fb1d';
-import { createFinisher, survivorResult } from '../../play/js/results.js?v=7213fb1d';
+import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=46c870ec';
+import { Arena } from './pvp.js?v=46c870ec';
+import { Party, seatsMax, seatsMin } from './party.js?v=46c870ec';
+import { HEROES, MAPS, PVP, SKILL_COOLDOWN, CLASS_BONUS_TEXT } from './data.js?v=46c870ec';
+import { Replica } from './replica.js?v=46c870ec';
+import { encode, decode, isMine, audible } from './codec.js?v=46c870ec';
+import { openLinks } from './net.js?v=46c870ec';
+import { Renderer } from './render.js?v=46c870ec';
+import { STAGE, clock, icon, slots, makeToast, heroGrid, heroInfo, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, Hud, Controls } from './ui.js?v=46c870ec';
+import { makePanels, makeSoundButtons } from './panels.js?v=46c870ec';
+import * as store from './storage.js?v=46c870ec';
+import * as sound from './sound.js?v=46c870ec';
+import { esc } from '../../common/util.js?v=46c870ec';
+import { createSession } from '../../common/session.js?v=46c870ec';
+import { createFinisher, survivorResult } from '../../play/js/results.js?v=46c870ec';
 
 const SEND = 1 / 15;         // 상태 보내기 간격 (보석은 세 번에 한 번)
 const REPORT = 1 / 20;       // 내 자리 알리기 간격
@@ -90,7 +90,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       const text = !enough ? `겨루기는 ${few}명부터 할 수 있어요` : !all ? '모두 준비하면 시작할 수 있어요' : linking ? '친구와 잇는 중…' : wait ? `이어진 ${linkedSeats.length}명만 시작하기` : `출발! (${seats.length}명)`;
       go = `<button class="cta" data-a="go" ${all && !linking && enough ? '' : 'disabled'}>${text}</button>`;
     } else if (inSeat && ready) go = `<p class="lead">모두 준비하면 ${esc(g.players[host]?.name ?? '')} 님이 시작해요</p>`;
-    return `<h2>🦇 밤의 생존자</h2>
+    return `<h2>🦇 판타지 서바이벌</h2>
       <div class="modes" role="group" aria-label="방식">${[['coop', '🤝 함께 버티기', `2~${seatsMax('coop')}명`], ['pvp', '⚔️ 겨루기', `${PVP.min}~${PVP.max}명`]].map(([m, name, n]) => `<button data-mode="${m}" aria-pressed="${g.mode === m}" ${mine ? '' : 'disabled'}><b>${name}</b><small>${n}</small></button>`).join('')}</div>
       <p class="lead">${pvp ? '암흑의 구름이 땅을 좁혀 와요. 마지막까지 살아남으세요' : '함께 15분을 버티고 밤의 군주를 쓰러뜨리세요'}</p>
       <ul class="party" aria-label="같이 하는 사람">${Array.from({ length: most }, (_, i) => {
@@ -110,7 +110,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       <li>고르는 동안에도 움직일 수 있어요. 그동안에도 맞아요</li>
       <li>시작을 누른 사람의 기기에서 게임이 돌아요. 그 사람이 나가면 판이 끝나요</li></ul>` : `<ul class="tips"><li>경험치와 레벨은 함께 오르고, 무기는 각자 골라요. 고르는 ${PICK_SECONDS}초 동안은 맞지 않아요</li>
       <li>중간에 열리는 <b>특별 스테이지</b>를 함께 깨면 다음 지역으로 넘어가요. 하늘색 화살표가 목표를 가리켜요</li>
-      <li>보스 기술은 바닥에 먼저 표시돼요. 노랑은 약, 주황은 중, 빨강은 강이에요</li>
+      <li>보스 기술은 바닥에 먼저 표시돼요. 노랑은 약, 주황은 중, 빨강은 강, 분홍 💀은 한 방이에요. 더블 클릭 기술로 피하세요</li>
       <li>쓰러진 친구 옆에 3초 서 있으면 일으킬 수 있어요. 모두 쓰러지면 끝나요</li>
       <li>화면 밖 친구는 가장자리에 화살표로 보여요</li>
       <li>시작을 누른 사람의 기기에서 게임이 돌아요. 그 사람이 나가면 판이 끝나요</li></ul>`}`;

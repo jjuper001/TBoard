@@ -1,4 +1,4 @@
-// 밤의 생존자 규칙: 움직임·몬스터·경험치·레벨 업 선택지·진화 (무기는 weapons.js, 기술은 skill.js, 보스 기술은 boss.js). DOM 없음 (테스트에서도 import)
+// 판타지 서바이벌 규칙: 움직임·몬스터·경험치·레벨 업 선택지·진화 (무기는 weapons.js, 기술은 skill.js, 보스 기술은 boss.js). DOM 없음 (테스트에서도 import)
 // 화면은 world를 읽어 그리고, world.events에 쌓인 일(소리·숫자·번쩍임)을 매 장면 꺼내 간다.
 //
 // 사람은 world.players에 있다. 혼자 하기는 한 명, 같이 하기(coop)는 2~6명이고 규칙은 판을 여는 한 사람의 기기에서만 돈다.
@@ -9,14 +9,14 @@
 import {
   BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, MAX_LEVEL, SLOTS,
   MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText, CLASS_BONUS, isMyClass, TOUR,
-} from './data.js?v=7213fb1d';
-import { use, advance, canUse, dodges, skillOf } from './skill.js?v=7213fb1d';
-import { footing, openLand } from './terrain.js?v=7213fb1d';
-import { runMission } from './mission.js?v=7213fb1d';
-import { ultimate } from './ultimate.js?v=7213fb1d';
-import { runFx } from './skillfx.js?v=7213fb1d';
-import { bossTurn, runMarks } from './boss.js?v=7213fb1d';
-import { runWeapon, moveShots, runZones } from './weapons.js?v=7213fb1d';
+} from './data.js?v=46c870ec';
+import { use, advance, canUse, dodges, skillOf } from './skill.js?v=46c870ec';
+import { footing, openLand } from './terrain.js?v=46c870ec';
+import { runMission } from './mission.js?v=46c870ec';
+import { ultimate } from './ultimate.js?v=46c870ec';
+import { runFx } from './skillfx.js?v=46c870ec';
+import { bossTurn, runMarks } from './boss.js?v=46c870ec';
+import { runWeapon, moveShots, runZones } from './weapons.js?v=46c870ec';
 
 export const STEP = 1 / 60;
 export const PLAYER_SPEED = 112;
@@ -455,10 +455,11 @@ export class World {
 
   hurt(dmg, from) {
     const p = this.p;
-    if (p.hurt > 0 || p.down || this.phase !== 'play' || this.safe(p) || dodges(p, from === 'bullet')) return;
+    const skill = from === 'boss'; // 보스 기술은 방금 졸병에게 맞았어도 맞는다 (일부러 맞아 피하지 못하게)
+    if ((skill ? this.t - (p.struck ?? -9) < 0.5 : p.hurt > 0) || p.down || this.phase !== 'play' || this.safe(p) || dodges(p, from === 'bullet')) return;
     const n = Math.max(1, dmg - this.stats.armor * 1.5);
     p.hp -= n;
-    p.hurt = HURT_GAP;
+    p.hurt = HURT_GAP; if (skill) p.struck = this.t;
     this.emit('hurt', { pl: p.index, n, from });
     if (p.hp > 0) return;
     p.hp = 0;

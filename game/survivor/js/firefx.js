@@ -93,11 +93,3 @@ export function drawBurning(c, z, a, time, many = false) {
 export function drawRune(c, x, y, r, time) {
   c.save(); spot(c, arts().scorch, x, y, r * 1.3, 0.8); spot(c, arts().ember, x, y, r * 1.3, 0.5 + Math.sin(time * 6 + x) * 0.2); rune(c, x, y, r, time * 1.3 + x, 0.85); c.restore();
 }
-
-/** 떨어지는 운석: 땅의 마법진이 차오르고 불덩이가 비스듬히 내려온다 */
-export function drawMeteor(c, f, k, time) {
-  const A = arts(); c.save(); spot(c, A.scorch, f.x, f.y, f.r * 1.15, Math.min(0.8, k * 2));
-  rune(c, f.x, f.y, f.r * (0.6 + 0.4 * Math.min(1, k * 2.5)), time * 1.4, 0.35 + k * 0.65); spot(c, A.ember, f.x, f.y, f.r * k, 0.9 * k); c.restore();
-  const q = 1 - k * k; const at = (n) => ({ x: f.x - 170 * (q + n * 0.05), y: f.y - 470 * (q + n * 0.05) });
-  const ball = at(0); drawFireball(c, ball.x, ball.y, 30, [9, 8, 7, 6, 5, 4, 3, 2, 1].map(at), time);
-}
