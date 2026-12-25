@@ -3,22 +3,22 @@
 // - 준비·출발·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (race.js)
 // - 달리기는 각자 자기 기기에서 돈다. 길은 시드가 같아 모두 같고, 서로 부딪히지 않는다
 // - 친구의 자리는 기기끼리 직접 연결(survivor/js/net.js)로 1초에 10번. 연결이 안 돼도 게임과 결과는 그대로 되고, 친구 모습만 안 보인다
-import { HEROES } from './data.js?v=bacea02';
-import { Run } from './run.js?v=bacea02';
-import { DashRace, MAX_RUNNERS, COUNT_SEC } from './race.js?v=bacea02';
-import { makeStage, STAGE_HTML, fmt } from './play.js?v=bacea02';
-import { poseOf } from './render.js?v=bacea02';
-import { heroGrid, heroInfo, face, paintFaces, soundButtons, soundClick, HOW } from './ui.js?v=bacea02';
-import * as store from './storage.js?v=bacea02';
-import * as sound from './sound.js?v=bacea02';
-import { openLinks } from '../../survivor/js/net.js?v=bacea02';
-import { netPanel, takenHTML } from '../../survivor/js/net-view.js?v=bacea02';
-import { esc } from '../../common/util.js?v=bacea02';
-import { createSession } from '../../common/session.js?v=bacea02';
-import { createFinisher, dashResult } from '../../play/js/results.js?v=bacea02';
+import { HEROES } from './data.js?v=c65a026';
+import { Run } from './run.js?v=c65a026';
+import { DashRace, MAX_RUNNERS, COUNT_SEC } from './race.js?v=c65a026';
+import { makeStage, STAGE_HTML, fmt } from './play.js?v=c65a026';
+import { poseOf } from './render.js?v=c65a026';
+import { Ghost, Trail, POSES, SAMPLE_MS } from './ghost.js?v=c65a026';
+import { heroGrid, heroInfo, face, paintFaces, soundButtons, soundClick, HOW } from './ui.js?v=c65a026';
+import * as store from './storage.js?v=c65a026';
+import * as sound from './sound.js?v=c65a026';
+import { openLinks } from '../../survivor/js/net.js?v=c65a026';
+import { netPanel, takenHTML } from '../../survivor/js/net-view.js?v=c65a026';
+import { esc } from '../../common/util.js?v=c65a026';
+import { createSession } from '../../common/session.js?v=c65a026';
+import { createFinisher, dashResult } from '../../play/js/results.js?v=c65a026';
 
-const POSES = ['run', 'jump', 'slide', 'hang'];
-const SEND_MS = 100;       // 자리 알리기 간격
+const DRAFT = { near: 30, far: 190, hold: 700 }; // 바람 타기: 친구 바로 뒤 이 거리(화면 단위)에 이만큼(밀리초) 붙어 있으면 조금 빨라진다
 const GONE_MS = 10000;     // 방에서 이만큼 안 보이면 거기까지 달린 것으로
 const STUCK_MS = 30000;    // 한 자리에 이만큼 서 있으면(다른 앱으로 감) 거기까지
 const QUIET_MS = 240000;   // 연결이 안 돼 소식을 모르는 사람을 기다리는 시간
@@ -57,7 +57,7 @@ export function mountDash(root, { channel, me, creating = false, leader = null, 
       ${!mine ? '' : `${ready ? '' : `${heroGrid(mine.hero)}${heroInfo(mine.hero)}`}
       ${ready ? `<button class="cta" data-a="go">출발! (${Math.min(go.length, MAX_RUNNERS)}명)</button>${wait ? `<p class="lead" style="margin-top:8px">아직 고르는 사람이 ${wait}명 있어요. 지금 출발하면 다음 판부터 같이 달려요</p>` : ''}` : ''}
       <button class="${ready ? 'ghost' : 'cta ready'}" data-a="ready">${ready ? '캐릭터 다시 고르기' : '준비 완료'}</button>`}
-      <ul class="tips">${HOW}<li>친구는 반투명하게 보이고 서로 부딪히지 않아요</li></ul>`;
+      <ul class="tips">${HOW}<li>친구는 반투명한 잔상으로 보이고 서로 부딪히지 않아요. 화면 밖이면 가장자리에 거리가 나와요</li><li>친구 <b>바로 뒤에 붙으면 바람을 타고</b> 조금 빨라져요</li></ul>`;
   }
   const ranksHTML = (list) => `<ol class="ranks">${list.map((p) => `<li style="--c:${p.color}" class="${p.rank === 1 ? 'first' : ''}"><i>${['🥇', '🥈', '🥉'][p.rank - 1] ?? p.rank}</i>${face(p.hero)}<b>${esc(p.name)}${p.id === me.id ? ' (나)' : ''}</b><span>${fmt(p.distance)}m<small>${p.out ? '도중에 나감' : `${fmt(p.score)}점`}</small></span></li>`).join('')}</ol>`;
   function overHTML(g) { const list = g.ranking(); return `<h2>🏆 ${esc(list[0].name)} 님이 가장 멀리 갔어요!</h2>${ranksHTML(list)}${g.players[me.id] ? '<button class="cta" data-a="again">한 판 더</button>' : ''}`; }
@@ -71,52 +71,69 @@ export function mountDash(root, { channel, me, creating = false, leader = null, 
   });
 
   // ───── 친구의 자리: 모두 → 방의 판정 담당 → 모두 ─────
-  const news = new Map(); // id → { x, y, v 빠르기, pose, at 받은 시각, moved 마지막으로 나아간 시각, over }
+  // 글 = [판 번호, 끝났나, 자취(ghost.js)]. 서버를 거치면 글 수는 그대로 두고 그동안의 자취를 한꺼번에 담는다
+  const news = new Map(); // id → Ghost
+  const trails = new Map(); // id → Trail (나, 그리고 판정 담당이면 모두에게 전할 친구들의 자취)
   let newsRound = 0;
+  const trailOf = (id) => { let t = trails.get(id); if (!t) trails.set(id, t = new Trail()); return t; };
+  function fresh(round) { if (newsRound !== round) { news.clear(); trails.clear(); newsRound = round; } }
   function hear(id, d) {
-    const g = session.game; if (!g || g.phase !== 'run' || !Array.isArray(d) || d[0] !== g.round || !g.seats.includes(id) || id === me.id) return; const [, x, y, pose, over] = d; if (![x, y].every(Number.isFinite)) return;
-    if (newsRound !== g.round) { news.clear(); newsRound = g.round; } const now = performance.now(); const old = news.get(id); const n = old ?? { shownX: x, shownY: y, moved: now, v: 330 };
-    if (old && x > old.x) { n.v = Math.min(1400, (x - old.x) / Math.max(0.05, (now - old.at) / 1000)) * 0.4 + old.v * 0.6; n.moved = now; } else if (old && x < old.x) return; // 늦게 온 옛 소식
-    news.set(id, Object.assign(n, { x, y, pose: POSES[pose] ?? 'run', over: !!over, at: now }));
+    const g = session.game; if (!g || g.phase !== 'run' || !Array.isArray(d) || d[0] !== g.round || !g.seats.includes(id) || id === me.id || !Array.isArray(d[2])) return;
+    fresh(g.round); const ghost = news.get(id) ?? new Ghost(); const samples = d[2].slice(0, 24); if (ghost.push(samples, performance.now(), !!d[1]) || ghost.last) news.set(id, ghost); if (session.hostId() === me.id) for (const q of samples) if (ghost.list.includes(q)) trailOf(id).add(q);
   }
   function onMessage(from, m) {
     if (closed || !m || typeof m !== 'object') return;
     if (m.type === 'me') hear(from, m.d); else if (m.type === 'all' && from === session.hostId() && Array.isArray(m.list)) for (const it of m.list) if (Array.isArray(it) && typeof it[0] === 'string') hear(it[0], it[1]);
   }
-  const mineNow = () => { const run = game?.stage.run; return run ? [game.round, Math.round(run.b.x), Math.round(run.b.y), POSES.indexOf(poseOf(run)), run.over ? 1 : 0] : null; };
   const sender = setInterval(() => {
-    const g = session.game; if (closed || !g || g.phase !== 'run') return; const d = mineNow(); const host = session.hostId();
-    if (host !== me.id) { if (d) links.fast(host, JSON.stringify({ type: 'me', d })); return; }
-    const list = [...(d ? [[me.id, d]] : []), ...(newsRound === g.round ? [...news].map(([id, n]) => [id, [g.round, Math.round(n.x), Math.round(n.y), POSES.indexOf(n.pose), n.over ? 1 : 0]]) : [])]; if (!list.length) return;
-    const text = JSON.stringify({ type: 'all', list }); for (const id of present()) if (id !== me.id) links.fast(id, text);
-  }, SEND_MS);
+    const g = session.game; if (closed || !g || g.phase !== 'run') return; fresh(g.round); const run = game?.stage.run; const host = session.hostId();
+    if (run?.t > 0) trailOf(me.id).add([Math.round(run.t * 1000), Math.round(run.b.x), Math.round(run.b.y), POSES.indexOf(poseOf(run))]);
+    const tell = (to, ids) => {
+      if (!links.ready(to)) return; const list = ids.map((id) => [id, [g.round, (id === me.id ? run?.over : news.get(id)?.over) ? 1 : 0, trails.get(id)?.since(to) ?? []]]).filter(([, d]) => d[1] || d[2].length); if (!list.length) return;
+      if (links.fast(to, JSON.stringify(host === me.id ? { type: 'all', list } : { type: 'me', d: list[0][1] }))) for (const id of ids) trails.get(id)?.mark(to);
+    };
+    if (host !== me.id) { if (run) tell(host, [me.id]); } else for (const to of present()) if (to !== me.id) tell(to, g.seats.filter((id) => id !== to && trails.has(id)));
+  }, SAMPLE_MS);
   // 나갔거나 멈춘 사람은 거기까지: 남아 있는 첫 번째 사람이 알린다
   const missing = new Map(); let began = 0;
   const watcher = setInterval(() => {
     const g = session.game; if (closed || !g || g.phase !== 'run') { missing.clear(); began = 0; return; } const now = performance.now(); began ||= now; if (g.seats.find((id) => session.alive(id)) !== me.id) return;
     for (const id of g.seats) {
       if (id === me.id || g.done[id]) continue; const n = newsRound === g.round ? news.get(id) : null; if (session.alive(id)) missing.delete(id); else if (!missing.has(id)) missing.set(id, now);
-      if (now - (missing.get(id) ?? now) > GONE_MS || (n && now - n.moved > STUCK_MS) || (!n && now - began > QUIET_MS)) session.request({ type: 'drop', id, distance: Math.max(0, Math.floor((n?.x ?? 0) / 50)) });
+      if (now - (missing.get(id) ?? now) > GONE_MS || (n && now - n.moved > STUCK_MS) || (!n && now - began > QUIET_MS)) session.request({ type: 'drop', id, distance: Math.max(0, Math.floor((n?.last?.[1] ?? 0) / 50)) });
     }
   }, 1000);
 
   // ───── 달리기 ─────
   function begin(g) {
-    const round = g.round; const { hero } = g.players[me.id]; let menu = false; let hiddenAt = 0; let told = 0; let key = '';
+    const round = g.round; const { hero } = g.players[me.id]; let menu = false; let hiddenAt = 0; let told = 0; let key = ''; let behind = 0; const ahead = new Map(); let calledAt = 0;
     box.hidden = false; box.innerHTML = `${STAGE_HTML}<ol class="rivals" aria-label="지금 순서"></ol><div class="screen"></div>`; const screen = box.querySelector('.screen'); const rivals = box.querySelector('.rivals');
-    const friends = () => { const now = session.game; if (!now) return []; const list = []; const t = performance.now(); for (const id of now.seats) { const n = news.get(id); if (id === me.id || !n || newsRound !== round) continue; const p = now.players[id]; list.push({ id, name: p.name, color: p.color, hero: p.hero, x: n.shownX, y: n.shownY, pose: n.pose, over: n.over || !!now.done[id], old: t - n.at > 3000 }); } return list; };
-    /** 받은 자리 사이를 부드럽게 잇는다 */
-    function glide(dt) { const t = performance.now(); const far = links.gap(session.hostId()) || session.amHost() ? 1.2 : 0.4; /* 서버를 거치면 소식이 뜸하다 */ for (const n of news.values()) { const at = n.x + (n.over ? 0 : n.v * Math.min(far, (t - n.at) / 1000)); n.shownX = Math.max(n.shownX, n.shownX + (at - n.shownX) * Math.min(1, dt * 12)); n.shownY += (n.y - n.shownY) * Math.min(1, dt * 16); } }
-    const stage = makeStage(box, { others: friends, onOver: end, active: () => !menu, onStep: (run, dt) => { glide(dt); table(run); } });
-    const rows = (run) => { const now = session.game; return now.seats.map((id) => { const p = now.players[id]; const done = now.done[id]; const n = newsRound === round ? news.get(id) : null; return { id, name: p.name, color: p.color, hero: p.hero, over: !!done || (id === me.id ? run.over : !!n?.over), distance: done?.distance ?? (id === me.id ? run.distance : n ? Math.floor(n.shownX / 50) : null) }; }).sort((a, b) => (b.distance ?? -1) - (a.distance ?? -1)); };
+    /** 화면에 그릴 친구들. 끝난 사람은 끝난 자리에 남는다 */
+    const friends = () => {
+      const now = session.game; if (!now || newsRound !== round) return []; const t = performance.now(); const list = []; let lead = stage.run.b.x; let first = null;
+      for (const id of now.seats) { const n = news.get(id); if (id === me.id || !n || n.x === null) continue; const p = now.players[id]; const done = now.done[id]; const over = n.over || !!done; if (!over && n.x > lead) { lead = n.x; first = id; } list.push({ id, name: p.name, color: p.color, hero: p.hero, x: over && done ? Math.max(n.last[1], done.distance * 50) : n.x, y: n.y, was: n.was, pose: n.pose, over, out: !!done?.out, fade: over ? 0 : Math.max(0, Math.min(1, (n.quiet(t) - 1800) / 1500)) }); }
+      for (const o of list) o.first = o.id === first; return list;
+    };
+    function glide(run, dt) {
+      const t = performance.now(); let close = false;
+      for (const [id, n] of news) {
+        n.was = [n.y, n.was?.[0] ?? n.y]; n.step(t, dt); if (n.x === null || n.over || session.game.done[id] || n.quiet(t) > 1800) { ahead.delete(id); continue; }
+        const gap = n.x - run.b.x; if (gap > DRAFT.near && gap < DRAFT.far) close = true;
+        // 앞지르기: 두 걸음쯤 확실히 벌어졌을 때만, 자주 바뀌면 조용히
+        const was = ahead.get(id); const is = gap > 60 ? 1 : gap < -60 ? -1 : was; if (was && is !== was && t - calledAt > 2500 && run.t > 3 && !run.raid) { calledAt = t; stage.banner(is < 0 ? `${session.game.players[id].name} 님을 앞질렀어요!` : `${session.game.players[id].name} 님이 앞서가요`); sound.play({ type: 'pass' }); } if (is) ahead.set(id, is);
+      }
+      behind = close ? behind + dt * 1000 : 0; run.draft = behind > DRAFT.hold;
+    }
+    const stage = makeStage(box, { others: friends, onOver: end, active: () => !menu, onStep: (run, dt) => { glide(run, dt); table(run); } });
+    const rows = (run) => { const now = session.game; return now.seats.map((id) => { const p = now.players[id]; const done = now.done[id]; const n = newsRound === round ? news.get(id) : null; return { id, name: p.name, color: p.color, hero: p.hero, over: !!done || (id === me.id ? run.over : !!n?.over), distance: done?.distance ?? (id === me.id ? run.distance : n?.last ? Math.floor(n.reach(performance.now()) / 50) : null) }; }).sort((a, b) => (b.distance ?? -1) - (a.distance ?? -1)); };
     const line = (p) => `<li style="--c:${p.color}" class="${p.id === me.id ? 'me' : ''} ${p.over ? 'end' : ''}"><b>${esc(p.name)}</b><span>${p.distance === null ? '달리는 중' : `${p.over ? '🏁 ' : ''}${fmt(p.distance)}m`}</span></li>`;
-    function table(run) { const html = rows(run).map(line).join(''); if (html !== key) { key = html; rivals.innerHTML = html; } }
+    function table(run) { const html = `${rows(run).map(line).join('')}${run.draft ? '<li class="wind">💨 바람 타는 중</li>' : ''}`; if (html !== key) { key = html; rivals.innerHTML = html; } }
     function end(run) { stage.visible(false); rivals.innerHTML = ''; menu = false; sound.music(null); tell(run); wait(); }
     const tell = (run) => { told = performance.now(); store.finish({ score: Math.floor(run.score), distance: run.distance, candy: run.candy, hero }); session.request({ type: 'done', distance: run.distance, score: Math.floor(run.score) }); };
     let waitKey = '';
     function wait() { const { run } = stage; const html = `<h2>${fmt(run.distance)}m 달렸어요!</h2><p class="lead">친구들이 모두 끝나면 결과가 나와요</p><ol class="ranks">${rows(run).map((p) => `<li style="--c:${p.color}"><i>${p.over ? '🏁' : '🏃'}</i>${face(p.hero)}<b>${esc(p.name)}</b><span>${p.distance === null ? '달리는 중' : `${fmt(p.distance)}m`}</span></li>`).join('')}</ol><button class="ghost" data-a="leave">대기실로</button>`; if (html !== waitKey) { waitKey = html; screen.innerHTML = `<div class="box">${html}</div>`; paintFaces(screen); } }
     const slow = setInterval(() => { // 끝난 뒤: 친구들 거리를 갱신하고, 내 결과가 사라졌으면 다시 보낸다
-      const { run } = stage; if (!run?.over || !session.game) return; glide(0.5); wait(); if (!session.game.done[me.id] && performance.now() - told > 2500) { told = performance.now(); session.request({ type: 'done', distance: run.distance, score: Math.floor(run.score) }); }
+      const { run } = stage; if (!run?.over || !session.game) return; for (const n of news.values()) n.step(performance.now(), 0.5); wait(); if (!session.game.done[me.id] && performance.now() - told > 2500) { told = performance.now(); session.request({ type: 'done', distance: run.distance, score: Math.floor(run.score) }); }
     }, 500);
     const openMenu = () => { if (stage.run.over) return; menu = true; screen.innerHTML = `<div class="box"><h2>메뉴</h2><p class="lead">달리기는 멈추지 않아요!</p><button class="cta" data-a="close">계속 달리기</button><header style="justify-content:center;margin-top:14px">${soundButtons()}</header><button class="ghost" data-a="leave">대기실로</button></div>`; };
     const closeMenu = () => { menu = false; screen.innerHTML = ''; };

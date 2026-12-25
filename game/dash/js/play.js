@@ -1,7 +1,7 @@
 // 달리는 화면: 캔버스·위쪽 표시·누르기·장면 돌리기. 혼자 하기(app.js)와 같이 달리기(room-view.js)가 같이 쓴다
-import { STEP, POWER, FEVER } from './data.js?v=bacea02';
-import { Renderer } from './render.js?v=bacea02';
-import * as sound from './sound.js?v=bacea02';
+import { STEP, POWER, FEVER } from './data.js?v=c65a026';
+import { Renderer } from './render.js?v=c65a026';
+import * as sound from './sound.js?v=c65a026';
 
 export const STAGE_HTML = `<canvas class="view" aria-label="게임 화면"></canvas><div class="touch" hidden></div>
 <div class="hud" hidden><div class="row"><div class="bars"><div class="bar hp" role="img" aria-label="체력"><i></i></div><div class="bar fever" role="img" aria-label="달빛 질주 게이지"><i></i></div></div><button class="round" data-a="pause" aria-label="메뉴">❚❚</button></div>
@@ -43,7 +43,7 @@ export function makeStage(box, { onOver = () => {}, onStep = () => {}, others = 
     if (mode === 'run') {
       rest = Math.min(rest + dt, STEP * 5); while (rest >= STEP && !run.over) { run.update({ jump, slide: held.slide }); jump = false; rest -= STEP; }
       const { events } = run; run.events = []; renderer.take(events, run);
-      for (const e of events) { sound.play(e); if (e.type === 'stage') banner(e.name); else if (e.type === 'fever') { sound.music('fever'); banner('달빛 질주!'); } else if (e.type === 'calm') sound.music('run'); }
+      for (const e of events) { sound.play(e); if (e.type === 'stage') banner(e.name); else if (e.type === 'fever') { sound.music('fever'); banner('달빛 질주!'); } else if (e.type === 'calm') sound.music(run.raid ? 'raid' : 'run'); else if (e.type === 'raid') { banner(`${e.name}의 습격!`); if (!run.feverLeft) sound.music('raid'); } else if (e.type === 'raidEnd') { if (!run.feverLeft) sound.music('run'); banner(e.clean ? '완벽하게 피했어요!' : '따돌렸어요!'); } }
       show(); onStep(run, dt); if (run.over) { mode = 'over'; release(); onOver(run); if (closed) return; }
     }
     renderer.draw(run, mode === 'run' ? dt : 0, others());
@@ -55,7 +55,7 @@ export function makeStage(box, { onOver = () => {}, onStep = () => {}, others = 
     idle(next) { demo = next; run = null; mode = 'idle'; renderer.reset(); visible(false); },
     start(next, sec = 2.4) { run = next; renderer.reset(); release(); mode = 'count'; count = sec; visible(true); sound.music('run'); banner('준비…'); sound.play({ type: 'tick' }); show(); },
     pause() { if (mode !== 'run' && mode !== 'count') return false; mode = 'pause'; release(); sound.music(null); return true; },
-    resume() { mode = 'count'; count = 1.2; release(); sound.music(run.feverLeft > 0 ? 'fever' : 'run'); banner('준비…'); },
+    resume() { mode = 'count'; count = 1.2; release(); sound.music(run.feverLeft > 0 ? 'fever' : run.raid ? 'raid' : 'run'); banner('준비…'); },
     stop() { closed = true; abort.abort(); sound.music(null); },
   };
 }

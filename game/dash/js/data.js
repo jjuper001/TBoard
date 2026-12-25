@@ -1,5 +1,5 @@
 // 판타지 런 숫자 모음. 길이는 화면 단위, 시간은 초. 땅 높이 = 0, 위로 갈수록 +
-import { HEROES as CAST } from '../../survivor/js/data.js?v=bacea02';
+import { HEROES as CAST } from '../../survivor/js/data.js?v=c65a026';
 
 export const STEP = 1 / 60;
 export const SPEED = { start: 330, more: 3.2, max: 620 };           // 처음 빠르기, 1초 달릴 때마다 빨라지는 정도, 한도
@@ -12,7 +12,7 @@ export const JUMP = { gravity: 2500, first: 850, again: 760, fall: -1100 }; // a
 export const BODY = { half: 13, tall: 46, low: 20, hand: 56 };       // 몸 반폭, 키, 미끄러질 때 키, 손이 닿는 높이
 export const HP = { max: 100, drain: 2.1, drainMore: 0.012, hit: 16, fall: 22, potion: 30 }; // drain = 1초마다 줄어드는 체력 (시간이 갈수록 drainMore씩 더)
 export const SAFE = 1.4;                                             // 부딪힌 뒤 안 맞는 시간
-export const FEVER = { need: 70, sec: 5, speed: 1.55 };              // 마나석을 모으면 달빛 질주
+export const FEVER = { need: 125, sec: 5, speed: 1.55 };              // 마나석을 모으면 달빛 질주
 export const POWER = { magnet: { sec: 7, name: '자석 반지' }, giant: { sec: 5, name: '거인의 힘' }, turbo: { sec: 3, name: '바람 장화' } };
 export const STAGE_SEC = 32;
 /** tile = 땅 그림, deco = 길가의 그림들 [이름, 크기], far = 먼 풍경 모양 */

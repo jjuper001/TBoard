@@ -5,7 +5,7 @@
 //         (마지막 판은 남은 한 장이라 고를 수 없으므로, 그때 작은 카드가 남게 하는 것이 전부)
 // - 어려움: 보통 + 흉내 내기. 아직 안 나온 카드를 남들에게 무작위로 나눠 남은 판을 여러 번 미리 해 보고
 //          받을 피클(탈락까지 남은 여유를 봄)이 가장 적은 카드를 고름. 휴대폰에서 0.1초 안쪽이 되게 횟수 조절
-import { legalCards, trickWinner, topOf, picklesOf, deck, HAND, OUT_AT } from './pickle.js?v=bacea02';
+import { legalCards, trickWinner, topOf, picklesOf, deck, HAND, OUT_AT } from './pickle.js?v=c65a026';
 
 /**
  * ctx: { hand, table: [{id, card}], trick(1~7), played: 지난 판들에 나온 카드, others: [{ id, left }] 이번 판에 아직 안 낸 사람과 남은 카드 수(자리 순서),
