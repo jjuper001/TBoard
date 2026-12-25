@@ -1,12 +1,12 @@
 // 밤의 생존자 혼자 하기 화면: 캐릭터 고르기 → 게임(레벨 업·상자·멈춤) → 결과
-import { World, STEP } from './game.js?v=155e599';
-import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=155e599';
-import { Renderer } from './render.js?v=155e599';
-import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, heroInfo, pairList, statList, dealtList, Hud, Controls } from './ui.js?v=155e599';
-import { makePanels, makeSoundButtons } from './panels.js?v=155e599';
-import { randomLand } from './terrain.js?v=155e599';
-import * as store from './storage.js?v=155e599';
-import * as sound from './sound.js?v=155e599';
+import { World, STEP } from './game.js?v=92667b5';
+import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=92667b5';
+import { Renderer } from './render.js?v=92667b5';
+import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, heroInfo, pairList, statList, dealtList, Hud, Controls } from './ui.js?v=92667b5';
+import { makePanels, makeSoundButtons } from './panels.js?v=92667b5';
+import { randomLand } from './terrain.js?v=92667b5';
+import * as store from './storage.js?v=92667b5';
+import * as sound from './sound.js?v=92667b5';
 
 const root = document.getElementById('sv');
 root.innerHTML = STAGE;
