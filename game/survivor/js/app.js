@@ -1,11 +1,12 @@
 // 밤의 생존자 혼자 하기 화면: 캐릭터 고르기 → 게임(레벨 업·상자·멈춤) → 결과
-import { World, STEP } from './game.js?v=e1eaf3b';
-import { HEROES, MAPS, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS } from './data.js?v=e1eaf3b';
-import { Renderer } from './render.js?v=e1eaf3b';
-import { STAGE, clock, icon, slots, makeToast, mapPicker, heroGrid, heroInfo, pairList, statList, dealtList, Hud, Controls } from './ui.js?v=e1eaf3b';
-import { makePanels, makeSoundButtons } from './panels.js?v=e1eaf3b';
-import * as store from './storage.js?v=e1eaf3b';
-import * as sound from './sound.js?v=e1eaf3b';
+import { World, STEP } from './game.js?v=155e599';
+import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=155e599';
+import { Renderer } from './render.js?v=155e599';
+import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, heroInfo, pairList, statList, dealtList, Hud, Controls } from './ui.js?v=155e599';
+import { makePanels, makeSoundButtons } from './panels.js?v=155e599';
+import { randomLand } from './terrain.js?v=155e599';
+import * as store from './storage.js?v=155e599';
+import * as sound from './sound.js?v=155e599';
 
 const root = document.getElementById('sv');
 root.innerHTML = STAGE;
@@ -15,7 +16,6 @@ const renderer = new Renderer($('.view'));
 const toast = makeToast($('.toast'));
 const saved = store.load();
 let hero = HEROES[saved.hero] ? saved.hero : 'leon';
-let map = MAPS[saved.map] ? saved.map : 'forest';
 const sounds = makeSoundButtons();
 let world = null; let hud = null; let paused = false; let view = { w: 400, h: 700 };
 const controls = new Controls(touch, { active: () => world?.phase === 'play' && !paused, onTouch: sound.unlock, onDouble: () => world?.useSkill() });
@@ -34,18 +34,19 @@ function drawTitle() {
   <div class="menu">
     <header><a class="round" href="../" aria-label="게임 목록으로">‹</a><h1>밤의 생존자</h1><span class="sounds">${sounds.html()}</span></header>
     <p class="lead">15분 동안 몰려오는 괴물을 버티고 밤의 군주를 쓰러뜨리세요</p>
-    ${mapPicker(map)}
     ${heroGrid(hero, best)}
     ${heroInfo(hero, `<p class="best">${b ? `최고 기록 ${b.win ? '👑 승리 ' : ''}${clock(b.time)} · 레벨 ${b.level} · ${b.kills.toLocaleString()}마리` : '아직 기록이 없어요'}</p>`)}
     <button class="cta" data-a="start">시작하기</button>
     <a class="ghost together" href="../play/">👥 친구와 같이 하기 · 겨루기</a>
     <details><summary>하는 법</summary><ul>
       <li>화면 아무 곳이나 누른 채 끌면 움직여요 (컴퓨터는 방향키나 WASD)</li>
-      <li><b>더블 클릭</b>(두 번 빠르게 누르기, 컴퓨터는 스페이스도)하면 달리던 방향으로 그 캐릭터의 기술을 써요. 다시 쓰려면 30초 걸려요</li>
+      <li><b>더블 클릭</b>(두 번 빠르게 누르기, 컴퓨터는 스페이스도)하면 달리던 방향으로 그 캐릭터의 기술을 써요. 조이스틱 테두리의 초록 게이지가 다 차면 다시 쓸 수 있어요 (30초)</li>
       <li>공격은 저절로 나가요. 보석을 주워 레벨을 올리고 무기나 아이템을 하나 고르세요</li>
+      <li>무기는 전사·도적·마법사 계열이 있어요. 내 직업과 같은 계열이면 더 세요 (${CLASS_BONUS_TEXT})</li>
       <li>무기 ${SLOTS}개, 아이템 ${SLOTS}개까지 들 수 있어요</li>
       <li>무기를 레벨 ${MAX_LEVEL}까지 키우고 짝이 되는 아이템을 들고 상자를 열면 무기가 진화해요</li>
       <li>레벨이 오를수록 괴물도 많아져요. ${BOSSES.map((x) => x.at / 60).join('·')}분에 보스가 나와요</li>
+      <li>지역은 판마다 무작위예요. 중간에 열리는 <b>특별 스테이지</b>를 깨면 다음 지역으로 넘어가요. 하늘색 화살표가 목표를 가리켜요</li>
       <li>보스가 기술을 쓰기 전에 바닥에 표시가 차올라요. <b>노랑은 약, 주황은 중, 빨강은 강</b>. 다 차기 전에 벗어나세요</li></ul>
       <h2>무기와 짝 아이템</h2>${pairList()}
     </details>
@@ -56,9 +57,9 @@ function drawTitle() {
 // ───── 게임 ─────
 function start() {
   sound.setHeat(0); sound.playMusic('battle');
-  store.save({ hero, map });
+  store.save({ hero });
   renderer.reset();
-  world = new World(hero, { view, map });
+  world = new World(hero, { view, map: randomLand('tour') });
   paused = false; panels.close();
   hudEl.hidden = false; touch.hidden = false; root.classList.add('playing');
   hud = new Hud(hudEl);
@@ -69,7 +70,7 @@ function start() {
 function drawHud() {
   const w = world; const boss = w.enemies.find((e) => e.boss && !e.dead);
   sound.setHeat(Math.min(1, w.t / 420)); sound.playMusic(boss ? 'boss' : 'battle');
-  hud.draw({ xp: w.xp / w.xpNeed, level: w.level, t: w.t, kills: w.kills, boss: boss && { kind: boss.kind, ratio: boss.hp / boss.maxHp }, build: w, skill: { hero: w.p.hero, cool: w.p.cool } });
+  hud.draw({ xp: w.xp / w.xpNeed, level: w.level, t: w.t, kills: w.kills, boss: boss && { kind: boss.kind, ratio: boss.hp / boss.maxHp }, build: w, zone: tourText(w) }); controls.gauge(w.p.cool);
 }
 
 const showChoice = () => panels.choice(world.p, world.level - world.pendingLevels + 1);
@@ -102,12 +103,10 @@ function act(ev) {
   sound.unlock(); // 휴대폰은 누른 다음부터 소리를 낼 수 있다
   if (sounds.click(b)) return;
   if (b.dataset.hero) { hero = b.dataset.hero; const y = scrollY; drawTitle(); scrollTo(0, y); $(`[data-hero="${hero}"]`).focus({ preventScroll: true }); return; }
-  if (b.dataset.map) { map = b.dataset.map; const y = scrollY; drawTitle(); scrollTo(0, y); $(`[data-map="${map}"]`).focus({ preventScroll: true }); return; }
   if (b.dataset.pick !== undefined) { if (tap(ev)) pick(Number(b.dataset.pick)); return; }
   switch (b.dataset.a) {
     case 'start': if (!world || tap(ev)) start(); break;
     case 'pause': pause(); break;
-    case 'skill': if (!paused) world?.useSkill(); break;
     case 'resume': resume(); break;
     case 'quit': case 'title': leave(); break;
     case 'reroll': if (tap(ev) && world.reroll()) showChoice(); break;
@@ -150,8 +149,7 @@ function frame(now) {
     renderer.take(events);
     for (const e of events) {
       sound.playEvent(e);
-      if (e.type === 'boss') toast(`⚠️ ${e.name} 등장!`, true);
-      else if (e.type === 'swarm') toast(e.text);
+      if (SAY[e.type]) toast(...SAY[e.type](e));
     }
     drawHud();
     if (world.phase === 'levelup' || world.phase === 'chest') showChoice();

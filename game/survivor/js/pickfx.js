@@ -3,7 +3,7 @@ const TAU = Math.PI * 2;
 /** 아이템 → [보이는 시간(초), 머리 위 글자, 글자 색] */
 export const PICK_FX = {
   apple: [0.7, null, null], meat: [0.8, null, null], // 음식은 회복한 숫자가 이미 나온다
-  vacuum: [0.9, '보석 끌어오기!', '#8fe3ff'], bomb: [0.8, '폭탄!', '#ffb04a'],
+  vacuum: [0.9, '보석 끌어오기!', '#8fe3ff'],
   chest: [0.9, '보물 상자!', '#ffd35a'], boss: [1.8, '보스의 보물!', '#fff0a0'],
 };
 const GEM = ['120,200,255', '120,255,150', '255,120,140'];
@@ -47,9 +47,6 @@ export function drawPick(c, f, k, x, y, sprite) {
       for (let i = 0; i < 4; i++) { const q = (k * 1.6 + i / 4) % 1; ring(c, x, y, 190 * (1 - q), '130,220,255', q * (1 - k), 1 + q * 4); }
       c.fillStyle = '#d8f6ff'; c.globalAlpha = 1 - k; for (let i = 0; i < 22; i++) { const q = Math.min(1, k * 1.3 + rnd(f.seed, i) * 0.35); const a = rnd(f.seed, i + 30) * TAU + q * 4; const r = 170 * (1 - q); c.fillRect(x + Math.cos(a) * r - 2, y + Math.sin(a) * r - 2, 4, 4); } c.globalAlpha = 1;
       sprite('vacuum', x, y - 34, { ...up, rot: k * 9 }); break;
-    case 'bomb': // 화면을 쓸고 지나가는 불길
-      ring(c, x, y, 20 + k * 420, '255,140,40', 0.9 * (1 - k), 26 * (1 - k) + 2); ring(c, x, y, 10 + k * 340, '255,235,150', 0.8 * (1 - k), 9 * (1 - k) + 1);
-      burst(c, f, k, x, y, 30, 230, ['#ff7a1f', '#ffd35a', '#5a4a44', '#fff'], 9, 20); break;
     case 'chest': rays(c, x, y, 80, k * 2, '255,215,90', 0.7 * (1 - k)); ring(c, x, y, 14 + k * 62, '255,215,90', 1 - k, 5 * (1 - k) + 1); burst(c, f, k, x, y - 8, 18, 66, ['#ffd35a', '#fff0b0', '#d99a1c'], 6, 60); break;
     case 'boss': {
       const a = Math.min(1, k * 8) * (1 - k);

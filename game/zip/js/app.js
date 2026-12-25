@@ -2,9 +2,9 @@
 //   ''            난이도 선택
 //   '#normal'     보통 단계 목록
 //   '#normal-12'  보통 12단계 게임
-import { LEVELS, STAGES, Board, stagePuzzle, toText, levelOf } from './zip.js?v=e1eaf3b';
-import * as records from './storage.js?v=e1eaf3b';
-import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=e1eaf3b';
+import { LEVELS, STAGES, Board, stagePuzzle, toText, levelOf } from './zip.js?v=155e599';
+import * as records from './storage.js?v=155e599';
+import { boardHTML, paint, attachInput, stepCell } from './board-view.js?v=155e599';
 
 const app = document.getElementById('app');
 let active = null; // 진행 중인 게임 { save, stop }

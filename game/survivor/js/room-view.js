@@ -5,21 +5,21 @@
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (party.js)
 // - 싸움은 판을 여는 사람(host) 기기에서만 돌고, 1초에 15번 각자 화면만큼 잘라 직접 연결(net.js)로 보낸다. 받은 사람은 replica.js로 이어 그린다
 // - 자기 캐릭터는 각자 기기에서 바로 움직이고 자리만 알려 준다. 맞음·경험치·선택지는 host가 정한다
-import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=e1eaf3b';
-import { Arena } from './pvp.js?v=e1eaf3b';
-import { Party, seatsMax, seatsMin } from './party.js?v=e1eaf3b';
-import { HEROES, PVP, SKILL_COOLDOWN } from './data.js?v=e1eaf3b';
-import { Replica } from './replica.js?v=e1eaf3b';
-import { encode, decode, isMine, audible } from './codec.js?v=e1eaf3b';
-import { openLinks } from './net.js?v=e1eaf3b';
-import { Renderer } from './render.js?v=e1eaf3b';
-import { STAGE, clock, icon, slots, makeToast, heroGrid, heroInfo, mapPicker, levelUpTray, chestTray, statList, teamList, rankList, Hud, Controls } from './ui.js?v=e1eaf3b';
-import { makePanels, makeSoundButtons } from './panels.js?v=e1eaf3b';
-import * as store from './storage.js?v=e1eaf3b';
-import * as sound from './sound.js?v=e1eaf3b';
-import { esc } from '../../common/util.js?v=e1eaf3b';
-import { createSession } from '../../common/session.js?v=e1eaf3b';
-import { createFinisher, survivorResult } from '../../play/js/results.js?v=e1eaf3b';
+import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=155e599';
+import { Arena } from './pvp.js?v=155e599';
+import { Party, seatsMax, seatsMin } from './party.js?v=155e599';
+import { HEROES, MAPS, PVP, SKILL_COOLDOWN, CLASS_BONUS_TEXT } from './data.js?v=155e599';
+import { Replica } from './replica.js?v=155e599';
+import { encode, decode, isMine, audible } from './codec.js?v=155e599';
+import { openLinks } from './net.js?v=155e599';
+import { Renderer } from './render.js?v=155e599';
+import { STAGE, clock, icon, slots, makeToast, heroGrid, heroInfo, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, Hud, Controls } from './ui.js?v=155e599';
+import { makePanels, makeSoundButtons } from './panels.js?v=155e599';
+import * as store from './storage.js?v=155e599';
+import * as sound from './sound.js?v=155e599';
+import { esc } from '../../common/util.js?v=155e599';
+import { createSession } from '../../common/session.js?v=155e599';
+import { createFinisher, survivorResult } from '../../play/js/results.js?v=155e599';
 
 const SEND = 1 / 15;         // 상태 보내기 간격 (보석은 세 번에 한 번)
 const REPORT = 1 / 20;       // 내 자리 알리기 간격
@@ -93,7 +93,6 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
     return `<h2>🦇 밤의 생존자</h2>
       <div class="modes" role="group" aria-label="방식">${[['coop', '🤝 함께 버티기', `2~${seatsMax('coop')}명`], ['pvp', '⚔️ 겨루기', `${PVP.min}~${PVP.max}명`]].map(([m, name, n]) => `<button data-mode="${m}" aria-pressed="${g.mode === m}" ${mine ? '' : 'disabled'}><b>${name}</b><small>${n}</small></button>`).join('')}</div>
       <p class="lead">${pvp ? '암흑의 구름이 땅을 좁혀 와요. 마지막까지 살아남으세요' : '함께 15분을 버티고 밤의 군주를 쓰러뜨리세요'}</p>
-      ${mapPicker(g.map)}
       <ul class="party" aria-label="같이 하는 사람">${Array.from({ length: most }, (_, i) => {
         const p = g.players[seats[i]];
         return p ? `<li style="--c:${p.color}">${icon(`${p.hero}0`, 48)}<b>${esc(p.name)}</b>${state(seats[i])}</li>` : '<li class="empty">빈자리</li>';
@@ -102,12 +101,15 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       ${ready ? '' : `${heroGrid(mine.hero)}${heroInfo(mine.hero)}`}
       <button class="${ready ? 'ghost' : 'cta ready'}" data-a="ready">${ready ? '캐릭터 다시 고르기' : '준비 완료'}</button>${go}`}
       ${!amHost() && links.failing ? '<p class="alert">친구 기기와 직접 연결이 안 되고 있어요. 두 사람이 같은 와이파이를 쓰거나, 와이파이 ↔ 데이터를 바꿔 보세요. 계속 다시 시도하는 중이에요.</p>' : ''}
-      <ul class="tips"><li><b>더블 클릭</b>하면 달리던 방향으로 그 캐릭터의 기술을 써요 (${SKILL_COOLDOWN}초마다)</li></ul>
+      <ul class="tips"><li><b>더블 클릭</b>하면 달리던 방향으로 그 캐릭터의 기술을 써요. 조이스틱 테두리의 초록 게이지가 다 차면 다시 쓸 수 있어요 (${SKILL_COOLDOWN}초)</li>
+      <li>내 직업과 같은 계열의 무기는 더 세요 (${CLASS_BONUS_TEXT})</li></ul>
       ${pvp ? `<ul class="tips"><li>서로 멀리 떨어진 곳에서 시작해요. 몬스터를 잡아 각자 자라세요</li>
       <li>상대가 어디 있는지는 알려 주지 않아요. 화면 안에 들어와야 보이고, 내 무기는 상대도 맞혀요</li>
+      <li>풀숲·사막·호수·설산·돌산이 이어진 땅이에요. 지역 사이의 강과 수풀은 건널 수 있지만 조금 느려져요</li>
       <li>화살표와 숫자는 가장 가까운 암흑의 구름이에요. 구름 속에 있으면 체력이 계속 줄어요</li>
       <li>고르는 동안에도 움직일 수 있어요. 그동안에도 맞아요</li>
       <li>시작을 누른 사람의 기기에서 게임이 돌아요. 그 사람이 나가면 판이 끝나요</li></ul>` : `<ul class="tips"><li>경험치와 레벨은 함께 오르고, 무기는 각자 골라요. 고르는 ${PICK_SECONDS}초 동안은 맞지 않아요</li>
+      <li>중간에 열리는 <b>특별 스테이지</b>를 함께 깨면 다음 지역으로 넘어가요. 하늘색 화살표가 목표를 가리켜요</li>
       <li>보스 기술은 바닥에 먼저 표시돼요. 노랑은 약, 주황은 중, 빨강은 강이에요</li>
       <li>쓰러진 친구 옆에 3초 서 있으면 일으킬 수 있어요. 모두 쓰러지면 끝나요</li>
       <li>화면 밖 친구는 가장자리에 화살표로 보여요</li>
@@ -126,8 +128,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
   lobby.addEventListener('click', (e) => {
     const b = e.target.closest('button'); const g = session.game; if (!b || !g) return;
     sound.unlock();
-    if (b.dataset.map) session.request({ type: 'map', map: b.dataset.map });
-    else if (b.dataset.mode) session.request({ type: 'mode', mode: b.dataset.mode });
+    if (b.dataset.mode) session.request({ type: 'mode', mode: b.dataset.mode });
     else if (b.dataset.hero) { store.save({ hero: b.dataset.hero }); session.request({ type: 'hero', hero: b.dataset.hero }); }
     else if (b.dataset.a === 'ready') session.request({ type: 'ready', on: !g.ready.includes(me.id) });
     else if (b.dataset.a === 'again') session.request({ type: 'again' });
@@ -183,7 +184,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
         links.fast(pl.id, encode(world, pl, o.events, round % 3 === 0)); o.events = [];
       }
     }
-    const SAY = { boss: (e) => [`⚠️ ${e.name} 등장!`, true], swarm: (e) => [e.text], down: (e) => [`${roster[e.pl].name} 님이 쓰러졌어요!`, true], revive: (e) => [`${roster[e.pl].name} 님이 일어났어요!`] };
+    const SAY = { ...SAYS, down: (e) => [`${roster[e.pl].name} 님이 쓰러졌어요!`, true], revive: (e) => [`${roster[e.pl].name} 님이 일어났어요!`] };
     if (pvp) Object.assign(SAY, {
       cloud: (e) => [e.last ? '마지막 땅까지 구름이 덮쳐요!' : '암흑의 구름이 몰려와요!', true],
       down: (e) => { const n = roster[e.pl].name; const b = roster[e.by]?.name; return [`${b ? `${b} 님이 ${n} 님을 쓰러뜨렸어요` : `${n} 님이 ${{ cloud: '구름에 삼켜졌어요', monster: '몬스터에게 쓰러졌어요', left: '연결이 끊겨 빠졌어요' }[e.how] ?? '쓰러졌어요'}`}. ${e.left}명 남음`, e.pl === index || e.by === index]; },
@@ -241,7 +242,6 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       if (b.dataset.pick !== undefined) { tell('pick', { i: Number(b.dataset.pick) }); return; }
       switch (b.dataset.a) {
         case 'pause': openMenu(); break;
-        case 'skill': if (!menu) useSkill(); break;
         case 'resume': menu = false; panels.close(); break;
         case 'leave': menu = false; panels.close(); onLeave(); break;
         case 'reroll': tell('reroll'); break;
@@ -276,8 +276,9 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       stage.querySelector('.sv-watching')?.remove();
       if (text) { const d = document.createElement('div'); d.className = 'sv-watching'; d.textContent = text; stage.append(d); }
     }
+    let region = null; // 겨루기에서 지금 서 있는 지역
     const zoneText = () => {
-      const z = world.zone; if (!z) return '';
+      const z = world.zone; if (!z) return pvp ? '' : tourText(world);
       const left = world.players.filter((p) => !p.down && !p.gone).length;
       return `👥 ${left}명 남음 · ${z.moving ? '구름이 오는 중' : z.left > 0 ? '구름이 멈춤' : '온통 구름'}${z.left > 0 ? ` ${clock(Math.ceil(z.left))}` : ''}`;
     };
@@ -323,7 +324,9 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       const final = world.zone?.stage >= PVP.stages.length - 2; // 땅이 아주 좁아지면 음악이 바뀐다
       sound.setHeat(Math.min(1, world.t / (pvp ? 200 : 420))); sound.playMusic(world.ended ? null : boss || final ? 'boss' : 'battle');
       const mine = pvp && hosting ? world.as(world.me, () => ({ xp: world.xp / world.xpNeed, level: world.level })) : { xp: hosting ? world.xp / world.xpNeed : world.xp, level: world.level };
-      if (build) hud.draw({ ...mine, t: world.t, kills: pvp ? world.me.kills : world.kills, ko: pvp ? (hosting ? world.me.ko : world.ko) : undefined, zone: zoneText(), skill: eye === index && !world.players[index].down ? { hero: roster[index].hero, cool: world.players[index].cool } : null, boss: boss && { kind: boss.kind, ratio: boss.ratio ?? boss.hp / boss.maxHp }, build });
+      controls.gauge(eye === index && !world.players[index].down ? world.players[index].cool : undefined);
+      if (pvp && ready && !world.ended) { const r = renderer.region(world); if (r !== region) { if (region) toast(`${MAPS[r].mark} ${MAPS[r].name}`); region = r; } }
+      if (build) hud.draw({ ...mine, t: world.t, kills: pvp ? world.me.kills : world.kills, ko: pvp ? (hosting ? world.me.ko : world.ko) : undefined, zone: zoneText(), boss: boss && { kind: boss.kind, ratio: boss.ratio ?? boss.hp / boss.maxHp }, build });
       panels.tick(); if (!world.ended) showChoice(); if (pvp) showWatching();
       if (ready) renderer.draw(world, dt);
     }

@@ -1,6 +1,6 @@
 // 보스 기술: 쓰기 전에 바닥에 안내(marks)가 차오르고, 다 차면 나간다. DOM 없음. 숫자는 data.js의 BOSS_POWER·BOSS_MOVES·BOSSES
 // mark = { s 모양(0 원 · 1 줄 · 2 부채꼴), p 세기(0 약 · 1 중 · 2 강), x, y, r 반지름·길이, a 방향, w 줄 너비 절반·부채 각도 절반(라디안×100), t, dur, name 기술 번호, e 보스, fire() }
-import { BOSS_POWER, BOSS_MOVES } from './data.js?v=e1eaf3b';
+import { BOSS_POWER, BOSS_MOVES } from './data.js?v=155e599';
 
 export const MOVES = Object.keys(BOSS_MOVES);
 const R = 9; // 사람 몸

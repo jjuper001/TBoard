@@ -1,5 +1,5 @@
 // 밤의 생존자 소리: 소리 파일 없이 브라우저가 바로 만든다 (Web Audio). 효과음은 여기, 배경음악은 music.js
-import { Music } from './music.js?v=e1eaf3b';
+import { Music } from './music.js?v=155e599';
 
 const MUSIC_VOL = 0.34;
 let ctx = null; let on = true; let out = null;
@@ -83,9 +83,16 @@ const SOUNDS = {
   apple: [0.1, () => { bite(0, 6500, 0.3); bite(0.11, 5200, 0.22); tone('triangle', 900, 1400, 0.08, 0.1, 0.02); }],
   meat: [0.1, () => { for (let i = 0; i < 3; i++) bite(i * 0.13, 1500 - i * 250, 0.4); chord([262, 330, 392], 0.09, 0.28, 'triangle', 0.2); }],
   vacuum: [0.3, () => { tone('sine', 160, 1500, 0.7, 0.2); tone('triangle', 240, 2200, 0.7, 0.1, 0.06); chord([1568, 1760, 2093, 2637], 0.07, 0.14, 'sine', 0.1); }],
-  bomb: [0.3, () => { noise(0.6, 0.6, 2400); tone('sine', 150, 28, 0.65, 0.5); tone('square', 90, 30, 0.35, 0.16); }],
+// 직업별 필살기
+  ult_warrior: [0.5, () => { for (let i = 0; i < 9; i++) { noise(0.16, 0.34, 2600 - i * 120, i * 0.2); tone('sawtooth', 130 + i * 16, 300 + i * 24, 0.16, 0.1, i * 0.2); } noise(0.6, 0.6, 1800, 1.84); tone('sine', 160, 30, 0.6, 0.5, 1.84); }],
+  ult_rogue: [0.5, () => { for (let i = 0; i < 15; i++) { tone('triangle', 1500 + (i % 3) * 420, 500, 0.06, 0.12, 0.08 + i * 0.092); noise(0.05, 0.2, 7000, 0.08 + i * 0.092); } tone('square', 2400, 300, 0.3, 0.14, 1.56); noise(0.5, 0.55, 3200, 1.56); tone('sine', 140, 32, 0.5, 0.45, 1.56); }],
+  ult_mage: [0.5, () => { tone('sine', 110, 880, 1.15, 0.2); chord([262, 330, 392, 523, 659, 784], 0.17, 0.5, 'triangle', 0.12); for (let i = 0; i < 6; i++) { noise(0.22, 0.24, 2200, 1.17 + i * 0.2); tone('sine', 900 - i * 60, 180, 0.2, 0.12, 1.17 + i * 0.2); } noise(0.9, 0.65, 2600, 2.39); tone('sine', 170, 26, 0.9, 0.55, 2.39); }],
   chest: [0.3, () => { noise(0.07, 0.25, 1800); chord([392, 523, 659, 784, 1047, 1319], 0.08); }],
   evolve: [0.5, () => { tone('sawtooth', 220, 1760, 0.55, 0.1, 0.35); chord([1047, 1319, 1568, 2093, 2637], 0.06, 0.4, 'sine', 0.16, 0.8); }],
+  mission: [1, () => { chord([523, 784, 523, 1047], 0.11, 0.2, 'square', 0.13); tone('sine', 131, 131, 0.5, 0.3); }],
+  star: [0.05, () => chord([1319, 1976, 2637], 0.05, 0.22, 'sine', 0.16)],
+  clear: [1, () => { chord([523, 659, 784, 1047, 1319, 1568], 0.09, 0.35, 'square', 0.13); tone('sine', 200, 900, 0.9, 0.16, 0.3); }],
+  fail: [1, () => chord([392, 330, 262], 0.16, 0.3, 'triangle', 0.2)],
   // 보스 보물: 떨어질 때와 열 때
   drop: [0.5, () => { tone('sine', 110, 55, 0.4, 0.4); chord([784, 988, 1175, 1568], 0.09, 0.35, 'triangle', 0.18, 0.1); }],
   treasure: [0.8, () => {
@@ -119,6 +126,7 @@ export const soundsOf = (e) => {
   switch (e.type) {
     case 'sfx': return [e.name];
     case 'skill': case 'pick': return [e.kind];
+    case 'ult': return [`ult_${e.cls}`];
     case 'warn': return [`warn${e.p}`];
     case 'gem': return [`gem${e.size}`];
     case 'chest': return [e.boss ? 'treasure' : 'chest', ...(e.evolved ? ['evolve'] : [])];

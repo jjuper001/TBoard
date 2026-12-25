@@ -8,13 +8,15 @@
 // - 같이 하기: 세상은 멈추지 않고 고르는 사람만 보호받는다 (사람마다 p.phase). 쓰러지면 친구가 옆에 서서 일으키고, 모두 쓰러지면 끝
 import {
   BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, MAX_LEVEL, SLOTS,
-  MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText,
-} from './data.js?v=e1eaf3b';
-import { use, advance, canUse, dodges, skillOf } from './skill.js?v=e1eaf3b';
-import { footing } from './terrain.js?v=e1eaf3b';
-import { runFx } from './skillfx.js?v=e1eaf3b';
-import { bossTurn, runMarks } from './boss.js?v=e1eaf3b';
-import { runWeapon, moveShots, runZones } from './weapons.js?v=e1eaf3b';
+  MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText, CLASS_BONUS, isMyClass, TOUR,
+} from './data.js?v=155e599';
+import { use, advance, canUse, dodges, skillOf } from './skill.js?v=155e599';
+import { footing, openLand } from './terrain.js?v=155e599';
+import { runMission } from './mission.js?v=155e599';
+import { ultimate } from './ultimate.js?v=155e599';
+import { runFx } from './skillfx.js?v=155e599';
+import { bossTurn, runMarks } from './boss.js?v=155e599';
+import { runWeapon, moveShots, runZones } from './weapons.js?v=155e599';
 
 export const STEP = 1 / 60;
 export const PLAYER_SPEED = 112;
@@ -53,7 +55,8 @@ export class World {
   constructor(who, { seed = (Math.random() * 2 ** 32) >>> 0, view = { w: 400, h: 700 }, max = MAX_PARTY, map = 'forest' } = {}) {
     const list = typeof who === 'string' ? [{ id: 'me', hero: who }] : who.slice(0, max);
     for (const x of list) if (!HEROES[x.hero]) throw new Error(`없는 캐릭터: ${x.hero}`);
-    this.map = map;
+    Object.assign(this, openLand(map)); // map = 지금 지역, order = 차례로 지나갈 지역들 (없으면 null)
+    this.stage = 0; this.mission = null; this.missionAt = TOUR.first; // 특별 스테이지 (mission.js)
     this.coop = typeof who !== 'string';
     this.rand = rng(seed);
     this.t = 0;
@@ -157,6 +160,7 @@ export class World {
     s.speed *= g.speed;
     s.dur *= g.duration;
     s.cd *= g.cooldown;
+    if (isMyClass(this.hero, w.id)) { s.dmg *= CLASS_BONUS.might; s.cd *= CLASS_BONUS.cooldown; }
     if (w.id !== 'aura') s.n += g.amount;
     return s;
   }
@@ -188,6 +192,7 @@ export class World {
     runZones(this, dt);
     this.moveBullets(dt);
     runMarks(this, dt);
+    runMission(this, dt);
     this.enemies = this.enemies.filter((e) => !e.dead);
     this.collect(dt);
     if (this.coop) this.tend(dt);
@@ -417,7 +422,7 @@ export class World {
           }
         }
       }
-      if (d < e.r + PLAYER_R && e.freeze <= 0 && !e.air && !e.run) this.as(p, () => this.hurt(e.dmg, e.kind));
+      if (d < e.r + PLAYER_R && e.freeze <= 0 && !e.air && !e.run && e.dmg > 0) this.as(p, () => this.hurt(e.dmg, e.kind));
       if (this.phase !== 'play') return;
       if (e.shoot > 0 && !busy && e.freeze <= 0 && (e.shoot -= dt) <= 0) this.enemyShoot(e, dx / d, dy / d);
     }
@@ -544,13 +549,12 @@ export class World {
     for (const it of this.items) {
       if (it.taken || (it.x - p.x) ** 2 + (it.y - p.y) ** 2 > 24 * 24 || this.phase !== 'play') continue;
       it.taken = true;
-      if (it.kind !== 'chest') this.emit('pick', { pl: p.index, kind: it.kind });
+      if (it.kind !== 'chest' && it.kind !== 'bomb') this.emit('pick', { pl: p.index, kind: it.kind });
       if (it.kind === 'apple') this.heal(30);
       else if (it.kind === 'meat') this.heal(50);
       else if (it.kind === 'vacuum') { for (const g of this.gems) if (!g.pull && this.canPull(g)) { g.pull = 260; g.to = p; } }
-      else if (it.kind === 'bomb') {
-        for (const e of this.enemies) if (!e.dead && this.onScreen(e)) this.hit(e, e.boss ? 300 + this.t : 200 + this.t * 2, null);
-      } else if (this.coop) this.giveChest(it.boss);
+      else if (it.kind === 'bomb') ultimate(this);
+      else if (this.coop) this.giveChest(it.boss);
       else this.openChest(it.boss);
     }
   }
@@ -605,7 +609,7 @@ export class World {
       const w = WEAPONS[o.id];
       const have = !!this.passive(w.pair);
       return {
-        ...o, icon: o.id, name: w.name, text: o.level === 1 ? w.desc : upText(o.id, o.level), tag: o.level === 1 ? '새 무기' : `레벨 ${o.level}`,
+        ...o, cls: w.cls, bonus: isMyClass(this.hero, o.id), icon: o.id, name: w.name, text: o.level === 1 ? w.desc : upText(o.id, o.level), tag: o.level === 1 ? '새 무기' : `레벨 ${o.level}`,
         pair: { icon: `p_${w.pair}`, name: PASSIVES[w.pair].name, have },
       };
     }

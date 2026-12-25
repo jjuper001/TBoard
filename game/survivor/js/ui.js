@@ -1,9 +1,9 @@
 // 밤의 생존자 화면 부품: 혼자 하기(app.js)와 같이 하기(room-view.js)가 같이 쓴다
-import { HEROES, MAPS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, BOSSES, SLOTS, statText } from './data.js?v=e1eaf3b';
-import { ATLAS, ATLAS_SIZE } from './atlas.js?v=e1eaf3b';
-import { ATLAS_URL } from './render.js?v=e1eaf3b';
-import { skillOf } from './skill.js?v=e1eaf3b';
-import { esc } from '../../common/util.js?v=e1eaf3b';
+import { HEROES, MAPS, MISSIONS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, BOSSES, SLOTS, CLASS_BONUS_TEXT, statText } from './data.js?v=155e599';
+import { ATLAS, ATLAS_SIZE } from './atlas.js?v=155e599';
+import { ATLAS_URL } from './render.js?v=155e599';
+import { skillOf } from './skill.js?v=155e599';
+import { esc } from '../../common/util.js?v=155e599';
 
 export const clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 /** 그림 한 칸을 글자처럼 넣는다 */
@@ -14,7 +14,7 @@ export function icon(name, size = 32) {
 
 /** 게임 화면의 뼈대 (캔버스 · 조이스틱 · 위쪽 정보 · 창 · 알림) */
 export const STAGE = `<canvas class="view" aria-label="게임 화면"></canvas>
-  <div class="touch" hidden><i class="stick" hidden><b></b></i></div>
+  <div class="touch" hidden><i class="stick rest"><b></b></i></div>
   <div class="hud" hidden></div><div class="screen"></div><div class="toast" role="status"></div>`;
 
 export function makeToast(el) {
@@ -40,21 +40,33 @@ export function heroGrid(hero, best = {}) {
       ${best[id]?.win ? '<em title="이긴 캐릭터">👑</em>' : ''}<i title="${skillOf(id).name}">${skillOf(id).icon}</i>${icon(`${id}0`, 48)}<b>${x.name}</b></button>`).join('')}</div>`).join('')}
   </div>`;
 }
-export const mapPicker = (map) => `<div class="maps" role="radiogroup" aria-label="맵">${Object.entries(MAPS).map(([id, m]) => `<button role="radio" aria-checked="${id === map}" data-map="${id}" class="${id === map ? 'on' : ''}">${icon(m.icon, 40)}<b>${m.name}</b></button>`).join('')}</div><p class="map-note">${MAPS[map].desc}</p>`;
+/** 위쪽 한 줄: 지금 지역과 특별 스테이지 (혼자 하기·함께 버티기) */
+export function tourText(world) {
+  const m = world.mission; const { mark, name } = MAPS[world.map]; if (!m) return `${mark} ${name}`;
+  return `${MISSIONS[m.kind].icon} ${MISSIONS[m.kind].name} ${Math.floor(m.got)}/${m.need}${m.kind === 'hold' ? '초' : ''} · 남은 시간 ${Math.ceil(m.left)}초`;
+}
+/** 모두에게 알리는 일 → [글, 크게] */
+export const SAY = {
+  boss: (e) => [`⚠️ ${e.name} 등장!`, true], swarm: (e) => [e.text],
+  mission: (e) => [`특별 스테이지!\n${MISSIONS[e.kind].icon} ${MISSIONS[e.kind].say(e.need)}`, true], clear: (e) => [`성공! ${MAPS[e.map].mark} ${MAPS[e.map].name}(으)로 넘어가요`.replace('(으)', e.map === 'lake' ? '' : '으'), true], fail: () => ['시간이 다 됐어요. 조금 뒤에 다시 열려요'],
+};
 export function heroInfo(hero, more = '') {
   const h = HEROES[hero]; const w = WEAPONS[h.weapon]; const k = CLASSES[h.cls]; const sk = skillOf(hero);
   return `<section class="info">
     <div class="who">${icon(`${hero}0`, 88)}<div><b>${h.name}</b><small>${k.name} · ${h.job}</small>
       <ul>${Object.entries(h.bonus).map(([k, v]) => `<li class="${(k === 'cooldown' ? v < 0 : v > 0) ? 'up' : 'down'}">${statText(k, v)}</li>`).join('')}</ul></div></div>
     <div class="arm">${icon(h.weapon, 40)}<div><b>${w.name}</b><small>${w.desc}</small></div></div>
+    <div class="arm mine-cls"><i class="emo">${k.icon}</i><div><b>${k.name} 계열 보너스</b><small>${CLASS_BONUS_TEXT}</small><span>${Object.entries(WEAPONS).filter(([, x]) => x.cls === h.cls).map(([id]) => icon(id, 24)).join('')}</span></div></div>
     <div class="arm"><i class="emo">${sk.icon}</i><div><b>${sk.name}</b><small>${sk.desc}. 더블 클릭, ${SKILL_COOLDOWN}초마다</small></div></div>${more}
   </section>`;
 }
-export const pairList = () => `<ul class="pairs">${Object.entries(WEAPONS).map(([id, x]) => `<li>${icon(id, 26)}<span>+</span>${icon(`p_${x.pair}`, 26)}<span>→</span>${icon(`${id}2`, 26)}<small>${x.name} + ${PASSIVES[x.pair].name} = <b>${x.evo.name}</b></small></li>`).join('')}</ul>`;
+export const pairList = () => `<ul class="pairs">${Object.entries(WEAPONS).map(([id, x]) => `<li>${icon(id, 26)}<span>+</span>${icon(`p_${x.pair}`, 26)}<span>→</span>${icon(`${id}2`, 26)}<small>${CLASSES[x.cls].icon} ${x.name} + ${PASSIVES[x.pair].name} = <b>${x.evo.name}</b></small></li>`).join('')}</ul>`;
 
 /** 겨루기: 움직이면서 고르게 아래쪽에 작게 놓는 창 */
+/** 무기의 계열. 내 직업 계열이면 보너스 표시 */
+const clsMark = (c) => (c.cls ? `<small class="cls${c.bonus ? ' on' : ''}">${CLASSES[c.cls].icon} ${CLASSES[c.cls].name} 계열${c.bonus ? ' 보너스' : ''}</small>` : '');
 export const levelUpTray = (b, sec) => `${countdown(sec)}<div class="cards">${b.choices.map((c, i) => `<button data-pick="${i}" class="${c.level === 1 ? 'new' : ''}">
-    ${icon(c.icon, 32)}<b>${c.name}</b><small>${c.text}</small><em>${c.tag}${c.pair?.have ? ' · 짝' : ''}</em></button>`).join('')}</div>
+    ${icon(c.icon, 32)}<b>${c.name}</b><small>${c.text}</small>${c.bonus ? `<small class="cls on">${CLASSES[c.cls].icon} 보너스</small>` : ''}<em>${c.tag}${c.pair?.have ? ' · 짝' : ''}</em></button>`).join('')}</div>
   <button class="ghost" data-a="reroll" ${b.rerolls ? '' : 'disabled'}>🎲 다시 뽑기 (${b.rerolls})</button>`;
 export const chestTray = (b, sec) => `${countdown(sec)}<div class="cards loot">${b.chest.map((c) => `<button data-a="close-chest" class="${c.evolved ? 'evolved' : ''}">${icon(c.icon, 32)}<b>${c.name}</b><small>${c.tag || c.text}</small></button>`).join('')}</div>`;
 
@@ -62,7 +74,7 @@ const countdown = (sec) => (sec ? `<div class="count"><i style="animation-durati
 /** 레벨 업 창. sec을 주면 남은 시간 막대 */
 export const levelUpPanel = (b, level, sec) => `<h2>레벨 ${level}!</h2><p class="sub">하나를 고르세요</p>${countdown(sec)}
   <div class="choices">${b.choices.map((c, i) => `<button data-pick="${i}" class="${c.level === 1 ? 'new' : ''}">
-    ${icon(c.icon, 44)}<span><b>${c.name}</b><small>${c.text}</small>
+    ${icon(c.icon, 44)}<span><b>${c.name}</b><small>${c.text}</small>${clsMark(c)}
     ${c.pair ? `<small class="pair${c.pair.have ? ' have' : ''}">${icon(c.pair.icon, 16)} ${c.pair.have ? '진화 짝을 가지고 있어요' : `진화 짝: ${c.pair.name}`}</small>` : ''}</span>
     <em>${c.tag}</em></button>`).join('')}</div>
   <button class="ghost" data-a="reroll" ${b.rerolls ? '' : 'disabled'}>🎲 다시 뽑기 (${b.rerolls}번 남음)</button>
@@ -88,22 +100,12 @@ export class Hud {
     this.el = el; this.key = '';
     el.innerHTML = `<div class="xp"><i></i><b></b></div>
       <div class="top"><span class="kills"></span><span class="time"></span><button class="round" data-a="pause" aria-label="${menuLabel}">${menuIcon}</button></div>
-      <button class="skill" data-a="skill" hidden><i></i><b></b></button><div class="zone" hidden></div><div class="slots"></div><div class="boss" hidden><b></b><div><i></i></div></div>`;
-    this.q = Object.fromEntries(['.xp i', '.xp b', '.time', '.kills', '.zone', '.skill', '.skill i', '.skill b', '.slots', '.boss', '.boss b', '.boss i'].map((s) => [s, el.querySelector(s)]));
-  }
-  /** 직업 스킬 단추. skill = { hero, cool } 또는 없음(구경 중) */
-  drawSkill(skill) {
-    const { q } = this; const left = skill ? Math.ceil(skill.cool) : -1; const key = skill ? `${skill.hero}:${left}` : '';
-    if (key === this.skillKey) return; this.skillKey = key;
-    q['.skill'].hidden = !skill; if (!skill) return;
-    const s = skillOf(skill.hero);
-    q['.skill'].className = `skill${left ? ' wait' : ''}`; q['.skill'].style.setProperty('--left', `${(skill.cool / SKILL_COOLDOWN) * 100}%`);
-    q['.skill'].setAttribute('aria-label', left ? `${s.name} ${left}초 뒤` : `${s.name} 쓰기`); q['.skill i'].textContent = s.icon; q['.skill b'].textContent = left || '';
+      <div class="zone" hidden></div><div class="slots"></div><div class="boss" hidden><b></b><div><i></i></div></div>`;
+    this.q = Object.fromEntries(['.xp i', '.xp b', '.time', '.kills', '.zone', '.slots', '.boss', '.boss b', '.boss i'].map((s) => [s, el.querySelector(s)]));
   }
   /** xp 0~1, boss = { kind, ratio } 또는 없음, build = { weapons, passives }, 겨루기: zone = 구름·남은 사람 한 줄, ko = 쓰러뜨린 사람 */
-  draw({ xp, level, t, kills, boss, build, zone = '', ko, skill }) {
+  draw({ xp, level, t, kills, boss, build, zone = '', ko }) {
     const { q } = this;
-    this.drawSkill(skill);
     q['.xp i'].style.width = `${Math.min(100, xp * 100)}%`;
     q['.xp b'].textContent = `레벨 ${level}`; q['.time'].textContent = clock(t); q['.kills'].textContent = `${ko === undefined ? '' : `⚔ ${ko}  `}💀 ${kills.toLocaleString()}`;
     if (q['.zone'].textContent !== zone) { q['.zone'].textContent = zone; q['.zone'].hidden = !zone; }
@@ -136,7 +138,7 @@ export class Controls {
       onTouch();
       this.finger = { id: e.pointerId, x: e.clientX, y: e.clientY };
       try { touch.setPointerCapture(e.pointerId); } catch {}
-      this.stick.hidden = false; this.stick.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; this.knob.style.transform = '';
+      this.stick.classList.remove('rest'); this.stick.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; this.knob.style.transform = '';
     }, opt);
     touch.addEventListener('pointermove', (e) => {
       if (this.finger?.id !== e.pointerId) return;
@@ -162,7 +164,14 @@ export class Controls {
     addEventListener('keyup', (e) => this.keys.delete(e.code), opt);
     addEventListener('blur', () => this.keys.clear(), opt);
   }
-  drop() { this.finger = null; this.stick.hidden = true; this.input = { x: 0, y: 0 }; }
+  /** 기술 게이지: 테두리의 초록 줄이 30초 동안 차오르고, 다 차면 배경색이 바뀐다. cool = 남은 초, 없으면(구경 중) 숨긴다 */
+  gauge(cool) {
+    const key = cool === undefined ? 'none' : Math.ceil(cool * 10); if (key === this.gaugeKey) return; this.gaugeKey = key;
+    this.stick.hidden = cool === undefined; if (cool === undefined) return;
+    this.stick.classList.toggle('ready', cool <= 0); this.stick.style.setProperty('--fill', `${(1 - cool / SKILL_COOLDOWN) * 100}%`);
+  }
+  /** 손을 떼면 아래쪽 제자리에서 흐리게 게이지를 보여 준다 */
+  drop() { this.finger = null; this.stick.classList.add('rest'); this.stick.style.transform = ''; this.knob.style.transform = ''; this.input = { x: 0, y: 0 }; }
   reset() { this.drop(); this.keys.clear(); }
   read() {
     if (!this.keys.size) return this.input;

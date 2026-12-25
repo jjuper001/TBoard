@@ -1,15 +1,18 @@
 // 밤의 생존자 그리기 (캔버스). world(혼자·판을 여는 사람은 World, 참가한 사람은 Replica)를 읽기만 하고, 생긴 일로 번쩍임·숫자를 만든다
-import { grow, isMine } from './codec.js?v=e1eaf3b';
-import { ATLAS, ATLAS_VERSION } from './atlas.js?v=e1eaf3b';
-import { cloudFrom } from './pvp.js?v=e1eaf3b';
-import { gemSize } from './game.js?v=e1eaf3b';
-import { MAPS, BOSS_POWER, BOSS_MOVES } from './data.js?v=e1eaf3b';
-import { MOVES } from './boss.js?v=e1eaf3b';
-import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=e1eaf3b';
-import { hash, patches, edgeAt, onPatch } from './terrain.js?v=e1eaf3b';
+import { grow, isMine } from './codec.js?v=155e599';
+import { ATLAS, ATLAS_VERSION } from './atlas.js?v=155e599';
+import { cloudFrom } from './pvp.js?v=155e599';
+import { gemSize } from './game.js?v=155e599';
+import { BOSS_POWER, BOSS_MOVES, HEROES, ULTS, ULT_COLOR } from './data.js?v=155e599';
+import { drawUlt } from './ultfx.js?v=155e599';
+import { MOVES } from './boss.js?v=155e599';
+import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=155e599';
+import { boomLife, drawBoom, drawFireball, drawBurning, drawRune, drawMeteor } from './firefx.js?v=155e599';
+import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=155e599';
 
 const TAU = Math.PI * 2;
 export const ATLAS_URL = `${new URL('../img/atlas.png', import.meta.url).href.split('?')[0]}?v=${ATLAS_VERSION}`;
+const FIREBALL = { s_flame: 8, s_flame2: 11 }; const RUNES = new Set(['mine', 'mine2']); // 불 이펙트로 그리는 것
 const LEFT_ART = new Set(['s_arrow', 's_spear']); // 왼쪽을 보고 그려진 화살
 /** 맵마다 땅 타일(k = 0~39 무작위), 느려지는 땅 그림, 꾸미기 [그림, 크기] */
 const LOOK = {
@@ -17,13 +20,18 @@ const LOOK = {
   desert: { tile: (k) => (k < 4 ? `sand${5 + k}` : `sand${1 + (k % 4)}`), tint: 'rgba(150,95,30,.2)', deco: [['e0', 1.3], ['e0', 1.3], ['e0', 1.1], ['e1', 1.2], ['e1', 1.2], ['d3', 1.3], ['d4', 1.4], ['e3', 1.5], ['e5', 1.5], ['e2', 1.4], ['e4', 1.4]], many: 30, patch: { fill: ['quick0', 'quick1'], deep: null, rim: 'rgba(92,60,18,.75)', foam: 'rgba(214,176,104,.55)' } },
   lake: { tile: (k) => (k < 5 ? `g${3 + (k % 3)}` : `g${k % 3}`), tint: 'rgba(90,190,140,.16)', deco: [['d0', 1.9], ['d2', 1.9], ['l0', 1.9], ['d7', 1.25], ['d7', 1.25], ['d7', 1.1], ['l1', 1.4], ['l2', 1.4], ['d3', 1.25]], many: 44, patch: { fill: ['water0', 'water1', 'water2', 'water3'], deep: ['deep0', 'deep1', 'deep2', 'deep3'], rim: 'rgba(196,176,112,.95)', foam: 'rgba(235,255,255,.8)' } },
 };
+LOOK.snow = { tile: (k) => `snow${k % 4}`, tint: 'rgba(150,190,240,.12)', deco: [['n0', 1.9], ['n0', 1.7], ['n1', 1.9], ['n1', 1.6], ['n2', 1.25], ['n2', 1.2], ['n4', 1.5], ['n4', 1.2], ['d3', 1.25], ['m2', 1.4]], many: 44, patch: { fill: ['iced0', 'iced1', 'iced2', 'iced3'], deep: null, rim: 'rgba(120,160,205,.9)', foam: 'rgba(240,252,255,.9)' } };
+LOOK.rock = { tile: (k) => `rock${k % 4}`, tint: 'rgba(90,70,40,.12)', deco: [['m0', 2.6], ['m0', 2.1], ['m0', 1.6], ['mine', 2.4], ['mine', 1.7], ['e0', 1.2], ['m1', 1.4], ['d4', 1.4], ['m3', 1.5]], many: 46, patch: { fill: ['rubble0', 'rubble1', 'rubble2', 'rubble3'], deep: null, rim: 'rgba(48,38,28,.85)', foam: 'rgba(170,150,120,.5)' } };
+const RIVER = LOOK.lake.patch; const CHUNK = 512; // 겨루기 땅은 이 크기로 잘라 한 번 그려 두고 다시 쓴다
 const make = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+
+const WIPE = 1.3; // 지역이 바뀌는 장면(초)
 
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.c = canvas.getContext('2d', { alpha: false });
-    this.fx = []; this.nums = []; this.shake = 0; this.flash = 0;
+    this.fx = []; this.nums = []; this.shake = 0; this.flash = 0; this.paths = new Map(); this.shown = null; this.wipe = 0;
     this.time = 0;
   }
 
@@ -36,7 +44,7 @@ export class Renderer {
     this.white = make(img.width, img.height);
     const w = this.white.getContext('2d');
     w.drawImage(img, 0, 0); w.globalCompositeOperation = 'source-in'; w.fillStyle = '#fff'; w.fillRect(0, 0, img.width, img.height);
-    this.lands = {}; // 맵마다 처음 그릴 때 만든다
+    this.lands = {}; this.chunks = new Map(); // 지역마다 처음 그릴 때 만든다
     // 암흑의 구름 한 덩이 (겨루기, 직접 그림)
     this.puffs = ['28,12,48', '58,28,92'].map((rgb) => {
       const o = make(96, 96); const q = o.getContext('2d'); const d = q.createRadialGradient(48, 48, 4, 48, 48, 48);
@@ -62,21 +70,50 @@ export class Renderer {
   land(map) {
     if (this.lands[map]) return this.lands[map];
     const { tile, tint, patch } = LOOK[map]; const fill = (list) => list && this.c.createPattern(this.sheet((k) => list[k % list.length]), 'repeat');
-    return (this.lands[map] = { ground: this.sheet(tile, tint), fill: fill(patch?.fill), deep: fill(patch?.deep) });
+    const ground = this.sheet(tile, tint);
+    return (this.lands[map] = { ground, floor: this.c.createPattern(ground, 'repeat'), fill: fill(patch?.fill), deep: fill(patch?.deep) });
   }
 
   /** 물·흐르는 모래: 울퉁불퉁한 웅덩이 */
-  drawPatches(map, land, left, top, vw, vh) {
-    const { c } = this; const look = LOOK[map].patch; if (!look) return;
+  drawPatches(map, left, top, vw, vh) {
+    const { c } = this;
     const path = (o, k, more = 0) => { c.beginPath(); for (let i = 0; i <= 44; i++) { const a = (i / 44) * TAU; const r = edgeAt(o, a) * k + more; c.lineTo(o.x + Math.cos(a) * r, o.y + Math.sin(a) * r); } c.closePath(); };
     for (const o of patches(map, left, top, left + vw, top + vh)) {
-      const wave = Math.sin(this.time * 1.6 + o.p); c.lineJoin = 'round';
+      const look = LOOK[o.map].patch; const land = this.land(o.map); const still = o.map === 'snow' || o.map === 'rock'; const wave = still ? 0 : Math.sin(this.time * 1.6 + o.p); c.lineJoin = 'round';
       path(o, 1, 7); c.fillStyle = look.rim; c.fill();
       path(o, 1); c.fillStyle = land.fill; c.fill();
       if (land.deep) { path(o, 0.62); c.globalAlpha = 0.5; c.fillStyle = land.deep; c.fill(); path(o, 0.42); c.fill(); c.globalAlpha = 1; }
-      c.strokeStyle = look.foam; c.lineWidth = 2.4 + wave * 0.8; path(o, 1, -2 + wave * 1.5); c.stroke();
+      c.strokeStyle = look.foam; c.lineWidth = 2.4 + wave * 0.8; path(o, 1, -2 + wave * 1.5); c.stroke(); if (still) continue;
       const k = (this.time * 0.22 + o.q) % 1; c.globalAlpha = (land.deep ? 1 - k : k) * 0.5; c.lineWidth = 1.5; path(o, land.deep ? 0.55 + k * 0.4 : 0.9 - k * 0.7); c.stroke(); c.globalAlpha = 1; // 물결은 밖으로, 모래는 안으로
     }
+  }
+
+  /** 겨루기 땅 한 조각: 지역마다 바닥을 깔고, 경계에 강이나 수풀을 놓는다. 경계 둘레만 촘촘히(4) 본다 */
+  chunk(map, cx, cy) {
+    const key = `${map}/${cx},${cy}`; let o = this.chunks.get(key);
+    if (o) { this.chunks.delete(key); this.chunks.set(key, o); return o; }
+    const x0 = cx * CHUNK; const y0 = cy * CHUNK; const im = make(CHUNK, CHUNK); const g = im.getContext('2d'); const cells = {}; const wet = { rim: [], water: [], deep: [] }; const glints = [];
+    const put = (x, y, n) => { const at = mixAt(map, x0 + x + n / 2, y0 + y + n / 2); if (n > 4 && at.edge < at.half + 34) { for (let i = 0; i < n; i += n / 4) for (let j = 0; j < n; j += n / 4) put(x + i, y + j, n / 4); return; }
+      (cells[at.map] ??= []).push([x, y, n]);
+      if (at.kind === 'river' && at.edge < at.half + 7) { wet.rim.push([x, y, n]); if (at.edge < at.half) wet.water.push([x, y, n]); if (at.edge < at.half * 0.55) wet.deep.push([x, y, n]); } };
+    for (let y = 0; y < CHUNK; y += 16) for (let x = 0; x < CHUNK; x += 16) put(x, y, 16);
+    const paint = (list, style, alpha = 1) => { if (!list?.length) return; g.fillStyle = style; g.globalAlpha = alpha; g.beginPath(); for (const [x, y, n] of list) g.rect(x, y, n, n); g.fill(); g.globalAlpha = 1; };
+    for (const r of REGIONS) if (cells[r]) paint(cells[r], this.land(r).floor);
+    const { fill, deep } = this.land('lake'); paint(wet.rim, RIVER.rim); paint(wet.water, fill); paint(wet.deep, deep, 0.55);
+    for (let y = -24; y < CHUNK + 24; y += 19) for (let x = -24; x < CHUNK + 24; x += 19) { // 수풀은 옆 조각에 걸친 것도 그려야 이어진다
+      const wx = Math.floor((x0 + x) / 19) * 19; const wy = Math.floor((y0 + y) / 19) * 19; const at = mixAt(map, wx, wy); const k = hash(wx, wy);
+      if (at.kind === 'bush' && at.edge < at.half - 4) { const [ax, ay, w, h] = ATLAS[['b0', 'd7', 'b1', 'b0'][k % 4]]; const z = 1 + (k % 7) * 0.05; g.drawImage(this.img, ax, ay, w, h, wx - x0 + (k >>> 8) % 9 - 16 * z, wy - y0 + (k >>> 12) % 9 - 18 * z, 32 * z, 32 * z); }
+      else if (at.kind === 'river' && at.edge < at.half * 0.8 && k % 3 === 0 && x >= 0 && y >= 0 && x < CHUNK && y < CHUNK) glints.push([wx, wy, k % 63 / 10]);
+    }
+    o = { im, glints }; this.chunks.set(key, o); if (this.chunks.size > 30) this.chunks.delete(this.chunks.keys().next().value);
+    return o;
+  }
+  drawMix(map, left, top, vw, vh) {
+    const { c } = this; const x1 = Math.floor((left + vw) / CHUNK); const y1 = Math.floor((top + vh) / CHUNK); const drawn = [];
+    for (let cx = Math.floor(left / CHUNK); cx <= x1; cx++) for (let cy = Math.floor(top / CHUNK); cy <= y1; cy++) { const o = this.chunk(map, cx, cy); c.drawImage(o.im, cx * CHUNK, cy * CHUNK, CHUNK + 0.5, CHUNK + 0.5); drawn.push(o); }
+    c.fillStyle = 'rgba(235,255,255,.75)'; for (const o of drawn) for (const [x, y, f] of o.glints) { const k = (this.time * 0.35 + f) % 1; c.globalAlpha = Math.sin(k * Math.PI) * 0.7; c.fillRect(x - 6 + k * 12, y, 7, 1.6); } c.globalAlpha = 1; // 반짝이는 물결
+    // 걸어가기 전에 둘레를 한 장면에 하나씩 미리 만들어 둔다
+    for (let cx = Math.floor((left - 260) / CHUNK); cx <= Math.floor((left + vw + 260) / CHUNK); cx++) for (let cy = Math.floor((top - 260) / CHUNK); cy <= Math.floor((top + vh + 260) / CHUNK); cy++) if (!this.chunks.has(`${map}/${cx},${cy}`)) { this.chunk(map, cx, cy); return; }
   }
 
   /** 화면 크기에 맞추고, 보이는 세계 크기를 돌려준다 */
@@ -88,7 +125,7 @@ export class Renderer {
     return { w: w / this.zoom, h: h / this.zoom };
   }
 
-  reset() { this.fx = []; this.nums = []; this.shake = 0; this.flash = 0; }
+  reset() { this.fx = []; this.nums = []; this.shake = 0; this.flash = 0; this.paths = new Map(); this.shown = null; this.wipe = 0; }
 
   sprite(name, x, y, { scale = 1, rot = 0, flip = false, white = false, alpha = 1, sy = 1 } = {}) {
     const a = ATLAS[name]; const c = this.c; const [ax, ay, w, h] = a;
@@ -104,20 +141,23 @@ export class Renderer {
   /** 이번 장면에 생긴 일 → 번쩍임·숫자 */
   /** me = 내 번호. 회복·맞음 같은 내 일은 나에게만 보인다 */
   take(events, me = 0) {
+    const ult = this.fx.some((f) => f.type === 'ult') || events.some((e) => e.type === 'ult'); // 필살기 동안은 피해 숫자가 화면을 가리지 않게
     for (const e of events) {
       if (!isMine(e, me)) continue;
-      if (e.type === 'dmg') { if (this.nums.length < 70) this.nums.push({ x: e.x + (Math.random() - 0.5) * 12, y: e.y, n: e.n, age: 0, color: '#fff' }); }
+      if (e.type === 'dmg') { if (this.nums.length < 70 && !ult) this.nums.push({ x: e.x + (Math.random() - 0.5) * 12, y: e.y, n: e.n, age: 0, color: '#fff' }); }
       else if (e.type === 'heal') this.nums.push({ self: true, x: 0, y: -24, n: `+${e.n}`, age: 0, color: '#6dff8a' });
       else if (e.type === 'hurt') { this.shake = 0.18; }
       else if (e.type === 'gem') { if (this.fx.length < 160) this.addPick('gem', { size: e.size, life: 0.22 + e.size * 0.12 }); }
-      else if (e.type === 'pick') { if (e.kind === 'bomb') { this.flash = 0.3; this.shake = 0.35; } this.addPick(e.kind); }
+      else if (e.type === 'pick') this.addPick(e.kind);
+      else if (e.type === 'ult') { const { name, sec } = ULTS[e.cls]; this.fx.push({ ...e, age: 0, life: sec * 1.06, seed: Math.random() * 100, self: e.pl === me }); if (e.pl === me) this.nums.push({ self: true, x: 0, y: -64, n: name, age: 0, life: 1.4, size: 26, color: '#fff0a0' }); }
       else if (e.type === 'chest') { if (e.boss) this.shake = 0.3; this.addPick(e.boss ? 'boss' : 'chest'); }
       else if (e.type === 'drop') this.fx.push({ type: 'pick', kind: 'drop', x: e.x, y: e.y, age: 0, life: 1.1, seed: Math.random() * 100 });
+      else if (e.type === 'star') this.fx.push({ type: 'pick', kind: 'gem', size: 0, x: e.x, y: e.y, age: 0, life: 0.5, seed: Math.random() * 100 }, { type: 'wave', x: e.x, y: e.y, r: 70, tone: 2, age: 0, life: 0.45 });
       else if (e.type === 'levelup') this.fx.push({ type: 'ring', self: true, age: 0, life: 0.5 });
       else if (e.type === 'skill' && e.kind === 'stay') this.fx.push({ ...e, type: 'wave', r: 46, tone: 4, age: 0, life: 0.3 });
       else if (e.type === 'skill') this.fx.push({ ...e, type: e.kind === 'blink' ? 'blink' : 'puff', age: 0, life: e.kind === 'blink' ? 0.45 : 0.35 });
       else if (['slash', 'boom', 'bolt', 'kill', 'wave', 'beam', 'meteor'].includes(e.type) && this.fx.length < 160) {
-        this.fx.push({ ...e, age: 0, life: { slash: 0.2, boom: 0.35, bolt: 0.25, kill: 0.22, wave: 0.38, beam: 0.24, meteor: 0.7 }[e.type], seed: Math.random() * 1000 });
+        this.fx.push({ ...e, age: 0, life: { slash: 0.2, boom: boomLife(e.r), bolt: 0.25, kill: 0.22, wave: 0.38, beam: 0.24, meteor: 0.7 }[e.type], seed: Math.random() * 1000 });
       }
     }
   }
@@ -131,7 +171,8 @@ export class Renderer {
 
   /** fxDt = 번쩍임만 흐르는 시간 (상자 창이 열려 세상이 멈춘 동안에도 번쩍임은 끝까지 보여 준다) */
   draw(world, dt, fxDt = dt) {
-    this.time += dt;
+    this.time += dt; if (dt) this.lag = (this.lag ?? 0) * 0.96 + dt * 0.04; // 느린 기기에서는 불 이펙트를 간단히
+    this.busy = this.lag > 0.027 || (this.busy && this.lag > 0.021);
     const { c, dpr, zoom, w, h } = this; const p = world.me;
     this.shake = Math.max(0, this.shake - fxDt); this.flash = Math.max(0, this.flash - fxDt);
     const vw = w / zoom; const vh = h / zoom;
@@ -140,20 +181,28 @@ export class Renderer {
     const left = p.x - vw / 2 + (this.shake ? Math.sin(this.time * 90) * 3 : 0); const top = p.y - vh / 2;
     c.translate(-left, -top);
 
-    const map = world.map ?? 'forest'; const land = this.land(map); const look = LOOK[map];
-    for (let gx = Math.floor(left / 512) * 512; gx < left + vw; gx += 512) for (let gy = Math.floor(top / 512) * 512; gy < top + vh; gy += 512) c.drawImage(land.ground, gx, gy, 512.5, 512.5);
-    this.drawPatches(map, land, left, top, vw, vh);
+    // 지역이 바뀌면 하얗게 덮였다가 새 지역이 나타난다
+    if (this.shown === null) this.shown = world.map; else if (this.shown !== world.map && !this.wipe) this.wipe = WIPE;
+    if (this.wipe) { this.wipe = Math.max(0, this.wipe - fxDt); if (this.wipe < WIPE * 0.55) this.shown = world.map; }
+    const map = this.shown; const mix = isMix(map);
+    if (mix) this.drawMix(map, left, top, vw, vh);
+    else { const { ground } = this.land(map); for (let gx = Math.floor(left / 512) * 512; gx < left + vw; gx += 512) for (let gy = Math.floor(top / 512) * 512; gy < top + vh; gy += 512) c.drawImage(ground, gx, gy, 512.5, 512.5); }
+    this.drawPatches(map, left, top, vw, vh);
     // 나무·기둥 (자리는 좌표로 정해져 늘 같다, 부딪히지 않음)
     const D = 150;
     for (let cx = Math.floor((left - 40) / D); cx <= (left + vw + 40) / D; cx++) for (let cy = Math.floor((top - 40) / D); cy <= (top + vh + 40) / D; cy++) {
-      const k = hash(cx, cy); if (k % 100 > look.many || (!cx && !cy)) continue;
-      const [name, scale] = look.deco[(k >>> 8) % look.deco.length]; const x = cx * D + (k >>> 12) % 110; const y = cy * D + (k >>> 20) % 110;
+      const k = hash(cx, cy); if (!cx && !cy) continue; const x = cx * D + (k >>> 12) % 110; const y = cy * D + (k >>> 20) % 110;
+      let look = LOOK[map]; if (mix) { const at = mixAt(map, x, y); if (at.edge < at.half + 20) continue; look = LOOK[at.map]; }
+      if (k % 100 > look.many) continue; const [name, scale] = look.deco[(k >>> 8) % look.deco.length];
       if (!look.patch || !onPatch(map, x, y, 14)) this.sprite(name, x, y, { scale, alpha: 0.92 });
     }
+    if (world.mission) this.drawMission(world.mission);
 
+    const burning = world.zones.reduce((n, z) => n + (z.look === 1), 0) > 6 || this.busy; // 불이 많으면 하나하나는 간단히
     for (const z of world.zones) {
       const a = Math.min(1, z.life * 2.5) * 0.62; const s = (z.r * 2) / 30;
       const [one, two, rim] = [['c_poison', 'c_poison2', '140,255,120'], ['c_fire', 'c_fire2', '255,170,70'], ['c_dark', 'c_dark2', '190,130,255']][z.look ?? 0];
+      if (z.look === 1) { drawBurning(c, z, a / 0.62, this.time, burning); continue; }
       this.sprite(Math.floor(this.time * 5 + z.max) % 2 ? one : two, z.x, z.y, { scale: s, alpha: a, rot: z.look === 2 ? this.time * 5 : 0 });
       c.strokeStyle = `rgba(${rim},${a * 0.7})`; c.lineWidth = 1.2; c.beginPath(); c.arc(z.x, z.y, z.r, 0, TAU); c.stroke();
     }
@@ -194,10 +243,18 @@ export class Renderer {
       if (e.freeze > 0 || e.slow > 0) { c.fillStyle = e.freeze > 0 ? 'rgba(150,220,255,.38)' : 'rgba(120,190,255,.2)'; c.beginPath(); c.ellipse(e.x, e.y, e.r * 1.1, e.r * 1.25, 0, 0, TAU); c.fill(); }
     }
 
+    const paths = new Map(); // 불덩이가 지나온 자리 (꼬리를 그린다)
     for (const b of world.shots) {
       if (!seen(b)) continue;
+      if (FIREBALL[b.sprite]) {
+        const path = this.paths.get(b.id) ?? []; paths.set(b.id, path); const end = path.at(-1);
+        drawFireball(c, b.x, b.y, FIREBALL[b.sprite], path, this.time); if (!end || Math.hypot(b.x - end.x, b.y - end.y) > 5) { path.push({ x: b.x, y: b.y }); if (path.length > 9) path.shift(); }
+        continue;
+      }
+      if (RUNES.has(b.sprite)) drawRune(c, b.x, b.y, 22 * b.scale + 8, this.time);
       this.sprite(b.sprite, b.x, b.y, { scale: b.scale * grow(b), rot: b.rot + (LEFT_ART.has(b.sprite) ? Math.PI : 0) });
     }
+    this.paths = paths;
     for (const b of world.bullets) this.sprite('s_orb', b.x, b.y, { scale: 0.62, rot: this.time * 4 });
 
     if (world.zone) this.drawCloud(world.zone, left, top, vw, vh);
@@ -209,16 +266,46 @@ export class Renderer {
 
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.flash) { c.fillStyle = `rgba(255,255,255,${this.flash * 1.8})`; c.fillRect(0, 0, w, h); }
+    if (world.mission) this.drawGoals(world.mission, left, top, vw, vh);
+    if (this.wipe) { const k = this.wipe / WIPE; c.fillStyle = `rgba(240,248,255,${k > 0.55 ? (1 - k) / 0.45 : k / 0.55})`; c.fillRect(0, 0, w, h); }
     if (world.zone) this.drawCloudMark(world); else if (world.coop && !world.pvp) this.drawFriends(world, left, top);
     if (this.shake) { c.fillStyle = `rgba(210,20,30,${this.shake})`; c.fillRect(0, 0, w, h); }
   }
 
+  /** 특별 스테이지: 버틸 마법진, 모을 별 조각, 수정 아래의 빛 */
+  drawMission(m) {
+    const { c } = this; const beat = 0.75 + Math.sin(this.time * 5) * 0.25;
+    for (const o of m.points) {
+      if (o.done) continue;
+      if (m.kind === 'hold') {
+        const k = m.got / m.need; c.fillStyle = `rgba(110,190,255,${0.14 + beat * 0.08})`; c.beginPath(); c.arc(o.x, o.y, m.r, 0, TAU); c.fill();
+        c.save(); c.translate(o.x, o.y); c.strokeStyle = '#a9dcff'; for (const [n, r, t] of [[5, 0.92, 1], [3, 0.6, -1.4]]) { c.rotate(this.time * 0.5 * t); c.lineWidth = 2; c.globalAlpha = 0.8; c.beginPath(); for (let i = 0; i <= n; i++) { const a = ((i * 2) / n) * TAU; c.lineTo(Math.cos(a) * m.r * r, Math.sin(a) * m.r * r); } c.stroke(); } c.restore();
+        c.lineWidth = 5; c.strokeStyle = 'rgba(10,20,50,.6)'; c.beginPath(); c.arc(o.x, o.y, m.r, 0, TAU); c.stroke(); c.strokeStyle = '#7fe0ff'; c.beginPath(); c.arc(o.x, o.y, m.r, -TAU / 4, -TAU / 4 + k * TAU); c.stroke();
+      } else {
+        const g = c.createRadialGradient(o.x, o.y, 2, o.x, o.y, 38); g.addColorStop(0, `rgba(150,230,255,${0.6 * beat})`); g.addColorStop(1, 'rgba(120,200,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(o.x, o.y, 38, 0, TAU); c.fill();
+        if (m.kind === 'collect') this.sprite('star', o.x, o.y + Math.sin(this.time * 4 + o.x) * 3, { scale: 1.05 });
+      }
+    }
+  }
+  /** 화면 밖에 있는 목표는 가장자리의 화살표로 */
+  drawGoals(m, left, top, vw, vh) {
+    const { c, w, h, zoom } = this; const cx = w / 2; const cy = h / 2;
+    for (const o of m.points) {
+      if (o.done || (o.x > left + 14 && o.x < left + vw - 14 && o.y > top + 70 && o.y < top + vh - 14)) continue;
+      const dx = (o.x - left) * zoom - cx; const dy = (o.y - top) * zoom - cy; const k = Math.min((cx - 30) / Math.abs(dx || 1), (dy < 0 ? cy - 128 : cy - 40) / Math.abs(dy || 1)); const x = cx + dx * k; const y = cy + dy * k;
+      c.save(); c.translate(x, y); c.rotate(Math.atan2(dy, dx)); c.fillStyle = '#7fe0ff'; c.strokeStyle = '#0b1020'; c.lineWidth = 3; c.lineJoin = 'round'; c.beginPath(); c.moveTo(17, 0); c.lineTo(-9, -12); c.lineTo(-3, 0); c.lineTo(-9, 12); c.closePath(); c.stroke(); c.fill(); c.restore();
+    }
+  }
+  /** 겨루기에서 지금 서 있는 지역 */
+  region(world) { return regionAt(world.map, world.me.x, world.me.y); }
+
   hero(world, p) {
+    if (this.fx.some((f) => f.type === 'ult' && f.pl === p.index)) return; // 필살기 동안은 ultfx.js가 그린다
     const { c } = this; const mine = p === world.me; const { act } = p; const high = act?.kind === 'jump' ? Math.sin(Math.min(1, act.t / act.dur) * Math.PI) * 46 : 0;
     c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(p.x, p.y + 14, 10 - high * 0.08, 3.5 - high * 0.03, 0, 0, TAU); c.fill();
     // 몬스터 사이에서도 바로 보이게 발밑에 밝은 고리 (같이 하기는 사람마다 자기 색)
     c.strokeStyle = world.coop ? p.color : 'rgba(255,240,170,.85)'; c.lineWidth = mine ? 2.2 : 1.6; c.beginPath(); c.ellipse(p.x, p.y + 14, 15, 6, 0, 0, TAU); c.stroke();
-    if (world.map && MAPS[world.map].patch && !high && onPatch(world.map, p.x, p.y + 12)) { const k = (this.time * 1.4 + p.index * 0.3) % 1; c.strokeStyle = LOOK[world.map].patch.foam; c.globalAlpha = 1 - k; c.lineWidth = 1.8; c.beginPath(); c.ellipse(p.x, p.y + 14, 9 + k * 15, 4 + k * 6, 0, 0, TAU); c.stroke(); c.globalAlpha = 1; } // 발밑 물결
+    const foot = high ? null : under(this.shown, p.x, p.y + 12); if (foot && foot !== 'bush') { const k = (this.time * 1.4 + p.index * 0.3) % 1; c.strokeStyle = (LOOK[foot]?.patch ?? RIVER).foam; c.globalAlpha = 1 - k; c.lineWidth = 1.8; c.beginPath(); c.ellipse(p.x, p.y + 14, 9 + k * 15, 4 + k * 6, 0, 0, TAU); c.stroke(); c.globalAlpha = 1; }
     if (p.down) {
       this.sprite(`${p.hero}0`, p.x, p.y + 6, { rot: Math.PI / 2, alpha: 0.75 });
       c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.arc(p.x, p.y, 26, 0, TAU); c.stroke();
@@ -337,7 +424,7 @@ export class Renderer {
     c.textAlign = 'center'; c.lineJoin = 'round';
     for (const m of marks) {
       const { name, color } = BOSS_POWER[m.p]; const k = Math.min(1, m.t / m.dur);
-      if (m.name === small && k > 0.45) { const f = (1 - k) / 0.55; this.sprite('c_fire', m.x + 60 * f, m.y - 320 * f, { scale: 0.9 + m.p * 0.2, rot: this.time * 8 }); this.sprite('s_orb', m.x + 60 * f, m.y - 320 * f, { scale: 0.8 + m.p * 0.15, rot: this.time * 5 }); }
+      if (m.name === small && k > 0.45) { const f = (1 - k) / 0.55; const at = (n) => ({ x: m.x + 60 * (f + n * 0.05), y: m.y - 320 * (f + n * 0.05) }); drawFireball(c, at(0).x, at(0).y, 12 + m.p * 3, [7, 6, 5, 4, 3, 2, 1].map(at), this.time); }
       const big = m.name !== small; const far = m.r * (m.s === 1 ? 0.86 : 0.82); // 내 캐릭터와 보스를 가리지 않게 가장자리 쪽에
       const x = m.s ? m.x + Math.cos(m.a) * far : m.x; const y = m.s ? m.y + Math.sin(m.a) * far : m.y - m.r + (big ? 26 : 13); const lines = big ? [[name, 24, 4], [BOSS_MOVES[MOVES[m.name]], 12, 20]] : [[name, 15, 5]];
       for (const [text, size, dy] of lines) { c.font = `900 ${size}px system-ui, sans-serif`; c.lineWidth = size > 20 ? 5 : 3.5; c.strokeStyle = 'rgba(10,8,16,.9)'; c.strokeText(text, x, y + dy); c.fillStyle = `rgb(${color})`; c.fillText(text, x, y + dy); }
@@ -354,7 +441,7 @@ export class Renderer {
   }
 
   drawFx(world, dt) {
-    const { c } = this; const p = world.me;
+    const { c } = this; const p = world.me; const booms = this.fx.filter((f) => f.type === 'boom').length;
     for (const f of this.fx) {
       f.age += dt; const k = Math.min(1, f.age / f.life);
       if (f.type === 'slash') {
@@ -364,9 +451,7 @@ export class Renderer {
         c.fillStyle = f.evolved ? '#ff4a5a' : '#fff'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = f.evolved ? '#7d0d1c' : '#8fb7ff'; c.stroke();
         c.beginPath(); c.moveTo(0, 6); c.quadraticCurveTo(reach * 0.6, f.half * 1.5, reach * 0.95, f.half * 0.2); c.quadraticCurveTo(reach * 0.55, f.half * 0.6, 0, 6);
         c.globalAlpha *= 0.6; c.fill(); c.restore();
-      } else if (f.type === 'boom') {
-        this.sprite('c_fire', f.x, f.y, { scale: (f.r * 2 / 30) * (0.5 + k * 0.5), alpha: 1 - k, rot: f.seed });
-        c.strokeStyle = `rgba(255,220,120,${1 - k})`; c.lineWidth = 2; c.beginPath(); c.arc(f.x, f.y, f.r * (0.4 + 0.6 * k), 0, TAU); c.stroke();
+      } else if (f.type === 'boom') { if (f.self) { f.x = p.x; f.y = p.y; } drawBoom(c, f, k, this.busy || (booms > 14 && f.r < 80));
       } else if (f.type === 'bolt') {
         c.globalAlpha = 1 - k; c.lineJoin = 'round';
         for (const [lw, col] of [[7, 'rgba(90,150,255,.45)'], [2.4, '#e9fbff']]) {
@@ -383,9 +468,7 @@ export class Renderer {
         c.save(); c.translate(f.x, f.y); c.rotate(f.a); const h = f.wide * (1 - k * 0.7);
         for (const [m, col] of [[1.7, f.evolved ? 'rgba(255,190,90,.35)' : 'rgba(200,110,255,.35)'], [0.9, f.evolved ? 'rgba(255,225,150,.8)' : 'rgba(235,170,255,.8)'], [0.35, '#fff']]) { c.globalAlpha = 1 - k; c.fillStyle = col; c.fillRect(-f.len / 2, -h * m, f.len, h * m * 2); }
         c.restore();
-      } else if (f.type === 'meteor') { // 떨어질 자리와 내려오는 불덩이
-        c.strokeStyle = 'rgba(255,150,60,.9)'; c.lineWidth = 2.5; c.beginPath(); c.arc(f.x, f.y, f.r, 0, TAU); c.stroke(); c.fillStyle = 'rgba(255,120,40,.22)'; c.beginPath(); c.arc(f.x, f.y, f.r * k, 0, TAU); c.fill();
-        this.sprite('c_fire', f.x - 150 * (1 - k), f.y - 420 * (1 - k), { scale: 2.6, rot: this.time * 6 }); this.sprite('s_rock', f.x - 150 * (1 - k), f.y - 420 * (1 - k), { scale: 2.4, rot: this.time * 6 });
+      } else if (f.type === 'meteor') { drawMeteor(c, f, k, this.time);
       }
       else if (f.type === 'puff') { // 땅을 박차는 먼지
         c.fillStyle = `rgba(235,225,200,${0.5 * (1 - k)})`; for (let i = 0; i < 5; i++) { const a = Math.atan2(-f.dy, -f.dx) + (i - 2) * 0.45; c.beginPath(); c.arc(f.x + Math.cos(a) * k * 34, f.y + 12 + Math.sin(a) * k * 20, 7 * (1 - k * 0.5), 0, TAU); c.fill(); }
@@ -393,6 +476,7 @@ export class Renderer {
         const r = f.arrive ? 8 + k * 34 : 34 * (1 - k); c.strokeStyle = `rgba(190,150,255,${1 - k})`; c.lineWidth = 4; c.beginPath(); c.arc(f.x, f.y, Math.max(1, r), 0, TAU); c.stroke();
         c.fillStyle = `rgba(235,215,255,${1 - k})`; for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + k * 2; c.fillRect(f.x + Math.cos(a) * r * 1.2 - 2, f.y + Math.sin(a) * r * 1.2 - 2 - k * 14, 4, 4); }
       }
+      else if (f.type === 'ult') { const who = world.players[f.pl]; const seenBy = who && !(world.pvp && world.hides(who)) ? who : null; const hero = (seenBy ?? p).hero; const { weapon } = HEROES[hero]; if (seenBy) { f.x = who.x; f.y = who.y; } if (seenBy) drawUlt(c, f, k, f.x, f.y, { sprite: (...a) => this.sprite(...a), icon: weapon, hero, rgb: ULT_COLOR[weapon], vw: this.w / this.zoom, vh: this.h / this.zoom, time: this.time }); if (f.self && k > 0.88) this.shake = Math.max(this.shake, 0.04); }
       else if (f.type === 'pick') drawPick(c, f, k, f.self ? p.x : f.x, f.self ? p.y : f.y, (...a) => this.sprite(...a));
       else if (f.type === 'ring') { c.strokeStyle = `rgba(255,225,120,${1 - k})`; c.lineWidth = 4; c.beginPath(); c.arc(p.x, p.y, 14 + k * 70, 0, TAU); c.stroke(); }
     }

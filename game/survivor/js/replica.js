@@ -1,8 +1,8 @@
 // 같이 하기에서 참가한 사람의 세상: 받은 상태 두 개 사이를 이어 부드럽게 보여 주고, 내 캐릭터는 기다리지 않고 바로 움직인다
 // (DOM·네트워크 없음. render.js가 World와 똑같이 읽는다)
-import { PLAYER_SPEED, startAt } from './game.js?v=e1eaf3b';
-import { footing } from './terrain.js?v=e1eaf3b';
-import { use, advance, canUse, skillOf } from './skill.js?v=e1eaf3b';
+import { PLAYER_SPEED, startAt } from './game.js?v=155e599';
+import { footing, openLand } from './terrain.js?v=155e599';
+import { use, advance, canUse, skillOf } from './skill.js?v=155e599';
 
 const DELAY = 0.12;     // 이만큼 지난 모습을 그린다 (늦게 온 상태를 기다릴 여유)
 const mix = (a, b, k) => a + (b - a) * k;
@@ -11,7 +11,7 @@ const TAU = Math.PI * 2;
 export class Replica {
   /** roster = [{ id, name, color, hero }] (판을 연 사람이 첫 번째), index = 나 */
   constructor(roster, index, pvp = false, map = 'forest') {
-    this.map = map;
+    Object.assign(this, openLand(map)); this.stage = 0; this.mission = null;
     this.coop = true;
     this.roster = roster; this.index = index;
     this.pvp = pvp; this.eye = index; this.zone = null; this.ko = 0; // 겨루기: eye = 화면의 주인공 (쓰러지면 구경하는 사람)
@@ -101,6 +101,7 @@ export class Replica {
       const o = a.players[i].hidden ? p : a.players[i]; const far = Math.hypot(p.x - o.x, p.y - o.y) > 200;
       Object.assign(this.players[i], p, { x: far ? p.x : mix(o.x, p.x, k), y: far ? p.y : mix(o.y, p.y, k), walked: Math.abs(p.walked - o.walked) > 200 ? p.walked : mix(o.walked, p.walked, k) });
     });
+    if (!this.pvp) { this.map = b.map; this.stage = b.stage; this.mission = b.mission && { ...b.mission, left: Math.max(0, b.mission.left - (t - b.t)) }; }
     this.marks = b.marks.map((m) => ({ ...m, t: Math.min(m.dur, Math.max(0, m.t + t - b.t)) })); // 받은 뒤 흐른 만큼 더 채운다
     if (b.zone) { const f = a.zone; const g = b.zone; this.zone = { ...g, x: mix(f.x, g.x, k), y: mix(f.y, g.y, k), r: mix(f.r, g.r, k) }; }
     const place = (o) => { if (o.owner >= 0) { const p = this.players[o.owner]; if (p) { o.x = p.x + o.dx; o.y = p.y + o.dy; } } return o; };
