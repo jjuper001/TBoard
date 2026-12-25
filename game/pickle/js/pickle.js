@@ -9,7 +9,7 @@
 // 판정 담당(시작한 사람 화면)이 카드를 섞어 나누고(이벤트에 손패를 담음), 요청 play {card}를 확인해 이벤트로 모두에게
 // 컴퓨터(🤖)·나간 사람의 차례는 판정 담당 화면이 대신 둔다 (play {card, as}, 판정 담당만). 차례 시간이 지나면 timeout → 가장 작은 카드
 // 한계: 손패가 상태에 들어 있어 개발자 도구로 남의 손패를 볼 수 있음 (사용자 결정 2026-12-08 "친구끼리라 괜찮아")
-import { COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=deca080';
+import { COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=d80c4aa';
 
 export const MIN_SEATS = 2;
 export const MAX_SEATS = 8;       // 사람 + 컴퓨터 (9번째부터 구경)

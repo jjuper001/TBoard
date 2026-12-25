@@ -1,7 +1,7 @@
 // 같이 하기 준비·결과 규칙 (네트워크·DOM 없음). 싸움 자체는 여기에 없다: 판을 여는 사람(host)의 기기에서 game.js의 World가 돈다
 // phase: 'pick' 캐릭터 고르기 → 'run' 싸우는 중 → 'over' 결과 → (한 판 더) 'pick'
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=deca080';
-import { HEROES, WEAPONS, MAX_PARTY, SLOTS } from './data.js?v=deca080';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=d80c4aa';
+import { HEROES, WEAPONS, MAX_PARTY, SLOTS } from './data.js?v=d80c4aa';
 
 export { MAX_PARTY };
 const isHero = (h) => Object.hasOwn(HEROES, h);

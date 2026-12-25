@@ -1,6 +1,6 @@
 // 밤의 생존자 그리기 (캔버스). world(혼자·판을 여는 사람은 World, 참가한 사람은 Replica)를 읽기만 하고, 생긴 일로 번쩍임·숫자를 만든다
-import { grow, isMine } from './codec.js?v=deca080';
-import { ATLAS, ATLAS_VERSION } from './atlas.js?v=deca080';
+import { grow, isMine } from './codec.js?v=d80c4aa';
+import { ATLAS, ATLAS_VERSION } from './atlas.js?v=d80c4aa';
 
 const TAU = Math.PI * 2;
 export const ATLAS_URL = `${new URL('../img/atlas.png', import.meta.url).href.split('?')[0]}?v=${ATLAS_VERSION}`;

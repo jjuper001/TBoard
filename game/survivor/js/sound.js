@@ -1,5 +1,5 @@
 // 밤의 생존자 소리: 소리 파일 없이 브라우저가 바로 만든다 (Web Audio). 효과음은 여기, 배경음악은 music.js
-import { Music } from './music.js?v=deca080';
+import { Music } from './music.js?v=d80c4aa';
 
 const MUSIC_VOL = 0.34;
 let ctx = null; let on = true; let out = null;

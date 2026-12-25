@@ -4,9 +4,9 @@
 //   같이 하기는 통합 방(../play/)에서 (예전 주소 '#coop', '#room-…'은 그쪽으로 보냄)
 import {
   makeLadder, shuffleResults, MIN_LANES, MAX_LANES, RESULT_MAX, DEFAULT_LANES, defaultResults, numberWins, fitResults,
-} from './ladder.js?v=deca080';
-import { drawBoard, pickResult, slotHTML, resultHTML, summaryHTML, isWin, initial } from './board.js?v=deca080';
-import { COLORS, MAX_PLAYERS, NAME_MAX, esc, cleanText } from '../../common/util.js?v=deca080';
+} from './ladder.js?v=d80c4aa';
+import { drawBoard, pickResult, slotHTML, resultHTML, summaryHTML, isWin, initial } from './board.js?v=d80c4aa';
+import { COLORS, MAX_PLAYERS, NAME_MAX, esc, cleanText } from '../../common/util.js?v=d80c4aa';
 
 const app = document.getElementById('app');
 const SOLO_KEY = 'tgame-ladder-solo';

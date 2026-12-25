@@ -1,8 +1,8 @@
 // 밤의 생존자 화면 부품: 혼자 하기(app.js)와 같이 하기(room-view.js)가 같이 쓴다
-import { HEROES, WEAPONS, PASSIVES, BOSSES, SLOTS, statText } from './data.js?v=deca080';
-import { ATLAS, ATLAS_SIZE } from './atlas.js?v=deca080';
-import { ATLAS_URL } from './render.js?v=deca080';
-import { esc } from '../../common/util.js?v=deca080';
+import { HEROES, WEAPONS, PASSIVES, BOSSES, SLOTS, statText } from './data.js?v=d80c4aa';
+import { ATLAS, ATLAS_SIZE } from './atlas.js?v=d80c4aa';
+import { ATLAS_URL } from './render.js?v=d80c4aa';
+import { esc } from '../../common/util.js?v=d80c4aa';
 
 export const clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 /** 그림 한 칸을 글자처럼 넣는다 */

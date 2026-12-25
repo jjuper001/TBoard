@@ -1,6 +1,6 @@
 // 같이 하기: 판을 여는 기기의 세상을 받는 사람 화면만큼 잘라 작은 바이트로 묶고 푼다. DOM·네트워크 없음
 // 자리는 받는 사람을 가운데로 한 상대 위치(1/8 단위)라 어디까지 걸어가도 2바이트면 된다
-import { ENEMIES, BOSSES } from './data.js?v=deca080';
+import { ENEMIES, BOSSES } from './data.js?v=d80c4aa';
 
 const VERSION = 1;
 export const KINDS = [...Object.keys(ENEMIES), ...BOSSES.map((b) => b.id)];
