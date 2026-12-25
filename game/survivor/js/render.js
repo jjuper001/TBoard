@@ -1,5 +1,6 @@
-// 밤의 생존자 그리기 (캔버스). world를 읽기만 하고, world.events로 번쩍임·숫자를 만든다
-import { ATLAS, ATLAS_VERSION } from './atlas.js?v=1515bc6';
+// 밤의 생존자 그리기 (캔버스). world(혼자·판을 여는 사람은 World, 참가한 사람은 Replica)를 읽기만 하고, 생긴 일로 번쩍임·숫자를 만든다
+import { grow, isMine } from './codec.js?v=deca080';
+import { ATLAS, ATLAS_VERSION } from './atlas.js?v=deca080';
 
 const TAU = Math.PI * 2;
 export const ATLAS_URL = `${new URL('../img/atlas.png', import.meta.url).href.split('?')[0]}?v=${ATLAS_VERSION}`;
@@ -65,8 +66,10 @@ export class Renderer {
   }
 
   /** 이번 장면에 생긴 일 → 번쩍임·숫자 */
-  take(events) {
+  /** me = 내 번호. 회복·맞음 같은 내 일은 나에게만 보인다 */
+  take(events, me = 0) {
     for (const e of events) {
+      if (!isMine(e, me)) continue;
       if (e.type === 'dmg') { if (this.nums.length < 70) this.nums.push({ x: e.x + (Math.random() - 0.5) * 12, y: e.y, n: e.n, age: 0, color: '#fff' }); }
       else if (e.type === 'heal') this.nums.push({ self: true, x: 0, y: -24, n: `+${e.n}`, age: 0, color: '#6dff8a' });
       else if (e.type === 'hurt') { this.shake = 0.18; }
@@ -80,7 +83,7 @@ export class Renderer {
 
   draw(world, dt) {
     this.time += dt;
-    const { c, dpr, zoom, w, h } = this; const p = world.p;
+    const { c, dpr, zoom, w, h } = this; const p = world.me;
     this.shake = Math.max(0, this.shake - dt); this.flash = Math.max(0, this.flash - dt);
     const vw = w / zoom; const vh = h / zoom;
     c.setTransform(dpr * zoom, 0, 0, dpr * zoom, 0, 0);
@@ -102,13 +105,13 @@ export class Renderer {
       this.sprite(Math.floor(this.time * 5 + z.max) % 2 ? 'c_poison' : 'c_poison2', z.x, z.y, { scale: s, alpha: a });
       c.strokeStyle = `rgba(140,255,120,${a * 0.7})`; c.lineWidth = 1.2; c.beginPath(); c.arc(z.x, z.y, z.r, 0, TAU); c.stroke();
     }
-    const aura = world.weapon('aura');
-    if (aura?.radius) {
-      const r = aura.radius * (1 + Math.sin(this.time * 5) * 0.02);
-      const g = c.createRadialGradient(p.x, p.y, r * 0.2, p.x, p.y, r);
-      const col = aura.evolved ? '255,190,70' : '255,240,150';
+    for (const o of world.players) {
+      if (!o.aura || o.down || o.gone) continue;
+      const r = o.aura.radius * (1 + Math.sin(this.time * 5) * 0.02);
+      const g = c.createRadialGradient(o.x, o.y, r * 0.2, o.x, o.y, r);
+      const col = o.aura.evolved ? '255,190,70' : '255,240,150';
       g.addColorStop(0, `rgba(${col},.08)`); g.addColorStop(0.85, `rgba(${col},.26)`); g.addColorStop(1, `rgba(${col},.05)`);
-      c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.fill();
+      c.fillStyle = g; c.beginPath(); c.arc(o.x, o.y, r, 0, TAU); c.fill();
       c.strokeStyle = `rgba(${col},.55)`; c.lineWidth = 1.5; c.stroke();
     }
     const seen = (o, m = 40) => o.x > left - m && o.x < left + vw + m && o.y > top - m && o.y < top + vh + m;
@@ -121,10 +124,12 @@ export class Renderer {
 
     // 몬스터와 나는 아래쪽에 있는 것이 앞에 오게
     const list = world.enemies.filter((e) => seen(e, 70));
-    list.push(p);
+    const crowded = world.enemies.length > 60;
+    const people = [...world.players.filter((o) => o !== p && !o.gone), p]; // 나를 맨 나중에
+    if (!crowded) list.push(...people);
     list.sort((a, b) => a.y - b.y);
     for (const e of list) {
-      if (e === p) { if (world.enemies.length <= 60) this.hero(world); continue; }
+      if (e.hero) { this.hero(world, e); continue; }
       const wob = this.time * (e.speed / 9) + e.id;
       const still = e.freeze > 0 || e.fixed;
       const fly = e.kind === 'bat' || e.kind === 'firebat' || e.kind === 'ghost' || e.kind === 'eye' || e.kind === 'flyskull' || e.kind === 'wraith';
@@ -137,30 +142,74 @@ export class Renderer {
 
     for (const b of world.shots) {
       if (!seen(b)) continue;
-      this.sprite(b.sprite, b.x, b.y, { scale: b.scale * (b.orbit ? Math.min(1, b.age * 4, b.life > 1e6 ? 1 : b.life * 4) : 1), rot: b.rot + (LEFT_ART.has(b.sprite) ? Math.PI : 0) });
+      this.sprite(b.sprite, b.x, b.y, { scale: b.scale * grow(b), rot: b.rot + (LEFT_ART.has(b.sprite) ? Math.PI : 0) });
     }
     for (const b of world.bullets) this.sprite('s_orb', b.x, b.y, { scale: 0.62, rot: this.time * 4 });
 
-    this.drawFx(p, dt);
-    if (world.enemies.length > 60) this.hero(world); // 붐비면 내 캐릭터를 맨 위에
+    this.drawFx(world, dt);
+    if (crowded) for (const o of people) this.hero(world, o); // 붐비면 사람을 맨 위에
     this.drawNums(p, dt);
 
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.flash) { c.fillStyle = `rgba(255,255,255,${this.flash * 1.8})`; c.fillRect(0, 0, w, h); }
+    if (world.coop) this.drawFriends(world, left, top);
     if (this.shake) { c.fillStyle = `rgba(210,20,30,${this.shake})`; c.fillRect(0, 0, w, h); }
   }
 
-  hero(world) {
-    const { c } = this; const p = world.p;
+  hero(world, p) {
+    const { c } = this; const mine = p === world.me;
     c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(p.x, p.y + 14, 10, 3.5, 0, 0, TAU); c.fill();
-    // 몬스터 사이에서도 내 캐릭터가 바로 보이게 발밑에 밝은 고리
-    c.strokeStyle = 'rgba(255,240,170,.85)'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(p.x, p.y + 14, 15, 6, 0, 0, TAU); c.stroke();
-    const step = p.moving ? [0, 1, 0, 2][Math.floor(p.walked / 11) % 4] : 0;
-    const blink = p.hurt > 0 && Math.floor(this.time * 18) % 2 === 0;
-    this.sprite(`${world.hero}${step}`, p.x, p.y - (step ? 1.5 : 0), { flip: p.face > 0, white: blink, rot: p.moving ? Math.sin(p.walked / 7) * 0.04 : 0, scale: 1.08 });
-    const w = 30; const r = Math.max(0, p.hp / world.stats.maxHp);
-    c.fillStyle = '#16080a'; c.fillRect(p.x - w / 2 - 1, p.y + 19, w + 2, 5);
-    c.fillStyle = r > 0.35 ? '#e2343f' : '#ff7b2e'; c.fillRect(p.x - w / 2, p.y + 20, w * r, 3);
+    // 몬스터 사이에서도 바로 보이게 발밑에 밝은 고리 (같이 하기는 사람마다 자기 색)
+    c.strokeStyle = world.coop ? p.color : 'rgba(255,240,170,.85)'; c.lineWidth = mine ? 2.2 : 1.6; c.beginPath(); c.ellipse(p.x, p.y + 14, 15, 6, 0, 0, TAU); c.stroke();
+    if (p.down) {
+      this.sprite(`${p.hero}0`, p.x, p.y + 6, { rot: Math.PI / 2, alpha: 0.75 });
+      c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.arc(p.x, p.y, 26, 0, TAU); c.stroke();
+      c.strokeStyle = '#7fe08a'; c.beginPath(); c.arc(p.x, p.y, 26, -Math.PI / 2, -Math.PI / 2 + (p.revive / 3) * TAU); c.stroke();
+      this.label(mine ? '친구가 옆에 서면 일어나요' : '옆에 서서 일으켜 주세요', p.x, p.y - 32, '#ffd0d0');
+    } else {
+      const step = p.moving ? [0, 1, 0, 2][Math.floor(p.walked / 11) % 4] : 0;
+      const blink = p.hurt > 0 && Math.floor(this.time * 18) % 2 === 0;
+      this.sprite(`${p.hero}${step}`, p.x, p.y - (step ? 1.5 : 0), { flip: p.face > 0, white: blink, rot: p.moving ? Math.sin(p.walked / 7) * 0.04 : 0, scale: 1.08 });
+      const w = 30; const r = Math.max(0, Math.min(1, p.hp / p.maxHp));
+      c.fillStyle = '#16080a'; c.fillRect(p.x - w / 2 - 1, p.y + 19, w + 2, 5);
+      c.fillStyle = r > 0.35 ? '#e2343f' : '#ff7b2e'; c.fillRect(p.x - w / 2, p.y + 20, w * r, 3);
+    }
+    if (!mine && !p.down) this.label(p.choosing ? `${p.name} · 고르는 중` : p.name, p.x, p.y - 21, '#fff');
+  }
+
+  label(text, x, y, color) {
+    const { c } = this;
+    c.font = '700 10px system-ui, sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = 'rgba(8,10,20,.85)';
+    c.strokeText(text, x, y); c.fillStyle = color; c.fillText(text, x, y);
+  }
+
+  /** 화면 밖 친구: 가장자리에 그 사람 색 화살표·얼굴·이름·거리·체력 */
+  drawFriends(world, left, top) {
+    const { c, w, h, zoom } = this;
+    const pad = { x: 40, top: this.safeTop ?? 128, bottom: 78 };
+    const cx = w / 2; const cy = h / 2; this.marks = [];
+    for (const p of world.players) {
+      if (p === world.me || p.gone) continue;
+      const sx = (p.x - left) * zoom; const sy = (p.y - top) * zoom;
+      if (sx > 6 && sx < w - 6 && sy > 6 && sy < h - 6) continue;
+      const a = Math.atan2(sy - cy, sx - cx); const ux = Math.cos(a); const uy = Math.sin(a);
+      const k = Math.min(ux ? (cx - pad.x) / Math.abs(ux) : Infinity, uy ? (uy < 0 ? cy - pad.top : h - pad.bottom - cy) / Math.abs(uy) : Infinity);
+      let x = cx + ux * k; let y = cy + uy * k;
+      for (const m of this.marks) if (Math.abs(m.x - x) < 66 && Math.abs(m.y - y) < 80) { if (Math.abs(ux) > Math.abs(uy)) y = m.y + (m.y > h - 180 ? -84 : 84); else x = m.x + (m.x > w - 110 ? -70 : 70); } // 겹치면 옆으로
+      const alarm = p.down && Math.floor(this.time * 4) % 2 === 0;
+      c.save(); c.translate(x, y);
+      c.save(); c.rotate(a); c.fillStyle = p.down ? '#ff4d5e' : p.color; c.strokeStyle = '#0b1020'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(34, 0); c.lineTo(20, -10); c.lineTo(20, 10); c.closePath(); c.fill(); c.stroke(); c.restore();
+      c.beginPath(); c.arc(0, 0, 20, 0, TAU); c.fillStyle = alarm ? '#7c1713' : '#1c2440ee'; c.fill(); c.lineWidth = 3; c.strokeStyle = p.down ? '#ff4d5e' : p.color; c.stroke();
+      c.save(); c.beginPath(); c.arc(0, 0, 18, 0, TAU); c.clip(); this.sprite(`${p.hero}0`, 0, 8, { scale: 1.35, alpha: p.down ? 0.6 : 1 }); c.restore();
+      c.fillStyle = '#16080a'; c.fillRect(-17, 21, 34, 5); c.fillStyle = '#e2343f'; c.fillRect(-16, 22, 32 * Math.max(0, Math.min(1, p.hp / p.maxHp)), 3);
+      const near = Math.round(Math.hypot(p.x - world.me.x, p.y - world.me.y) / 16);
+      c.font = '800 11px system-ui, sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = 'rgba(8,10,20,.9)';
+      const name = p.name.length > 6 ? `${p.name.slice(0, 5)}…` : p.name;
+      for (const [text, yy, col] of [[name, -26, '#fff'], [p.down ? '도와줘요!' : `${near}m`, 38, p.down ? '#ff9aa2' : '#ffe9a8']]) { c.strokeText(text, 0, yy); c.fillStyle = col; c.fillText(text, 0, yy); }
+      c.restore();
+      this.marks.push({ x, y, id: p.id });
+    }
   }
 
   chest(x, y, boss) {
@@ -172,13 +221,13 @@ export class Renderer {
     c.fillStyle = '#1c0f06'; c.fillRect(x - 1, y - 2, 2, 3);
   }
 
-  drawFx(p, dt) {
-    const { c } = this;
+  drawFx(world, dt) {
+    const { c } = this; const p = world.me;
     for (const f of this.fx) {
       f.age += dt; const k = Math.min(1, f.age / f.life);
       if (f.type === 'slash') {
-        const x = p.x + f.side * 6; const reach = f.len * Math.min(1, k * 2.4);
-        c.save(); c.translate(x, f.y); c.scale(f.side, 1); c.globalAlpha = 1 - k * k;
+        const who = world.players[f.pl] ?? p; const x = who.x + f.side * 6; const reach = f.len * Math.min(1, k * 2.4);
+        c.save(); c.translate(x, who.y + f.dy); c.scale(f.side, 1); c.globalAlpha = 1 - k * k;
         c.beginPath(); c.moveTo(0, 6); c.quadraticCurveTo(reach * 0.55, -f.half * 1.5, reach, -f.half * 0.1); c.quadraticCurveTo(reach * 0.6, -f.half * 0.3, 0, 6); c.closePath();
         c.fillStyle = f.evolved ? '#ff4a5a' : '#fff'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = f.evolved ? '#7d0d1c' : '#8fb7ff'; c.stroke();
         c.beginPath(); c.moveTo(0, 6); c.quadraticCurveTo(reach * 0.6, f.half * 1.5, reach * 0.95, f.half * 0.2); c.quadraticCurveTo(reach * 0.55, f.half * 0.6, 0, 6);

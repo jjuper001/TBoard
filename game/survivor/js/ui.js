@@ -1,0 +1,135 @@
+// 밤의 생존자 화면 부품: 혼자 하기(app.js)와 같이 하기(room-view.js)가 같이 쓴다
+import { HEROES, WEAPONS, PASSIVES, BOSSES, SLOTS, statText } from './data.js?v=deca080';
+import { ATLAS, ATLAS_SIZE } from './atlas.js?v=deca080';
+import { ATLAS_URL } from './render.js?v=deca080';
+import { esc } from '../../common/util.js?v=deca080';
+
+export const clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+/** 그림 한 칸을 글자처럼 넣는다 */
+export function icon(name, size = 32) {
+  const [x, y, w, h] = ATLAS[name]; const k = size / Math.max(w, h);
+  return `<i class="ico" style="width:${size}px;height:${size}px;background:url('${ATLAS_URL}') -${x * k}px -${y * k}px / ${ATLAS_SIZE[0] * k}px ${ATLAS_SIZE[1] * k}px"></i>`;
+}
+
+/** 게임 화면의 뼈대 (캔버스 · 조이스틱 · 위쪽 정보 · 창 · 알림) */
+export const STAGE = `<canvas class="view" aria-label="게임 화면"></canvas>
+  <div class="touch" hidden><i class="stick" hidden><b></b></i></div>
+  <div class="hud" hidden></div><div class="screen"></div><div class="toast" role="status"></div>`;
+
+export function makeToast(el) {
+  let timer;
+  const show = (text, big) => {
+    el.textContent = text; el.className = big ? 'toast show loud' : 'toast show';
+    clearTimeout(timer); timer = setTimeout(show.hide, big ? 2600 : 1700);
+  };
+  show.hide = () => { el.className = 'toast'; };
+  return show;
+}
+
+/** 가진 무기·아이템 줄. b = { weapons, passives } */
+export function slots(b, size, levels) {
+  const cell = (name, lv, evo) => `<span class="slot${evo ? ' evo' : ''}">${name ? icon(name, size) : ''}${name && levels ? `<em>${evo ? '진화' : lv}</em>` : ''}</span>`;
+  const row = (list, f) => `<div>${Array.from({ length: SLOTS }, (_, i) => (list[i] ? f(list[i]) : levels ? cell() : '')).join('')}</div>`;
+  return row(b.weapons, (w) => cell(w.evolved ? `${w.id}2` : w.id, w.level, w.evolved)) + row(b.passives, (p) => cell(`p_${p.id}`, p.level));
+}
+
+export function heroGrid(hero, best = {}) {
+  return `<div class="heroes" role="radiogroup" aria-label="캐릭터">
+    ${Object.entries(HEROES).map(([id, x]) => `<button role="radio" aria-checked="${id === hero}" data-hero="${id}" class="hero${id === hero ? ' on' : ''}">
+      ${best[id]?.win ? '<em title="이긴 캐릭터">👑</em>' : ''}${icon(`${id}0`, 56)}<b>${x.name}</b></button>`).join('')}
+  </div>`;
+}
+export function heroInfo(hero, more = '') {
+  const h = HEROES[hero]; const w = WEAPONS[h.weapon];
+  return `<section class="info">
+    <div class="who">${icon(`${hero}0`, 88)}<div><b>${h.name}</b><small>${h.job}</small>
+      <ul>${Object.entries(h.bonus).map(([k, v]) => `<li class="${(k === 'cooldown' ? v < 0 : v > 0) ? 'up' : 'down'}">${statText(k, v)}</li>`).join('')}</ul></div></div>
+    <div class="arm">${icon(h.weapon, 40)}<div><b>${w.name}</b><small>${w.desc}</small></div></div>${more}
+  </section>`;
+}
+export const pairList = () => `<ul class="pairs">${Object.entries(WEAPONS).map(([id, x]) => `<li>${icon(id, 26)}<span>+</span>${icon(`p_${x.pair}`, 26)}<span>→</span>${icon(`${id}2`, 26)}<small>${x.name} + ${PASSIVES[x.pair].name} = <b>${x.evo.name}</b></small></li>`).join('')}</ul>`;
+
+const countdown = (sec) => (sec ? `<div class="count"><i style="animation-duration:${sec}s"></i></div>` : '');
+/** 레벨 업 창. sec을 주면 남은 시간 막대 */
+export const levelUpPanel = (b, level, sec) => `<h2>레벨 ${level}!</h2><p class="sub">하나를 고르세요</p>${countdown(sec)}
+  <div class="choices">${b.choices.map((c, i) => `<button data-pick="${i}" class="${c.level === 1 ? 'new' : ''}">
+    ${icon(c.icon, 44)}<span><b>${c.name}</b><small>${c.text}</small>
+    ${c.pair ? `<small class="pair${c.pair.have ? ' have' : ''}">${icon(c.pair.icon, 16)} ${c.pair.have ? '진화 짝을 가지고 있어요' : `진화 짝: ${c.pair.name}`}</small>` : ''}</span>
+    <em>${c.tag}</em></button>`).join('')}</div>
+  <button class="ghost" data-a="reroll" ${b.rerolls ? '' : 'disabled'}>🎲 다시 뽑기 (${b.rerolls}번 남음)</button>
+  <div class="mine">${slots(b, 24, true)}</div>`;
+export const chestPanel = (b, sec) => `<h2>${b.chest.some((c) => c.evolved) ? '무기가 진화했어요!' : '보물 상자!'}</h2>${countdown(sec)}
+  <div class="choices loot">${b.chest.map((c, i) => `<div class="${c.evolved ? 'evolved' : ''}" style="animation-delay:${i * 0.18}s">${icon(c.icon, 44)}<span><b>${c.name}</b><small>${c.text}</small></span><em>${c.tag}</em></div>`).join('')}</div>
+  <button class="cta" data-a="close-chest">받기</button>`;
+export const statList = (hp, s) => `<dl class="stats">${[['체력', `${Math.ceil(hp)} / ${s.maxHp}`], ['피해', `${Math.round(s.might * 100)}%`], ['범위', `${Math.round(s.area * 100)}%`],
+  ['재사용 시간', `${Math.round(s.cooldown * 100)}%`], ['이동 속도', `${Math.round(s.move * 100)}%`], ['방어', s.armor]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+export function dealtList(weapons) {
+  const total = weapons.reduce((n, x) => n + x.dealt, 0) || 1;
+  return `<ul class="dealt">${[...weapons].sort((a, b) => b.dealt - a.dealt).map((x) => `<li>${icon(x.evolved ? `${x.id}2` : x.id, 24)}<span>${x.evolved ? WEAPONS[x.id].evo.name : WEAPONS[x.id].name}</span><i><u style="width:${(x.dealt / total) * 100}%"></u></i><b>${Math.round(x.dealt).toLocaleString()}</b></li>`).join('')}</ul>`;
+}
+/** 같이 하기 결과: 사람마다 한 줄. rows = [{ name, color, hero, kills, weapons: [{ id, evolved }] }] */
+export const teamList = (rows) => `<ul class="team">${rows.map((r) => `<li style="--c:${r.color}">${icon(`${r.hero}0`, 44)}<span><b>${esc(r.name)}</b><small>${r.weapons.map((w) => icon(w.evolved ? `${w.id}2` : w.id, 20)).join('')}</small></span><em>💀 ${r.kills.toLocaleString()}</em></li>`).join('')}</ul>`;
+
+/** 위쪽 정보. 값이 바뀐 것만 고친다 */
+export class Hud {
+  constructor(el, menuLabel = '잠깐 멈추기', menuIcon = '⏸') {
+    this.el = el; this.key = '';
+    el.innerHTML = `<div class="xp"><i></i><b></b></div>
+      <div class="top"><span class="kills"></span><span class="time"></span><button class="round" data-a="pause" aria-label="${menuLabel}">${menuIcon}</button></div>
+      <div class="slots"></div><div class="boss" hidden><b></b><div><i></i></div></div>`;
+    this.q = Object.fromEntries(['.xp i', '.xp b', '.time', '.kills', '.slots', '.boss', '.boss b', '.boss i'].map((s) => [s, el.querySelector(s)]));
+  }
+  /** xp 0~1, boss = { kind, ratio } 또는 없음, build = { weapons, passives } */
+  draw({ xp, level, t, kills, boss, build }) {
+    const { q } = this;
+    q['.xp i'].style.width = `${Math.min(100, xp * 100)}%`;
+    q['.xp b'].textContent = `레벨 ${level}`; q['.time'].textContent = clock(t); q['.kills'].textContent = `💀 ${kills.toLocaleString()}`;
+    const key = JSON.stringify([build.weapons.map((x) => [x.id, x.evolved]), build.passives.map((x) => x.id)]);
+    if (key !== this.key) { this.key = key; q['.slots'].innerHTML = slots(build, 22); }
+    q['.boss'].hidden = !boss;
+    if (boss) { q['.boss b'].textContent = BOSSES.find((b) => b.id === boss.kind)?.name ?? ''; q['.boss i'].style.width = `${boss.ratio * 100}%`; }
+  }
+}
+
+const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
+const REACH = 46;
+/** 손가락(아무 곳이나 누르고 끌기)과 방향키·WASD. active()일 때만 키를 받는다 */
+export class Controls {
+  constructor(touch, { active, onTouch = () => {} }) {
+    this.keys = new Set(); this.finger = null; this.input = { x: 0, y: 0 };
+    this.stick = touch.querySelector('.stick'); this.knob = this.stick.firstElementChild;
+    this.off = new AbortController(); const opt = { signal: this.off.signal };
+    touch.addEventListener('pointerdown', (e) => {
+      if (this.finger || !active()) return;
+      onTouch();
+      this.finger = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      try { touch.setPointerCapture(e.pointerId); } catch {}
+      this.stick.hidden = false; this.stick.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; this.knob.style.transform = '';
+    }, opt);
+    touch.addEventListener('pointermove', (e) => {
+      if (this.finger?.id !== e.pointerId) return;
+      let dx = e.clientX - this.finger.x; let dy = e.clientY - this.finger.y; const d = Math.hypot(dx, dy);
+      if (d > REACH) { dx *= REACH / d; dy *= REACH / d; }
+      const k = d < 6 ? 0 : 1 / Math.min(d, REACH); // 조금만 끌어도 제 속도로
+      this.input = { x: dx * k, y: dy * k };
+      this.knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    }, opt);
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) touch.addEventListener(t, (e) => { if (this.finger?.id === e.pointerId) this.drop(); }, opt);
+    touch.addEventListener('contextmenu', (e) => e.preventDefault(), opt);
+    addEventListener('keydown', (e) => {
+      if (!KEYS[e.code] || e.ctrlKey || e.metaKey || e.altKey || !active()) return;
+      this.keys.add(e.code); e.preventDefault();
+    }, opt);
+    addEventListener('keyup', (e) => this.keys.delete(e.code), opt);
+    addEventListener('blur', () => this.keys.clear(), opt);
+  }
+  drop() { this.finger = null; this.stick.hidden = true; this.input = { x: 0, y: 0 }; }
+  reset() { this.drop(); this.keys.clear(); }
+  read() {
+    if (!this.keys.size) return this.input;
+    let x = 0; let y = 0;
+    for (const k of this.keys) { x += KEYS[k][0]; y += KEYS[k][1]; }
+    return { x: Math.sign(x), y: Math.sign(y) };
+  }
+  close() { this.off.abort(); }
+}

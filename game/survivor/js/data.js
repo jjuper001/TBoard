@@ -215,3 +215,7 @@ export const packFor = (level) => 2 + Math.floor(level / 4);
 export const gapFor = (seconds, level) => Math.max(0.22, 1.1 - seconds / 1500 - level * 0.012);
 /** 몬스터 체력 배율 */
 export const hpScale = (seconds, level) => 1 + (seconds / 60) * 0.07 + (level - 1) * 0.02;
+
+/** 같이 하기 최대 인원과, 사람 수에 따른 배율: 몬스터 수 · 체력 · 보스 체력 · 필요한 경험치 */
+export const MAX_PARTY = 4;
+export const party = (n) => ({ crowd: 1 + 0.4 * (n - 1), hp: 1 + 0.15 * (n - 1), boss: 1 + 0.75 * (n - 1), xp: 1 + 0.5 * (n - 1) });
