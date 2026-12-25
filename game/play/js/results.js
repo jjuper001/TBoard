@@ -6,9 +6,9 @@
 // - 임시 방(오락실 게시판에 방 글이 없는 방 = 게임 화면 아래 채팅이 숨는 방)인지는 서버가 판단해 적지 않는다 (null을 돌려줌)
 // - 같은 판을 여러 번 보내도(판정 담당이 바뀜·다시 그림) 서버가 열쇠(key)로 한 줄로 합친다. 나중에 온 등수로 바꾼다
 // - 오류(함수 없음 PGRST202 = R0015 적용 전, 연결 실패 등)는 조용히 넘어간다 → R0015 전에도 같이 하기는 그대로
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=d80c4aa';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=d80c4aa';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=d80c4aa';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=35560f9';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=35560f9';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=35560f9';
 
 export const RESULT_RPC = 'tgame_result_post';
 export const MAX_RANKS = 20;   // 서버 검사와 같다
@@ -111,6 +111,21 @@ export function drawResult(game, channel) {
   const ranks = rankRows(game.ranking(), { score: (p) => `${p.score}점`, same: (a, b) => a.score === b.score });
   const cat = { all: '전체', animal: '동물', food: '음식', thing: '물건', place: '장소' }[game.cat] ?? '';
   return pack('draw', channel, `${game.game}:${game.startedAt}`, `${game.seats.length}명 · ${game.turns}바퀴 · ${game.secs}초 · ${cat}`, ranks);
+}
+
+/**
+ * 🦇 밤의 생존자(Party): 판이 끝났을 때. 겨루기는 살아남은 순서, 함께 버티기는 몬스터를 많이 잡은 순 (한 팀이라 승패는 설명 칸에)
+ * 연결이 끊겨 끝난 판(lost)은 남기지 않는다. (게임 이름 survivor는 DB 요청 R0039가 적용돼야 서버가 받음)
+ */
+export function survivorResult(party, channel) {
+  const r = party?.phase === 'over' ? party.result : null;
+  if (!r || r.why === 'lost') return null;
+  const pvp = r.why === 'last'; const n = (v) => v.toLocaleString('ko-KR');
+  const list = pvp ? r.rows : [...r.rows].sort((a, b) => b.kills - a.kills);
+  const ranks = rankRows(list, { score: (p) => (pvp ? `⚔ ${p.ko} · 💀 ${n(p.kills)}` : `💀 ${n(p.kills)}`), same: (a, b) => (pvp ? a.rank === b.rank : a.kills === b.kills) });
+  const time = `${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, '0')}`;
+  const detail = [pvp ? '겨루기' : '함께 버티기', `${r.rows.length}명`, time, ...(pvp ? [] : [`레벨 ${r.level}`, r.why === 'win' ? '승리' : '모두 쓰러짐'])].join(' · ');
+  return pack('survivor', channel, `${party.round}:${r.at ?? 0}`, detail, ranks);
 }
 
 /**

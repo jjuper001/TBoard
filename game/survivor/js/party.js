@@ -1,33 +1,39 @@
 // 같이 하기 준비·결과 규칙 (네트워크·DOM 없음). 싸움 자체는 여기에 없다: 판을 여는 사람(host)의 기기에서 game.js의 World가 돈다
 // phase: 'pick' 캐릭터 고르기 → 'run' 싸우는 중 → 'over' 결과 → (한 판 더) 'pick'
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=d80c4aa';
-import { HEROES, WEAPONS, MAX_PARTY, SLOTS } from './data.js?v=d80c4aa';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=35560f9';
+import { HEROES, WEAPONS, MAX_PARTY, SLOTS, PVP } from './data.js?v=35560f9';
 
 export { MAX_PARTY };
+/** 방식: coop 함께 버티기 | pvp 겨루기 (마지막 한 사람) */
+export const MODES = ['coop', 'pvp'];
+export const seatsMax = (mode) => (mode === 'pvp' ? PVP.max : MAX_PARTY);
+export const seatsMin = (mode) => (mode === 'pvp' ? PVP.min : 1);
+const MOST = Math.max(MAX_PARTY, PVP.max);
+const isRank = (n) => Number.isInteger(n) && n >= 1 && n <= MOST;
 const isHero = (h) => Object.hasOwn(HEROES, h);
 const isIds = (a, max = MAX_PLAYERS) => Array.isArray(a) && a.length <= max && a.every(isId) && new Set(a).size === a.length;
 const isNum = (n, max = 1e9) => Number.isFinite(n) && n >= 0 && n <= max;
 
-/** 결과: { why: 'win'|'over'|'lost', time, level, rows: [{ id, name, color, hero, kills, weapons: [{ id, evolved }] }] } */
+/** 결과: { why: 'win'|'over'|'lost'|'last'(겨루기: 한 사람이 남음, 줄마다 rank·ko), at(끝난 시각, 결과 글의 열쇠), time, level, rows: [{ id, name, color, hero, kills, weapons: [{ id, evolved }] }] } */
 export function isResult(r) {
-  return !!r && ['win', 'over', 'lost'].includes(r.why) && isNum(r.time) && isNum(r.level) && Array.isArray(r.rows) && r.rows.length <= MAX_PARTY
-    && r.rows.every((p) => p && isId(p.id) && cleanName(p.name) === p.name && COLORS.includes(p.color) && isHero(p.hero) && isNum(p.kills)
+  return !!r && ['win', 'over', 'lost', 'last'].includes(r.why) && isNum(r.time) && isNum(r.level) && (r.at === undefined || isNum(r.at, 1e14)) && Array.isArray(r.rows) && r.rows.length <= MOST
+    && r.rows.every((p) => p && isId(p.id) && cleanName(p.name) === p.name && COLORS.includes(p.color) && isHero(p.hero) && isNum(p.kills) && (r.why !== 'last' || (isRank(p.rank) && isNum(p.ko, MOST)))
       && Array.isArray(p.weapons) && p.weapons.length <= SLOTS && p.weapons.every((w) => w && Object.hasOwn(WEAPONS, w.id) && typeof w.evolved === 'boolean'));
 }
 
 export class Party {
-  constructor({ seq = 0, round = 1, phase = 'pick', players = {}, order = [], ready = [], seats = [], host = null, result = null } = {}) {
-    Object.assign(this, { seq, round, phase, players: structuredClone(players), order: order.slice(), ready: ready.slice(), seats: seats.slice(), host, result: structuredClone(result) });
+  constructor({ seq = 0, round = 1, phase = 'pick', mode = 'coop', players = {}, order = [], ready = [], seats = [], host = null, result = null } = {}) {
+    Object.assign(this, { seq, round, phase, mode, players: structuredClone(players), order: order.slice(), ready: ready.slice(), seats: seats.slice(), host, result: structuredClone(result) });
   }
   static create() { return new Party(); }
   snapshot() {
-    const { seq, round, phase, players, order, ready, seats, host, result } = this;
-    return structuredClone({ seq, round, phase, players, order, ready, seats, host, result });
+    const { seq, round, phase, mode, players, order, ready, seats, host, result } = this;
+    return structuredClone({ seq, round, phase, mode, players, order, ready, seats, host, result });
   }
   static fromSnapshot(s) { return new Party(s); }
   static isValidSnapshot(s) {
-    return !!s && Number.isInteger(s.seq) && s.seq >= 0 && Number.isInteger(s.round) && ['pick', 'run', 'over'].includes(s.phase)
-      && isIds(s.order) && isIds(s.ready) && isIds(s.seats, MAX_PARTY) && (s.host === null || isId(s.host)) && (s.result === null || isResult(s.result))
+    return !!s && Number.isInteger(s.seq) && s.seq >= 0 && Number.isInteger(s.round) && ['pick', 'run', 'over'].includes(s.phase) && MODES.includes(s.mode ?? 'coop')
+      && isIds(s.order) && isIds(s.ready) && isIds(s.seats, seatsMax(s.mode)) && (s.host === null || isId(s.host)) && (s.result === null || isResult(s.result))
       && !!s.players && s.order.every((id) => isValidPlayer(s.players[id]) && isHero(s.players[id].hero))
       && s.seats.every((id) => s.players[id]) && (s.phase !== 'run' || (s.seats.length > 0 && s.seats[0] === s.host));
   }
@@ -45,9 +51,10 @@ export class Party {
     if (!p) return null;
     switch (req.type) {
       case 'hero': return this.phase === 'pick' && isHero(req.hero) && req.hero !== p.hero && !this.ready.includes(id) ? this.#emit({ type: 'hero', player: id, hero: req.hero }) : null;
+      case 'mode': return this.phase === 'pick' && MODES.includes(req.mode) && req.mode !== this.mode ? this.#emit({ type: 'mode', player: id, mode: req.mode }) : null;
       case 'ready': return this.phase === 'pick' && typeof req.on === 'boolean' && req.on !== this.ready.includes(id) ? this.#emit({ type: 'ready', player: id, on: req.on }) : null;
       case 'go': { // 판을 여는 사람만. seats = 이어진 사람들 (여는 사람이 첫 번째)
-        if (this.phase !== 'pick' || !isIds(req.seats, MAX_PARTY) || req.seats[0] !== id || !req.seats.every((x) => this.players[x])) return null;
+        if (this.phase !== 'pick' || !isIds(req.seats, seatsMax(this.mode)) || req.seats.length < seatsMin(this.mode) || req.seats[0] !== id || !req.seats.every((x) => this.players[x])) return null;
         return this.#emit({ type: 'go', player: id, seats: req.seats });
       }
       case 'over': // 여는 사람이 결과를 알리거나, 여는 사람이 나갔을 때(lost) 아무나
@@ -76,8 +83,9 @@ export class Party {
         }
         break;
       case 'hero': if (!p || !isHero(e.hero)) return 'gap'; p.hero = e.hero; break;
+      case 'mode': if (!MODES.includes(e.mode)) return 'gap'; this.mode = e.mode; this.ready = []; break; // 방식이 바뀌면 다시 준비
       case 'ready': this.ready = this.ready.filter((x) => x !== e.player); if (e.on) this.ready.push(e.player); break;
-      case 'go': if (!isIds(e.seats, MAX_PARTY) || !e.seats.every((x) => this.players[x])) return 'gap'; Object.assign(this, { phase: 'run', seats: e.seats.slice(), host: e.player, result: null }); break;
+      case 'go': if (!isIds(e.seats, seatsMax(this.mode)) || !e.seats.every((x) => this.players[x])) return 'gap'; Object.assign(this, { phase: 'run', seats: e.seats.slice(), host: e.player, result: null }); break;
       case 'over': if (!isResult(e.result)) return 'gap'; Object.assign(this, { phase: 'over', result: structuredClone(e.result) }); break;
       case 'again': Object.assign(this, { phase: 'pick', ready: [], seats: [], host: null, result: null, round: this.round + 1 }); break;
       default: return 'gap';

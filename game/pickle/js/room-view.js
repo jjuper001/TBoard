@@ -7,14 +7,14 @@
 // - 판이 끝나면 그 판 카드를 1.2초 보여 주고, 라운드가 끝나면 3초 동안 "○○ 🥒 +5" 창
 // - 🙈 가리기: 내 카드를 모두 뒷면으로, 누르고 있는 동안만 앞면. 위로 밀거나 두 번 누르면 냄 (localStorage tgame-pickle-hide)
 // - 📳 내 차례 알림: 진동(짧게 두 번), 진동이 안 되는 기기(아이폰)는 "띵" 소리, 탭 제목 앞 🔔 (localStorage tgame-pickle-buzz, 처음 켜짐)
-import { PickleGame, TURN_MS, HAND, picklesOf, topOf, trickWinner, BOT_LEVELS, ENDS, legalCards } from './pickle.js?v=d80c4aa';
-import { chooseCard, botContext } from './bot.js?v=d80c4aa';
-import { openPickleGuide, autoGuide } from './guide.js?v=d80c4aa';
-import { esc } from '../../common/util.js?v=d80c4aa';
-import { createSession } from '../../common/session.js?v=d80c4aa';
-import { memberMark } from '../../common/identity.js?v=d80c4aa';
-import { syncPlayerChips } from '../../common/rank-list.js?v=d80c4aa';
-import { createFinisher, pickleResult } from '../../play/js/results.js?v=d80c4aa';
+import { PickleGame, TURN_MS, HAND, picklesOf, topOf, trickWinner, BOT_LEVELS, ENDS, legalCards } from './pickle.js?v=35560f9';
+import { chooseCard, botContext } from './bot.js?v=35560f9';
+import { openPickleGuide, autoGuide } from './guide.js?v=35560f9';
+import { esc } from '../../common/util.js?v=35560f9';
+import { createSession } from '../../common/session.js?v=35560f9';
+import { memberMark } from '../../common/identity.js?v=35560f9';
+import { syncPlayerChips } from '../../common/rank-list.js?v=35560f9';
+import { createFinisher, pickleResult } from '../../play/js/results.js?v=35560f9';
 
 const HIDE_KEY = 'tgame-pickle-hide';
 const BUZZ_KEY = 'tgame-pickle-buzz';

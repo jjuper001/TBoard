@@ -1,14 +1,15 @@
 // 밤의 생존자 규칙: 움직임·자동 공격·몬스터·경험치·레벨 업 선택지·진화. DOM 없음 (테스트에서도 import)
 // 화면은 world를 읽어 그리고, world.events에 쌓인 일(소리·숫자·번쩍임)을 매 장면 꺼내 간다.
 //
-// 사람은 world.players에 있다. 혼자 하기는 한 명, 같이 하기(coop)는 2~4명이고 규칙은 판을 여는 한 사람의 기기에서만 돈다.
+// 사람은 world.players에 있다. 혼자 하기는 한 명, 같이 하기(coop)는 2~6명이고 규칙은 판을 여는 한 사람의 기기에서만 돈다.
 // - world.p = "지금 차례인 사람": 무기를 쏘거나 줍는 동안 as(사람, 할 일)로 바뀐다. 평소에는 첫 번째 사람
 // - 혼자 하기: 레벨 업·상자를 고르는 동안 세상이 멈춘다 (world.phase)
+// - 겨루기(pvp.js의 Arena)는 이 규칙 위에 구름·사람끼리 공격을 더한다. 여기서는 몇 군데(targets·scale·pace·near의 owner 등)만 바꿀 수 있게 열어 둔다
 // - 같이 하기: 세상은 멈추지 않고 고르는 사람만 보호받는다 (사람마다 p.phase). 쓰러지면 친구가 옆에 서서 일으키고, 모두 쓰러지면 끝
 import {
   BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, MAX_LEVEL, SLOTS,
   MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText,
-} from './data.js?v=d80c4aa';
+} from './data.js?v=35560f9';
 
 export const STEP = 1 / 60;
 export const PLAYER_SPEED = 112;
@@ -22,6 +23,9 @@ export const PICK_SECONDS = 10;   // 같이 하기: 이 안에 안 고르면 첫
 export const CHEST_SECONDS = 6;   // 같이 하기: 상자 창이 저절로 닫힘
 export const REVIVE_SECONDS = 3;  // 쓰러진 친구 옆에 서 있어야 하는 시간
 export const REVIVE_RANGE = 48;
+
+/** 같이 하기 처음 자리: 첫 사람 둘레에 겹치지 않게 */
+export const startAt = (i) => { const a = i * 2.1 + (i > 3 ? 1.05 : 0); return { x: i ? Math.cos(a) * 40 : 0, y: i ? Math.sin(a) * 40 : 0 }; };
 
 /** 시드 난수 (같은 시드면 같은 판, 테스트용) */
 export function rng(seed) {
@@ -38,8 +42,8 @@ export class World {
   /**
    * @param {string|{id, name, color, hero}[]} who 캐릭터 이름(혼자 하기) 또는 같이 하는 사람들
    */
-  constructor(who, { seed = (Math.random() * 2 ** 32) >>> 0, view = { w: 400, h: 700 } } = {}) {
-    const list = typeof who === 'string' ? [{ id: 'me', hero: who }] : who.slice(0, MAX_PARTY);
+  constructor(who, { seed = (Math.random() * 2 ** 32) >>> 0, view = { w: 400, h: 700 }, max = MAX_PARTY } = {}) {
+    const list = typeof who === 'string' ? [{ id: 'me', hero: who }] : who.slice(0, max);
     for (const x of list) if (!HEROES[x.hero]) throw new Error(`없는 캐릭터: ${x.hero}`);
     this.coop = typeof who !== 'string';
     this.rand = rng(seed);
@@ -54,6 +58,7 @@ export class World {
     this.bullets = [];
     this.gems = [];
     this.items = [];
+    this.maxGems = MAX_GEMS; this.maxItems = 12;
     this.later = [];       // 조금 뒤에 할 일 { at, run }
     this.nextId = 1;
     this.bossIndex = 0;
@@ -63,7 +68,7 @@ export class World {
     this.itemIn = 25;
     this.players = list.map((x, index) => ({
       index, id: x.id, name: x.name ?? '', color: x.color ?? '#fff', hero: x.hero, view: { ...view },
-      x: index ? Math.cos(index * 2.1) * 40 : 0, y: index ? Math.sin(index * 2.1) * 40 : 0, hp: 1, maxHp: 1, face: 1, dx: 1, dy: 0, moving: false, hurt: 0, walked: 0,
+      ...startAt(index), hp: 1, maxHp: 1, face: 1, dx: 1, dy: 0, moving: false, hurt: 0, walked: 0,
       phase: 'play',       // play | levelup | chest
       timer: 0,            // 같이 하기: 고르는 창이 저절로 끝날 때까지
       down: false, revive: 0, gone: false, remote: false,
@@ -108,6 +113,12 @@ export class World {
     }
     return best;
   }
+  /** 사람 수에 따른 배율 (겨루기는 사람마다 따로 싸우니 늘 한 사람 몫) */
+  get scale() { return party(this.players.length); }
+  /** 몬스터가 세지는 시계 (겨루기는 한 판이 짧아 빨리 감는다) */
+  get pace() { return this.t; }
+  /** 자동 공격이 노릴 수 있는 것들 */
+  targets() { return this.enemies; }
   /** 같이 하기에서 고르는 중이면 맞지 않는다 */
   safe(p) { return this.coop && p.phase !== 'play'; }
 
@@ -230,13 +241,13 @@ export class World {
 
   addEnemy(id, pos, extra = {}) {
     const def = ENEMIES[id] ?? extra.def;
-    const hp = def.hp * hpScale(this.t, this.level) * party(this.players.length)[extra.boss ? 'boss' : 'hp'] * (extra.hpMul ?? 1);
+    const hp = def.hp * hpScale(this.pace, this.level) * this.scale[extra.boss ? 'boss' : 'hp'] * (extra.hpMul ?? 1);
     const e = {
-      id: this.nextId++, kind: id, x: pos.x, y: pos.y, hp, maxHp: hp, speed: def.speed * speedScale(this.t) * (0.92 + this.rand() * 0.16), dmg: def.dmg,
+      id: this.nextId++, kind: id, x: pos.x, y: pos.y, hp, maxHp: hp, speed: def.speed * speedScale(this.pace) * (0.92 + this.rand() * 0.16), dmg: def.dmg,
       xp: def.xp ?? 0, r: def.r, scale: 1, flash: 0, slow: 0, freeze: 0, kx: 0, ky: 0, shoot: def.shoot ? def.shoot * (0.5 + this.rand()) : 0, face: 1,
       dead: false, ...extra,
     };
-    e.dmg *= dmgScale(this.t);
+    e.dmg *= dmgScale(this.pace);
     this.enemies.push(e);
     return e;
   }
@@ -312,8 +323,8 @@ export class World {
     this.grid = g;
   }
 
-  /** 원 안에 닿는 살아 있는 몬스터마다 fn. fn이 false를 돌려주면 멈춤 */
-  near(x, y, rad, fn) {
+  /** 원 안에 닿는 살아 있는 몬스터(겨루기는 owner가 아닌 사람도)마다 fn. fn이 false를 돌려주면 멈춤 */
+  near(x, y, rad, fn, owner = this.p) {
     const reach = rad + 40; // 큰 몬스터(보스)까지
     const x0 = Math.floor((x - reach) / CELL); const x1 = Math.floor((x + reach) / CELL);
     const y0 = Math.floor((y - reach) / CELL); const y1 = Math.floor((y + reach) / CELL);
@@ -323,7 +334,7 @@ export class World {
         if (!list) continue;
         for (const e of list) {
           // 다른 칸이 같은 열쇠를 쓰는 드문 경우는 거리로 걸러진다
-          if (e.dead) continue;
+          if (e.dead || e.pl === owner) continue;
           const d = rad + e.r;
           if ((e.x - x) ** 2 + (e.y - y) ** 2 <= d * d && fn(e) === false) return;
         }
@@ -333,7 +344,7 @@ export class World {
 
   nearest(max = Infinity) {
     let best = null; let bd = max * max;
-    for (const e of this.enemies) {
+    for (const e of this.targets()) {
       if (e.dead) continue;
       const d = (e.x - this.p.x) ** 2 + (e.y - this.p.y) ** 2;
       if (d < bd) { bd = d; best = e; }
@@ -354,7 +365,7 @@ export class World {
       e.slow = Math.max(0, e.slow - dt);
       if (e.life !== undefined && (e.life -= dt) <= 0) { e.dead = true; continue; }
       const dx = p.x - e.x; const dy = p.y - e.y; const d = Math.hypot(dx, dy) || 1;
-      if (!e.rush && !e.fixed && (Math.abs(dx) > farX || Math.abs(dy) > farY)) { Object.assign(e, this.spot()); continue; } // 멀리 뒤처지면 앞에서 다시
+      if (!e.rush && !e.fixed && (Math.abs(dx) > farX || Math.abs(dy) > farY)) { Object.assign(e, this.spot(undefined, e)); continue; } // 멀리 뒤처지면 앞에서 다시
       if (e.freeze > 0) e.freeze -= dt;
       else if (!e.fixed) {
         const v = e.speed * (e.slow > 0 ? 0.55 : 1) * dt;
@@ -461,7 +472,7 @@ export class World {
   }
 
   dropGem(x, y, v) {
-    if (this.gems.length >= MAX_GEMS) { this.gems[Math.floor(this.rand() * this.gems.length)].v += v; return; }
+    if (this.gems.length >= this.maxGems) { this.gems[Math.floor(this.rand() * this.gems.length)].v += v; return; }
     this.gems.push({ id: this.nextId++, x: x + (this.rand() - 0.5) * 8, y: y + (this.rand() - 0.5) * 8, v, pull: 0 });
   }
 
@@ -480,7 +491,7 @@ export class World {
       this.itemIn = 24;
       const p = list[Math.floor(this.rand() * list.length)];
       const a = this.rand() * TAU; const d = 120 + this.rand() * 90;
-      if (this.items.length < 12) this.dropItem(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d);
+      if (this.items.length < this.maxItems) this.dropItem(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d);
     }
     const got = new Map();
     for (const g of this.gems) {
@@ -509,14 +520,18 @@ export class World {
       it.taken = true;
       if (it.kind === 'apple') this.heal(30);
       else if (it.kind === 'meat') this.heal(50);
-      else if (it.kind === 'vacuum') { for (const g of this.gems) if (!g.pull) { g.pull = 260; g.to = p; } this.emit('vacuum', { pl: p.index }); }
+      else if (it.kind === 'vacuum') { for (const g of this.gems) if (!g.pull && this.canPull(g)) { g.pull = 260; g.to = p; } this.emit('vacuum', { pl: p.index }); }
       else if (it.kind === 'bomb') {
         this.emit('bomb', { pl: p.index });
         for (const e of this.enemies) if (!e.dead && this.onScreen(e)) this.hit(e, e.boss ? 300 + this.t : 200 + this.t * 2, null);
-      } else if (this.coop) { for (const o of this.players) if (!o.gone) o.pendingChests.push(it.boss); } // 상자는 모두가 같이 연다
+      } else if (this.coop) this.giveChest(it.boss);
       else this.openChest(it.boss);
     }
   }
+
+  /** 상자는 모두가 같이 연다 */
+  giveChest(boss) { for (const o of this.players) if (!o.gone) o.pendingChests.push(boss); }
+  canPull() { return true; }
 
   gainXp(v) {
     this.xp += v * this.stats.growth;
@@ -526,7 +541,7 @@ export class World {
       for (const p of this.players) p.pendingLevels++; // 경험치와 레벨은 함께 오른다
     }
   }
-  get xpNeed() { return Math.round(xpFor(this.level) * party(this.players.length).xp); }
+  get xpNeed() { return Math.round(xpFor(this.level) * this.scale.xp); }
 
   // ───── 레벨 업 선택지 ─────
   /** 지금 고를 수 있는 모든 것 */
@@ -750,7 +765,7 @@ export class World {
   fire_fire(w, s) {
     for (let i = 0; i < s.n; i++) {
       this.delay(i * 0.1, () => {
-        const seen = this.enemies.filter((e) => !e.dead && this.onScreen(e));
+        const seen = this.targets().filter((e) => !e.dead && this.onScreen(e));
         const e = i === 0 ? this.nearest(600) : seen[Math.floor(this.rand() * seen.length)];
         const a = e ? Math.atan2(e.y - this.p.y, e.x - this.p.x) : this.aim();
         this.shot(w, s, this.p.x, this.p.y, Math.cos(a) * s.speed, Math.sin(a) * s.speed, { sprite: w.evolved ? 's_flame2' : 's_flame', spin: 5, r: 8, scale: w.evolved ? 1.7 : 1.3, burst: 36 * s.area });
@@ -768,7 +783,7 @@ export class World {
   }
 
   fire_poison(w, s) {
-    const seen = this.enemies.filter((e) => !e.dead && Math.hypot(e.x - this.p.x, e.y - this.p.y) < 190);
+    const seen = this.targets().filter((e) => !e.dead && Math.hypot(e.x - this.p.x, e.y - this.p.y) < 190);
     for (let i = 0; i < s.n; i++) {
       let to;
       if (w.evolved) { const a = (i / s.n) * TAU + this.t; to = { x: this.p.x + Math.cos(a) * 75, y: this.p.y + Math.sin(a) * 75 }; }
@@ -781,7 +796,7 @@ export class World {
   }
 
   fire_bolt(w, s) {
-    const seen = this.enemies.filter((e) => !e.dead && this.onScreen(e, -6));
+    const seen = this.targets().filter((e) => !e.dead && this.onScreen(e, -6));
     for (let i = 0; i < s.n && seen.length; i++) {
       const e = seen.splice(Math.floor(this.rand() * seen.length), 1)[0];
       const strike = (x, y) => {
@@ -835,21 +850,21 @@ export class World {
         const out = b.orbit ? { fx: e.x - p.x, fy: e.y - p.y } : { fx: b.vx, fy: b.vy };
         this.hit(e, b.dmg, b.w, { knock: b.knock, slow: b.slow, freeze: b.freeze, ...out });
         if (--b.pierce <= 0) { b.life = 0; return false; }
-      });
+      }, b.o);
     }
     this.shots = this.shots.filter((b) => b.life > 0);
   }
 
   explode(b) {
     this.emit('boom', { x: b.x, y: b.y, r: b.burst });
-    this.near(b.x, b.y, b.burst, (e) => { this.hit(e, b.dmg, b.w, { knock: b.knock, fx: e.x - b.x, fy: e.y - b.y }); });
+    this.near(b.x, b.y, b.burst, (e) => { this.hit(e, b.dmg, b.w, { knock: b.knock, fx: e.x - b.x, fy: e.y - b.y }); }, b.o);
   }
 
   runZones(dt) {
     for (const z of this.zones) {
       z.life -= dt; z.tick -= dt;
       if (z.follow) { z.x = z.o.x + z.dx; z.y = z.o.y + z.dy; }
-      if (z.tick <= 0) { z.tick = 0.4; this.near(z.x, z.y, z.r, (e) => { this.hit(e, z.dmg, z.w); }); }
+      if (z.tick <= 0) { z.tick = 0.4; this.near(z.x, z.y, z.r, (e) => { this.hit(e, z.dmg, z.w); }, z.o); }
     }
     this.zones = this.zones.filter((z) => z.life > 0);
   }

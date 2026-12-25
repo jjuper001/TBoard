@@ -1,5 +1,5 @@
 // 밤의 생존자 소리: 소리 파일 없이 브라우저가 바로 만든다 (Web Audio). 효과음은 여기, 배경음악은 music.js
-import { Music } from './music.js?v=d80c4aa';
+import { Music } from './music.js?v=35560f9';
 
 const MUSIC_VOL = 0.34;
 let ctx = null; let on = true; let out = null;
@@ -80,6 +80,7 @@ const SOUNDS = {
   levelup: [0.3, () => chord([523, 659, 784, 1047], 0.07)],
   chest: [0.3, () => chord([392, 523, 659, 784, 1047, 1319], 0.08)],
   boss: [1, () => chord([110, 104, 98], 0.22, 0.4, 'sawtooth', 0.22)],
+  cloud: [1, () => { noise(0.55, 0.34, 420); tone('sawtooth', 70, 46, 0.9, 0.2); }],
   over: [1, () => chord([392, 330, 262, 196], 0.2, 0.4, 'triangle', 0.25)],
   win: [1, () => chord([523, 659, 784, 1047, 784, 1047, 1319], 0.12, 0.35)],
 };

@@ -1,6 +1,6 @@
 // 같이 하기에서 참가한 사람의 세상: 받은 상태 두 개 사이를 이어 부드럽게 보여 주고, 내 캐릭터는 기다리지 않고 바로 움직인다
 // (DOM·네트워크 없음. render.js가 World와 똑같이 읽는다)
-import { PLAYER_SPEED } from './game.js?v=d80c4aa';
+import { PLAYER_SPEED, startAt } from './game.js?v=35560f9';
 
 const DELAY = 0.12;     // 이만큼 지난 모습을 그린다 (늦게 온 상태를 기다릴 여유)
 const mix = (a, b, k) => a + (b - a) * k;
@@ -8,23 +8,26 @@ const TAU = Math.PI * 2;
 
 export class Replica {
   /** roster = [{ id, name, color, hero }] (판을 연 사람이 첫 번째), index = 나 */
-  constructor(roster, index) {
+  constructor(roster, index, pvp = false) {
     this.coop = true;
     this.roster = roster; this.index = index;
+    this.pvp = pvp; this.eye = index; this.zone = null; this.ko = 0; // 겨루기: eye = 화면의 주인공 (쓰러지면 구경하는 사람)
     this.queue = []; this.time = null; this.events = []; this.gemsAt = null; this.gemsBefore = null;
     this.t = 0; this.level = 1; this.xp = 0; this.bosses = [];
-    this.players = roster.map((p, i) => ({ ...p, index: i, x: i ? Math.cos(i * 2.1) * 40 : 0, y: i ? Math.sin(i * 2.1) * 40 : 0, hp: 1, maxHp: 1, face: 1, dx: 1, dy: 0, moving: false, walked: 0, hurt: 0, kills: 0, revive: 0, aura: null, down: false, gone: false }));
+    this.players = roster.map((p, i) => ({ ...p, index: i, ...startAt(i), hp: 1, maxHp: 1, face: 1, dx: 1, dy: 0, moving: false, walked: 0, hurt: 0, kills: 0, revive: 0, aura: null, down: false, gone: false }));
     this.enemies = []; this.shots = []; this.zones = []; this.bullets = []; this.items = []; this.gems = [];
     this.move = 1;      // 내 이동 속도 배율 (build로 받음)
     this.busy = false;  // 고르는 중이면 움직이지 않는다
     this.ended = null;
   }
 
-  get me() { return this.players[this.index]; }
+  get me() { return this.players[this.eye]; }
+  /** 겨루기: 화면 밖 상대는 자리를 받지 못한다 */
+  hides(o) { return !!o.hidden; }
   get kills() { return this.players.reduce((n, p) => n + p.kills, 0); }
 
   push(s) {
-    if (!s || s.players.length !== this.players.length) return;
+    if (!s || s.players.length !== this.players.length || !!s.zone !== this.pvp) return;
     const last = this.queue.at(-1);
     if (last && s.t <= last.t) { if (s.t > last.t - 5) this.events.push(...s.events); return; } // 순서가 뒤바뀐 것은 일만 챙긴다
     this.queue.push(s);
@@ -32,6 +35,11 @@ export class Replica {
     this.events.push(...s.events);
     if (this.events.length > 400) this.events.splice(0, this.events.length - 400);
     if (s.gems) { this.gemsBefore = this.gemsAt; this.gemsAt = { t: s.t, gems: s.gems }; }
+    if (this.pvp) {
+      this.ko = s.ko;
+      if (s.eye !== this.eye) { this.eye = s.eye; this.queue = [s]; this.time = s.t; Object.assign(this.me, s.players[s.eye]); } // 구경 시작: 화면을 옮긴다
+      if (this.eye !== this.index) return;
+    }
     // 내 체력·쓰러짐은 가장 새 것을 바로
     const mine = s.players[this.index]; const me = this.me; const wasDown = me.down;
     Object.assign(me, { hp: mine.hp, maxHp: mine.maxHp, down: mine.down, gone: mine.gone, hurt: mine.hurt, revive: mine.revive, kills: mine.kills, aura: mine.aura });
@@ -41,8 +49,9 @@ export class Replica {
   update(input, dt) {
     const me = this.me;
     const l = Math.hypot(input.x, input.y); const x = l > 1 ? input.x / l : input.x; const y = l > 1 ? input.y / l : input.y;
-    me.moving = l > 0.08 && !me.down && !this.busy && this.time !== null;
-    if (me.moving) {
+    const own = this.eye === this.index; // 구경하는 동안은 받은 대로 움직인다
+    if (own) me.moving = l > 0.08 && !me.down && !this.busy && this.time !== null;
+    if (own && me.moving) {
       const v = PLAYER_SPEED * this.move;
       me.x += x * v * dt; me.y += y * v * dt; me.walked += Math.min(1, l) * v * dt;
       me.dx = x / Math.hypot(x, y); me.dy = y / Math.hypot(x, y);
@@ -63,10 +72,12 @@ export class Replica {
     const k = b === a ? 1 : Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t)));
     this.t = mix(a.t, b.t, k); this.level = b.level; this.xp = b.xp; this.bosses = b.bosses;
     b.players.forEach((p, i) => {
-      if (i === this.index) return;
-      const o = a.players[i]; const far = Math.hypot(p.x - o.x, p.y - o.y) > 200;
+      if (i === this.index && this.eye === this.index) return;
+      if (p.hidden) { Object.assign(this.players[i], p, { aura: null }); return; }
+      const o = a.players[i].hidden ? p : a.players[i]; const far = Math.hypot(p.x - o.x, p.y - o.y) > 200;
       Object.assign(this.players[i], p, { x: far ? p.x : mix(o.x, p.x, k), y: far ? p.y : mix(o.y, p.y, k), walked: Math.abs(p.walked - o.walked) > 200 ? p.walked : mix(o.walked, p.walked, k) });
     });
+    if (b.zone) { const f = a.zone; const g = b.zone; this.zone = { ...g, x: mix(f.x, g.x, k), y: mix(f.y, g.y, k), r: mix(f.r, g.r, k) }; }
     const place = (o) => { if (o.owner >= 0) { const p = this.players[o.owner]; if (p) { o.x = p.x + o.dx; o.y = p.y + o.dy; } } return o; };
     const blend = (from, to, kk = k) => {
       if (from === to) return to.map((o) => place({ ...o }));

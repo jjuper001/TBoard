@@ -1,8 +1,8 @@
 // 같이 하기: 판을 여는 기기의 세상을 받는 사람 화면만큼 잘라 작은 바이트로 묶고 푼다. DOM·네트워크 없음
 // 자리는 받는 사람을 가운데로 한 상대 위치(1/8 단위)라 어디까지 걸어가도 2바이트면 된다
-import { ENEMIES, BOSSES } from './data.js?v=d80c4aa';
+import { ENEMIES, BOSSES } from './data.js?v=35560f9';
 
-const VERSION = 1;
+const VERSION = 1; const VERSION_PVP = 2; // 겨루기는 뒤에 구름 정보가 더 붙는다
 export const KINDS = [...Object.keys(ENEMIES), ...BOSSES.map((b) => b.id)];
 const KIND_ID = Object.fromEntries(KINDS.map((k, i) => [k, i]));
 export const SPRITES = ['s_dart', 's_knife', 's_axe', 'scythe', 'scythe2', 'book', 'book2', 's_flame', 's_flame2', 's_ice', 's_arrow', 's_poison'];
@@ -38,51 +38,61 @@ class Reader {
 }
 const bits = (...list) => list.reduce((n, b, i) => n | (b ? 1 << i : 0), 0);
 
-export function encode(world, pl, events = [], withGems = true) {
-  const w = new Writer();
-  const inView = (o, m = MARGIN) => Math.abs(o.x - pl.x) < pl.view.w / 2 + m && Math.abs(o.y - pl.y) < pl.view.h / 2 + m;
+/** 화면(view) 안에서 생긴 일인가 */
+const near = (o, eye, view, m) => Math.abs(o.x - eye.x) < view.w / 2 + m && Math.abs(o.y - eye.y) < view.h / 2 + m;
+/** 겨루기: 판을 여는 기기에서도 화면 밖에서 생긴 일은 듣지도 보지도 않게 거른다 */
+export const audible = (world, events) => (world.pvp ? events.filter((e) => e.x === undefined || near(e, world.me, world.players[0].view, 0)) : events);
+
+/** to = 받는 사람. 겨루기에서 쓰러졌으면 구경하는 사람(watch) 둘레를 보낸다. 겨루기에서는 화면 밖 상대의 자리를 아예 보내지 않는다 */
+export function encode(world, to, events = [], withGems = true) {
+  const w = new Writer(); const pl = to.watch ?? to; const { view } = to; const { pvp } = world;
+  const inView = (o, m = MARGIN) => near(o, pl, view, m);
+  const hidden = world.players.map((p) => !!pvp && !world.sees(pl, p, view));
   const list = (name, all, write) => {
     const l = []; for (const o of all) { if (l.length >= MAX[name]) break; if (inView(o)) l.push(o); }
     w.u16(l.length); for (const o of l) write(o);
   };
-  w.u8(VERSION); w.f32(world.t); w.f32(pl.x); w.f32(pl.y); w.cx = pl.x; w.cy = pl.y;
-  w.u16(world.level); w.u8((world.xp / world.xpNeed) * 255); w.u8(world.players.length);
+  w.u8(pvp ? VERSION_PVP : VERSION); w.f32(world.t); w.f32(pl.x); w.f32(pl.y); w.cx = pl.x; w.cy = pl.y;
+  world.as(pl, () => { w.u16(world.level); w.u8((world.xp / world.xpNeed) * 255); }); w.u8(world.players.length);
   for (const p of world.players) {
+    if (pvp) w.u8(bits(hidden[p.index], p.down, p.gone));
+    if (hidden[p.index]) continue;
     w.f32(p.x); w.f32(p.y); w.u16(Math.ceil(p.hp)); w.u16(p.maxHp); w.u16(p.kills);
-    w.u8(bits(p.face > 0, p.moving, p.down, p.gone, p.hurt > 0 && !p.down, p.phase !== 'play', p.aura?.evolved));
+    w.u8(bits(p.face > 0, p.moving, p.down, p.gone, (p.hurt > 0 || p.flash > 0) && !p.down, p.phase !== 'play', p.aura?.evolved));
     w.u16(p.walked % 65536); w.u8((p.revive / 3) * 255); w.u16(p.aura?.radius ?? 0);
   }
-  const bosses = world.enemies.filter((e) => e.boss && !e.dead).slice(0, 4);
+  const bosses = world.enemies.filter((e) => e.boss && !e.dead && (!pvp || inView(e))).slice(0, 4);
   w.u8(bosses.length); for (const b of bosses) { w.u8(KIND_ID[b.kind]); w.u16((b.hp / b.maxHp) * 65535); }
   list('enemies', world.enemies, (e) => {
     w.id(e.id); w.u8(KIND_ID[e.kind]); w.at(e.x, e.y);
     w.u8(bits(e.face > 0, e.flash > 0, e.slow > 0, e.freeze > 0, e.elite, e.fixed));
   });
   list('shots', world.shots, (b) => {
-    const rel = b.orbit ? b.o : null; // 책은 주인을 따라 돌게 주인에 대한 자리로
+    const rel = b.orbit && !hidden[b.o.index] ? b.o : null; // 책은 주인을 따라 돌게 주인에 대한 자리로
     w.id(b.id); w.u8(SPRITES.indexOf(b.sprite)); w.u8(rel ? rel.index + 1 : 0);
     if (rel) { w.i16((b.x - rel.x) * 8); w.i16((b.y - rel.y) * 8); } else w.at(b.x, b.y);
     w.u8((((b.rot % TAU) + TAU) % TAU / TAU) * 255); w.u8(b.scale * grow(b) * 32);
   });
   list('zones', world.zones, (z) => {
-    w.id(z.id); w.u8(z.follow ? z.o.index + 1 : 0);
-    if (z.follow) { w.i16(z.dx * 8); w.i16(z.dy * 8); } else w.at(z.x, z.y);
+    w.id(z.id); const rel = z.follow && !hidden[z.o.index]; w.u8(rel ? z.o.index + 1 : 0);
+    if (rel) { w.i16(z.dx * 8); w.i16(z.dy * 8); } else w.at(z.x, z.y);
     w.u16(z.r); w.u8(z.life * 100);
   });
   list('bullets', world.bullets, (b) => { w.id(b.id); w.at(b.x, b.y); });
   list('items', world.items, (it) => { w.id(it.id); w.u8(ITEMS.indexOf(it.kind)); w.u8(it.boss ? 1 : 0); w.at(it.x, it.y); });
   w.u8(withGems ? 1 : 0);
   if (withGems) list('gems', world.gems, (g) => { w.id(g.id); w.at(g.x, g.y); w.u8(g.v < 3 ? 0 : g.v < 12 ? 1 : 2); });
-  const evs = events.filter((e) => EVENTS.includes(e.type) && isMine(e, pl.index) && (e.x === undefined || inView(e))).slice(0, MAX.events);
+  const evs = events.filter((e) => EVENTS.includes(e.type) && isMine(e, pl.index) && (e.x === undefined || inView(e, pvp ? 0 : MARGIN))).slice(0, MAX.events);
   w.u8(evs.length);
   for (const e of evs) {
     w.u8(EVENTS.indexOf(e.type)); w.at(e.x ?? pl.x, e.y ?? pl.y);
     if (e.type === 'dmg' || e.type === 'heal') w.u16(e.n);
     else if (e.type === 'kill') { w.u8(KIND_ID[e.kind]); w.u8(e.scale * 32); w.u8(e.face > 0 ? 1 : 0); }
     else if (e.type === 'boom' || e.type === 'bolt') w.u16(e.r);
-    else if (e.type === 'slash') { w.u8(e.pl); w.u8(bits(e.side > 0, e.evolved)); w.u16(e.len); w.u16(e.half); w.i16(e.dy); }
+    else if (e.type === 'slash') { w.u8(hidden[e.pl] ? 255 : e.pl); w.u8(bits(e.side > 0, e.evolved)); w.u16(e.len); w.u16(e.half); w.i16(e.dy); }
     else if (e.type === 'sfx') w.u8(SFX.indexOf(e.name));
   }
+  if (pvp) { const z = world.zone; w.u8(pl.index); w.f32(z.x); w.f32(z.y); w.f32(z.r); w.u8(z.stage); w.u8(z.moving ? 1 : 0); w.u16(z.left * 10); w.u8(pl.ko); }
   return w.done();
 }
 
@@ -94,15 +104,16 @@ const BOSS = Object.fromEntries(BOSSES.map((b) => [b.id, b]));
 export function decode(buf) {
   try {
     const r = new Reader(buf);
-    if (r.u8() !== VERSION) return null;
+    const version = r.u8(); if (version !== VERSION && version !== VERSION_PVP) return null; const pvp = version === VERSION_PVP;
     const s = { t: r.f32() }; r.cx = r.f32(); r.cy = r.f32();
     const list = (fn, n = r.u16()) => Array.from({ length: n }, fn);
     s.level = r.u16(); s.xp = r.u8() / 255;
     s.players = list((_, index) => {
+      if (pvp) { const h = r.u8(); if (h & 1) return { index, hidden: true, down: !!(h & 2), gone: !!(h & 4) }; }
       const p = { index, x: r.f32(), y: r.f32(), hp: r.u16(), maxHp: r.u16(), kills: r.u16() };
       const f = r.u8();
       Object.assign(p, { face: f & 1 ? 1 : -1, moving: !!(f & 2), down: !!(f & 4), gone: !!(f & 8), hurt: f & 16 ? 0.3 : 0, choosing: !!(f & 32), walked: r.u16(), revive: (r.u8() / 255) * 3 });
-      const radius = r.u16(); p.aura = radius ? { radius, evolved: !!(f & 64) } : null;
+      const radius = r.u16(); p.aura = radius ? { radius, evolved: !!(f & 64) } : null; if (pvp) p.hidden = false;
       return p;
     }, r.u8());
     s.bosses = list(() => ({ kind: KINDS[r.u8()], ratio: r.u16() / 65535 }), r.u8());
@@ -126,6 +137,10 @@ export function decode(buf) {
       else if (e.type === 'sfx') e.name = SFX[r.u8()];
       return e;
     }, r.u8());
+    if (pvp) {
+      s.eye = r.u8(); s.zone = { x: r.f32(), y: r.f32(), r: r.f32(), stage: r.u8(), moving: !!r.u8(), left: r.u16() / 10 }; s.ko = r.u8();
+      if (!s.players[s.eye] || s.players[s.eye].hidden) return null;
+    }
     // 그림에 없는 이름이 섞였으면 버린다
     if ([...s.enemies, ...s.bosses].some((e) => !e.kind) || s.shots.some((b) => !b.sprite) || s.items.some((i) => !i.kind) || !s.players.length) return null;
     return s;

@@ -1,8 +1,8 @@
 // 밤의 생존자 화면 부품: 혼자 하기(app.js)와 같이 하기(room-view.js)가 같이 쓴다
-import { HEROES, WEAPONS, PASSIVES, BOSSES, SLOTS, statText } from './data.js?v=d80c4aa';
-import { ATLAS, ATLAS_SIZE } from './atlas.js?v=d80c4aa';
-import { ATLAS_URL } from './render.js?v=d80c4aa';
-import { esc } from '../../common/util.js?v=d80c4aa';
+import { HEROES, WEAPONS, PASSIVES, BOSSES, SLOTS, statText } from './data.js?v=35560f9';
+import { ATLAS, ATLAS_SIZE } from './atlas.js?v=35560f9';
+import { ATLAS_URL } from './render.js?v=35560f9';
+import { esc } from '../../common/util.js?v=35560f9';
 
 export const clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 /** 그림 한 칸을 글자처럼 넣는다 */
@@ -49,6 +49,12 @@ export function heroInfo(hero, more = '') {
 }
 export const pairList = () => `<ul class="pairs">${Object.entries(WEAPONS).map(([id, x]) => `<li>${icon(id, 26)}<span>+</span>${icon(`p_${x.pair}`, 26)}<span>→</span>${icon(`${id}2`, 26)}<small>${x.name} + ${PASSIVES[x.pair].name} = <b>${x.evo.name}</b></small></li>`).join('')}</ul>`;
 
+/** 겨루기: 움직이면서 고르게 아래쪽에 작게 놓는 창 */
+export const levelUpTray = (b, sec) => `${countdown(sec)}<div class="cards">${b.choices.map((c, i) => `<button data-pick="${i}" class="${c.level === 1 ? 'new' : ''}">
+    ${icon(c.icon, 32)}<b>${c.name}</b><small>${c.text}</small><em>${c.tag}${c.pair?.have ? ' · 짝' : ''}</em></button>`).join('')}</div>
+  <button class="ghost" data-a="reroll" ${b.rerolls ? '' : 'disabled'}>🎲 다시 뽑기 (${b.rerolls})</button>`;
+export const chestTray = (b, sec) => `${countdown(sec)}<div class="cards loot">${b.chest.map((c) => `<button data-a="close-chest" class="${c.evolved ? 'evolved' : ''}">${icon(c.icon, 32)}<b>${c.name}</b><small>${c.tag || c.text}</small></button>`).join('')}</div>`;
+
 const countdown = (sec) => (sec ? `<div class="count"><i style="animation-duration:${sec}s"></i></div>` : '');
 /** 레벨 업 창. sec을 주면 남은 시간 막대 */
 export const levelUpPanel = (b, level, sec) => `<h2>레벨 ${level}!</h2><p class="sub">하나를 고르세요</p>${countdown(sec)}
@@ -70,20 +76,24 @@ export function dealtList(weapons) {
 /** 같이 하기 결과: 사람마다 한 줄. rows = [{ name, color, hero, kills, weapons: [{ id, evolved }] }] */
 export const teamList = (rows) => `<ul class="team">${rows.map((r) => `<li style="--c:${r.color}">${icon(`${r.hero}0`, 44)}<span><b>${esc(r.name)}</b><small>${r.weapons.map((w) => icon(w.evolved ? `${w.id}2` : w.id, 20)).join('')}</small></span><em>💀 ${r.kills.toLocaleString()}</em></li>`).join('')}</ul>`;
 
+/** 겨루기 결과: 1등부터. rows에 rank·ko가 더 있다 */
+export const rankList = (rows) => `<ul class="team">${rows.map((r) => `<li class="${r.rank === 1 ? 'first' : ''}" style="--c:${r.color}"><strong>${r.rank === 1 ? '👑' : r.rank}</strong>${icon(`${r.hero}0`, 44)}<span><b>${esc(r.name)}</b><small>${r.weapons.map((w) => icon(w.evolved ? `${w.id}2` : w.id, 20)).join('')}</small></span><em>⚔ ${r.ko}<br>💀 ${r.kills.toLocaleString()}</em></li>`).join('')}</ul>`;
+
 /** 위쪽 정보. 값이 바뀐 것만 고친다 */
 export class Hud {
   constructor(el, menuLabel = '잠깐 멈추기', menuIcon = '⏸') {
     this.el = el; this.key = '';
     el.innerHTML = `<div class="xp"><i></i><b></b></div>
       <div class="top"><span class="kills"></span><span class="time"></span><button class="round" data-a="pause" aria-label="${menuLabel}">${menuIcon}</button></div>
-      <div class="slots"></div><div class="boss" hidden><b></b><div><i></i></div></div>`;
-    this.q = Object.fromEntries(['.xp i', '.xp b', '.time', '.kills', '.slots', '.boss', '.boss b', '.boss i'].map((s) => [s, el.querySelector(s)]));
+      <div class="zone" hidden></div><div class="slots"></div><div class="boss" hidden><b></b><div><i></i></div></div>`;
+    this.q = Object.fromEntries(['.xp i', '.xp b', '.time', '.kills', '.zone', '.slots', '.boss', '.boss b', '.boss i'].map((s) => [s, el.querySelector(s)]));
   }
-  /** xp 0~1, boss = { kind, ratio } 또는 없음, build = { weapons, passives } */
-  draw({ xp, level, t, kills, boss, build }) {
+  /** xp 0~1, boss = { kind, ratio } 또는 없음, build = { weapons, passives }, 겨루기: zone = 구름·남은 사람 한 줄, ko = 쓰러뜨린 사람 */
+  draw({ xp, level, t, kills, boss, build, zone = '', ko }) {
     const { q } = this;
     q['.xp i'].style.width = `${Math.min(100, xp * 100)}%`;
-    q['.xp b'].textContent = `레벨 ${level}`; q['.time'].textContent = clock(t); q['.kills'].textContent = `💀 ${kills.toLocaleString()}`;
+    q['.xp b'].textContent = `레벨 ${level}`; q['.time'].textContent = clock(t); q['.kills'].textContent = `${ko === undefined ? '' : `⚔ ${ko}  `}💀 ${kills.toLocaleString()}`;
+    if (q['.zone'].textContent !== zone) { q['.zone'].textContent = zone; q['.zone'].hidden = !zone; }
     const key = JSON.stringify([build.weapons.map((x) => [x.id, x.evolved]), build.passives.map((x) => x.id)]);
     if (key !== this.key) { this.key = key; q['.slots'].innerHTML = slots(build, 22); }
     q['.boss'].hidden = !boss;

@@ -102,7 +102,7 @@ html.solo { background: #141a2b; }
 
 /* 같이 하기 (play/ 방 안) */
 .sv.coop { text-align: left; }
-.sv.coop .stage { position: fixed; inset: 0; z-index: 40; background: var(--bg); overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; }
+.sv.coop .stage { position: fixed; inset: 0; display: block; aspect-ratio: auto; border: 0; border-radius: 0; /* 스도쿠 .stage(단계 칸) 모양 지우기 */ z-index: 40; background: var(--bg); overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; }
 .sv.coop .view { display: block; }
 .sv.coop .lobby-box { padding: 14px; border-radius: 16px; background: var(--bg); }
 .sv.coop .lobby-box > h2 { margin: 0 0 2px; color: var(--gold); font-size: 1.3rem; text-align: center; }
@@ -124,3 +124,23 @@ html.solo { background: #141a2b; }
 .sv .team li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--deep); border-left: 5px solid var(--c); }
 .sv .team span { flex: 1; min-width: 0; } .sv .team small { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
 .sv .team em { font-style: normal; font-weight: 800; }
+
+/* 겨루기 (PvP) */
+.sv.coop .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
+.sv.coop .modes button { display: grid; gap: 2px; min-height: 56px; padding: 8px 4px; border: 2px solid #475583; border-radius: 10px; background: var(--panel); }
+.sv.coop .modes button[aria-pressed="true"] { border-color: var(--gold); background: #46568a; box-shadow: 0 0 0 1px var(--gold); }
+.sv.coop .modes small { color: var(--muted); }
+.sv .zone { width: max-content; margin: 0 auto 4px; padding: 3px 12px; border-radius: 999px; background: #170a26cc; border: 1px solid #8d63c9; font-size: .86rem; font-variant-numeric: tabular-nums; }
+.sv.coop .toast { white-space: normal; word-break: keep-all; }
+.sv .tray { position: fixed; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(460px, calc(100% - 16px)); padding: 8px; border: 2px solid var(--gold); border-radius: 14px; background: #1c2440e8; z-index: 3; }
+.sv .tray .count { margin: 0 0 7px; }
+.sv .tray .cards { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.sv .tray .cards button { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; min-height: 104px; padding: 7px 3px; border: 2px solid #5a6aa0; border-radius: 10px; background: var(--panel); text-align: center; }
+.sv .tray .cards .new, .sv .tray .cards .evolved { border-color: var(--gold); }
+.sv .tray .cards b { font-size: .84rem; line-height: 1.2; word-break: keep-all; }
+.sv .tray .cards small { font-size: .74rem; line-height: 1.25; color: #d3daf0; word-break: keep-all; }
+.sv .tray .cards em { font-style: normal; font-size: .7rem; font-weight: 700; color: var(--gold); }
+.sv .tray .ghost { min-height: 38px; margin-top: 6px; font-size: .86rem; }
+.sv.coop .sv-watching { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 9px 16px; border-radius: 12px; background: #0b1020e0; font-weight: 700; text-align: center; white-space: pre-line; word-break: keep-all; pointer-events: none; }
+.sv .team strong { width: 1.6em; text-align: center; font-size: 1.15rem; }
+.sv .team .first { background: #5b4312; }

@@ -217,5 +217,38 @@ export const gapFor = (seconds, level) => Math.max(0.22, 1.1 - seconds / 1500 - 
 export const hpScale = (seconds, level) => 1 + (seconds / 60) * 0.07 + (level - 1) * 0.02;
 
 /** 같이 하기 최대 인원과, 사람 수에 따른 배율: 몬스터 수 · 체력 · 보스 체력 · 필요한 경험치 */
-export const MAX_PARTY = 4;
+export const MAX_PARTY = 6;
 export const party = (n) => ({ crowd: 1 + 0.4 * (n - 1), hp: 1 + 0.15 * (n - 1), boss: 1 + 0.75 * (n - 1), xp: 1 + 0.5 * (n - 1) });
+
+/**
+ * 겨루기(PvP) 숫자는 모두 여기. 바꾸고 싶으면 이것만 고치면 된다 (거리: 16 = 1m, 걷는 속도는 1초에 7m)
+ * stages: 암흑의 구름 단계. wait초 멈춰 있다가 move초 동안 안전한 땅의 반지름이 r까지 줄어든다.
+ *         burn = 구름 속에서 1초마다 잃는 최대 체력의 비율, crowd = 그 단계의 몬스터 수 배율(끝으로 갈수록 사람끼리 싸우게)
+ */
+export const PVP = {
+  min: 2, max: 6,          // 사람 수
+  radius: 3200,            // 처음 안전한 땅의 반지름 (200m)
+  spawnRing: 0.85,         // 처음 자리는 반지름의 이 비율 안
+  spawnGap: 1.3,           // 처음 자리끼리 떨어질 거리(반지름의 배수). 사람이 많아 안 들어가면 조금씩 줄인다
+  drift: 0.6,              // 다음 땅의 가운데가 옮겨지는 정도(줄어드는 길이의 비율). 1보다 작아야 어디 서 있어도 구름이 가까워진다
+  stages: [
+    { wait: 50, move: 50, r: 2100, burn: 0.02, crowd: 1 },
+    { wait: 30, move: 45, r: 1300, burn: 0.03, crowd: 1 },
+    { wait: 25, move: 40, r: 750, burn: 0.05, crowd: 0.8 },
+    { wait: 20, move: 35, r: 380, burn: 0.08, crowd: 0.55 },
+    { wait: 15, move: 30, r: 160, burn: 0.12, crowd: 0.3 },
+    { wait: 10, move: 30, r: 0, burn: 0.2, crowd: 0.1 },
+  ],
+  pace: 1.2,               // 몬스터가 세지는 시계의 빠르기
+  xp: 2.2,                 // 경험치 배율
+  crowdMax: 45,            // 한 사람 둘레의 몬스터 수 한도
+  elite: { every: 60, hp: 8 }, // 사람마다 정예가 나오는 간격(초)과 체력 배율
+  hitScale: 1, hitPow: 0.55, // 사람에게 주는 피해 = hitScale × (무기 피해 ^ hitPow). 센 무기 하나로 바로 쓰러지지 않게 눌러 준다
+  armor: 0.05,             // 방어 1마다 사람에게 받는 피해 감소 비율 (최대 40%)
+  hitCap: 0.25,            // 사람에게 1초에 잃을 수 있는 최대 체력의 비율
+  slow: 0.7,               // 고드름에 맞은 사람의 이동 속도
+  credit: 8,               // 사람에게 맞고 이 시간(초) 안에 몬스터·구름에 쓰러져도 때린 사람의 공
+  loot: { chest: 1, meat: 1, xp: 0.6 }, // 쓰러진 사람이 떨어뜨리는 것 (xp = 그 레벨에 필요한 경험치의 배수)
+  pick: 10, chest: 2.5,    // 고르기·상자 창 시간(초)
+  away: 15,                // 소식이 끊기고 이만큼 지나면 탈락(초). 그동안 캐릭터는 그 자리에 서 있고 맞는다
+};

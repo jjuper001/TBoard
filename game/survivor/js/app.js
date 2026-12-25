@@ -1,10 +1,10 @@
 // 밤의 생존자 혼자 하기 화면: 캐릭터 고르기 → 게임(레벨 업·상자·멈춤) → 결과
-import { World, STEP } from './game.js?v=d80c4aa';
-import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS } from './data.js?v=d80c4aa';
-import { Renderer } from './render.js?v=d80c4aa';
-import { STAGE, clock, icon, slots, makeToast, heroGrid, heroInfo, pairList, levelUpPanel, chestPanel, statList, dealtList, Hud, Controls } from './ui.js?v=d80c4aa';
-import * as store from './storage.js?v=d80c4aa';
-import * as sound from './sound.js?v=d80c4aa';
+import { World, STEP } from './game.js?v=35560f9';
+import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS } from './data.js?v=35560f9';
+import { Renderer } from './render.js?v=35560f9';
+import { STAGE, clock, icon, slots, makeToast, heroGrid, heroInfo, pairList, levelUpPanel, chestPanel, statList, dealtList, Hud, Controls } from './ui.js?v=35560f9';
+import * as store from './storage.js?v=35560f9';
+import * as sound from './sound.js?v=35560f9';
 
 const root = document.getElementById('sv');
 root.innerHTML = STAGE;
@@ -37,7 +37,7 @@ function drawTitle() {
     ${heroGrid(hero, best)}
     ${heroInfo(hero, `<p class="best">${b ? `최고 기록 ${b.win ? '👑 승리 ' : ''}${clock(b.time)} · 레벨 ${b.level} · ${b.kills.toLocaleString()}마리` : '아직 기록이 없어요'}</p>`)}
     <button class="cta" data-a="start">시작하기</button>
-    <a class="ghost together" href="../play/">👥 친구와 같이 하기 (2~4명)</a>
+    <a class="ghost together" href="../play/">👥 친구와 같이 하기 · 겨루기</a>
     <details><summary>하는 법</summary><ul>
       <li>화면 아무 곳이나 누른 채 끌면 움직여요 (컴퓨터는 방향키나 WASD)</li>
       <li>공격은 저절로 나가요. 보석을 주워 레벨을 올리고 무기나 아이템을 하나 고르세요</li>
