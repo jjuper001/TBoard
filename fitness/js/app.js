@@ -188,7 +188,7 @@ const ACT = {
     await garmin('connect', body, (r) => (r?.later ? '키를 저장했어요. 값은 조금 뒤 다시 가져와 주세요' : '연결했어요')); ui.changing = false; draw();
   },
   garminLater: () => { if (S.settings.garminLater) return go('home'); return save(() => { S.settings.garminLater = true; }, () => [putSet], '나중에 넣어도 돼요').then((ok) => ok && go('home')); },
-  garminSync: async () => { await garmin('sync', {}, () => '새로 가져왔어요'); draw(); }, garminChange: () => { ui.changing = true; draw(); }, garminCancel: () => { ui.changing = false; draw(); },
+  garminSync: async () => { await garmin('sync', {}, (r) => (r?.more ? '새로 가져왔어요. 지난 기록은 서버가 이어서 받아요' : '새로 가져왔어요')); draw(); }, garminChange: () => { ui.changing = true; draw(); }, garminCancel: () => { ui.changing = false; draw(); },
   cutAsk: () => { ui.cutting = true; draw(); }, cutCancel: () => { ui.cutting = false; draw(); }, garminCut: async (v) => { await garmin('disconnect', { wipe: v === 'all' }, () => '연결을 끊고 키를 지웠어요'); ui.cutting = false; draw(); },
   wipeAsk: () => { ui.wiping = true; draw(); }, wipeCancel: () => { ui.wiping = false; draw(); },
   wipeAll: async () => { try { await store.deleteAll(); S = await store.load(); screen = ''; toast('모두 지웠어요'); go('me/setup'); } catch (e) { toast(e.message, true); } },

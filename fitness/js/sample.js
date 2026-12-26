@@ -54,7 +54,7 @@ export function sampleStore() {
       if (action === 'connect') {
         const k = String(body.key).trim();
         if (k.length < 16) throw Object.assign(new Error('키 모양이 아니에요. Garmin 화면에서 복사한 글자를 그대로 붙여 넣어 주세요.'), { kind: 'key_shape' });
-        S.garmin = { connected: true, last4: k.slice(-4), expiresOn: body.expiresOn, lastOkAt: now, lastError: null, seen: { sleep_min: kstDay(now), sleep_score: kstDay(now), hrv: kstDay(now), rhr: kstDay(now), vo2max: '2027-01-15', activities: '2027-01-17' } };
+        S.garmin = { connected: true, last4: k.slice(-4), expiresOn: body.expiresOn, lastOkAt: now, lastError: null, seen: { sleep_min: kstDay(now), sleep_score: kstDay(now), hrv: kstDay(now), rhr: kstDay(now), vo2max: '2027-01-15', activities: '2027-01-17' }, past: { done: true, all: true, oldest: '2024-03-02', to: '2024-02-25', going: false, error: null, miss: [] } };
       } else if (action === 'sync') S.garmin.lastOkAt = now; else { S.garmin = { connected: false }; if (body.wipe) { S.nights = {}; S.acts = []; } }
     },
   };

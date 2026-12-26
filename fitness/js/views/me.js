@@ -52,16 +52,26 @@ export function setupView({ S, ui }) {
 
 const EXP = [['30', '30일'], ['90', '90일'], ['180', '180일'], ['365', '1년']];
 const ERR = { key_rejected: 'Garmin이 키를 받아 주지 않아요. 키를 바꿔 주세요.', rate_limited: '잠시 뒤 다시 가져와 주세요.', garmin_down: 'Garmin에서 답을 받지 못했어요.', key_unreadable: '저장된 키를 풀지 못했어요. 키를 다시 넣어 주세요.', server: '서버에서 처리하지 못했어요.' };
+const PAST = { summary: '하루 요약', weight: '체중', activities: '활동 목록', sleep: '잠', hrv: 'HRV', vo2: 'VO2max' }, ymd = (d) => `${d.slice(0, 4)}년 ${md(d)}`;
+/** 지난 기록을 언제 것까지 받았는지 한 줄 */
+export function pastRow(p) {
+  if (!p) return '';
+  const miss = p.miss.length ? ` 못 받은 구간이 있어요(${[...new Set(p.miss.map((k) => PAST[k] ?? '자세한 기록'))].join(', ')}). 가져올 때마다 다시 받아 봐요.` : '';
+  if (p.done) return row('c', '지난 기록', p.oldest ? `${ymd(p.oldest)}부터` : '없음', `Garmin의 첫 기록까지 살펴봤어요.${p.all ? '' : ' 화면에 안 쓰는 자세한 기록은 뒤에서 더 받는 중이에요. 매일 새벽에도 이어져요.'}${miss}`);
+  const why = p.going ? '첫 기록까지 받는 중이에요. 화면을 닫아도 이어져요.' : p.error === 'rate_limited' ? 'Garmin이 쉬라고 해서 멈췄어요. 다음에 가져올 때 이어서 받아요.' : '아직 다 받지 못했어요. 가져오면 이어서 받아요.';
+  return row('c', '지난 기록', p.to ? `${ymd(p.to)}까지` : '받는 중', `${why}${miss}`);
+}
+const DAILY = '연결해 두면 앱을 열지 않아도 서버가 매일 새벽 한 번 새 기록을 받아 와요. 화면에 안 쓰는 값도 나만 볼 수 있게 함께 저장해요. 연결을 끊으면 멈춰요.';
 export function connectView({ S, H, ui }) {
   const g = S.garmin, d = ui.draft, on = g?.connected, left = g?.expiresOn ? diffDays(g.expiresOn, H.day) : null, seen = g?.seen ?? {}, last = (k) => (seen[k] ? (seen[k] === H.day ? '오늘' : md(seen[k])) : h`<span class="none">안 옴</span>`);
   const form = h`${pick(d, 'exp', '키를 만들 때 고른 기한', EXP, { cls: 'seg', hint: '끝나기 2주 전에 알려 드려요' })}
   <div class="ask"><label for="garmin-key">Garmin 개인 API 키</label><input id="garmin-key" class="keyin" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="복사한 키를 붙여 넣기"></div>
   <div class="acts">${btn(ui.busy ? '확인하는 중' : '연결 확인하고 저장', 'garminConnect', { off: ui.busy })}${on ? btn('그만두기', 'garminCancel', { cls: 'quiet' }) : btn('나중에 넣기', 'garminLater', { cls: 'ghost' })}</div>
-  ${on ? '' : note('키가 없어도 모든 화면을 쓸 수 있어요. 잠과 운동은 손으로 적고, 키는 언제든 오른쪽 위 사람 모양 단추에서 넣으면 돼요.')}${note('키는 서버로 한 번 보내 Garmin에 확인한 뒤 암호화해 저장해요. 저장한 뒤에는 끝 네 글자만 보여요. Garmin 아이디와 비밀번호는 받지 않아요.')}`;
+  ${on ? '' : note('키가 없어도 모든 화면을 쓸 수 있어요. 잠과 운동은 손으로 적고, 키는 언제든 오른쪽 위 사람 모양 단추에서 넣으면 돼요.')}${note('키는 서버로 한 번 보내 Garmin에 확인한 뒤 암호화해 저장해요. 저장한 뒤에는 끝 네 글자만 보여요. Garmin 아이디와 비밀번호는 받지 않아요.')}${note(DAILY)}`;
   const how = h`<details class="fold" ${on ? '' : h`open`}><summary>키 만드는 방법</summary><div><ol class="how"><li>컴퓨터나 휴대폰 브라우저로 <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener noreferrer">Garmin Connect의 개인 API 키 화면</a>을 열고 로그인해요.</li><li>Create Key를 누르고 약관을 읽은 뒤 동의해요.</li><li>기한을 골라요. 1년이 가장 길어요.</li><li>Create를 누르면 키가 <b>한 번만</b> 보여요. 바로 복사해요.</li><li>이 화면에 붙여 넣고 저장해요.</li></ol>${note('키는 나만 쓰는 것이라 대화나 메모에 남기지 마세요. 잃어버리면 Garmin에서 지우고 새로 만들면 돼요.')}</div></details>`;
   return h`${!S.canGarmin ? card('Garmin', note('이 계정에서는 아직 Garmin 연결을 쓸 수 없어요. 모든 화면은 손으로 적어도 쓸 수 있어요.')) : on ? h`
   ${left != null && left <= 14 ? note(left < 0 ? '키 기한이 지났어요. 새로 만들어 바꿔 주세요.' : `키가 ${left}일 뒤에 끝나요. 새로 만들어 바꿔 주세요.`, 'warn') : ''}
-  ${card('Garmin', h`${row('c', '상태', g.lastError ? '확인 필요' : '연결됨', ERR[g.lastError] ?? '')}${row('c', '키', `•••• ${g.last4}`)}${row('c', '마지막으로 가져온 때', g.lastOkAt && when(g.lastOkAt))}${row('c', '키가 끝나는 날', g.expiresOn ? md(g.expiresOn) : '모름', g.expiresOn ? `${g.expiresOn.slice(0, 4)}년. 2주 전부터 알려 드려요` : '')}<div class="acts">${btn(ui.busy ? '가져오는 중' : '지금 가져오기', 'garminSync', { off: ui.busy })}${btn('키 바꾸기', 'garminChange', { cls: 'ghost' })}</div>`)}
+  ${card('Garmin', h`${row('c', '상태', g.lastError ? '확인 필요' : '연결됨', ERR[g.lastError] ?? '')}${row('c', '키', `•••• ${g.last4}`)}${row('c', '마지막으로 가져온 때', g.lastOkAt && when(g.lastOkAt))}${pastRow(g.past)}${g.oldFail ? note('한 달보다 오래된 기록을 불러오지 못했어요. 연결을 확인하고 앱을 다시 열어 주세요.', 'warn') : ''}${row('c', '키가 끝나는 날', g.expiresOn ? md(g.expiresOn) : '모름', g.expiresOn ? `${g.expiresOn.slice(0, 4)}년. 2주 전부터 알려 드려요` : '')}${note(DAILY)}<div class="acts">${btn(ui.busy ? '가져오는 중' : '지금 가져오기', 'garminSync', { off: ui.busy })}${btn('키 바꾸기', 'garminChange', { cls: 'ghost' })}</div>`)}
   ${ui.changing ? card('새 키 넣기', form) : ''}
   ${card('들어오는 값', h`${row('g', '잠', last('sleep_min'))}${row('g', '수면 점수', last('sleep_score'), '안 오면 잔 시간만 써요')}${row('g', 'HRV', last('hrv'))}${row('g', '안정시 심박', last('rhr'))}${row('g', '활동 목록', last('activities'), '위치와 활동 이름은 저장하지 않아요')}${row('g', 'VO2max', last('vo2max'), '안 오면 한 달에 한 번 적기')}${row('g', '체중', last('weight_kg'), '안 오면 아침에 직접 적기')}`)}
   ${card('연결 끊기', ui.cutting ? h`${note('저장된 키를 지워요. 이미 가져온 값은 어떻게 할까요?')}<div class="acts">${btn('키만 지우기', 'garminCut', { v: 'key', cls: 'danger' })}${btn('가져온 값도 지우기', 'garminCut', { v: 'all', cls: 'danger' })}${btn('그만두기', 'cutCancel', { cls: 'quiet' })}</div>` : h`${note('Garmin 화면에서도 키를 지우면 완전히 끊겨요.')}<div class="acts">${btn('연결 끊기', 'cutAsk', { cls: 'ghost' })}</div>`)}` : card('Garmin 연결', form)}
