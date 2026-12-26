@@ -1,9 +1,9 @@
 // 같이 하기에서 참가한 사람의 세상: 받은 상태 두 개 사이를 이어 부드럽게 보여 주고, 내 캐릭터는 기다리지 않고 바로 움직인다
 // (DOM·네트워크 없음. render.js가 World와 똑같이 읽는다)
-import { Props } from './props.js?v=1ea319b';
-import { PLAYER_SPEED, startAt } from './game.js?v=1ea319b';
-import { footing, openLand } from './terrain.js?v=1ea319b';
-import { use, advance, canUse, skillOf } from './skill.js?v=1ea319b';
+import { Props } from './props.js?v=316f1a7';
+import { PLAYER_SPEED, startAt } from './game.js?v=316f1a7';
+import { footing, openLand } from './terrain.js?v=316f1a7';
+import { use, advance, canUse, skillOf } from './skill.js?v=316f1a7';
 
 const DELAY = 0.12;     // 이만큼 지난 모습을 그린다 (늦게 온 상태를 기다릴 여유). 서버를 거치면 소식이 뜸해 더 길게 (wait)
 const mix = (a, b, k) => a + (b - a) * k;

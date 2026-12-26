@@ -9,7 +9,7 @@
   const KEY = 'jb-prod-settings';             // 게시판(J-Board)과 같이 쓰는 기억 (예외 키)
   // 막는 스위치와 문구(게시판과 같게). 둘 다 꺼졌으면 앞의 것을 보인다
   const SWITCHES = [
-    ['prod_login', '지금은 이 사이트를 쓸 수 없어요.'],
+    ['prod_login', 'Closed'],
     ['prod_arcade', '지금은 이 사이트에서 오락실을 열 수 없어요.'],
   ];
   const WAIT_MS = 2000;                       // 이만큼 답이 없으면 기억한 값으로 정한다
@@ -86,7 +86,7 @@
   }
   // → { prod_login, prod_arcade, … }. 읽지 못하면 던진다
   async function readSettings() {
-    const { SUPABASE_URL, SUPABASE_KEY } = await import('./config.js?v=1ea319b');
+    const { SUPABASE_URL, SUPABASE_KEY } = await import('./config.js?v=316f1a7');
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/server_settings`, {
       method: 'POST', cache: 'no-store', headers: { apikey: SUPABASE_KEY, 'content-type': 'application/json' }, body: '{}',
     });

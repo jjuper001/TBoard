@@ -6,8 +6,8 @@
 // - 참가한 사람이 부른다. 글이 빠졌을 수 있어 답이 없으면 같은 글을 다시 보낸다
 // - RELAY_AFTER 안에 직접 안 이어지면 서버로 잇고, 직접 연결도 가끔 다시 해 본다 (되면 그쪽으로 옮긴다)
 // - 같은 사람(같은 계정)이 두 화면으로 들어와 있으면 나중에 연 화면만 쓴다. 안 그러면 엉뚱한 화면이 답해서 한쪽만 이어진다
-import { openRoom } from '../../common/room.js?v=1ea319b';
-import { Pipe, ratesFor } from './relay.js?v=1ea319b';
+import { openRoom } from '../../common/room.js?v=316f1a7';
+import { Pipe, ratesFor } from './relay.js?v=316f1a7';
 
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 const NET = 2;             // 주고받는 방식 번호. 다르면 어느 한쪽이 옛 화면

@@ -1,12 +1,12 @@
 // 판타지 서바이벌 혼자 하기 화면: 캐릭터 고르기 → 게임(레벨 업·상자·멈춤) → 결과
-import { World, STEP } from './game.js?v=1ea319b';
-import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=1ea319b';
-import { Renderer } from './render.js?v=1ea319b';
-import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, heroInfo, pairList, fusionList, statList, dealtList, Hud, Controls } from './ui.js?v=1ea319b';
-import { makePanels, makeSoundButtons } from './panels.js?v=1ea319b';
-import { randomLand } from './terrain.js?v=1ea319b';
-import * as store from './storage.js?v=1ea319b';
-import * as sound from './sound.js?v=1ea319b';
+import { World, STEP } from './game.js?v=316f1a7';
+import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=316f1a7';
+import { Renderer } from './render.js?v=316f1a7';
+import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, heroInfo, pairList, fusionList, statList, dealtList, Hud, Controls } from './ui.js?v=316f1a7';
+import { makePanels, makeSoundButtons } from './panels.js?v=316f1a7';
+import { randomLand } from './terrain.js?v=316f1a7';
+import * as store from './storage.js?v=316f1a7';
+import * as sound from './sound.js?v=316f1a7';
 
 const root = document.getElementById('sv');
 root.innerHTML = STAGE;
@@ -47,9 +47,10 @@ function drawTitle() {
       <li>무기를 레벨 ${MAX_LEVEL}까지 키우고 짝이 되는 아이템을 들고 상자를 열면 무기가 진화해요. 짝 아이템은 무기에 합쳐져 효과만 남고, 빈 칸에는 새 무기나 아이템을 더 넣을 수 있어요</li>
       <li><b>합체</b>: 서로 어울리는 무기 둘을 모두 레벨 ${MAX_LEVEL}까지 키우고 상자를 열면 하나로 합쳐져 더 세지고 칸이 하나 비어요. 고르는 창의 🔗가 합쳐지는 무기예요</li>
       <li>나무와 상자를 부수면 체력·보석·자석이 나올 수 있어요. 벽 뒤에서는 날아오는 탄이 막혀요. 보스는 모두 부수며 지나가요</li>
-      <li>레벨이 오를수록 괴물도 많아져요. ${BOSSES.map((x) => x.at / 60).join('·')}분에 보스가 나와요</li>
+      <li>레벨이 오를수록 괴물도 많아져요. ${BOSSES.map((x) => x.at / 60).join('·')}분에 보스가 나오고, 레벨이 높으면 그 사이에도 더 자주 나와요. 보스는 한 번에 하나만 나와요</li>
+      <li>기술이 많아지면 이펙트가 옅어지고 약한 기술은 안 보여요. 안 보여도 피해는 그대로예요</li>
       <li>지역은 판마다 무작위예요. 중간에 열리는 <b>특별 스테이지</b>를 깨면 다음 지역으로 넘어가요(보스와 싸우는 중이면 보스를 잡은 뒤에). 하늘색 화살표가 목표를 가리켜요</li>
-      <li>보스가 기술을 쓰기 전에 바닥에 표시가 차올라요. <b>노랑은 약, 주황은 중, 빨강은 강, 분홍 💀은 한 방에 쓰러져요</b>. 뒤로 갈수록 넓고 빨라져요. 더블 클릭 기술로 피하세요. 다 차기 전에 벗어나세요</li></ul>
+      <li>보스가 기술을 쓰기 전에 바닥에 표시가 차올라요. <b>분홍색은 맞으면 한 방에 쓰러져요</b>. 뒤로 갈수록 넓고 빨라져요. 더블 클릭 기술로 피하세요. 다 차기 전에 벗어나세요</li></ul>
       <h2>진화: 무기와 짝 아이템</h2>${pairList()}<h2>합체: 어울리는 무기 둘</h2>${fusionList()}
     </details>
     <p class="credit">그림: Dungeon Crawl Stone Soup 타일 (CC0) · 이펙트 일부: pixelfx (MIT)</p>
@@ -158,7 +159,7 @@ function frame(now) {
     else if (world.phase === 'over' || world.phase === 'win') showResult();
   }
   panels.tick();
-  renderer.draw(world, live ? dt : 0, live || world.phase === 'chest' ? dt : 0);
+  renderer.weapons = world.weapons; renderer.draw(world, live ? dt : 0, live || world.phase === 'chest' ? dt : 0);
 }
 
 resize();

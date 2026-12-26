@@ -1,7 +1,7 @@
 // 판타지 서바이벌 무기: 무기마다 쏘는 방법(FIRE)과 날아가는 것·땅에 남는 것의 움직임. DOM 없음
 // g = 세상(World), w = 무기, s = 지금 레벨·능력치를 더한 무기 숫자(g.weaponStats). 숫자는 data.js의 WEAPONS
 // 새 무기: data.js의 WEAPONS에 숫자를 넣고 여기 FIRE에 같은 이름으로 쏘는 방법을 넣는다
-import { FUSIONS } from './data.js?v=1ea319b';
+import { FUSIONS } from './data.js?v=316f1a7';
 
 const TAU = Math.PI * 2;
 

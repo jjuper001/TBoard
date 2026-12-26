@@ -1,11 +1,11 @@
 // 같이 하기: 판을 여는 기기의 세상을 받는 사람 화면만큼 잘라 작은 바이트로 묶고 푼다. DOM·네트워크 없음
 // 자리는 받는 사람을 가운데로 한 상대 위치(1/8 단위)라 어디까지 걸어가도 2바이트면 된다
-import { ENEMIES, BOSSES, CLASSES, PROPS } from './data.js?v=1ea319b';
-import { KINDS as SKILLS } from './skill.js?v=1ea319b';
-import { KINDS as MISSIONS } from './mission.js?v=1ea319b';
-import { REGIONS } from './terrain.js?v=1ea319b';
+import { ENEMIES, BOSSES, CLASSES, PROPS } from './data.js?v=316f1a7';
+import { KINDS as SKILLS } from './skill.js?v=316f1a7';
+import { KINDS as MISSIONS } from './mission.js?v=316f1a7';
+import { REGIONS } from './terrain.js?v=316f1a7';
 
-const VERSION = 7; const VERSION_PVP = 8; // 겨루기는 뒤에 구름 정보가 더 붙는다
+const VERSION = 9; const VERSION_PVP = 10; // 겨루기는 뒤에 구름 정보가 더 붙는다
 export const KINDS = [...Object.keys(ENEMIES), ...BOSSES.map((b) => b.id)];
 const KIND_ID = Object.fromEntries(KINDS.map((k, i) => [k, i]));
 export const SPRITES = ['s_dart', 's_knife', 's_axe', 'scythe', 'scythe2', 'book', 'book2', 's_flame', 's_flame2', 's_ice', 's_arrow', 's_poison', 's_spear', 's_spirit', 's_spirit2', 'mine', 'mine2'];
@@ -96,13 +96,13 @@ export function encode(world, to, events = [], withGems = true) {
     w.u8(EVENTS.indexOf(e.type)); w.at(e.x ?? pl.x, e.y ?? pl.y);
     if (e.type === 'dmg' || e.type === 'heal') w.u16(e.n);
     else if (e.type === 'kill') { w.u8(KIND_ID[e.kind]); w.u8(e.scale * 32); w.u8(e.face > 0 ? 1 : 0); }
-    else if (e.type === 'boom' || e.type === 'bolt') w.u16(e.r);
+    else if (e.type === 'boom' || e.type === 'bolt') w.u16(far(e));
     else if (e.type === 'slash') { w.u8(hidden[e.pl] ? 255 : e.pl); w.u8(bits(e.side > 0, e.evolved)); w.u16(e.len); w.u16(e.half); w.i16(e.dy); }
     else if (e.type === 'ult') { w.u8(hidden[e.pl] ? 255 : e.pl); w.u8(CLS.indexOf(e.cls)); }
     else if (e.type === 'pick') w.u8(ITEMS.indexOf(e.kind)); else if (e.type === 'gem') w.u8(e.size); else if (e.type === 'chest') w.u8(bits(e.evolved, e.boss));
     else if (e.type === 'sfx') w.u8(SFX.indexOf(e.name));
-    else if (e.type === 'wave') { w.u16(e.r); w.u8(e.tone); } else if (e.type === 'warn') w.u8(e.p); else if (e.type === 'smash') w.u8(PROP.indexOf(e.kind));
-    else if (e.type === 'beam') { w.i16(e.a * 1000); w.u16(e.len); w.u8(e.wide); w.u8(e.evolved ? 1 : 0); }
+    else if (e.type === 'wave') { w.u16(far(e)); w.u8(e.tone); } else if (e.type === 'warn') w.u8(e.p); else if (e.type === 'smash') w.u8(PROP.indexOf(e.kind));
+    else if (e.type === 'beam') { w.i16(e.a * 1000); w.u16(e.len); w.u8(e.wide); w.u8(bits(e.evolved, e.foe || e.keep)); }
     else if (e.type === 'skill') { w.u8(hidden[e.pl] ? 255 : e.pl); w.u8(SKILLS.indexOf(e.kind)); w.u8(e.arrive ? 1 : 0); w.i16(e.dx * 1000); w.i16(e.dy * 1000); }
   }
   const gone = []; world.props?.each(world.map, pl.x - view.w / 2 - MARGIN, pl.y - view.h / 2 - MARGIN, pl.x + view.w / 2 + MARGIN, pl.y + view.h / 2 + MARGIN, (o) => { if (gone.length < 90 && world.props.broken.has(o.id)) gone.push(o.id); }, true); // 부서진 기물
@@ -116,6 +116,10 @@ export function encode(world, to, events = [], withGems = true) {
   if (pvp) { const z = world.zone; w.u8(pl.index); w.f32(z.x); w.f32(z.y); w.f32(z.r); w.u8(z.stage); w.u8(z.moving ? 1 : 0); w.u16(z.left * 10); w.u8(pl.ko); }
   return w.done();
 }
+
+/** 반지름의 맨 윗자리: 약한 기술로 치지 않는 이펙트 (crowd.js) */
+const far = (e) => Math.min(0x7fff, Math.round(e.r)) | (e.foe || e.keep ? 0x8000 : 0);
+const reach = (e, n) => { e.r = n & 0x7fff; if (n & 0x8000) e.keep = true; };
 
 /** 책이 나타나고 사라질 때 커지고 작아지는 정도 */
 export const grow = (b) => (b.orbit ? Math.max(0, Math.min(1, b.age * 4, b.life > 1e6 ? 1 : b.life * 4)) : 1);
@@ -153,13 +157,13 @@ export function decode(buf) {
       const e = r.at({ type: EVENTS[r.u8()] });
       if (e.type === 'dmg' || e.type === 'heal') e.n = r.u16();
       else if (e.type === 'kill') { e.kind = KINDS[r.u8()]; e.scale = r.u8() / 32; e.face = r.u8() ? 1 : -1; }
-      else if (e.type === 'boom' || e.type === 'bolt') e.r = r.u16();
+      else if (e.type === 'boom' || e.type === 'bolt') reach(e, r.u16());
       else if (e.type === 'slash') { e.pl = r.u8(); const f = r.u8(); e.side = f & 1 ? 1 : -1; e.evolved = !!(f & 2); e.len = r.u16(); e.half = r.u16(); e.dy = r.i16(); }
       else if (e.type === 'ult') { e.pl = r.u8(); e.cls = CLS[r.u8()]; }
       else if (e.type === 'pick') e.kind = ITEMS[r.u8()]; else if (e.type === 'gem') e.size = r.u8(); else if (e.type === 'chest') { const f = r.u8(); e.evolved = !!(f & 1); e.boss = !!(f & 2); }
       else if (e.type === 'sfx') e.name = SFX[r.u8()];
-      else if (e.type === 'wave') { e.r = r.u16(); e.tone = r.u8(); } else if (e.type === 'warn') e.p = r.u8(); else if (e.type === 'smash') e.kind = PROP[r.u8()];
-      else if (e.type === 'beam') { e.a = r.i16() / 1000; e.len = r.u16(); e.wide = r.u8(); e.evolved = !!r.u8(); }
+      else if (e.type === 'wave') { reach(e, r.u16()); e.tone = r.u8(); } else if (e.type === 'warn') e.p = r.u8(); else if (e.type === 'smash') e.kind = PROP[r.u8()];
+      else if (e.type === 'beam') { e.a = r.i16() / 1000; e.len = r.u16(); e.wide = r.u8(); const f = r.u8(); e.evolved = !!(f & 1); if (f & 2) e.keep = true; }
       else if (e.type === 'skill') { e.pl = r.u8(); e.kind = SKILLS[r.u8()]; e.arrive = !!r.u8(); e.dx = r.i16() / 1000; e.dy = r.i16() / 1000; }
       return e;
     }, r.u8());

@@ -5,22 +5,22 @@
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (party.js)
 // - 싸움은 판을 여는 사람(host) 기기에서만 돌고, 1초에 15번 각자 화면만큼 잘라 직접 연결(net.js)로 보낸다. 받은 사람은 replica.js로 이어 그린다
 // - 자기 캐릭터는 각자 기기에서 바로 움직이고 자리만 알려 준다. 맞음·경험치·선택지는 host가 정한다
-import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=1ea319b';
-import { Arena } from './pvp.js?v=1ea319b';
-import { Party, seatsMax, seatsMin, seating } from './party.js?v=1ea319b';
-import { HEROES, MAPS, PVP, BOTS, CHARGE_LEVELS, SKILL_COOLDOWN, CLASS_BONUS_TEXT } from './data.js?v=1ea319b';
-import { Replica } from './replica.js?v=1ea319b';
-import { encode, decode, isMine, audible } from './codec.js?v=1ea319b';
-import { openLinks } from './net.js?v=1ea319b';
-import { stateText, whyText, netPanel, takenHTML } from './net-view.js?v=1ea319b';
-import { Renderer } from './render.js?v=1ea319b';
-import { STAGE, clock, icon, slots, makeToast, heroGrid, heroInfo, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, Hud, Controls } from './ui.js?v=1ea319b';
-import { makePanels, makeSoundButtons } from './panels.js?v=1ea319b';
-import * as store from './storage.js?v=1ea319b';
-import * as sound from './sound.js?v=1ea319b';
-import { esc } from '../../common/util.js?v=1ea319b';
-import { createSession } from '../../common/session.js?v=1ea319b';
-import { createFinisher, survivorResult } from '../../play/js/results.js?v=1ea319b';
+import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=316f1a7';
+import { Arena } from './pvp.js?v=316f1a7';
+import { Party, seatsMax, seatsMin, seating } from './party.js?v=316f1a7';
+import { HEROES, MAPS, PVP, BOTS, CHARGE_LEVELS, SKILL_COOLDOWN, CLASS_BONUS_TEXT } from './data.js?v=316f1a7';
+import { Replica } from './replica.js?v=316f1a7';
+import { encode, decode, isMine, audible } from './codec.js?v=316f1a7';
+import { openLinks } from './net.js?v=316f1a7';
+import { stateText, whyText, netPanel, takenHTML } from './net-view.js?v=316f1a7';
+import { Renderer } from './render.js?v=316f1a7';
+import { STAGE, clock, icon, slots, makeToast, heroGrid, heroInfo, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, Hud, Controls } from './ui.js?v=316f1a7';
+import { makePanels, makeSoundButtons } from './panels.js?v=316f1a7';
+import * as store from './storage.js?v=316f1a7';
+import * as sound from './sound.js?v=316f1a7';
+import { esc } from '../../common/util.js?v=316f1a7';
+import { createSession } from '../../common/session.js?v=316f1a7';
+import { createFinisher, survivorResult } from '../../play/js/results.js?v=316f1a7';
 
 const SEND = 1 / 15;         // 상태 보내기 간격 (보석은 세 번에 한 번)
 const REPORT = 1 / 20;       // 내 자리 알리기 간격
@@ -141,7 +141,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       <li>고르는 동안에도 움직일 수 있어요. 그동안에도 맞아요</li>
       <li>👑 표시된 사람의 기기에서 게임이 돌아요. 그 사람이 나가거나 새로고침하면 판이 끝나요</li></ul>` : `<ul class="tips"><li>경험치와 레벨은 함께 오르고, 무기는 각자 골라요. 고르는 ${PICK_SECONDS}초 동안은 맞지 않아요</li>
       <li>중간에 열리는 <b>특별 스테이지</b>를 함께 깨면 다음 지역으로 넘어가요(보스와 싸우는 중이면 잡은 뒤에). 하늘색 화살표가 목표를 가리켜요</li>
-      <li>보스 기술은 바닥에 먼저 표시돼요. 노랑은 약, 주황은 중, 빨강은 강, 분홍 💀은 한 방이에요. 더블 클릭 기술로 피하세요</li>
+      <li>보스 기술은 바닥에 먼저 표시돼요. 분홍색은 맞으면 한 방에 쓰러져요. 더블 클릭 기술로 피하세요</li>
       <li>쓰러진 친구 옆에 3초 서 있으면 일으킬 수 있어요. 모두 쓰러지면 끝나요</li>
       <li>화면 밖 친구는 가장자리에 화살표로 보여요</li>
       <li>👑 표시된 사람의 기기에서 게임이 돌아요. 그 사람이 나가거나 새로고침하면 판이 끝나요</li></ul>`}`;
@@ -378,7 +378,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       if (pvp && ready && !world.ended) { const r = renderer.region(world); if (r !== region) { if (region) toast(`${MAPS[r].mark} ${MAPS[r].name}`); region = r; } }
       if (build) hud.draw({ ...mine, t: world.t, kills: pvp ? world.me.kills : world.kills, ko: pvp ? (hosting ? world.me.ko : world.ko) : undefined, zone: zoneText(), boss: boss && { kind: boss.kind, ratio: boss.ratio ?? boss.hp / boss.maxHp }, build });
       panels.tick(); if (!world.ended) showChoice(); if (pvp) showWatching();
-      if (ready) renderer.draw(world, dt);
+      renderer.weapons = build?.weapons; if (ready) renderer.draw(world, dt);
     }
     requestAnimationFrame(frame);
     if (new URLSearchParams(location.search).has('local')) window.__survivor = { world, renderer, links, hosting, get build() { return build; } };

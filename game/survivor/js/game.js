@@ -7,18 +7,18 @@
 // - 겨루기(pvp.js의 Arena)는 이 규칙 위에 구름·사람끼리 공격을 더한다. 여기서는 몇 군데(targets·scale·pace·near의 owner 등)만 바꿀 수 있게 열어 둔다
 // - 같이 하기: 세상은 멈추지 않고 고르는 사람만 보호받는다 (사람마다 p.phase). 쓰러지면 친구가 옆에 서서 일으키고, 모두 쓰러지면 끝
 import {
-  BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, MAX_LEVEL, SLOTS,
+  BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, BOSS_MORE, bossRest, MAX_LEVEL, SLOTS,
   MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText, CLASS_BONUS, isMyClass, TOUR, WALK, FUSIONS, FUSE_BOOST, fusionsOf, GROWTH, SHIELD, BOTS, chargesAt,
-} from './data.js?v=1ea319b';
-import { use, advance, canUse, dodges, skillOf } from './skill.js?v=1ea319b';
-import { footing, openLand } from './terrain.js?v=1ea319b';
-import { runMission } from './mission.js?v=1ea319b';
-import { ultimate } from './ultimate.js?v=1ea319b';
-import { runFx } from './skillfx.js?v=1ea319b';
-import { bossTurn, runMarks } from './boss.js?v=1ea319b';
-import { brain } from './bot.js?v=1ea319b';
-import { Props, chop, drink } from './props.js?v=1ea319b';
-import { runWeapon, moveShots, runZones } from './weapons.js?v=1ea319b';
+} from './data.js?v=316f1a7';
+import { use, advance, canUse, dodges, skillOf } from './skill.js?v=316f1a7';
+import { footing, openLand } from './terrain.js?v=316f1a7';
+import { runMission } from './mission.js?v=316f1a7';
+import { ultimate } from './ultimate.js?v=316f1a7';
+import { runFx } from './skillfx.js?v=316f1a7';
+import { bossTurn, runMarks } from './boss.js?v=316f1a7';
+import { brain } from './bot.js?v=316f1a7';
+import { Props, chop, drink } from './props.js?v=316f1a7';
+import { runWeapon, moveShots, runZones } from './weapons.js?v=316f1a7';
 
 export const STEP = 1 / 60;
 export const PLAYER_SPEED = WALK;
@@ -79,6 +79,7 @@ export class World {
     this.later = [];       // 조금 뒤에 할 일 { at, run }
     this.nextId = 1;
     this.bossIndex = 0;
+    this.calm = 0; this.pause = 0; // 보스 없이 지난 초, 보스를 잡은 뒤 쉬는 남은 초
     this.nextElite = 60;
     this.nextSwarm = 95;
     this.spawnIn = 0.4;
@@ -331,12 +332,22 @@ export class World {
       }
     }
     if (this.t >= this.nextSwarm) { this.nextSwarm += 45 + this.rand() * 25; this.as(this.alive[Math.floor(this.rand() * this.alive.length)] ?? this.p, () => this.swarm(minute)); }
-    const boss = BOSSES[this.bossIndex];
-    if (boss && this.t >= boss.at) {
-      this.bossIndex++;
-      this.addEnemy(boss.id, this.spot(50), { def: boss, boss: true, last: !!boss.last, name: boss.name, scale: boss.scale, shots: boss.shots, xp: 60, speed: boss.speed });
-      this.emit('boss', { name: boss.name });
-    }
+    this.nextBoss(dt);
+  }
+
+  /** 보스는 한 번에 하나만. 정해진 시각의 보스가 먼저이고, 그 사이에는 레벨이 높을수록 자주 이미 만난 보스가 나온다 */
+  nextBoss(dt) {
+    if (this.enemies.some((e) => e.boss && !e.dead)) { this.calm = 0; this.pause = BOSS_MORE.after; return; }
+    this.calm += dt; this.pause = Math.max(0, this.pause - dt);
+    const next = BOSSES[this.bossIndex];
+    if (next && this.t >= next.at) { if (!this.pause) { this.bossIndex++; this.callBoss(next); } return; }
+    if (!next || !this.bossIndex || this.calm < bossRest(this.level) || next.at - this.t < BOSS_MORE.room || this.mission || this.ready) return; // 특별 스테이지 중에는 기다린다
+    const def = BOSSES[Math.floor(this.rand() * this.bossIndex)];
+    this.callBoss(def, Math.max(1, (BOSSES[this.bossIndex - 1].hp * BOSS_MORE.hp) / def.hp));
+  }
+  callBoss(def, hpMul = 1) {
+    this.addEnemy(def.id, this.spot(50), { def, boss: true, last: !!def.last, name: def.name, scale: def.scale, shots: def.shots, xp: 60, speed: def.speed, hpMul });
+    this.emit('boss', { name: def.name });
   }
 
   /** 특별한 무리: 박쥐 떼가 가로지르거나, 가시덤불이 둘러싼다 */

@@ -17,8 +17,8 @@
 //      칸은 넓이의 절반 이상 닦이면 고를 수 있음 (Effects에는 그때 그 칸을 닦았다고 알림 → 판정·메시지는 그대로)
 //   이름표 아래·내 아이템 머리글 아이콘: 남은 시간만큼 아래쪽만 색 (지난 비율만큼 위에서부터 회색)
 //   ❓ 단추: 아이템 6개 설명 창
-import { ITEMS, ITEM_KINDS, bagList, Effects, isAttack, ICE_TAPS, PRIZE, BOMB_FLY_MS, BOMB_GAP_MS, SOOT_MS, MOLE_RUN_MS, MOLE_UP_MS, MOLE_GAP_MS, BONUS } from './items.js?v=1ea319b';
-import { esc } from '../../common/util.js?v=1ea319b';
+import { ITEMS, ITEM_KINDS, bagList, Effects, isAttack, ICE_TAPS, PRIZE, BOMB_FLY_MS, BOMB_GAP_MS, SOOT_MS, MOLE_RUN_MS, MOLE_UP_MS, MOLE_GAP_MS, BONUS } from './items.js?v=316f1a7';
+import { esc } from '../../common/util.js?v=316f1a7';
 
 // ── 그림 (아이템전 판이 시작될 때만 불러옴. 두더지는 그림이 없어 이모지 그대로) ──
 const IMG = (name) => new URL(`../img/item/${name}.webp`, import.meta.url).href;

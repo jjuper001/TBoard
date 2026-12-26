@@ -2,8 +2,8 @@
 // mark = { s 모양(0 원 · 1 줄 · 2 부채꼴 · 3 고리), p 세기(0 약 · 1 중 · 2 강 · 3 즉사), x, y, r 반지름·길이, a 방향,
 //          w 줄 너비 절반·부채 각도 절반(라디안×100)·고리 안쪽 반지름(255까지), t, dur, name 기술 번호, e 보스, fire() }
 // 도망만 다녀서는 못 피하게: 가는 쪽을 미리 노리거나(ahead) 바깥이 위험하고 안쪽이 안전한 기술을 섞는다
-import { BOSS_POWER, BOSS_MOVES, BOSS_CHARGE, WALK } from './data.js?v=1ea319b';
-import { chop } from './props.js?v=1ea319b';
+import { BOSS_POWER, BOSS_MOVES, BOSS_CHARGE, WALK } from './data.js?v=316f1a7';
+import { chop } from './props.js?v=316f1a7';
 
 export const MOVES = Object.keys(BOSS_MOVES);
 const R = 9; // 사람 몸
@@ -39,8 +39,8 @@ const ahead = (e, p, sec) => { const o = e.seen?.get(p.index); return { x: p.x +
 /** 반은 지금 자리를, 반은 가는 쪽을 노린다 (한 가지 버릇으로는 다 피할 수 없게) */
 const guess = (w, e, p, sec) => (w.rand() < 0.5 ? { x: p.x, y: p.y } : ahead(e, p, sec));
 const later = (e, at, go) => { (e.plan ??= []).push({ at, go }); };
-const boom = (w, m) => { w.emit('boom', { x: m.x, y: m.y, r: m.r }); strike(w, m); };
-const ray = (w, m) => { w.emit('beam', { x: m.x + (Math.cos(m.a) * m.r) / 2, y: m.y + (Math.sin(m.a) * m.r) / 2, a: m.a, len: m.r, wide: m.w * 0.7, evolved: true }); strike(w, m); };
+const boom = (w, m) => { w.emit('boom', { foe: true, x: m.x, y: m.y, r: m.r }); strike(w, m); };
+const ray = (w, m) => { w.emit('beam', { foe: true, x: m.x + (Math.cos(m.a) * m.r) / 2, y: m.y + (Math.sin(m.a) * m.r) / 2, a: m.a, len: m.r, wide: m.w * 0.7, evolved: true }); strike(w, m); };
 
 /** 돌진 한 번. 안내가 차는 시간을 돌려준다 */
 function charge(w, e, to, mk, p, dur) {
@@ -53,7 +53,7 @@ function charge(w, e, to, mk, p, dur) {
 /** 기술마다 안내를 놓고, 다 끝날 때까지의 시간을 돌려준다. d = 안내가 차는 시간 */
 const CAST = {
   /** 제자리 내려찍기 */
-  slam(w, e, to, mk, p, d0) { const d = p < 2 ? d0 * 1.15 : d0; mk({ s: 0, dur: d, x: e.x, y: e.y, r: (e.r + 95) * rage(e).area, fire(m) { w.emit('wave', { x: m.x, y: m.y, r: m.r, tone: 1 }); chop(w, m.x, m.y, m.r * 0.8, true); strike(w, m); } }); return d; },
+  slam(w, e, to, mk, p, d0) { const d = p < 2 ? d0 * 1.15 : d0; mk({ s: 0, dur: d, x: e.x, y: e.y, r: (e.r + 95) * rage(e).area, fire(m) { w.emit('wave', { foe: true, x: m.x, y: m.y, r: m.r, tone: 1 }); chop(w, m.x, m.y, m.r * 0.8, true); strike(w, m); } }); return d; },
   /** 돌진: 줄로 보여 준 만큼 멀리 달린다 */
   charge(w, e, to, mk, p, d) { return charge(w, e, to, mk, p, d); },
   /** 연속 돌진: 멈춘 자리에서 다시 노리고 달린다 (이어지는 것은 bossTurn에서) */
@@ -62,7 +62,7 @@ const CAST = {
   jump(w, e, to, mk, p, d0) {
     const d = p < 2 ? d0 * 1.2 : d0;
     const at = guess(w, e, to, d * 0.8);
-    const m = mk({ s: 0, dur: d, x: at.x, y: at.y, r: (e.r + 72) * rage(e).area, fire() { e.leap = null; e.air = 0; e.x = m.x; e.y = m.y; w.emit('wave', { x: m.x, y: m.y, r: m.r, tone: 1 }); chop(w, m.x, m.y, m.r * 0.8, true); strike(w, m); } });
+    const m = mk({ s: 0, dur: d, x: at.x, y: at.y, r: (e.r + 72) * rage(e).area, fire() { e.leap = null; e.air = 0; e.x = m.x; e.y = m.y; w.emit('wave', { foe: true, x: m.x, y: m.y, r: m.r, tone: 1 }); chop(w, m.x, m.y, m.r * 0.8, true); strike(w, m); } });
     e.leap = { x: e.x, y: e.y, m }; return d;
   },
   /** 미사일: 사람마다 한 발씩, 나머지는 둘레에 흩어져 차례로 떨어진다 */
@@ -77,15 +77,15 @@ const CAST = {
   /** 부채꼴 숨결 */
   breath(w, e, to, mk, p, d) {
     const a = Math.atan2(to.y - e.y, to.x - e.x);
-    mk({ s: 2, x: e.x, y: e.y, r: 270 * rage(e).area, a, w: 58, fire(m) { for (let k = 1; k <= 3; k++) for (let i = -1; i <= 1; i++) { const b = a + i * 0.38; w.emit('boom', { x: m.x + Math.cos(b) * k * m.r * 0.3, y: m.y + Math.sin(b) * k * m.r * 0.3, r: 26 + k * 12 }); } strike(w, m); } });
+    mk({ s: 2, x: e.x, y: e.y, r: 270 * rage(e).area, a, w: 58, fire(m) { for (let k = 1; k <= 3; k++) for (let i = -1; i <= 1; i++) { const b = a + i * 0.38; w.emit('boom', { foe: true, x: m.x + Math.cos(b) * k * m.r * 0.3, y: m.y + Math.sin(b) * k * m.r * 0.3, r: 26 + k * 12 }); } strike(w, m); } });
     return d;
   },
   /** 고리 폭발: 바깥이 터지고 보스 바로 곁이 안전하다. 강부터는 바로 내려찍기가 이어져 다시 나와야 한다. 넓이는 안팎 어느 쪽으로든 걸어 나갈 수 있는 만큼 */
   ring(w, e, to, mk, p, d) {
     const dur = d * 1.35; const hole = e.r + 95;
-    mk({ s: 3, x: e.x, y: e.y, w: hole, r: hole + 2 * WALK * (dur - 0.25) * 0.72, dur, fire(m) { const mid = (m.w + m.r) / 2; for (let i = 0; i < 12; i++) w.emit('boom', { x: m.x + Math.cos((i / 12) * TAU) * mid, y: m.y + Math.sin((i / 12) * TAU) * mid, r: (m.r - m.w) * 0.36 }); strike(w, m); } });
+    mk({ s: 3, x: e.x, y: e.y, w: hole, r: hole + 2 * WALK * (dur - 0.25) * 0.72, dur, fire(m) { const mid = (m.w + m.r) / 2; for (let i = 0; i < 12; i++) w.emit('boom', { foe: true, x: m.x + Math.cos((i / 12) * TAU) * mid, y: m.y + Math.sin((i / 12) * TAU) * mid, r: (m.r - m.w) * 0.36 }); strike(w, m); } });
     if (p < 2) return dur;
-    const next = windOf(e, 1) * 1.65; later(e, dur, () => mk({ s: 0, p: 1, name: MOVES.indexOf('slam'), x: e.x, y: e.y, r: (e.r + 95) * rage(e).area, dur: next, fire(m) { w.emit('wave', { x: m.x, y: m.y, r: m.r, tone: 1 }); strike(w, m); } }));
+    const next = windOf(e, 1) * 1.65; later(e, dur, () => mk({ s: 0, p: 1, name: MOVES.indexOf('slam'), x: e.x, y: e.y, r: (e.r + 95) * rage(e).area, dur: next, fire(m) { w.emit('wave', { foe: true, x: m.x, y: m.y, r: m.r, tone: 1 }); strike(w, m); } }));
     return dur + next;
   },
   /** 추격 폭격: 가던 쪽 앞과 지금 자리에 번갈아 떨어진다. 곧게 도망쳐도 서 있어도 맞고, 방향을 바꾸면 빗나간다 */
@@ -135,7 +135,7 @@ export function bossTurn(w, e, target, dt) {
     const { run } = e; const step = Math.min(run.left, BOSS_CHARGE.speed * dt); e.x += run.dx * step; e.y += run.dy * step; run.left -= step; e.face = run.dx >= 0 ? 1 : -1;
     for (const p of w.alive) if (!run.hit.has(p) && Math.hypot(p.x - e.x, p.y - e.y) < e.r * rage(e).area + R) { run.hit.add(p); w.as(p, () => w.hurt(pain(e, run.p, p), 'boss')); }
     if (run.left <= 0) {
-      e.run = null; w.emit('wave', { x: e.x, y: e.y, r: e.r + 30, tone: 0 }); const { again } = e;
+      e.run = null; w.emit('wave', { foe: true, x: e.x, y: e.y, r: e.r + 30, tone: 0 }); const { again } = e;
       if (again?.left > 0) { again.left--; e.busy = charge(w, e, target, again.mk, again.p, windOf(e, again.p) * 0.75) + 0.35; w.emit('warn', { x: e.x, y: e.y, p: again.p }); }
     }
     return true;

@@ -1,9 +1,9 @@
 // 판타지 서바이벌 화면 부품: 혼자 하기(app.js)와 같이 하기(room-view.js)가 같이 쓴다
-import { HEROES, MAPS, MISSIONS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, BOSSES, SLOTS, FUSIONS, skillName, CLASS_BONUS_TEXT, GROWTH_TEXT, CHARGE_LEVELS, statText } from './data.js?v=1ea319b';
-import { ATLAS, ATLAS_SIZE } from './atlas.js?v=1ea319b';
-import { ATLAS_URL } from './render.js?v=1ea319b';
-import { skillOf } from './skill.js?v=1ea319b';
-import { esc } from '../../common/util.js?v=1ea319b';
+import { HEROES, MAPS, MISSIONS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, BOSSES, SLOTS, FUSIONS, skillName, CLASS_BONUS_TEXT, GROWTH_TEXT, CHARGE_LEVELS, statText } from './data.js?v=316f1a7';
+import { ATLAS, ATLAS_SIZE } from './atlas.js?v=316f1a7';
+import { ATLAS_URL } from './render.js?v=316f1a7';
+import { skillOf } from './skill.js?v=316f1a7';
+import { esc } from '../../common/util.js?v=316f1a7';
 
 export const clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 /** 그림 한 칸을 글자처럼 넣는다 */
@@ -33,8 +33,8 @@ const face = (w) => (FUSIONS[w.id] ? w.id : w.evolved ? `${w.id}2` : w.id);
 /** 가진 무기·아이템 줄. b = { weapons, passives, absorbed } */
 export function slots(b, size, levels) {
   const cell = (name, lv, evo) => `<span class="slot${evo ? ' evo' : ''}">${name ? icon(name, size) : ''}${name && levels ? `<em>${evo || lv}</em>` : ''}</span>`;
-  const row = (list, f) => `<div>${Array.from({ length: Math.max(SLOTS, list.length) }, (_, i) => (list[i] ? f(list[i]) : levels ? cell() : '')).join('')}</div>`;
-  return row(b.weapons, (w) => cell(face(w), w.level, FUSIONS[w.id] ? '합체' : w.evolved && '진화')) + row(b.passives, (p) => cell(`p_${p.id}`, p.level))
+  const row = (list, f, room = SLOTS) => `<div>${Array.from({ length: Math.max(room, list.length) }, (_, i) => (list[i] ? f(list[i]) : levels ? cell() : '')).join('')}</div>`;
+  return row(b.weapons, (w) => cell(face(w), w.level, FUSIONS[w.id] ? '합체' : w.evolved && '진화')) + row(b.passives, (p) => cell(`p_${p.id}`, p.level), Math.min(SLOTS, SLOTS * 2 - b.weapons.length)) // 칸은 모두 12개
     + (levels && b.absorbed?.length ? `<small class="merged">무기에 합쳐진 아이템 ${b.absorbed.map((p) => `${icon(`p_${p.id}`, 18)}${p.level}`).join(' ')}</small>` : '');
 }
 

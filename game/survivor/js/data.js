@@ -356,12 +356,12 @@ export const WAVES = [
   ['devil', 'dknight', 'hellhound', 'dknight'],
 ];
 
-/** 보스 기술의 세기: wind = 안내가 차오르는 초(셀수록 길다), dmg = 보스 공격력의 배수 */
+/** 보스 기술의 세기 0 약 · 1 중 · 2 강 · 3 즉사 (화면에는 글자로 쓰지 않고 색만): wind = 안내가 차오르는 초(셀수록 길다), dmg = 보스 공격력의 배수 */
 export const BOSS_POWER = [
-  { name: '약', color: '255,225,80', wind: 0.8, hit: 0.16 },
-  { name: '중', color: '255,150,40', wind: 1.1, hit: 0.28 },
-  { name: '강', color: '255,55,55', wind: 1.6, hit: 0.45 },
-  { name: '즉사', color: '255,60,235', wind: 1.9, hit: 1 }, // 체력·방어와 상관없이 한 방
+  { color: '255,225,80', wind: 0.8, hit: 0.16 },
+  { color: '255,150,40', wind: 1.1, hit: 0.28 },
+  { color: '255,55,55', wind: 1.6, hit: 0.45 },
+  { color: '255,60,235', wind: 1.9, hit: 1 }, // 체력·방어와 상관없이 한 방
 ];
 /** 기술 이름. 순서가 번호라서(codec.js) 새 기술은 맨 뒤에 넣는다 (16개까지) */
 /**
@@ -394,6 +394,14 @@ export const BOSSES = [
   { at: 720, id: 'b_dragon', name: '뼈의 용', hp: 22000, speed: 66, dmg: 32, r: 38, scale: 3.1, shoot: 2.4, shots: 16, every: 3, rage: { hit: 1.7, area: 1.15, wind: 0.88 }, moves: [['rush', 1], ['breath', 3], ['jump', 3], ['rake', 2], ['ring', 2], ['chase', 1], ['slam', 1]] },
   { at: GAME_SECONDS, id: 'b_vampire', name: '밤의 군주', hp: 48000, speed: 74, dmg: 38, r: 36, scale: 3.2, shoot: 1.8, shots: 20, every: 2.6, rage: { hit: 2, area: 1.25, wind: 0.8 }, moves: [['rush', 2], ['cage', 2], ['jump', 3], ['cross', 2], ['ring', 3], ['chase', 1], ['breath', 3], ['rake', 2]], last: true },
 ];
+
+/**
+ * 정해진 시각의 보스 사이에 더 나오는 보스 (사용자 요청 2026-12-26 "레벨이 올라갈수록 보스가 자주", "동시에 나오면 안 됨").
+ * 보스를 잡고 bossRest(레벨)초를 쉬면 이미 만난 보스 하나가 다시 나온다. 체력은 가장 최근 보스의 hp배까지는 된다.
+ * room = 정해진 보스가 이만큼 안에 나오면 양보한다(초), after = 보스를 잡은 뒤 정해진 보스도 이만큼은 쉰다
+ */
+export const BOSS_MORE = { rest: 150, per: 2, min: 45, hp: 0.6, room: 35, after: 5 };
+export const bossRest = (level) => Math.max(BOSS_MORE.min, BOSS_MORE.rest - (level - 1) * BOSS_MORE.per);
 
 /** 다음 레벨까지 필요한 경험치 */
 export const xpFor = (level) => {

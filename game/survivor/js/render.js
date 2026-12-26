@@ -1,17 +1,18 @@
 // 판타지 서바이벌 그리기 (캔버스). world(혼자·판을 여는 사람은 World, 참가한 사람은 Replica)를 읽기만 하고, 생긴 일로 번쩍임·숫자를 만든다
-import { grow, isMine } from './codec.js?v=1ea319b';
-import { ATLAS, ATLAS_VERSION } from './atlas.js?v=1ea319b';
-import { cloudFrom } from './pvp.js?v=1ea319b';
-import { gemSize } from './game.js?v=1ea319b';
-import { BOSS_POWER, BOSS_MOVES, HEROES, ULTS, ULT_COLOR } from './data.js?v=1ea319b';
-import { drawUlt, drawUltHero, route } from './ultfx.js?v=1ea319b';
-import { PFX, PFX_VERSION } from './pfx.js?v=1ea319b';
-import { Gait } from './gait.js?v=1ea319b';
-import { PropArt, LOW_DECO } from './propfx.js?v=1ea319b';
-import { MOVES } from './boss.js?v=1ea319b';
-import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=1ea319b';
-import { boomLife, drawBoom, drawFireball, drawBurning, drawRune } from './firefx.js?v=1ea319b';
-import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=1ea319b';
+import { grow, isMine } from './codec.js?v=316f1a7';
+import { ATLAS, ATLAS_VERSION } from './atlas.js?v=316f1a7';
+import { cloudFrom } from './pvp.js?v=316f1a7';
+import { gemSize } from './game.js?v=316f1a7';
+import { BOSS_POWER, BOSS_MOVES, HEROES, ULTS, ULT_COLOR } from './data.js?v=316f1a7';
+import { drawUlt, drawUltHero, route } from './ultfx.js?v=316f1a7';
+import { PFX, PFX_VERSION } from './pfx.js?v=316f1a7';
+import { Gait } from './gait.js?v=316f1a7';
+import { PropArt, LOW_DECO } from './propfx.js?v=316f1a7';
+import { MOVES } from './boss.js?v=316f1a7';
+import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=316f1a7';
+import { boomLife, drawBoom, drawFireball, drawBurning, drawRune } from './firefx.js?v=316f1a7';
+import { crowdPlan, weakShot, weakZone, weakAura, weakFx } from './crowd.js?v=316f1a7';
+import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=316f1a7';
 
 const TAU = Math.PI * 2;
 const PFX_URL = `${new URL('../img/pfx.webp', import.meta.url).href.split('?')[0]}?v=${PFX_VERSION}`;
@@ -183,12 +184,13 @@ export class Renderer {
       else if (e.type === 'ult') { const { name, sec } = ULTS[e.cls]; this.fx.push({ ...e, age: 0, life: sec * 1.06, seed: Math.random() * 100, self: e.pl === me }); if (e.pl === me) this.nums.push({ self: true, x: 0, y: -64, n: name, age: 0, life: 1.4, size: 26, color: '#fff0a0' }); }
       else if (e.type === 'chest') { if (e.boss) this.shake = 0.3; this.addPick(e.boss ? 'boss' : 'chest'); }
       else if (e.type === 'drop') this.fx.push({ type: 'pick', kind: 'drop', x: e.x, y: e.y, age: 0, life: 1.1, seed: Math.random() * 100 }, { type: 'dark', x: e.x, y: e.y, age: 0, life: 1.3 });
-      else if (e.type === 'star') this.fx.push({ type: 'pick', kind: 'gem', size: 0, x: e.x, y: e.y, age: 0, life: 0.5, seed: Math.random() * 100 }, { type: 'wave', x: e.x, y: e.y, r: 70, tone: 2, age: 0, life: 0.45 });
+      else if (e.type === 'star') this.fx.push({ type: 'pick', kind: 'gem', size: 0, x: e.x, y: e.y, age: 0, life: 0.5, seed: Math.random() * 100 }, { type: 'wave', x: e.x, y: e.y, r: 70, tone: 2, keep: true, age: 0, life: 0.45 });
       else if (e.type === 'chip' || e.type === 'smash') this.propArt.add(e, this.shown);
       else if (e.type === 'levelup') this.fx.push({ type: 'ring', self: true, age: 0, life: 1.1 });
       else if (e.type === 'skill' && e.kind === 'stay') this.fx.push({ ...e, type: 'wave', r: 46, tone: 4, age: 0, life: 0.3 });
       else if (e.type === 'skill') this.fx.push({ ...e, type: e.kind === 'blink' ? 'blink' : 'puff', age: 0, life: e.kind === 'blink' ? 0.6 : 0.35 });
       else if (['slash', 'boom', 'bolt', 'kill', 'wave', 'beam'].includes(e.type) && this.fx.length < 160) {
+        if (this.plan && !this.plan.dim && weakFx(this.plan, e)) continue; // 안 그릴 것이 센 기술의 자리를 차지하지 않게
         this.fx.push({ ...e, age: 0, life: { slash: 0.2, boom: boomLife(e.r), bolt: 0.42, kill: 0.22, wave: waveLife(e), beam: 0.24 }[e.type], seed: Math.random() * 1000 });
       }
     }
@@ -234,7 +236,9 @@ export class Renderer {
     // 순서(아래 → 위): 땅의 이펙트 → 아이템 → 몬스터 → 보스 → 하늘의 이펙트(옅게) → 아이템·보스 테두리 → 사람 → 몬스터의 공격 자리
     this.fx = this.fx.filter((f) => f.age < f.life); for (const f of this.fx) f.age += fxDt;
     for (const f of this.fx) if (f.type === 'ult' && f.cls === 'rogue' && !f.path) { const o = world.players[f.pl] ?? p; f.path = route(world.enemies.map((e) => ({ x: e.x - o.x, y: e.y - o.y })), vw, vh); }
-    this.soften(world, left, top, () => { this.drawGround(world); this.drawFx(world, true); });
+    const plan = this.plan = crowdPlan(this.weapons, world.players.length, !!world.pvp); // 기술이 많아지면 옅게
+    if (plan.load && plan.dim) this.soften(world, left, top, () => { this.drawGround(world, true); this.drawFx(world, true, true); }, plan.see * plan.dim);
+    this.soften(world, left, top, () => { this.drawGround(world, false); this.drawFx(world, true, false); }, plan.see);
     const seen = (o, m = 40) => o.x > left - m && o.x < left + vw + m && o.y > top - m && o.y < top + vh + m;
     if (world.marks?.length) this.drawMarks(world.marks);
     this.drawPicks(p);
@@ -262,8 +266,14 @@ export class Renderer {
       if (e.freeze > 0 || e.slow > 0) { c.fillStyle = e.freeze > 0 ? 'rgba(150,220,255,.3)' : 'rgba(120,190,255,.14)'; c.beginPath(); c.ellipse(e.x, e.y, e.r * 1.1, e.r * 1.25, 0, 0, TAU); c.fill(); }
     }
 
-    this.drawShots(world, seen);
-    if (this.fx.some((f) => !LOW_FX.has(f.type) && !PICK_TYPES.has(f.type))) this.soften(world, left, top, () => this.drawFx(world, false));
+    const paths = new Map(); // 불덩이가 지나온 자리 (꼬리를 그린다)
+    if (!plan.load) this.drawShots(world, seen, paths, false, world.pvp ? 1 : 0.85);
+    else for (const faint of [true, false]) { const k = plan.see * (faint ? plan.dim : 1); if (k && world.shots.some((b) => weakShot(plan, b) === faint)) this.soften(world, left, top, () => this.drawShots(world, seen, paths, faint, 1), k, 0.85); }
+    this.paths = paths;
+    const high = (test) => this.fx.some((f) => !LOW_FX.has(f.type) && !PICK_TYPES.has(f.type) && test(f));
+    if (plan.dim && high((f) => weakFx(plan, f))) this.soften(world, left, top, () => this.drawFx(world, false, true), plan.see * plan.dim);
+    if (high((f) => f.type !== 'ult' && !weakFx(plan, f))) this.soften(world, left, top, () => this.drawFx(world, false, false), plan.see);
+    if (high((f) => f.type === 'ult')) this.soften(world, left, top, () => this.drawFx(world, false, false, true)); // 필살기는 늘 진하게
     for (const it of world.items) if (seen(it) && !it.boss) { const y = it.y + Math.sin(this.time * 4 + it.x) * 2; if (it.kind === 'chest') { c.strokeStyle = ITEM_RIM; c.lineWidth = 1.6; c.strokeRect(it.x - 14, y - 11, 28, 22); } else this.rim(it.kind, it.x, y, { scale: 0.85 }, ITEM_RIM); }
     for (const e of list) if (e.boss) { this.sprite(e.kind, e.x, e.at.y, { ...e.at.o, alpha: 0.45 }); this.rim(e.kind, e.x, e.at.y, e.at.o, BOSS_RIM); }
     this.propArt.drawBits(c, fxDt);
@@ -282,26 +292,27 @@ export class Renderer {
   }
 
   /** 기술 이펙트를 따로 한 장에 다 그린 뒤 옅게 덮는다. 번개 여럿이 겹쳐도 그 아래가 비쳐 보인다 */
-  soften(world, left, top, draw) {
+  soften(world, left, top, draw, k = 1, see = world.pvp ? FX_SEE.pvp : FX_SEE.solo) {
     const { c: main, w, h, zoom } = this; const o = (this.layer ??= make(1, 1));
     if (o.width !== Math.ceil(w) || o.height !== Math.ceil(h)) { o.width = Math.ceil(w); o.height = Math.ceil(h); }
     const c = o.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, o.width, o.height); c.setTransform(zoom, 0, 0, zoom, -left * zoom, -top * zoom); c.imageSmoothingEnabled = false;
     this.c = c;
     draw();
-    this.c = main; main.globalAlpha = world.pvp ? FX_SEE.pvp : FX_SEE.solo; main.drawImage(o, left, top, o.width / zoom, o.height / zoom); main.globalAlpha = 1;
+    this.c = main; main.globalAlpha = see * k; main.drawImage(o, left, top, o.width / zoom, o.height / zoom); main.globalAlpha = 1;
   }
 
   /** 땅에 깔리는 것: 독·불·성역·폭발 룬 */
-  drawGround(world) {
-    const { c } = this;
+  drawGround(world, faint) {
+    const { c, plan } = this;
     const burning = world.zones.reduce((n, z) => n + (z.look === 1), 0) > 6 || this.busy; // 불이 많으면 하나하나는 간단히
     for (const z of world.zones) {
+      if (weakZone(plan, z) !== faint) continue;
       const a = Math.min(1, z.life * 2.5) * 0.62; const s = (z.r * 2) / 30;
       const [one, two] = [['c_poison', 'c_poison2'], ['c_fire', 'c_fire2']][z.look ?? 0];
       if (z.look === 1) { drawBurning(c, z, a / 0.62, this.time, burning); continue; }
       this.sprite(Math.floor(this.time * 5 + z.max) % 2 ? one : two, z.x, z.y, { scale: s, alpha: a });
     }
-    for (const o of world.players) {
+    if (weakAura(plan) === faint) for (const o of world.players) {
       if (!o.aura || o.down || o.gone || (world.pvp && world.hides(o))) continue;
       const r = o.aura.radius * (1 + Math.sin(this.time * 5) * 0.02);
       const g = c.createRadialGradient(o.x, o.y, r * 0.2, o.x, o.y, r);
@@ -310,7 +321,7 @@ export class Renderer {
       c.fillStyle = g; c.beginPath(); c.arc(o.x, o.y, r, 0, TAU); c.fill();
       c.strokeStyle = `rgba(${col},.55)`; c.lineWidth = 1.5; c.stroke();
     }
-    for (const b of world.shots) if (RUNES.has(b.sprite)) drawRune(c, b.x, b.y, 22 * b.scale + 8, this.time);
+    for (const b of world.shots) if (RUNES.has(b.sprite) && weakShot(plan, b) === faint) drawRune(c, b.x, b.y, 22 * b.scale + 8, this.time);
   }
 
   /** 그림의 테두리만 그린다. 처음 쓸 때 만들어 둔다 */
@@ -325,11 +336,10 @@ export class Renderer {
   }
 
   /** 날아가는 무기 */
-  drawShots(world, seen) {
-    const { c } = this; const alpha = world.pvp ? 1 : 0.85;
-    const paths = new Map(); // 불덩이가 지나온 자리 (꼬리를 그린다)
+  drawShots(world, seen, paths, faint, alpha) {
+    const { c } = this;
     for (const b of world.shots) {
-      if (!seen(b)) continue;
+      if (!seen(b) || weakShot(this.plan, b) !== faint) continue;
       if (FIREBALL[b.sprite]) {
         const path = this.paths.get(b.id) ?? []; paths.set(b.id, path); const end = path.at(-1);
         drawFireball(c, b.x, b.y, FIREBALL[b.sprite], path, this.time); if (!end || Math.hypot(b.x - end.x, b.y - end.y) > 5) { path.push({ x: b.x, y: b.y }); if (path.length > 9) path.shift(); }
@@ -337,7 +347,6 @@ export class Renderer {
       }
       this.sprite(b.sprite, b.x, b.y, { scale: b.scale * grow(b), rot: b.rot + (LEFT_ART.has(b.sprite) ? Math.PI : 0), alpha });
     }
-    this.paths = paths;
   }
 
   /** 몬스터가 쏜 탄: 어디서나 보이게 어두운 바탕과 빨간 테두리 */
@@ -494,7 +503,7 @@ export class Renderer {
     const { c } = this; const said = new Set();
     c.textAlign = 'center'; c.lineJoin = 'round';
     for (const m of marks) {
-      const { name, color } = BOSS_POWER[m.p]; const move = MOVES[m.name]; const k = Math.min(1, m.t / m.dur); const beat = m.p >= 2 ? 0.75 + 0.25 * Math.sin(this.time * 22) : 1;
+      const { color } = BOSS_POWER[m.p]; const move = MOVES[m.name]; const k = Math.min(1, m.t / m.dur); const beat = m.p >= 2 ? 0.75 + 0.25 * Math.sin(this.time * 22) : 1;
       c.save(); c.translate(m.x, m.y); if (m.s) c.rotate(m.a);
       outline(c, m, 1); c.fillStyle = `rgba(${color},${0.13 * beat})`; c.fill(); outline(c, m, k); c.fillStyle = `rgba(${color},${0.2 * beat})`; c.fill();
       if (RUSH.has(move)) { c.strokeStyle = `rgba(${color},.9)`; c.lineWidth = 4; for (let i = 60 + ((this.time * 260) % 70); i < m.r; i += 70) { c.beginPath(); c.moveTo(i - 12, -m.w * 0.45); c.lineTo(i + 6, 0); c.lineTo(i - 12, m.w * 0.45); c.stroke(); } } // 달려오는 쪽
@@ -502,8 +511,8 @@ export class Renderer {
       if (FALL.has(move) && k > 0.45) { const f = (1 - k) / 0.55; const at = (n) => ({ x: m.x + 60 * (f + n * 0.05), y: m.y - 320 * (f + n * 0.05) }); drawFireball(c, at(0).x, at(0).y, 12 + m.p * 3, this.busy || marks.length > 14 ? [2, 1].map(at) : [7, 6, 5, 4, 3, 2, 1].map(at), this.time); }
       if (said.has(m.name) && MANY.has(move)) continue; said.add(m.name); // 여러 자리인 기술은 이름을 한 번만
       const far = RUSH.has(move) ? Math.min(230, m.r * 0.8) : move === 'cross' ? 130 : move === 'rake' ? m.r / 2 : m.r * 0.82; // 내 캐릭터와 보스를 가리지 않게
-      const line = m.s === 1 || m.s === 2; const x = line ? m.x + Math.cos(m.a) * far : m.x; const y = line ? m.y + Math.sin(m.a) * far : m.s === 3 ? m.y + m.w + 22 : m.y - m.r + (FALL.has(move) ? 8 : 26); const title = m.p === 3 ? `💀 ${name}` : name;
-      for (const [text, size, dy] of [[title, 24, 4], [m.s === 3 ? `${BOSS_MOVES[move]} · 안쪽은 안전` : BOSS_MOVES[move], 12, 20]]) { c.font = `900 ${size}px system-ui, sans-serif`; c.lineWidth = size > 20 ? 5 : 3.5; c.strokeStyle = 'rgba(10,8,16,.9)'; c.strokeText(text, x, y + dy); c.fillStyle = `rgb(${color})`; c.fillText(text, x, y + dy); }
+      const line = m.s === 1 || m.s === 2; const x = line ? m.x + Math.cos(m.a) * far : m.x; const y = line ? m.y + Math.sin(m.a) * far : m.s === 3 ? m.y + m.w + 22 : m.y - m.r + (FALL.has(move) ? 8 : 26); const text = m.s === 3 ? `${BOSS_MOVES[move]} · 안쪽은 안전` : BOSS_MOVES[move];
+      c.font = '900 14px system-ui, sans-serif'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(10,8,16,.9)'; c.strokeText(text, x, y + 12); c.fillStyle = `rgb(${color})`; c.fillText(text, x, y + 12); // 세기(약·중·강·즉사)는 글자로 쓰지 않는다 (사용자 요청 2026-12-26)
     }
   }
 
@@ -517,10 +526,10 @@ export class Renderer {
   }
 
   ultLook({ hero }) { const { weapon } = HEROES[hero]; return { sprite: (...a) => this.sprite(...a), icon: weapon, hero, rgb: ULT_COLOR[weapon], vw: this.w / this.zoom, vh: this.h / this.zoom, time: this.time }; }
-  drawFx(world, low) {
+  drawFx(world, low, faint, ult = false) {
     const { c } = this; const p = world.me; let bolts = 0; const booms = this.fx.filter((f) => f.type === 'boom').length;
     for (const f of this.fx) {
-      if (LOW_FX.has(f.type) !== low || PICK_TYPES.has(f.type)) continue; const k = Math.min(1, f.age / f.life);
+      if (LOW_FX.has(f.type) !== low || PICK_TYPES.has(f.type) || (f.type === 'ult') !== ult || weakFx(this.plan, f) !== faint) continue; const k = Math.min(1, f.age / f.life);
       if (f.type === 'slash') {
         let who = world.players[f.pl]; if (!who || (world.pvp && world.hides(who))) who = { x: f.x, y: f.y - f.dy }; const x = who.x + f.side * 6; const reach = f.len * Math.min(1, k * 2.4);
         c.save(); c.translate(x, who.y + f.dy); c.scale(f.side, 1); c.globalAlpha = 1 - k * k;

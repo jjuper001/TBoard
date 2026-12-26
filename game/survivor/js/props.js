@@ -1,7 +1,7 @@
 // 기물: 벽·동상(막힘, 보스가 부수며 지나감) · 나무·상자(막힘, 때리면 부서지고 아이템) · 샘(다가가면 한 번 회복). DOM·네트워크 없음
 // 자리는 땅 번호와 좌표만으로 정해져 모든 기기에서 같다. 부서진 것(broken)만 여는 기기가 알려 준다 (codec.js). 숫자는 data.js의 PROPS
-import { PROPS } from './data.js?v=1ea319b';
-import { REGIONS, hash, isMix, mixAt, onPatch } from './terrain.js?v=1ea319b';
+import { PROPS } from './data.js?v=316f1a7';
+import { REGIONS, hash, isMix, mixAt, onPatch } from './terrain.js?v=316f1a7';
 
 const CELL = PROPS.cell;
 const part = (n, bits) => ((n >>> bits) % 1000) / 1000;

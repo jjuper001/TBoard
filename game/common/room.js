@@ -9,7 +9,7 @@
 //   handlers.onStatus(s)      'connecting' | 'online' | 'offline'
 //   handlers.onBytes(buf)     (선택) sendBytes(buf)로 보낸 바이트 묶음 (보낸 사람 표시는 없음)
 // options.presence = false 면 접속자 목록을 쓰지 않는다 (서버의 접속자 목록 한도가 작아서: 한 사람이 30초에 5번)
-import { getClient, isLocalMode } from './supabase.js?v=1ea319b';
+import { getClient, isLocalMode } from './supabase.js?v=316f1a7';
 
 // 들어온 순서로 정렬 (같은 시각이면 id 순)
 const byJoin = (a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1);
