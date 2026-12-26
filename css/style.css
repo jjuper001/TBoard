@@ -871,7 +871,7 @@ html:not(.custom-home) body[data-member] { --glass-image: url("../img/beach_soft
 .top-search-btn { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 1px solid rgba(255, 255, 255, .55); border-radius: 16px; background: rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(12px) saturate(160%); backdrop-filter: blur(12px) saturate(160%); color: #fff; text-shadow: none; cursor: pointer; box-shadow: 0 4px 14px rgba(10, 30, 60, .18); }
 .top-search-btn svg { filter: drop-shadow(0 1px 2px rgba(10, 30, 60, .45)); }
 .top-search-btn:hover, .top-search-btn:focus-visible { background: rgba(255, 255, 255, .45); outline: none; }
-body[data-anon] .top-search { display: none; }
+body[data-anon] .top-search, body[data-boards-closed] .top-search { display: none; }
 .search-note { margin: 6px 0 0; color: var(--text-sub); font-size: 13px; }
 .search-note a { margin-left: 4px; padding: 2px 6px; border-radius: 6px; color: var(--text-sub); }
 .search-note a:hover { background: var(--bg-soft, #f2f5f9); color: var(--text); }
@@ -963,5 +963,7 @@ body[data-screen="home"] .home-snow:not([hidden]) { position: fixed; inset: 0; z
 .doc-check-cancel:hover, .doc-check-cancel:focus-visible { background: var(--brand-soft); color: var(--brand-dark); }
 
 /* 관리자 → 서버 관리 (R0042) */
-.server-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 14px; }
+.server-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 8px; }
+.server-list { list-style: none; margin: 0; padding: 0; }
+.server-list li { padding: 12px 0 4px; border-top: 1px solid var(--line); }
 #login-form[hidden] { display: none; }

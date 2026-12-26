@@ -184,26 +184,43 @@ function memberLoginHref(next = location.hash || '#/') {
 const MEMBER_ONLY_ROOM = '채팅방 만들기는 회원만 할 수 있어요. 회원으로 로그인해 주세요.';
 const memberOnlyNote = (text, id = '') => `<a class="comment-login member-only"${id ? ` id="${id}"` : ''} href="${memberLoginHref()}">${esc(text)} ›</a>`;
 
-// ── 운영 서버 로그인 막기 (R0042, 관리자 → 서버 관리) ──
-// 운영 주소에서 열렸을 때만 설정을 읽는다(1분 기억). 막혀 있으면 회원 로그인·회원가입 대신 안내, 로그인해 둔 사람은 이 사이트에서만 로그아웃
-// 화면에서만 막는 것이다(DB와 회원은 개발 서버와 같다). 설정을 못 읽으면 이 기기가 마지막으로 읽은 값, 그것도 없으면 허용
+// ── 운영 서버의 로그인·게시판·오락실 끄기 (R0042·R0043, 관리자 → 서버 관리) ──
+// 운영 주소에서 열렸을 때만 설정을 읽는다(1분 기억). 화면에서만 막는 것이다(DB와 회원은 개발 서버와 같다)
+// - 로그인 끔: 회원 로그인·회원가입 대신 안내, 로그인해 둔 사람은 이 사이트에서만 로그아웃
+// - 게시판 끔: 오락실을 뺀 게시판·글·채팅방·검색·글쓰기 대신 안내, 메뉴에서도 뺌 / 오락실 끔: 오락실 게시판·오락실 글만. 둘 다 관리자도 같다(관리자 화면은 열림)
+// 설정을 못 읽으면 이 기기가 마지막으로 읽은 값, 그것도 없으면 모두 켬
 const isProdSite = () => location.hostname === PROD_HOST || window.__tttProdSite === true; // __tttProdSite: 화면 시험 전용
-const PROD_LOGIN_KEY = 'jb-prod-login';
+const PROD_SETTINGS_KEY = 'jb-prod-settings';
 const LOGIN_CLOSED_TEXT = '지금은 이 사이트에서 회원 로그인과 회원가입을 할 수 없어요.';
+const BOARDS_CLOSED_TEXT = '지금은 이 사이트에서 게시판을 볼 수 없어요.';
+const ARCADE_CLOSED_TEXT = '지금은 이 사이트에서 오락실을 열 수 없어요.';
 let loginClosed = false;
-let loginCheckedAt = 0;
-async function checkProdLogin(force = false) {
-  if (!isProdSite() || (!force && Date.now() - loginCheckedAt < 60_000)) return;
-  loginCheckedAt = Date.now();
-  let open;
+let boardsClosed = false;
+let arcadeClosed = false;
+let prodCheckedAt = 0;
+async function checkProdSettings(force = false) {
+  if (!isProdSite() || (!force && Date.now() - prodCheckedAt < 60_000)) return;
+  prodCheckedAt = Date.now();
+  let set = {};
   try {
     const slow = new Promise((_, reject) => { setTimeout(() => reject(new Error('timeout')), 4000); });
-    open = (await Promise.race([api.serverSettings(), slow])).prodLogin;
-    try { localStorage.setItem(PROD_LOGIN_KEY, open ? 'on' : 'off'); } catch { /* 무시 */ }
+    set = await Promise.race([api.serverSettings(), slow]);
+    try { localStorage.setItem(PROD_SETTINGS_KEY, JSON.stringify(set)); } catch { /* 무시 */ }
   } catch {
-    try { open = localStorage.getItem(PROD_LOGIN_KEY) !== 'off'; } catch { open = true; }
+    try { set = JSON.parse(localStorage.getItem(PROD_SETTINGS_KEY)) ?? {}; } catch { /* 무시 */ }
   }
-  loginClosed = !open;
+  loginClosed = set.prod_login === false;
+  boardsClosed = set.prod_boards === false;
+  arcadeClosed = set.prod_arcade === false;
+  document.body.toggleAttribute('data-boards-closed', boardsClosed);
+}
+const isArcadePost = (post) => post.board === ARCADE_BOARD || post.post_type === 'arcade';
+const closedHtml = (text) => `<div class="empty" id="server-closed"><p>${text}</p><a class="btn" href="#/">첫 화면으로</a></div>`;
+// 지금 주소가 끈 화면이면 안내 글, 아니면 ''. 글(#/post/N)은 오락실 글인지 읽어 봐야 알아서 renderPost가 본다
+function closedText(name, arg, params) {
+  if ((name === 'board' && arg === ARCADE_BOARD) || (name === 'write' && params.get('board') === ARCADE_BOARD)) return arcadeClosed ? ARCADE_CLOSED_TEXT : '';
+  const boardScreen = ['write', 'edit', 'room', 'chat'].includes(name) || (name === 'board' && (arg !== undefined || params.get('q') || params.get('page')));
+  return boardsClosed && boardScreen ? BOARDS_CLOSED_TEXT : '';
 }
 async function leaveIfLoginClosed() {
   if (!loginClosed || !(await api.currentUser().catch(() => null))) return;
@@ -342,7 +359,7 @@ function renderSidebar(stats, activeBoard) {
   if (document.body.hasAttribute('data-anon')) {
     const arcade = BOARDS.find((b) => b.slug === ARCADE_BOARD);
     document.getElementById('board-menu')?.replaceChildren();
-    if (arcade) {
+    if (arcade && !arcadeClosed) {
       document.getElementById('board-menu').innerHTML = `<li class="arcade depth-1" data-slug="${esc(arcade.slug)}">${menuItemHtml(arcade.slug, arcade.name, '', 'arcade', activeBoard)}</li>`;
     }
     menuActive = activeBoard;
@@ -376,13 +393,16 @@ function renderSidebar(stats, activeBoard) {
   // 관리자 화면 메뉴 회원·비회원·게시판: 관리자 화면 탭 대신 사이드바 "관리자" 묶음 맨 아래 (2026-12-20 사용자 요청)
   // "관리자"라는 최상위 게시판이 없으면 맨 아래에 "관리자" 묶음을 따로 만든다. 관리자에게만
   const adminTab = parseRoute().name === 'admin' ? (ADMIN_TABS.some(([k]) => k === parseRoute().params.get('tab')) ? parseRoute().params.get('tab') : 'members') : null;
-  const adminHost = currentIsAdmin ? BOARDS.find((b) => b.depth === 1 && b.name.trim() === '관리자')?.slug ?? null : null;
+  // 운영 서버에서 끈 게시판·오락실은 메뉴에서 뺀다 (R0043). 게시판을 끄면 오락실만 맨 윗단계로 남는다
+  const shown = BOARDS.filter((b) => (b.slug === ARCADE_BOARD ? !arcadeClosed : !boardsClosed));
+  const roots = boardsClosed ? shown.map((b) => ({ ...b, depth: 1 })) : shown.filter((b) => b.depth === 1);
+  const adminHost = currentIsAdmin ? shown.find((b) => b.depth === 1 && b.name.trim() === '관리자')?.slug ?? null : null;
   if (adminTab && adminHost) open.add(adminHost);
   // 회원 관리(안에 회원·비회원 탭) · 게시판 관리 (2026-12-20 사용자 요청)
   const adminItems = !currentIsAdmin ? '' : ADMIN_SIDE_MENU.map(([k, label, tabs]) => { const on = tabs.includes(adminTab); return `<li class="depth-2 admin-item" data-admin-tab="${k}"><a href="#/admin?tab=${k}" class="${on ? 'active' : ''}"${on ? ' aria-current="page"' : ''}><span class="mi-icon">${LINE_ICONS[k === 'members' ? 'user' : k === 'home' ? 'image' : k === 'server' ? 'server' : 'gear']}</span><span class="mi-name">${label}</span><span class="count"></span></a></li>`; }).join('');
   const node = (b) => {
     const { count, extra: base } = info(b);
-    const kids = calendarOnlyAggregate(b) ? [] : BOARDS.filter((c) => c.parent === b.slug);
+    const kids = calendarOnlyAggregate(b) ? [] : shown.filter((c) => c.parent === b.slug);
     const more = (b.slug === LAB_BOARD ? labItemsHtml(b.depth + 1) : '') + (b.slug === adminHost ? adminItems : '');
     const hasSub = kids.length > 0 || Boolean(more);
     const isClosed = hasSub && !open.has(b.slug);
@@ -405,7 +425,7 @@ function renderSidebar(stats, activeBoard) {
       <ul class="sub"${closed ? ' hidden' : ''}>${adminItems}</ul></li>`;
     })()
     : '';
-  menu.innerHTML = BOARDS.filter((b) => b.depth === 1).map(node).join('') + adminAlone;
+  menu.innerHTML = roots.map(node).join('') + adminAlone;
   if (!menu.dataset.bound) {
     // 접기·펴기 단추 (메뉴를 다시 그려도 한 번만 건다)
     menu.dataset.bound = '1';
@@ -428,11 +448,11 @@ function syncExtraMenu(activeBoard) {
   const legacyChat = document.getElementById('chat-menu-item');
   const chatInBoards = Boolean(api?.chatBoardsReady() || api?.collectionsReady());
   const anon = document.body.hasAttribute('data-anon');
-  if (legacyChat) legacyChat.hidden = chatInBoards || anon;
+  if (legacyChat) legacyChat.hidden = chatInBoards || anon || boardsClosed;
   document.getElementById('chat-link')?.classList.toggle('active', activeBoard === 'chat' && !chatInBoards);
   // 예전 "오락실" 메뉴(game/ 링크)는 오락실 게시판(R0006)이 없을 때만 보인다 (그 뒤에는 오락실 게시판이 게시판 목록에 있다)
   const legacyArcade = document.getElementById('arcade-menu-item');
-  if (legacyArcade) legacyArcade.hidden = hasArcadeBoard();
+  if (legacyArcade) legacyArcade.hidden = hasArcadeBoard() || arcadeClosed;
   // 상자 안에 보이는 메뉴가 하나도 없으면 상자도 숨긴다
   const extraMenu = document.getElementById('extra-menu');
   if (extraMenu) extraMenu.hidden = [legacyChat, legacyArcade].every((el) => !el || el.hidden);
@@ -1181,8 +1201,12 @@ async function renderPost(id, isCurrent) {
   const onParam = parseRoute().params.get('on');
   const on = ev && parseDate(onParam) && isOccurrence(ev.rule, ev.startDate, onParam, ev.exdates) ? onParam : null;
   if (!isCurrent()) return post.board;
+  if (isArcadePost(post) ? arcadeClosed : boardsClosed) {
+    view.innerHTML = closedHtml(isArcadePost(post) ? ARCADE_CLOSED_TEXT : BOARDS_CLOSED_TEXT);
+    return 'all';
+  }
   // 로그인하지 않은 사람은 오락실 글만 본다 (2026-12-17)
-  if (!user && !window.__tttAllowAnon && post.board !== ARCADE_BOARD && post.post_type !== 'arcade') {
+  if (!user && !window.__tttAllowAnon && !isArcadePost(post)) {
     location.replace(memberLoginHref(location.hash || '#/'));
     return post.board;
   }
@@ -2816,31 +2840,40 @@ async function renderAdmin(params, isCurrent) {
       }));
     };
   } else if (tab === 'server') {
-    // 서버 관리 (R0042, 2026-12-26 사용자 요청): 운영 서버 로그인 허용 켬/끔
+    // 서버 관리 (R0042·R0043, 2026-12-26 사용자 요청): 운영 서버의 로그인·게시판·오락실 켬/끔
     const set = await api.serverSettings();
     if (!isCurrent()) return 'admin';
     if (!set.ready) {
       body = '<p class="admin-help">서버 관리는 DB 변경(R0042)이 적용된 뒤에 쓸 수 있어요.</p>';
     } else {
-      body = `
-        <div class="server-row">
-          <button type="button" class="pub-switch" id="prod-login" role="switch" aria-checked="${set.prodLogin}"><span class="pub-track" aria-hidden="true"><span class="pub-knob"></span></span><span class="pub-label">운영 서버 로그인</span></button>
-          <strong id="prod-login-state">${set.prodLogin ? '허용 중' : '막는 중'}</strong>
-        </div>
-        <p class="admin-help">끄면 운영 서버(${esc(PROD_HOST)})에서 관리자를 포함한 모든 회원이 로그인·회원가입을 할 수 없고, 로그인해 둔 사람은 로그아웃돼요. 개발 서버는 그대로예요.</p>
-        <p class="admin-help">다시 켜는 것은 개발 서버의 이 화면에서 해요.${set.updatedAt ? ` 마지막으로 바꾼 때: ${esc(shortDate(set.updatedAt))}` : ''}</p>`;
+      const switches = [
+        ['prod_login', '로그인', '관리자를 포함한 모든 회원이 로그인·회원가입을 할 수 없고, 로그인해 둔 사람은 로그아웃돼요. 다시 켜는 것은 개발 서버에서 해요.', '운영 서버에 로그인해 둔 회원도 모두 로그아웃돼요.'],
+        ...(set.switchesReady ? [
+          ['prod_boards', '게시판', '오락실을 뺀 모든 게시판·글·채팅방이 메뉴에서 사라지고 열리지 않아요. 첫 화면과 관리자 화면은 그대로예요.', '운영 서버에서 게시판·글·채팅방을 아무도 볼 수 없어요.'],
+          ['prod_arcade', '오락실', '오락실 게시판과 오락실 글이 메뉴에서 사라지고 열리지 않아요. 게임 주소로 바로 들어가는 것은 막지 않아요.', '운영 서버에서 오락실 게시판을 아무도 볼 수 없어요.'],
+        ] : []),
+      ];
+      body = `<p class="admin-help">운영 서버(${esc(PROD_HOST)})에만 적용돼요. 개발 서버는 늘 모두 켜져 있어요.</p>
+        <ul class="server-list">${switches.map(([key, label, help]) => `
+          <li><div class="server-row">
+            <button type="button" class="pub-switch" data-switch="${key}" role="switch" aria-checked="${set[key]}"><span class="pub-track" aria-hidden="true"><span class="pub-knob"></span></span><span class="pub-label">운영 서버 ${label}</span></button>
+            <strong data-switch-state="${key}">${set[key] ? '켬' : '끔'}</strong></div>
+            <p class="admin-help">끄면 ${help}</p></li>`).join('')}</ul>
+        ${set.switchesReady ? '' : '<p class="admin-help">게시판·오락실 켬/끔은 DB 변경(R0043)이 적용된 뒤에 나와요.</p>'}
+        ${set.updatedAt ? `<p class="admin-help">마지막으로 바꾼 때: ${esc(shortDate(set.updatedAt))}</p>` : ''}`;
       bind = () => {
-        view.querySelector('#prod-login').addEventListener('click', async (e) => {
-          const open = e.currentTarget.getAttribute('aria-checked') !== 'true';
-          const here = isProdSite() ? '\n지금 이 사이트가 운영 서버라 나도 바로 로그아웃돼요.' : '';
-          if (!open && !confirm(`운영 서버 로그인을 막을까요?\n운영 서버에 로그인해 둔 회원도 모두 로그아웃돼요.${here}`)) return;
+        view.querySelectorAll('[data-switch]').forEach((btn) => btn.addEventListener('click', async () => {
+          const [key, label, , warn] = switches.find(([k]) => k === btn.dataset.switch);
+          const open = btn.getAttribute('aria-checked') !== 'true';
+          const here = key === 'prod_login' && isProdSite() ? '\n지금 이 사이트가 운영 서버라 나도 바로 로그아웃돼요.' : '';
+          if (!open && !confirm(`운영 서버 ${label}을 끌까요?\n${warn}${here}`)) return;
           try {
-            await withBusy(e.currentTarget, () => api.adminSetProdLogin(open));
-            toast(open ? '운영 서버 로그인을 허용했어요.' : '운영 서버 로그인을 막았어요.');
-            loginCheckedAt = 0;
+            await withBusy(btn, () => api.adminSetServerSwitch(key, open));
+            toast(`운영 서버 ${label}을 ${open ? '켰어요' : '껐어요'}.`);
+            prodCheckedAt = 0;
             render();
           } catch (err) { toast(err.message); }
-        });
+        }));
       };
     }
   } else if (tab === 'home') {
@@ -3445,14 +3478,15 @@ async function render() {
   view.setAttribute('aria-busy', 'true');
   // 로그인하지 않은 사람(비로그인·비회원 이름만 정한 사람)은 메인 그림 외에는 아무것도 못 본다 (2026-12-17 사용자 요청, 작업 로그 106장)
   // body[data-anon]이 있으면 CSS가 게시판 메뉴·"게시판 보기"를 숨긴다. 로그인·회원가입 화면만 열려 있고, 다른 주소는 회원 로그인으로 보낸다
-  await checkProdLogin(name === 'login' || name === 'signup');
+  await checkProdSettings(name === 'login' || name === 'signup');
   await leaveIfLoginClosed();
   const me = await api.currentUser().catch(() => null);
   if (!isCurrent()) return;
   // window.__tttAllowAnon: 화면 시험이 비로그인 막기를 끄는 스위치 (window.__tttChatAutoFit처럼 시험 전용)
   const gate = !me && !window.__tttAllowAnon;
   document.body.toggleAttribute('data-anon', gate);
-  if (gate && !home && name !== 'login' && name !== 'signup' && name !== 'post' && !(name === 'board' && arg === ARCADE_BOARD && hasArcadeBoard())) {
+  const closed = closedText(name, arg, params);
+  if (gate && !closed && !home && name !== 'login' && name !== 'signup' && name !== 'post' && !(name === 'board' && arg === ARCADE_BOARD && hasArcadeBoard())) {
     view.removeAttribute('aria-busy');
     location.replace(memberLoginHref(location.hash || '#/'));
     return;
@@ -3464,7 +3498,8 @@ async function render() {
 
   let active = 'all';
   try {
-    if (name === 'post') active = await renderPost(arg, isCurrent);
+    if (closed) view.innerHTML = closedHtml(closed);
+    else if (name === 'post') active = await renderPost(arg, isCurrent);
     else if (name === 'write') active = await renderForm({ board: params.get('board') }, isCurrent);
     else if (name === 'edit') active = await renderForm({ editId: arg }, isCurrent);
     else if (name === 'login') active = await renderLogin(params, isCurrent);

@@ -551,6 +551,10 @@ export function claudeSessionUrl(raw) {
   return /^https:\/\/claude\.ai\/[A-Za-z0-9/_\-.?=&%#]*$/.test(s) && s.length <= 500 ? s : null;
 }
 
+function serverSettingsOf(row) {
+  return { ready: Boolean(row), switchesReady: typeof row?.prod_boards === 'boolean', prod_login: row?.prod_login !== false, prod_boards: row?.prod_boards !== false, prod_arcade: row?.prod_arcade !== false, updatedAt: row?.updated_at ?? null };
+}
+
 export function createApi(client, { now = () => new Date() } = {}) {
   // 링크 미리 보기: 서버 함수 link-preview가 사이트를 읽고 DB(R0029)에 기억한다 (기획 1-6, 사용자 결정 2026-12-13)
   if (typeof client?.functions?.invoke === 'function') {
@@ -1868,17 +1872,20 @@ export function createApi(client, { now = () => new Date() } = {}) {
         })),
       };
     },
-    // ── 서버 관리 (R0042, 2026-12-26 사용자 요청): 운영 서버 로그인 허용 여부 ──
-    // → { ready, prodLogin, updatedAt }. 함수가 없으면(R0042 전) ready: false·허용. 그 밖의 오류는 던진다
+    // ── 서버 관리 (R0042·R0043, 2026-12-26 사용자 요청): 운영 서버의 로그인·게시판·오락실 켬/끔 ──
+    // → { ready, switchesReady, prod_login, prod_boards, prod_arcade, updatedAt }. 함수가 없으면(R0042 전) ready: false, 게시판·오락실 값이 없으면(R0043 전) switchesReady: false.
+    // 없는 값은 켬으로 본다. 그 밖의 오류는 던진다
     async serverSettings() {
       const { data, error } = await client.rpc('server_settings');
-      if (error?.code === 'PGRST202' || error?.code === '42883') return { ready: false, prodLogin: true, updatedAt: null };
+      if (error?.code === 'PGRST202' || error?.code === '42883') return serverSettingsOf(null);
       if (error) throw translateError(error);
-      return { ready: true, prodLogin: data?.prod_login !== false, updatedAt: data?.updated_at ?? null };
+      return serverSettingsOf(data ?? {});
     },
-    async adminSetProdLogin(open) {
-      const data = unwrap(await client.rpc('admin_set_prod_login', { p_open: Boolean(open) }));
-      return { ready: true, prodLogin: data?.prod_login !== false, updatedAt: data?.updated_at ?? null };
+    // name: 'prod_login' | 'prod_boards' | 'prod_arcade'
+    async adminSetServerSwitch(name, open) {
+      return serverSettingsOf(unwrap(await (name === 'prod_login'
+        ? client.rpc('admin_set_prod_login', { p_open: Boolean(open) })
+        : client.rpc('admin_set_server_switch', { p_name: name, p_open: Boolean(open) }))));
     },
     // ── 메인 그림 관리 (R0037, 2026-12-20 사용자 요청): 저장소 tboard-home-images + 표 tboard_home_images ──
     homeImagesReady() { return hasHomeImages === true; },
