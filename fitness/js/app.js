@@ -58,7 +58,7 @@ function draw() {
   const H = model.homeModel(S, now()), ctx = { S, H, ui, store, id: R.id }, [title, view, back] = VIEWS[R.key], tab = R.key.split('/')[0];
   const keep = grab(fresh), done = model.setupDone(S);
   root.innerHTML = String(h`${store.sample ? h`<div class="demo"><b>견본</b><span>지어낸 자료예요</span><label class="sr" for="demo-time">견본 때</label><select id="demo-time" data-act-change="time">${TIMES.map(([t, v]) => h`<option value="${v}" ${v === now() ? h`selected` : ''}>${t}</option>`)}</select></div>` : ''}
-  <div class="page" ${R.sheet ? h`inert` : ''}><header class="top">${back && done ? h`<a class="ib" href="#/${back}" aria-label="뒤로">${icon('back')}</a>` : ''}<h1 tabindex="-1">${done || R.key !== 'me/setup' ? title : '첫 설정'}</h1>${tab !== 'me' && done ? h`<a class="ib me" href="#/me" aria-label="나, 설정">${icon('me')}</a>` : ''}</header><main class="t-${tab}">${view(ctx)}</main></div>
+  <div class="page" ${R.sheet ? h`inert` : ''}><header class="top">${back && done ? h`<a class="ib" href="#/${back}" aria-label="뒤로">${icon('back')}</a>` : OUT}<h1 tabindex="-1">${done || R.key !== 'me/setup' ? title : '첫 설정'}</h1>${tab !== 'me' && done ? h`<a class="ib me" href="#/me" aria-label="나, 설정">${icon('me')}</a>` : ''}</header><main class="t-${tab}">${view(ctx)}</main></div>
   ${done ? h`<nav class="tabs" ${R.sheet ? h`inert` : ''}>${TABS.map(([k, t]) => h`<a href="#/${k}" class="t-${k}" ${tab === k ? h`aria-current="page"` : ''}>${icon(k)}<span>${t}</span></a>`)}</nav>` : ''}
   ${R.sheet ? h`<div class="shade"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t"><header class="top"><h1 id="sheet-t" tabindex="-1">${SHEETS[R.sheet][0]}</h1><a class="ib" href="#/${R.path}" aria-label="닫기">${icon('close')}</a></header><div class="sbody t-${R.sheet === 'morning' || R.sheet === 'meal' ? 'health' : 'workout'}">${SHEETS[R.sheet][1](ctx)}</div></div>` : ''}`);
   screen = name; document.title = `${R.sheet ? SHEETS[R.sheet][0] : title} · J-Fitness`;
@@ -77,8 +77,10 @@ function restore(k, fresh, R) {
   const el = k.id && document.getElementById(k.id);
   if (el) { if (k.val != null) el.value = k.val; el.focus({ preventScroll: true }); if (k.sel != null && el.type === 'text') try { el.setSelectionRange(k.sel, k.sel); } catch { /* 없음 */ } }
 }
+/** 첫 화면들의 <: 앱 밖 J-Board로. 안쪽 화면의 <는 앞 화면으로 간다. 앱이 게시판 아래 fitness/에 있어 한 칸 위가 J-Board다(개발·운영 서버 모두) */
+const OUT = h`<a class="ib" href="../" aria-label="J-Board로 나가기">${icon('back')}</a>`;
 function drawGate() {
-  root.innerHTML = String(h`<main class="gate"><div class="mark" aria-hidden="true"><img src="img/icon.svg" alt="" width="72" height="72"></div><h1>J-Fitness</h1><p>오늘 할 운동 하나와 먹을 양을 정해 주는 나만의 코치</p>
+  root.innerHTML = String(h`<main class="gate">${h`<div class="out">${OUT}</div>`}<div class="mark" aria-hidden="true"><img src="img/icon.svg" alt="" width="72" height="72"></div><h1>J-Fitness</h1><p>오늘 할 운동 하나와 먹을 양을 정해 주는 나만의 코치</p>
   ${gate.msg ? h`<p class="note" role="status">${gate.msg}</p>` : ''}
   ${gate.login ? h`<form id="login"><label for="lid">J-Board 아이디(이메일)</label><input id="lid" type="email" autocomplete="username" required><label for="lpw">비밀번호</label><input id="lpw" type="password" autocomplete="current-password" required><button class="btn" type="submit">로그인</button></form>` : ''}
   ${gate.retry ? btn('다시 시도', 'boot') : ''}${gate.msg === '확인하는 중' ? '' : btn('견본으로 둘러보기', 'demo', { cls: 'ghost' })}</main>`);
