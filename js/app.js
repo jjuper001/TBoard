@@ -191,7 +191,7 @@ const memberOnlyNote = (text, id = '') => `<a class="comment-login member-only"$
 // 설정을 못 읽으면 이 기기가 마지막으로 읽은 값, 그것도 없으면 모두 켬
 const isProdSite = () => location.hostname === PROD_HOST || window.__tttProdSite === true; // __tttProdSite: 화면 시험 전용
 const PROD_SETTINGS_KEY = 'jb-prod-settings';
-const SITE_CLOSED_TEXT = '지금은 이 사이트를 쓸 수 없어요.';
+const SITE_CLOSED_TEXT = 'Closed';
 const BOARDS_CLOSED_TEXT = '지금은 이 사이트에서 게시판을 볼 수 없어요.';
 const ARCADE_CLOSED_TEXT = '지금은 이 사이트에서 오락실을 열 수 없어요.';
 let loginClosed = false;
