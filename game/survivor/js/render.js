@@ -1,15 +1,15 @@
 // 판타지 서바이벌 그리기 (캔버스). world(혼자·판을 여는 사람은 World, 참가한 사람은 Replica)를 읽기만 하고, 생긴 일로 번쩍임·숫자를 만든다
-import { grow, isMine } from './codec.js?v=c65a026';
-import { ATLAS, ATLAS_VERSION } from './atlas.js?v=c65a026';
-import { cloudFrom } from './pvp.js?v=c65a026';
-import { gemSize } from './game.js?v=c65a026';
-import { BOSS_POWER, BOSS_MOVES, HEROES, ULTS, ULT_COLOR } from './data.js?v=c65a026';
-import { drawUlt, drawUltHero, route } from './ultfx.js?v=c65a026';
-import { PFX, PFX_VERSION } from './pfx.js?v=c65a026';
-import { MOVES } from './boss.js?v=c65a026';
-import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=c65a026';
-import { boomLife, drawBoom, drawFireball, drawBurning, drawRune } from './firefx.js?v=c65a026';
-import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=c65a026';
+import { grow, isMine } from './codec.js?v=651f27c';
+import { ATLAS, ATLAS_VERSION } from './atlas.js?v=651f27c';
+import { cloudFrom } from './pvp.js?v=651f27c';
+import { gemSize } from './game.js?v=651f27c';
+import { BOSS_POWER, BOSS_MOVES, HEROES, ULTS, ULT_COLOR } from './data.js?v=651f27c';
+import { drawUlt, drawUltHero, route } from './ultfx.js?v=651f27c';
+import { PFX, PFX_VERSION } from './pfx.js?v=651f27c';
+import { MOVES } from './boss.js?v=651f27c';
+import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=651f27c';
+import { boomLife, drawBoom, drawFireball, drawBurning, drawRune } from './firefx.js?v=651f27c';
+import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=651f27c';
 
 const TAU = Math.PI * 2;
 const PFX_URL = `${new URL('../img/pfx.webp', import.meta.url).href.split('?')[0]}?v=${PFX_VERSION}`;

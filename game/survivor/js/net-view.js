@@ -1,5 +1,5 @@
 // 기기끼리 잇기의 상태를 쉬운 말로 (판타지 서바이벌·판타지 런 공통). 인터넷 주소는 보여 주지도 남기지도 않는다
-import { esc } from '../../common/util.js?v=c65a026';
+import { esc } from '../../common/util.js?v=651f27c';
 
 export const stateText = { direct: '직접 연결', relay: '서버로 연결', linking: '잇는 중…', fail: '연결 안 됨' };
 

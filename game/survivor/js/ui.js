@@ -1,9 +1,9 @@
 // 판타지 서바이벌 화면 부품: 혼자 하기(app.js)와 같이 하기(room-view.js)가 같이 쓴다
-import { HEROES, MAPS, MISSIONS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, BOSSES, SLOTS, CLASS_BONUS_TEXT, statText } from './data.js?v=c65a026';
-import { ATLAS, ATLAS_SIZE } from './atlas.js?v=c65a026';
-import { ATLAS_URL } from './render.js?v=c65a026';
-import { skillOf } from './skill.js?v=c65a026';
-import { esc } from '../../common/util.js?v=c65a026';
+import { HEROES, MAPS, MISSIONS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, BOSSES, SLOTS, CLASS_BONUS_TEXT, statText } from './data.js?v=651f27c';
+import { ATLAS, ATLAS_SIZE } from './atlas.js?v=651f27c';
+import { ATLAS_URL } from './render.js?v=651f27c';
+import { skillOf } from './skill.js?v=651f27c';
+import { esc } from '../../common/util.js?v=651f27c';
 
 export const clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 /** 그림 한 칸을 글자처럼 넣는다 */

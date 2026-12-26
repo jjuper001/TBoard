@@ -1,8 +1,8 @@
 // 게임 위에 뜨는 창과 소리 단추: 혼자 하기(app.js)와 같이 하기(room-view.js)가 같이 쓴다. 창의 내용(html)은 ui.js
-import { TREASURE_SECONDS } from './game.js?v=c65a026';
-import { levelUpPanel, chestPanel } from './ui.js?v=c65a026';
-import * as store from './storage.js?v=c65a026';
-import * as sound from './sound.js?v=c65a026';
+import { TREASURE_SECONDS } from './game.js?v=651f27c';
+import { levelUpPanel, chestPanel } from './ui.js?v=651f27c';
+import * as store from './storage.js?v=651f27c';
+import * as sound from './sound.js?v=651f27c';
 
 /** 배경음악·효과음 단추. 누르면 바꾸고 기기에 기억한다 */
 export function makeSoundButtons() {

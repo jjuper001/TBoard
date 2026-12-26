@@ -1,7 +1,7 @@
 // 달리는 화면: 캔버스·위쪽 표시·누르기·장면 돌리기. 혼자 하기(app.js)와 같이 달리기(room-view.js)가 같이 쓴다
-import { STEP, POWER, FEVER } from './data.js?v=c65a026';
-import { Renderer } from './render.js?v=c65a026';
-import * as sound from './sound.js?v=c65a026';
+import { STEP, POWER, FEVER } from './data.js?v=651f27c';
+import { Renderer } from './render.js?v=651f27c';
+import * as sound from './sound.js?v=651f27c';
 
 export const STAGE_HTML = `<canvas class="view" aria-label="게임 화면"></canvas><div class="touch" hidden></div>
 <div class="hud" hidden><div class="row"><div class="bars"><div class="bar hp" role="img" aria-label="체력"><i></i></div><div class="bar fever" role="img" aria-label="달빛 질주 게이지"><i></i></div></div><button class="round" data-a="pause" aria-label="메뉴">❚❚</button></div>

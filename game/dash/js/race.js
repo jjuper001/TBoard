@@ -1,8 +1,8 @@
 // 판타지 런 같이 달리기 규칙 (네트워크·DOM 없음, 시험에서도 import)
 // 모두 같은 길(seed)을 각자 자기 기기에서 달리고, 더 멀리 간 사람이 이긴다. 서로 부딪히지 않는다
 // phase: 'pick' 캐릭터 고르기·준비 → 'run' 달리는 중 → 'over' 결과 → (한 판 더) 'pick'
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=c65a026';
-import { HEROES } from './data.js?v=c65a026';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=651f27c';
+import { HEROES } from './data.js?v=651f27c';
 
 export const MAX_RUNNERS = 8;
 export const COUNT_SEC = 3.6; // 출발 전 3, 2, 1

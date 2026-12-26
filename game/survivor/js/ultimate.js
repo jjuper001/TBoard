@@ -1,5 +1,5 @@
 // 전멸 아이템을 먹으면 나가는 직업별 필살기의 피해. 모습은 ultfx.js, 숫자는 data.js의 ULTS. DOM 없음
-import { HEROES, ULTS } from './data.js?v=c65a026';
+import { HEROES, ULTS } from './data.js?v=651f27c';
 
 /** 이어지는 동안 화면 안을 계속 치고, 마지막에 크게 터진다. g.p = 먹은 사람 */
 export function ultimate(g) {
