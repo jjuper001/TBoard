@@ -1,8 +1,8 @@
 {
- "versionCode": 8,
- "versionName": "0.6.3",
- "apkUrl": "TSummon-8.apk",
- "sha256": "50b82525eb62e24a6c4ed15bb73fa7d89efce59b08bafa98a60996b7d8a4f066",
- "size": 43166656,
- "notes": "모든 화면이 세로가 되고 더 멀리서 넓게 보입니다\n스피드 널판지는 작고 드물게, 밟으면 확 빨라집니다"
+ "versionCode": 9,
+ "versionName": "0.7.0",
+ "apkUrl": "TSummon-9.apk",
+ "sha256": "0abf7affb3910fc6ef90d6d8ec26c73964e647282091889988396434641c1a08",
+ "size": 43583572,
+ "notes": "덱과 소환수를 빼고 본게임에 집중했습니다. 새 기술 9가지, 새 주인공 5명, 지역마다 다른 위험, 새 과제 2가지, 보스의 새 공격 3가지"
 }
