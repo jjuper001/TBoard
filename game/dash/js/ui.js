@@ -1,8 +1,8 @@
 // 판타지 런의 화면 조각: 캐릭터 고르기, 소리 단추 (혼자 하기와 같이 달리기가 같이 쓴다)
-import { HEROES } from './data.js?v=651f27c';
-import { drawHero, loadArt } from './render.js?v=651f27c';
-import * as store from './storage.js?v=651f27c';
-import * as sound from './sound.js?v=651f27c';
+import { HEROES } from './data.js?v=1ea319b';
+import { drawHero, loadArt } from './render.js?v=1ea319b';
+import * as store from './storage.js?v=1ea319b';
+import * as sound from './sound.js?v=1ea319b';
 
 export const heroGrid = (hero) => `<div class="heroes" role="radiogroup" aria-label="캐릭터">${Object.entries(HEROES).map(([id, h]) => `<button role="radio" aria-checked="${id === hero}" data-hero="${id}" class="${id === hero ? 'on' : ''}">${face(id)}<b>${h.name}</b></button>`).join('')}</div>`;
 export const heroInfo = (hero) => `<p class="desc"><b>${HEROES[hero].name}</b> <small>${HEROES[hero].job}</small><br>${HEROES[hero].desc}</p>`;

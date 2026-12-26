@@ -1,5 +1,5 @@
 // 판타지 서바이벌 소리: 소리 파일 없이 브라우저가 바로 만든다 (Web Audio). 효과음은 여기, 배경음악은 music.js
-import { Music } from './music.js?v=651f27c';
+import { Music } from './music.js?v=1ea319b';
 
 const MUSIC_VOL = 0.34;
 let ctx = null; let on = true; let out = null;
@@ -93,6 +93,7 @@ const SOUNDS = {
   star: [0.05, () => chord([1319, 1976, 2637], 0.05, 0.22, 'sine', 0.16)],
   clear: [1, () => { chord([523, 659, 784, 1047, 1319, 1568], 0.09, 0.35, 'square', 0.13); tone('sine', 200, 900, 0.9, 0.16, 0.3); }],
   fail: [1, () => chord([392, 330, 262], 0.16, 0.3, 'triangle', 0.2)],
+  ready: [1, () => chord([523, 659, 784], 0.1, 0.25, 'triangle', 0.2)],
   // 보스 보물: 떨어질 때와 열 때
   drop: [0.5, () => { tone('sine', 110, 55, 0.4, 0.4); chord([784, 988, 1175, 1568], 0.09, 0.35, 'triangle', 0.18, 0.1); }],
   treasure: [0.8, () => {
@@ -115,6 +116,8 @@ const SOUNDS = {
   stay: [0.2, () => chord([196, 294, 392], 0.05, 0.3, 'triangle', 0.22)],
   quake: [0.15, () => noise(0.3, 0.26, 500)],
   beam: [0.15, () => tone('sawtooth', 1200, 300, 0.16, 0.07)],
+  chip: [0.12, () => noise(0.06, 0.12, 1400)],
+  smash: [0.08, () => { noise(0.2, 0.22, 1100); tone('triangle', 190, 90, 0.14, 0.14); }],
   wave: [0.12, () => noise(0.22, 0.2, 900)],
   cloud: [1, () => { noise(0.55, 0.34, 420); tone('sawtooth', 70, 46, 0.9, 0.2); }],
   over: [1, () => chord([392, 330, 262, 196], 0.2, 0.4, 'triangle', 0.25)],

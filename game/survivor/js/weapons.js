@@ -1,9 +1,17 @@
 // 판타지 서바이벌 무기: 무기마다 쏘는 방법(FIRE)과 날아가는 것·땅에 남는 것의 움직임. DOM 없음
 // g = 세상(World), w = 무기, s = 지금 레벨·능력치를 더한 무기 숫자(g.weaponStats). 숫자는 data.js의 WEAPONS
 // 새 무기: data.js의 WEAPONS에 숫자를 넣고 여기 FIRE에 같은 이름으로 쏘는 방법을 넣는다
+import { FUSIONS } from './data.js?v=1ea319b';
+
 const TAU = Math.PI * 2;
 
 export function runWeapon(g, w, dt) {
+  if (w.parts) { // 합체: 두 무기가 함께 나가고 하나가 더해진다
+    for (const x of w.parts) runWeapon(g, x, dt);
+    const def = FUSIONS[w.id]; const [x] = w.parts; w.timer -= dt;
+    if (w.timer <= 0) { w.timer = def.every * g.stats.cooldown; EXTRA[def.extra](g, x, def.dmg * g.stats.might, g.stats.area); }
+    return;
+  }
   const s = w.now;
   w.timer -= dt;
   if (w.timer > 0) return;
@@ -202,6 +210,34 @@ export const FIRE = {
   bow(g, w, s) {
     fan(g, w, s, w.evolved ? 0.16 : 0.13, { sprite: w.evolved ? 's_poison' : 's_arrow', r: 8, scale: w.evolved ? 1.4 : 1.1 });
     g.emit('sfx', { pl: g.p.index, name: 'shoot' });
+  },
+};
+
+// ───── 합체하면 더해지는 것 ─────  d = 피해, a = 범위 배율, w = 피해를 셀 무기
+const some = (g, n) => { const seen = g.targets().filter((e) => !e.dead && g.onScreen(e, -6)); return Array.from({ length: Math.min(n, seen.length) }, () => seen.splice(Math.floor(g.rand() * seen.length), 1)[0]).map(({ x, y }) => ({ x, y })); };
+export const EXTRA = {
+  burst(g, w, d, a) { some(g, 5).forEach(({ x, y }, i) => g.delay(i * 0.09, () => { g.emit('boom', { x, y, r: 60 * a }); g.near(x, y, 60 * a, (e) => { g.hit(e, d, w, { knock: 40, fx: e.x - x, fy: e.y - y }); }); })); g.emit('sfx', { pl: g.p.index, name: 'fire' }); },
+  storm(g, w, d, a) { some(g, 7).forEach(({ x, y }, i) => g.delay(i * 0.06, () => { g.emit('bolt', { x, y, r: 30 * a }); g.near(x, y, 30 * a, (e) => { g.hit(e, d, w); }); })); g.emit('sfx', { pl: g.p.index, name: 'bolt' }); },
+  frost(g, w, d, a) { const { x, y } = g.p; const r = 135 * a; g.emit('wave', { x, y, r, tone: 2 }); g.near(x, y, r, (e) => { g.hit(e, d, w, { slow: 2, freeze: 0.8 }); }); g.emit('sfx', { pl: g.p.index, name: 'ice' }); },
+  quake(g, w, d, a) { const { x, y } = g.p; const r = 140 * a; g.emit('wave', { x, y, r, tone: 1 }); g.near(x, y, r, (e) => { g.hit(e, d, w, { knock: 150, fx: e.x - x, fy: e.y - y }); }); g.emit('sfx', { pl: g.p.index, name: 'quake' }); },
+  blades(g, w, d, a) {
+    const s = { dmg: d, area: a, pierce: 6, dur: 1.1, knock: 40 }; const from = g.rand() * TAU;
+    for (let i = 0; i < 12; i++) { const t = from + (i / 12) * TAU; shot(g, w, s, g.p.x, g.p.y, Math.cos(t) * 380, Math.sin(t) * 380, { sprite: 's_knife', r: 9 * a, scale: 1.4 * a }); }
+    g.emit('sfx', { pl: g.p.index, name: 'throw' });
+  },
+  venom(g, w, d, a) {
+    const at = some(g, 4); while (at.length < 2) { const t = g.rand() * TAU; at.push({ x: g.p.x + Math.cos(t) * 70, y: g.p.y + Math.sin(t) * 70 }); }
+    for (const { x, y } of at) g.zones.push({ id: g.nextId++, o: g.p, w, x, y, dx: 0, dy: 0, follow: false, r: 50 * a, dmg: d, life: 3, max: 3, tick: 0 });
+    g.emit('sfx', { pl: g.p.index, name: 'glass' });
+  },
+  rays(g, w, d, a) {
+    const from = aim(g); const len = 260 * a; const wide = 8 * a;
+    for (let i = 0; i < 6; i++) {
+      const t = from + (i / 6) * TAU; const ux = Math.cos(t); const uy = Math.sin(t); const x = g.p.x + (ux * len) / 2; const y = g.p.y + (uy * len) / 2;
+      g.emit('beam', { x, y, a: t, len, wide, evolved: true });
+      g.near(x, y, len / 2, (e) => { const dx = e.x - x; const dy = e.y - y; if (Math.abs(dx * ux + dy * uy) < len / 2 + e.r && Math.abs(dy * ux - dx * uy) < wide + e.r) g.hit(e, d, w, { knock: 30, fx: ux, fy: uy }); });
+    }
+    g.emit('sfx', { pl: g.p.index, name: 'beam' });
   },
 };
 

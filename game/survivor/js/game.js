@@ -1,25 +1,27 @@
 // 판타지 서바이벌 규칙: 움직임·몬스터·경험치·레벨 업 선택지·진화 (무기는 weapons.js, 기술은 skill.js, 보스 기술은 boss.js). DOM 없음 (테스트에서도 import)
 // 화면은 world를 읽어 그리고, world.events에 쌓인 일(소리·숫자·번쩍임)을 매 장면 꺼내 간다.
 //
-// 사람은 world.players에 있다. 혼자 하기는 한 명, 같이 하기(coop)는 2~6명이고 규칙은 판을 여는 한 사람의 기기에서만 돈다.
+// 사람은 world.players에 있다. 혼자 하기는 한 명, 같이 하기(coop)는 2~8명이고 빈자리는 봇(bot.js)이 채울 수 있다. 규칙은 판을 여는 한 사람의 기기에서만 돈다.
 // - world.p = "지금 차례인 사람": 무기를 쏘거나 줍는 동안 as(사람, 할 일)로 바뀐다. 평소에는 첫 번째 사람
 // - 혼자 하기: 레벨 업·상자를 고르는 동안 세상이 멈춘다 (world.phase)
 // - 겨루기(pvp.js의 Arena)는 이 규칙 위에 구름·사람끼리 공격을 더한다. 여기서는 몇 군데(targets·scale·pace·near의 owner 등)만 바꿀 수 있게 열어 둔다
 // - 같이 하기: 세상은 멈추지 않고 고르는 사람만 보호받는다 (사람마다 p.phase). 쓰러지면 친구가 옆에 서서 일으키고, 모두 쓰러지면 끝
 import {
   BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, MAX_LEVEL, SLOTS,
-  MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText, CLASS_BONUS, isMyClass, TOUR,
-} from './data.js?v=651f27c';
-import { use, advance, canUse, dodges, skillOf } from './skill.js?v=651f27c';
-import { footing, openLand } from './terrain.js?v=651f27c';
-import { runMission } from './mission.js?v=651f27c';
-import { ultimate } from './ultimate.js?v=651f27c';
-import { runFx } from './skillfx.js?v=651f27c';
-import { bossTurn, runMarks } from './boss.js?v=651f27c';
-import { runWeapon, moveShots, runZones } from './weapons.js?v=651f27c';
+  MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText, CLASS_BONUS, isMyClass, TOUR, WALK, FUSIONS, FUSE_BOOST, fusionsOf, GROWTH, SHIELD, BOTS, chargesAt,
+} from './data.js?v=1ea319b';
+import { use, advance, canUse, dodges, skillOf } from './skill.js?v=1ea319b';
+import { footing, openLand } from './terrain.js?v=1ea319b';
+import { runMission } from './mission.js?v=1ea319b';
+import { ultimate } from './ultimate.js?v=1ea319b';
+import { runFx } from './skillfx.js?v=1ea319b';
+import { bossTurn, runMarks } from './boss.js?v=1ea319b';
+import { brain } from './bot.js?v=1ea319b';
+import { Props, chop, drink } from './props.js?v=1ea319b';
+import { runWeapon, moveShots, runZones } from './weapons.js?v=1ea319b';
 
 export const STEP = 1 / 60;
-export const PLAYER_SPEED = 112;
+export const PLAYER_SPEED = WALK;
 const PLAYER_R = 9;
 const HURT_GAP = 0.6;       // 한 번 맞은 뒤 잠깐 안 맞는 시간
 const PICK_RANGE = 46;
@@ -55,8 +57,9 @@ export class World {
   constructor(who, { seed = (Math.random() * 2 ** 32) >>> 0, view = { w: 400, h: 700 }, max = MAX_PARTY, map = 'forest' } = {}) {
     const list = typeof who === 'string' ? [{ id: 'me', hero: who }] : who.slice(0, max);
     for (const x of list) if (!HEROES[x.hero]) throw new Error(`없는 캐릭터: ${x.hero}`);
+    if (Props.on(map)) this.props = new Props(map); // 벽·나무·상자 (props.js)
     Object.assign(this, openLand(map)); // map = 지금 지역, order = 차례로 지나갈 지역들 (없으면 null)
-    this.stage = 0; this.mission = null; this.missionAt = TOUR.first; // 특별 스테이지 (mission.js)
+    this.stage = 0; this.mission = null; this.missionAt = TOUR.first; this.ready = 0; // 특별 스테이지 (mission.js)
     this.coop = typeof who !== 'string';
     this.rand = rng(seed);
     this.t = 0;
@@ -81,14 +84,15 @@ export class World {
     this.spawnIn = 0.4;
     this.itemIn = 25;
     this.players = list.map((x, index) => ({
-      index, id: x.id, name: x.name ?? '', color: x.color ?? '#fff', hero: x.hero, view: { ...view },
+      index, id: x.id, bot: x.bot ?? null, name: x.name ?? '', color: x.color ?? '#fff', hero: x.hero, view: { ...view },
       ...startAt(index), hp: 1, maxHp: 1, face: 1, dx: 1, dy: 0, moving: false, hurt: 0, walked: 0,
       phase: 'play',       // play | levelup | chest
       timer: 0,            // 같이 하기: 고르는 창이 저절로 끝날 때까지
-      down: false, revive: 0, gone: false, remote: false, cool: 0, act: null, ghost: 0, guard: 0,
+      down: false, revive: 0, gone: false, cool: 0, charges: 1, shield: 0, safeFor: 0, act: null, ghost: 0, guard: 0,
       kills: 0, pendingLevels: 0, pendingChests: [], rerolls: 3, choices: [], chest: null, chestBoss: false, stats: null, aura: null,
       weapons: [],         // { id, level, evolved, timer, dealt }
       passives: [],        // { id, level }
+      absorbed: [],        // 진화하며 무기에 합쳐진 짝 아이템 { id, level }: 칸은 비고 효과는 남는다
     }));
     this.p = this.players[0];
     for (const pl of this.players) this.as(pl, () => { this.addWeapon(HEROES[pl.hero].weapon); this.refresh(); pl.hp = this.stats.maxHp; });
@@ -105,6 +109,7 @@ export class World {
   set weapons(v) { this.p.weapons = v; }
   get passives() { return this.p.passives; }
   set passives(v) { this.p.passives = v; }
+  get absorbed() { return this.p.absorbed; }
   get choices() { return this.p.choices; }
   get chest() { return this.p.chest; }
   get rerolls() { return this.p.rerolls; }
@@ -128,7 +133,9 @@ export class World {
     return best;
   }
   /** 사람 수에 따른 배율 (겨루기는 사람마다 따로 싸우니 늘 한 사람 몫) */
-  get scale() { return party(this.players.length); }
+  get scale() { return party(this.size); }
+  /** 몇 사람 몫인가: 봇은 세기에 따라 조금 덜 센다 */
+  get size() { return this.players.reduce((n, p) => n + (p.bot === null ? 1 : BOTS[p.bot].worth), 0); }
   /** 몬스터가 세지는 시계 (겨루기는 한 판이 짧아 빨리 감는다) */
   get pace() { return this.t; }
   /** 자동 공격이 노릴 수 있는 것들 */
@@ -141,12 +148,15 @@ export class World {
     const s = { ...BASE_STATS };
     const add = (k, v) => { s[k] += v; };
     for (const [k, v] of Object.entries(HEROES[this.hero].bonus)) add(k, v);
-    for (const p of this.passives) add(PASSIVES[p.id].stat, PASSIVES[p.id].per * p.level);
+    for (const p of [...this.passives, ...this.absorbed]) add(PASSIVES[p.id].stat, PASSIVES[p.id].per * p.level);
+    const { level } = this; for (const [k, v] of Object.entries(GROWTH[HEROES[this.hero].cls])) add(k, v * (level - 1)); // 레벨이 오를 때마다 조금씩
+    if (this.p.bot !== null) { const { power } = BOTS[this.p.bot]; s.might *= power; s.maxHp *= power; }
+    s.maxHp = Math.floor(s.maxHp); s.shield = Math.floor(s.shield); s.charges = chargesAt(level); this.p.grown = level; this.p.charges = s.charges;
     s.cooldown = Math.max(0.4, s.cooldown);
     const before = this.stats?.maxHp ?? s.maxHp;
     this.stats = s;
     if (s.maxHp > before) this.p.hp += s.maxHp - before;
-    for (const w of this.weapons) w.now = this.weaponStats(w);
+    for (const w of this.weapons) for (const x of w.parts ?? [w]) x.now = this.weaponStats(x);
   }
 
   weaponStats(w) {
@@ -162,12 +172,19 @@ export class World {
     s.cd *= g.cooldown;
     if (isMyClass(this.hero, w.id)) { s.dmg *= CLASS_BONUS.might; s.cd *= CLASS_BONUS.cooldown; }
     if (w.id !== 'aura') s.n += g.amount;
+    if (w.fused) { s.dmg *= FUSE_BOOST.dmg; s.area *= FUSE_BOOST.area; }
     return s;
   }
 
   addWeapon(id) { this.weapons.push({ id, level: 1, evolved: false, timer: 0.25, dealt: 0, now: null, owner: this.p }); }
   weapon(id) { return this.weapons.find((w) => w.id === id); }
-  passive(id) { return this.passives.find((p) => p.id === id); }
+  /** 이 무기를 들고 있거나 합쳐진 무기 안에 있는가 */
+  holds(id) { return this.weapons.some((w) => w.id === id || w.parts?.some((x) => x.id === id)); }
+  /** 가진 보조 아이템. 무기에 합쳐진 것도 센다 */
+  passive(id) { return this.passives.find((p) => p.id === id) ?? this.absorbed.find((p) => p.id === id); }
+  /** 칸은 모두 12개(무기 6 + 아이템 6). 짝 아이템이 합쳐져 빈 칸에는 무기도 들어간다 */
+  get room() { return this.weapons.length + this.passives.length < SLOTS * 2; }
+  get weaponSlots() { return SLOTS + this.absorbed.length; }
   emit(type, data) { if (this.events.length < 400) this.events.push({ type, ...data }); }
   delay(sec, run) { const pl = this.p; this.later.push({ at: this.t + sec, run: () => this.as(pl, run) }); }
 
@@ -177,13 +194,15 @@ export class World {
     if (this.phase !== 'play') return;
     this.t += dt;
     const leap = !!this.p.act;
-    for (const p of this.players) advance(p, dt, p === this.p && !this.safe(p));
+    for (const p of this.players) advance(p, dt, (p === this.p || p.bot !== null) && !this.safe(p));
     if (!leap && !this.p.down && !this.safe(this.p)) this.movePlayer(input, dt);
+    for (const p of this.players) if (p.bot !== null) this.as(p, () => brain(this, p, dt));
     for (const p of this.players) p.hurt = Math.max(0, p.hurt - dt);
     if (this.later.length) {
       const due = this.later.filter((l) => l.at <= this.t);
       if (due.length) { this.later = this.later.filter((l) => l.at > this.t); for (const l of due) l.run(); }
     }
+    if (this.props) { for (const p of this.alive) if (!p.act) this.props.push(this.map, p, PLAYER_R); drink(this); }
     this.spawn(dt);
     this.buildGrid();
     this.moveEnemies(dt);
@@ -199,7 +218,9 @@ export class World {
     if (this.ended) return;
     for (const pl of this.players) {
       this.as(pl, () => {
+        if (pl.grown !== this.level) this.refresh();
         if (!pl.down && !pl.gone && this.stats.regen > 0) this.heal(this.stats.regen * dt, true);
+        const { shield } = this.stats; pl.safeFor += dt; if (pl.down) pl.shield = 0; else if (pl.shield < shield && pl.safeFor > SHIELD.wait) pl.shield = Math.min(shield, pl.shield + (shield / SHIELD.fill) * dt);
         if (pl.phase === 'play' && pl.pendingChests.length) this.openChest(pl.pendingChests.shift());
         else if (pl.phase === 'play' && pl.pendingLevels > 0) this.openLevelUp();
       });
@@ -208,7 +229,7 @@ export class World {
 
   /** 직업 스킬. dir = 달리던 방향(없으면 바라보던 쪽). 다른 기기 사람은 시계 차이를 조금 봐준다 */
   useSkill(pl = this.players[0], dir = pl) {
-    const own = pl === this.players[0];
+    const own = pl === this.players[0] || pl.bot !== null;
     if (this.phase !== 'play' || this.safe(pl) || !canUse(pl, own ? 0 : 1) || ![dir.dx, dir.dy].every(Number.isFinite)) return false;
     const [from, ...rest] = use(pl, dir.dx, dir.dy, own); for (const { type, ...e } of [from, ...rest]) this.emit(type, e);
     this.as(pl, () => runFx(this, skillOf(pl.hero), from));
@@ -293,7 +314,7 @@ export class World {
   spawn(dt) {
     const minute = Math.min(WAVES.length - 1, Math.floor(this.t / 60));
     const wave = WAVES[minute];
-    const crowd = Math.min(340, Math.round(crowdFor(this.t, this.level) * party(this.players.length).crowd));
+    const crowd = Math.min(340, Math.round(crowdFor(this.t, this.level) * party(this.size).crowd));
     this.spawnIn -= dt;
     if (this.spawnIn <= 0) {
       this.spawnIn = gapFor(this.t, this.level);
@@ -353,6 +374,7 @@ export class World {
 
   /** 원 안에 닿는 살아 있는 몬스터(겨루기는 owner가 아닌 사람도)마다 fn. fn이 false를 돌려주면 멈춤 */
   near(x, y, rad, fn, owner = this.p) {
+    if (this.props) chop(this, x, y, rad);
     const reach = rad + 40; // 큰 몬스터(보스)까지
     const x0 = Math.floor((x - reach) / CELL); const x1 = Math.floor((x + reach) / CELL);
     const y0 = Math.floor((y - reach) / CELL); const y1 = Math.floor((y + reach) / CELL);
@@ -388,7 +410,7 @@ export class World {
     for (const e of this.enemies) {
       if (e.dead) continue;
       const p = this.closest(e.x, e.y) ?? this.p;
-      const farX = p.view.w * 0.5 + 220; const farY = p.view.h * 0.5 + 220;
+      const more = e.boss && !this.pvp ? 900 : 220; const farX = p.view.w * 0.5 + more; const farY = p.view.h * 0.5 + more; // 보스는 멀리까지 돌진하므로 넉넉히
       e.flash = Math.max(0, e.flash - dt);
       e.slow = Math.max(0, e.slow - dt);
       if (e.life !== undefined && (e.life -= dt) <= 0) { e.dead = true; continue; }
@@ -422,6 +444,9 @@ export class World {
           }
         }
       }
+      if (this.props && !e.fixed) { // 기물: 걷는 몬스터는 막히고, 나는 것은 넘고, 보스는 부순다
+        if (e.boss) { if (!e.air) chop(this, e.x, e.y, e.r * 0.8, true); } else if (!e.rush && !ENEMIES[e.kind].fly) this.props.push(this.map, e, Math.min(12, e.r), 0.7);
+      }
       if (d < e.r + PLAYER_R && e.freeze <= 0 && !e.air && !e.run && e.dmg > 0) this.as(p, () => this.hurt(e.dmg, e.kind));
       if (this.phase !== 'play') return;
       if (e.shoot > 0 && !busy && e.freeze <= 0 && (e.shoot -= dt) <= 0) this.enemyShoot(e, dx / d, dy / d);
@@ -445,6 +470,7 @@ export class World {
   moveBullets(dt) {
     for (const b of this.bullets) {
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      if (this.props?.blocks(this.map, b.x, b.y, 2)) b.life = 0; // 벽 뒤에 숨을 수 있다
       for (const p of this.players) {
         if (p.down || p.gone || b.life <= 0) continue;
         if ((b.x - p.x) ** 2 + (b.y - p.y) ** 2 < (b.r + PLAYER_R - 2) ** 2) { b.life = 0; this.as(p, () => this.hurt(b.dmg, 'bullet')); }
@@ -458,7 +484,7 @@ export class World {
     const skill = from === 'boss'; // 보스 기술은 방금 졸병에게 맞았어도 맞는다 (일부러 맞아 피하지 못하게)
     if ((skill ? this.t - (p.struck ?? -9) < 0.5 : p.hurt > 0) || p.down || this.phase !== 'play' || this.safe(p) || dodges(p, from === 'bullet')) return;
     const n = Math.max(1, dmg - this.stats.armor * 1.5);
-    p.hp -= n;
+    p.hp -= this.soak(p, n);
     p.hurt = HURT_GAP; if (skill) p.struck = this.t;
     this.emit('hurt', { pl: p.index, n, from });
     if (p.hp > 0) return;
@@ -468,6 +494,9 @@ export class World {
     this.shots = this.shots.filter((b) => b.o !== p);
     this.emit('down', { pl: p.index, x: p.x, y: p.y });
   }
+
+  /** 쉴드가 먼저 막고 남은 피해 */
+  soak(p, n) { p.safeFor = 0; const k = Math.min(p.shield, n); p.shield -= k; return n - k; }
 
   heal(n, quiet = false) {
     const before = this.p.hp;
@@ -520,7 +549,7 @@ export class World {
     if (!list.length) return;
     this.itemIn -= dt * list.reduce((n, p) => n + p.stats.luck, 0);
     if (this.itemIn <= 0) {
-      this.itemIn = 24;
+      this.itemIn = this.props ? 60 : 24; // 기물에서도 나오므로 가끔만
       const p = list[Math.floor(this.rand() * list.length)];
       const a = this.rand() * TAU; const d = 120 + this.rand() * 90;
       if (this.items.length < this.maxItems) this.dropItem(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d);
@@ -579,12 +608,13 @@ export class World {
   options() {
     const list = [];
     for (const w of this.weapons) if (!w.evolved && w.level < MAX_LEVEL) list.push({ type: 'weapon', id: w.id, level: w.level + 1, weight: 1.5 });
-    for (const p of this.passives) if (p.level < PASSIVES[p.id].max) list.push({ type: 'passive', id: p.id, level: p.level + 1, weight: 1.2 });
-    if (this.weapons.length < SLOTS) for (const id of Object.keys(WEAPONS)) if (!this.weapon(id)) list.push({ type: 'weapon', id, level: 1, weight: 1 });
-    if (this.passives.length < SLOTS) {
+    for (const p of [...this.passives, ...this.absorbed]) if (p.level < PASSIVES[p.id].max) list.push({ type: 'passive', id: p.id, level: p.level + 1, weight: 1.2 });
+    // 가진 무기와 합쳐지는 무기는 조금 더 잘 나온다
+    if (this.room && this.weapons.length < this.weaponSlots) for (const id of Object.keys(WEAPONS)) if (!this.holds(id)) list.push({ type: 'weapon', id, level: 1, weight: fusionsOf(id).some((f) => this.weapon(f.mate)) ? 1.4 : 1 });
+    if (this.room && this.passives.length < SLOTS) {
       for (const id of Object.keys(PASSIVES)) {
         // 가진 무기의 진화 짝은 조금 더 잘 나온다
-        if (!this.passive(id)) list.push({ type: 'passive', id, level: 1, weight: this.weapons.some((w) => WEAPONS[w.id].pair === id) ? 1.6 : 0.9 });
+        if (!this.passive(id)) list.push({ type: 'passive', id, level: 1, weight: this.weapons.some((w) => !w.evolved && WEAPONS[w.id].pair === id) ? 1.6 : 0.9 });
       }
     }
     return list;
@@ -612,6 +642,7 @@ export class World {
       return {
         ...o, cls: w.cls, bonus: isMyClass(this.hero, o.id), icon: o.id, name: w.name, text: o.level === 1 ? w.desc : upText(o.id, o.level), tag: o.level === 1 ? '새 무기' : `레벨 ${o.level}`,
         pair: { icon: `p_${w.pair}`, name: PASSIVES[w.pair].name, have },
+        mix: fusionsOf(o.id).filter((f) => this.weapon(f.mate)).map((f) => ({ icon: f.mate, name: FUSIONS[f.id].name })),
       };
     }
     const p = PASSIVES[o.id];
@@ -669,7 +700,22 @@ export class World {
   /** 진화할 수 있는 무기: 최고 레벨 + 짝 보조 아이템 */
   evolvable() { return this.weapons.find((w) => !w.evolved && w.level >= MAX_LEVEL && this.passive(WEAPONS[w.id].pair)); }
 
-  /** 상자: 진화할 수 있으면 진화, 아니면 가진 것 1~3개 레벨 업 */
+  /** 합칠 수 있는 무기 둘: 서로 어울리고 둘 다 최고 레벨. 여럿이면 무작위 */
+  fusable() { const ready = (id) => (this.weapon(id)?.level ?? 0) >= MAX_LEVEL; const all = Object.keys(FUSIONS).filter((id) => FUSIONS[id].parts.every(ready)); return all[Math.floor(this.rand() * all.length)]; }
+
+  /** 짝 아이템이 무기에 합쳐진다: 칸은 비고 효과는 그대로 */
+  absorb(id) { const at = this.passives.findIndex((p) => p.id === id); if (at >= 0) this.absorbed.push(...this.passives.splice(at, 1)); }
+
+  /** 무기 둘을 하나로 */
+  fuse(id) {
+    const parts = FUSIONS[id].parts.map((x) => this.weapon(x)); this.shots = this.shots.filter((s) => !parts.includes(s.w));
+    for (const x of parts) Object.assign(x, { evolved: true, fused: true, timer: 0 });
+    const one = { id, level: MAX_LEVEL, evolved: true, parts, timer: 0.5, owner: this.p, get dealt() { return parts[0].dealt + parts[1].dealt; } };
+    this.weapons = this.weapons.flatMap((w) => (w === parts[0] ? [one] : w === parts[1] ? [] : [w]));
+    this.refresh(); return one;
+  }
+
+  /** 상자: 진화 → 합체 → 가진 것 레벨 업 차례로 1~3개 */
   openChest(boss) {
     const got = [];
     const n = boss ? 3 : this.rand() < 0.2 * this.stats.luck ? 3 : 1;
@@ -678,11 +724,13 @@ export class World {
       if (w) {
         w.evolved = true;
         w.timer = 0;
-        this.shots = this.shots.filter((s) => s.w !== w);
+        this.shots = this.shots.filter((s) => s.w !== w); this.absorb(WEAPONS[w.id].pair);
         got.push({ icon: `${w.id}2`, name: WEAPONS[w.id].evo.name, text: WEAPONS[w.id].evo.desc, tag: '진화!', evolved: true });
         this.refresh();
         continue;
       }
+      const mix = this.fusable();
+      if (mix) { this.fuse(mix); got.push({ icon: mix, name: FUSIONS[mix].name, text: FUSIONS[mix].desc, tag: '합체!', evolved: true, fused: true }); continue; }
       const own = this.options().filter((o) => o.level > 1);
       const c = own.length ? this.describe(own[Math.floor(this.rand() * own.length)]) : this.describe({ type: 'heal', level: 0 });
       this.gain(c);

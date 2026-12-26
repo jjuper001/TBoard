@@ -1,5 +1,5 @@
 // 판타지 런 숫자 모음. 길이는 화면 단위, 시간은 초. 땅 높이 = 0, 위로 갈수록 +
-import { HEROES as CAST } from '../../survivor/js/data.js?v=651f27c';
+import { HEROES as CAST } from '../../survivor/js/data.js?v=1ea319b';
 
 export const STEP = 1 / 60;
 export const SPEED = { start: 330, more: 3.2, max: 620 };           // 처음 빠르기, 1초 달릴 때마다 빨라지는 정도, 한도

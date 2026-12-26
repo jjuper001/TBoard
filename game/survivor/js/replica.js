@@ -1,8 +1,9 @@
 // 같이 하기에서 참가한 사람의 세상: 받은 상태 두 개 사이를 이어 부드럽게 보여 주고, 내 캐릭터는 기다리지 않고 바로 움직인다
 // (DOM·네트워크 없음. render.js가 World와 똑같이 읽는다)
-import { PLAYER_SPEED, startAt } from './game.js?v=651f27c';
-import { footing, openLand } from './terrain.js?v=651f27c';
-import { use, advance, canUse, skillOf } from './skill.js?v=651f27c';
+import { Props } from './props.js?v=1ea319b';
+import { PLAYER_SPEED, startAt } from './game.js?v=1ea319b';
+import { footing, openLand } from './terrain.js?v=1ea319b';
+import { use, advance, canUse, skillOf } from './skill.js?v=1ea319b';
 
 const DELAY = 0.12;     // 이만큼 지난 모습을 그린다 (늦게 온 상태를 기다릴 여유). 서버를 거치면 소식이 뜸해 더 길게 (wait)
 const mix = (a, b, k) => a + (b - a) * k;
@@ -11,13 +12,14 @@ const TAU = Math.PI * 2;
 export class Replica {
   /** roster = [{ id, name, color, hero }] (판을 연 사람이 첫 번째), index = 나 */
   constructor(roster, index, pvp = false, map = 'forest') {
+    if (Props.on(map)) this.props = new Props(map);
     Object.assign(this, openLand(map)); this.stage = 0; this.mission = null;
     this.coop = true;
     this.roster = roster; this.index = index;
     this.pvp = pvp; this.eye = index; this.zone = null; this.ko = 0; // 겨루기: eye = 화면의 주인공 (쓰러지면 구경하는 사람)
     this.queue = []; this.time = null; this.events = []; this.gemsAt = null; this.gemsBefore = null;
     this.t = 0; this.level = 1; this.xp = 0; this.bosses = [];
-    this.players = roster.map((p, i) => ({ ...p, index: i, ...startAt(i), hp: 1, maxHp: 1, face: 1, dx: 1, dy: 0, moving: false, walked: 0, hurt: 0, kills: 0, revive: 0, aura: null, down: false, gone: false, cool: 0, act: null, ghost: 0, guard: 0 }));
+    this.players = roster.map((p, i) => ({ ...p, index: i, ...startAt(i), hp: 1, maxHp: 1, face: 1, dx: 1, dy: 0, moving: false, walked: 0, hurt: 0, kills: 0, revive: 0, aura: null, down: false, gone: false, cool: 0, charges: 1, shield: 0, act: null, ghost: 0, guard: 0 }));
     this.enemies = []; this.shots = []; this.zones = []; this.bullets = []; this.items = []; this.gems = []; this.marks = [];
     this.delay = DELAY;
     this.move = 1;      // 내 이동 속도 배율 (build로 받음)
@@ -67,7 +69,7 @@ export class Replica {
     }
     // 내 체력·쓰러짐은 가장 새 것을 바로
     const mine = s.players[this.index]; const me = this.me; const wasDown = me.down;
-    Object.assign(me, { hp: mine.hp, maxHp: mine.maxHp, down: mine.down, gone: mine.gone, hurt: mine.hurt, revive: mine.revive, kills: mine.kills, aura: mine.aura });
+    Object.assign(me, { hp: mine.hp, maxHp: mine.maxHp, shield: mine.shield, charges: mine.charges, down: mine.down, gone: mine.gone, hurt: mine.hurt, revive: mine.revive, kills: mine.kills, aura: mine.aura });
     if (this.time === null || (mine.down && !wasDown)) { me.x = mine.x; me.y = mine.y; }
   }
 
@@ -84,6 +86,7 @@ export class Replica {
       me.dx = x / Math.hypot(x, y); me.dy = y / Math.hypot(x, y);
       if (Math.abs(x) > 0.05) me.face = x > 0 ? 1 : -1;
     }
+    if (own && !leap && !me.down && this.time !== null) this.props?.push(this.map, me, 9);
     const last = this.queue.at(-1); if (!last) return;
     // 그리는 시각: 받은 것보다 조금 뒤. 멀어지면 천천히 따라가고, 크게 벌어지면 바로 맞춘다
     const want = last.t - this.delay;
@@ -97,6 +100,7 @@ export class Replica {
     while (q.length > 2 && q[1].t <= t) q.shift();
     const a = q[0]; const b = q[1] ?? a;
     const k = b === a ? 1 : Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t)));
+    for (const id of b.broken) this.props?.broken.add(id);
     this.t = mix(a.t, b.t, k); this.level = b.level; this.xp = b.xp; this.bosses = b.bosses;
     b.players.forEach((p, i) => {
       if (i === this.index && this.eye === this.index) return;

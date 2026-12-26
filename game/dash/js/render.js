@@ -1,7 +1,7 @@
 // 판타지 런 그리기 (캔버스). 캐릭터·땅·나무·괴물 그림은 판타지 서바이벌의 그림 한 장(survivor/img/atlas.png)을 같이 쓴다. run을 읽기만 한다
-import { STAGES, BODY } from './data.js?v=651f27c';
-import { ropeEnd, REST, placeOf } from './run.js?v=651f27c';
-import { ATLAS, ATLAS_VERSION } from '../../survivor/js/atlas.js?v=651f27c';
+import { STAGES, BODY } from './data.js?v=1ea319b';
+import { ropeEnd, REST, placeOf } from './run.js?v=1ea319b';
+import { ATLAS, ATLAS_VERSION } from '../../survivor/js/atlas.js?v=1ea319b';
 
 const TAU = Math.PI * 2;
 const ATLAS_URL = `${new URL('../../survivor/img/atlas.png', import.meta.url).href.split('?')[0]}?v=${ATLAS_VERSION}`;

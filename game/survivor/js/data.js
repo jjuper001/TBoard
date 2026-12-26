@@ -1,18 +1,19 @@
 // 판타지 서바이벌: 캐릭터·무기·보조 아이템·몬스터·시간표. 규칙(game.js)과 화면이 같이 읽는다. DOM 없음
 
 export const MAX_LEVEL = 8;      // 무기 최고 레벨
+export const WALK = 112;       // 사람이 1초에 걷는 거리
 export const SLOTS = 6;          // 무기·보조 아이템을 각각 몇 개까지 들 수 있나
 export const GAME_SECONDS = 900; // 15분에 마지막 보스
 
 /** 능력치 기본값. 1은 100%, 0은 더하기 */
 export const BASE_STATS = {
-  maxHp: 100, regen: 0, armor: 0, move: 1, might: 1, area: 1, speed: 1, duration: 1, cooldown: 1, amount: 0, magnet: 1, luck: 1, growth: 1,
+  maxHp: 100, regen: 0, armor: 0, move: 1, might: 1, area: 1, speed: 1, duration: 1, cooldown: 1, amount: 0, magnet: 1, luck: 1, growth: 1, shield: 0,
 };
 export const STAT_NAMES = {
   maxHp: '최대 체력', regen: '초당 회복', armor: '방어', move: '이동 속도', might: '피해', area: '범위', speed: '투사체 속도',
-  duration: '지속 시간', cooldown: '재사용 시간', amount: '개수', magnet: '줍는 거리', luck: '행운', growth: '경험치',
+  duration: '지속 시간', cooldown: '재사용 시간', amount: '개수', magnet: '줍는 거리', luck: '행운', growth: '경험치', shield: '쉴드',
 };
-const FLAT = new Set(['maxHp', 'regen', 'armor', 'amount']);
+const FLAT = new Set(['maxHp', 'regen', 'armor', 'amount', 'shield']);
 export const statText = (key, v) => `${STAT_NAMES[key]} ${v > 0 ? '+' : '−'}${FLAT.has(key) ? Math.abs(v) : `${Math.round(Math.abs(v) * 100)}%`}`;
 
 /**
@@ -20,6 +21,14 @@ export const statText = (key, v) => `${STAT_NAMES[key]} ${v > 0 ? '+' : '−'}${
  * dash 대시: 가는 동안 아무것도 안 맞음 / jump 점프: 몬스터와 땅 위의 것, 보스 기술을 넘음(날아오는 탄에는 맞음) / blink 점멸: 바로 옮겨 감
  */
 export const SKILL_COOLDOWN = 30;
+/** 기술을 연달아 쓸 수 있는 횟수: 레벨 50마다 하나씩 는다 (사용자 요청 2026-12-26 "50랩 마다 돌진 큐가 하나씩") */
+export const CHARGE_LEVELS = 50;
+export const chargesAt = (level) => 1 + Math.floor(level / CHARGE_LEVELS);
+/** 레벨이 하나 오를 때마다 직업별로 아주 조금씩 (사용자 요청 2026-12-26 "정말 조금씩"): 전사 체력·방어·재생, 도적 이동 속도, 마법사 쉴드 */
+export const GROWTH = { warrior: { maxHp: 0.6, armor: 0.02, regen: 0.004 }, rogue: { move: 0.0015 }, mage: { shield: 0.5 } };
+export const GROWTH_TEXT = { warrior: '체력·방어·초당 회복', rogue: '이동 속도', mage: '피해를 대신 막는 쉴드' };
+/** 쉴드: 맞지 않고 wait초가 지나면 fill초 동안 다시 찬다 */
+export const SHIELD = { wait: 6, fill: 4 };
 export const CLASSES = {
   warrior: { name: '전사', icon: '🛡️', skill: { kind: 'dash', name: '무적 대시', icon: '💨', dist: 170, time: 0.32, desc: '달리던 방향으로 돌진해요. 그동안 맞지 않아요' } },
   rogue: { name: '도적', icon: '🗡️', skill: { kind: 'jump', name: '점프', icon: '🤸', dist: 210, time: 0.6, desc: '달리던 방향으로 몬스터와 보스 기술을 뛰어넘어요. 날아오는 탄에는 맞아요' } },
@@ -52,10 +61,24 @@ export const MAPS = {
   snow: { name: '설산', mark: '❄️', patch: { cell: 520, chance: 0.6, r: [70, 150], shift: 110, slow: 0.7 } },
   rock: { name: '돌산', mark: '⛰️', patch: { cell: 440, chance: 0.6, r: [50, 105], shift: 100, slow: 0.65 } },
 };
+/**
+ * 기물 (사용자 요청 2026-12-26). cell 크기의 칸마다 많아야 한 무리. chance = 그 칸에 나올 확률, n = 몇 개, r = 막는 반지름, gap = 무리 사이 거리
+ * hp = 몇 번 때리면 부서지는가(없으면 보스만 부순다), drop = 부서지면 나오는 것과 확률. gap(바깥) = 한 번 맞고 다시 맞을 때까지 초, spring = 샘이 채우는 체력의 비율
+ */
+export const PROPS = {
+  cell: 240, clear: 150, gap: 0.16, spring: 0.3,
+  kinds: {
+    wall: { chance: 0.13, n: [3, 5], r: 15 },
+    statue: { chance: 0.1, n: [1, 1], r: 17 },
+    tree: { chance: 0.27, n: [1, 3], r: 13, gap: 52, hp: 4, drop: { apple: 0.14, gems: 0.16, vacuum: 0.03 } },
+    crate: { chance: 0.13, n: [1, 2], r: 13, gap: 34, hp: 2, drop: { apple: 0.3, meat: 0.12, vacuum: 0.16, bomb: 0.05, gems: 0.37 } },
+    spring: { chance: 0.025, n: [1, 1], r: 16 },
+  },
+};
 /** 겨루기 땅: 지역 하나의 크기, 경계가 강일 확률, 강·수풀 폭의 절반과 그 안에서의 빠르기 */
 export const MIX = { cell: 1250, river: 0.55, riverHalf: 46, bushHalf: 40, riverSlow: 0.65, bushSlow: 0.85 };
-/** 지역 넘어가기: first초에 첫 특별 스테이지, 그 뒤로 every초마다. 못 깨면 retry초 뒤 다시. 깨면 heal만큼 회복, 다음 것까지 적어도 rest초 */
-export const TOUR = { first: 80, every: 180, retry: 35, rest: 60, heal: 0.3 };
+/** 지역 넘어가기: first초에 첫 특별 스테이지, 그 뒤로 every초마다. 못 깨면 retry초 뒤 다시. 깨면 heal만큼 회복, 다음 것까지 적어도 rest초. 보스와 싸우는 동안에는 열리지도 넘어가지도 않고, 잡고 나서 after초 뒤에 */
+export const TOUR = { first: 80, every: 180, retry: 35, rest: 60, heal: 0.3, after: 3 };
 /** 특별 스테이지. sec = 제한 시간, need = 채울 것 (hunt는 지역마다 more씩 늘고 사람 수를 따라 많아진다) */
 export const MISSIONS = {
   hunt: { icon: '⚔️', name: '토벌', sec: 45, need: 45, more: 30, say: (n) => `몬스터 ${n}마리를 잡으세요` },
@@ -250,6 +273,42 @@ export const PASSIVES = {
   crown:  { name: '지혜의 투구', stat: 'growth', per: 0.1, max: 5 },
 };
 
+/**
+ * 합체: 서로 어울리는 무기 둘을 모두 최고 레벨까지 키우고 상자를 열면 하나로 합쳐진다 (사용자 요청 2026-12-26 "연관되 기술끼리 복합").
+ * 둘 다 진화한 힘으로 함께 나가고(FUSE_BOOST배) extra가 더해진다(every초마다, 피해 dmg). 무기 칸이 하나 비어 새 기술을 배울 수 있다
+ * extra = weapons.js의 EXTRA: burst 폭발 · storm 벼락 · frost 얼음 · blades 칼날 · venom 독 · rays 빛 · quake 땅울림
+ */
+export const FUSE_BOOST = { dmg: 1.2, area: 1.1 };
+export const FUSIONS = {
+  f_inferno: { name: '지옥불 행진', kin: '불', parts: ['fire', 'trail'], extra: 'burst', every: 2.4, dmg: 70, desc: '화염구와 불길에 큰 폭발이 더해져요' },
+  f_volcano: { name: '화산 룬', kin: '불', parts: ['fire', 'mine'], extra: 'burst', every: 2, dmg: 75, desc: '밟으면 터지는 룬과 화염구가 화산처럼 터져요' },
+  f_lava: { name: '용암 지대', kin: '불', parts: ['mine', 'trail'], extra: 'quake', every: 2.6, dmg: 80, desc: '불길이 깔린 땅이 갈라지며 터져요' },
+  f_blades: { name: '칼날 폭풍', kin: '칼날', parts: ['knife', 'scythe'], extra: 'blades', every: 1.6, dmg: 45, desc: '단검과 낫이 사방으로 휘몰아쳐요' },
+  f_reaper: { name: '처형자의 원무', kin: '칼날', parts: ['axe', 'scythe'], extra: 'blades', every: 1.8, dmg: 50, desc: '도끼와 낫이 큰 원을 그리며 돌아요' },
+  f_armory: { name: '무기고 개방', kin: '칼날', parts: ['knife', 'axe'], extra: 'blades', every: 1.6, dmg: 45, desc: '던질 수 있는 것은 모두 던져요' },
+  f_thornlance: { name: '가시 창술', kin: '전투', parts: ['whip', 'spear'], extra: 'blades', every: 1.8, dmg: 48, desc: '휘두르고 찌르는 틈에 가시가 날아가요' },
+  f_giant: { name: '거인의 분노', kin: '전투', parts: ['axe', 'hammer'], extra: 'quake', every: 2.2, dmg: 90, desc: '도끼를 던지고 땅을 뒤흔들어요' },
+  f_crusade: { name: '성기사의 돌격', kin: '전투', parts: ['spear', 'aura'], extra: 'rays', every: 2.2, dmg: 60, desc: '성역 안에서 빛나는 창을 내질러요' },
+  f_hunter: { name: '바람 사냥꾼', kin: '사냥', parts: ['knife', 'bow'], extra: 'blades', every: 1.4, dmg: 42, desc: '화살과 단검이 바람처럼 쏟아져요' },
+  f_pierce: { name: '꿰뚫는 별', kin: '사냥', parts: ['spear', 'bow'], extra: 'rays', every: 2, dmg: 58, desc: '창과 화살이 빛줄기가 되어 꿰뚫어요' },
+  f_thunder: { name: '천둥 망치', kin: '벼락', parts: ['bolt', 'hammer'], extra: 'storm', every: 1.8, dmg: 70, desc: '땅을 칠 때 하늘에서 벼락이 쏟아져요' },
+  f_stormlance: { name: '뇌창', kin: '벼락', parts: ['bolt', 'spear'], extra: 'storm', every: 1.8, dmg: 66, desc: '창끝에서 벼락이 갈라져 나가요' },
+  f_tempest: { name: '폭풍 전선', kin: '벼락', parts: ['bolt', 'ice'], extra: 'frost', every: 2.4, dmg: 60, desc: '눈보라가 얼리고 벼락이 내리쳐요' },
+  f_frostwand: { name: '서리 마탄', kin: '얼음', parts: ['ice', 'wand'], extra: 'frost', every: 2.2, dmg: 55, desc: '얼어붙은 마법탄이 둘레를 얼려요' },
+  f_prism: { name: '얼음 프리즘', kin: '얼음', parts: ['ice', 'beam'], extra: 'rays', every: 1.9, dmg: 58, desc: '고드름에 꺾인 빛이 사방으로 뻗어요' },
+  f_archmage: { name: '대마도서', kin: '마법', parts: ['wand', 'book'], extra: 'burst', every: 2.2, dmg: 62, desc: '책장이 넘어갈 때마다 마법이 터져요' },
+  f_starfall: { name: '별빛 포화', kin: '마법', parts: ['wand', 'beam'], extra: 'rays', every: 1.8, dmg: 56, desc: '마법탄과 빛줄기를 쉬지 않고 쏴요' },
+  f_heaven: { name: '천상의 빛', kin: '빛', parts: ['aura', 'beam'], extra: 'rays', every: 1.8, dmg: 60, desc: '성역에서 빛기둥이 뻗어 나가요' },
+  f_scripture: { name: '성스러운 경전', kin: '빛', parts: ['aura', 'book'], extra: 'rays', every: 2.2, dmg: 60, desc: '빛나는 책이 성역을 지켜요' },
+  f_curse: { name: '저주의 안개', kin: '죽음', parts: ['poison', 'spirit'], extra: 'venom', every: 2.4, dmg: 26, desc: '독 안개 속에서 혼령이 쫓아가요' },
+  f_harvest: { name: '사신의 부름', kin: '죽음', parts: ['scythe', 'spirit'], extra: 'blades', every: 1.8, dmg: 48, desc: '낫이 지나간 자리에서 혼령이 일어나요' },
+  f_plague: { name: '역병 지뢰', kin: '독', parts: ['poison', 'mine'], extra: 'venom', every: 2.2, dmg: 28, desc: '룬이 터진 자리에 독이 고여요' },
+  f_viper: { name: '독사의 화살', kin: '독', parts: ['poison', 'bow'], extra: 'venom', every: 2.2, dmg: 27, desc: '화살이 꽂힌 자리에 독이 번져요' },
+};
+/** 이 무기와 합쳐지는 것들: [{ id 합체, mate 짝 무기 }] */
+export const fusionsOf = (id) => Object.entries(FUSIONS).filter(([, f]) => f.parts.includes(id)).map(([key, f]) => ({ id: key, mate: f.parts[f.parts[0] === id ? 1 : 0] }));
+export const skillName = (w) => FUSIONS[w.id]?.name ?? (w.evolved ? WEAPONS[w.id].evo.name : WEAPONS[w.id].name);
+
 /** 몬스터. r = 몸 반지름, xp = 경험치, fly = 배경 위를 난다(통통 튀지 않음), shoot = 총알 쏘는 간격(초) */
 export const ENEMIES = {
   bat:       { hp: 6, speed: 62, dmg: 5, xp: 1, r: 9, fly: true },
@@ -304,18 +363,36 @@ export const BOSS_POWER = [
   { name: '강', color: '255,55,55', wind: 1.6, hit: 0.45 },
   { name: '즉사', color: '255,60,235', wind: 1.9, hit: 1 }, // 체력·방어와 상관없이 한 방
 ];
-export const BOSS_MOVES = { slam: '내려찍기', charge: '돌진', jump: '점프 공격', missile: '미사일', breath: '숨결' };
+/** 기술 이름. 순서가 번호라서(codec.js) 새 기술은 맨 뒤에 넣는다 (16개까지) */
+/**
+ * 봇의 세기 0 상 · 1 중 · 2 하 (사용자 요청 2026-12-26). react = 보스 안내를 알아채기까지 초, think = 다시 생각하는 간격(초), see = 안내를 알아챌 확률,
+ * wits = 무기를 고르는 눈(1이면 합체·진화·내 계열을 노림), worth = 몬스터를 늘릴 때 몇 사람 몫인가, power = 피해와 체력의 배율
+ */
+export const BOTS = [
+  { name: '상', react: 0.2, think: 0.09, see: 1, wits: 1, worth: 1, power: 1.12 },
+  { name: '중', react: 0.45, think: 0.16, see: 0.8, wits: 0.5, worth: 0.8, power: 0.9 },
+  { name: '하', react: 0.8, think: 0.3, see: 0.5, wits: 0, worth: 0.55, power: 0.68 },
+];
+/** 봇의 이름표 */
+export const botName = (hero, level) => `🤖 ${HEROES[hero].name}·${BOTS[level].name}`;
+export const BOSS_MOVES = {
+  slam: '내려찍기', charge: '돌진', jump: '점프 공격', missile: '미사일', breath: '숨결',
+  // 도망만 다녀서는 못 피하는 기술 (사용자 요청 2026-12-26)
+  ring: '고리 폭발', chase: '추격 폭격', cross: '회전 광선', rake: '줄 세례', cage: '포위', rush: '연속 돌진',
+};
+/** 돌진: 적어도 min만큼, 멀리 있으면 그 사람을 over만큼 지나칠 때까지 (max까지). speed = 1초에 달리는 거리 */
+export const BOSS_CHARGE = { min: 820, over: 320, max: 1250, speed: 950 };
 /**
  * 보스. every = 기술 사이 초, moves = [기술, 세기 0 약·1 중·2 강·3 즉사]. at = 나오는 시각(초). 마지막 보스를 잡으면 이긴다
  * rage = 뒤로 갈수록 어렵게 (사용자 요청 2026-12-25): hit 아픔·area 범위·wind 안내가 차는 시간의 배율.
- * 강·즉사는 안내가 뜨고 0.25초 뒤에 뛰어도 기본 걸음으로 벗어날 수 있어야 한다 (tests/survivor-boss.test.js)
+ * 안내를 보고 0.25초 뒤에 움직여도 기본 걸음으로 피할 길이 있어야 한다 (tests/survivor-boss.test.js가 길을 찾아본다)
  */
 export const BOSSES = [
-  { at: 180, id: 'b_treant', name: '성난 고목', hp: 900, speed: 38, dmg: 14, r: 28, scale: 2.4, shoot: 3.8, shots: 7, every: 4.6, rage: { hit: 0.6, area: 1, wind: 1 }, moves: [['slam', 0], ['missile', 0], ['jump', 1]] },
-  { at: 360, id: 'b_spider', name: '거미 여왕', hp: 3800, speed: 54, dmg: 19, r: 30, scale: 2.6, shoot: 3.4, shots: 9, every: 4.2, rage: { hit: 0.8, area: 1.05, wind: 0.96 }, moves: [['jump', 1], ['charge', 0], ['missile', 1]] },
-  { at: 540, id: 'b_lich', name: '고대의 리치', hp: 10500, speed: 50, dmg: 26, r: 30, scale: 2.6, shoot: 2.4, shots: 14, every: 3.8, rage: { hit: 1.2, area: 1.1, wind: 0.92 }, moves: [['missile', 1], ['breath', 2], ['slam', 1], ['missile', 2]] },
-  { at: 720, id: 'b_dragon', name: '뼈의 용', hp: 22000, speed: 66, dmg: 32, r: 38, scale: 3.1, shoot: 2.4, shots: 16, every: 3.4, rage: { hit: 1.7, area: 1.15, wind: 0.88 }, moves: [['charge', 2], ['breath', 3], ['jump', 3], ['slam', 1], ['missile', 1]] },
-  { at: GAME_SECONDS, id: 'b_vampire', name: '밤의 군주', hp: 48000, speed: 74, dmg: 38, r: 36, scale: 3.2, shoot: 1.8, shots: 20, every: 3, rage: { hit: 2, area: 1.25, wind: 0.8 }, moves: [['charge', 2], ['missile', 2], ['jump', 3], ['breath', 3], ['slam', 2]], last: true },
+  { at: 180, id: 'b_treant', name: '성난 고목', hp: 900, speed: 38, dmg: 14, r: 28, scale: 2.4, shoot: 3.8, shots: 7, every: 4, rage: { hit: 0.6, area: 1, wind: 1 }, moves: [['slam', 0], ['missile', 0], ['jump', 1], ['charge', 0], ['rake', 0]] },
+  { at: 360, id: 'b_spider', name: '거미 여왕', hp: 3800, speed: 54, dmg: 19, r: 30, scale: 2.6, shoot: 3.4, shots: 9, every: 3.6, rage: { hit: 0.8, area: 1.05, wind: 0.96 }, moves: [['jump', 1], ['rush', 0], ['cage', 1], ['chase', 0], ['missile', 1]] },
+  { at: 540, id: 'b_lich', name: '고대의 리치', hp: 10500, speed: 50, dmg: 26, r: 30, scale: 2.6, shoot: 2.4, shots: 14, every: 3.3, rage: { hit: 1.2, area: 1.1, wind: 0.92 }, moves: [['cross', 1], ['breath', 2], ['ring', 2], ['chase', 1], ['charge', 1], ['missile', 1]] },
+  { at: 720, id: 'b_dragon', name: '뼈의 용', hp: 22000, speed: 66, dmg: 32, r: 38, scale: 3.1, shoot: 2.4, shots: 16, every: 3, rage: { hit: 1.7, area: 1.15, wind: 0.88 }, moves: [['rush', 1], ['breath', 3], ['jump', 3], ['rake', 2], ['ring', 2], ['chase', 1], ['slam', 1]] },
+  { at: GAME_SECONDS, id: 'b_vampire', name: '밤의 군주', hp: 48000, speed: 74, dmg: 38, r: 36, scale: 3.2, shoot: 1.8, shots: 20, every: 2.6, rage: { hit: 2, area: 1.25, wind: 0.8 }, moves: [['rush', 2], ['cage', 2], ['jump', 3], ['cross', 2], ['ring', 3], ['chase', 1], ['breath', 3], ['rake', 2]], last: true },
 ];
 
 /** 다음 레벨까지 필요한 경험치 */
@@ -339,7 +416,7 @@ export const gapFor = (seconds, level) => Math.max(0.22, 1.1 - seconds / 1500 - 
 export const hpScale = (seconds, level) => 1 + (seconds / 60) * 0.07 + (level - 1) * 0.02;
 
 /** 같이 하기 최대 인원과, 사람 수에 따른 배율: 몬스터 수 · 체력 · 보스 체력 · 필요한 경험치 */
-export const MAX_PARTY = 6;
+export const MAX_PARTY = 8;
 export const party = (n) => ({ crowd: 1 + 0.4 * (n - 1), hp: 1 + 0.15 * (n - 1), boss: 1 + 0.75 * (n - 1), xp: 1 + 0.5 * (n - 1) });
 
 /**
@@ -348,7 +425,7 @@ export const party = (n) => ({ crowd: 1 + 0.4 * (n - 1), hp: 1 + 0.15 * (n - 1),
  *         burn = 구름 속에서 1초마다 잃는 최대 체력의 비율, crowd = 그 단계의 몬스터 수 배율(끝으로 갈수록 사람끼리 싸우게)
  */
 export const PVP = {
-  min: 2, max: 6,          // 사람 수
+  min: 2, max: 8,          // 사람 수
   radius: 3200,            // 처음 안전한 땅의 반지름 (200m)
   spawnRing: 0.85,         // 처음 자리는 반지름의 이 비율 안
   spawnGap: 1.3,           // 처음 자리끼리 떨어질 거리(반지름의 배수). 사람이 많아 안 들어가면 조금씩 줄인다

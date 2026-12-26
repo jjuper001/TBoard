@@ -9,9 +9,9 @@
 //   맞히면 1개 더. 쓰면(use) 나를 뺀 모두에게 미니게임(방패만 나에게). 미니게임에서 쳐내기·때리기·터뜨리기는 +1점(bonus)
 //   선물 칸·아이템 종류는 판정 담당이 정해 이벤트에 담는다. 미니게임 진행은 맞은 사람 화면에서만 (items.js의 Effects)
 //   맞은 사람 화면은 지금 당하고 있는 효과 목록이 바뀔 때만 알린다(fx) → 상태 fx에 담겨 모두의 이름표 아래에 보임
-import { stagePuzzle, toText, fromText, STAGES, LEVELS } from './sudoku.js?v=651f27c';
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=651f27c';
-import { isItem, isAttack, randomItem, pickGifts, BONUS, PRIZE, PRIZE_MAX, isFxList } from './items.js?v=651f27c';
+import { stagePuzzle, toText, fromText, STAGES, LEVELS } from './sudoku.js?v=1ea319b';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=1ea319b';
+import { isItem, isAttack, randomItem, pickGifts, BONUS, PRIZE, PRIZE_MAX, isFxList } from './items.js?v=1ea319b';
 
 export { MAX_PLAYERS, COLORS };
 export const POINTS = { hit: 10, miss: -5, bonus: 1 }; // bonus는 n이 없을 때(예전 이벤트) 기본값

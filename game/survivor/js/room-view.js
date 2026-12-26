@@ -5,22 +5,22 @@
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (party.js)
 // - 싸움은 판을 여는 사람(host) 기기에서만 돌고, 1초에 15번 각자 화면만큼 잘라 직접 연결(net.js)로 보낸다. 받은 사람은 replica.js로 이어 그린다
 // - 자기 캐릭터는 각자 기기에서 바로 움직이고 자리만 알려 준다. 맞음·경험치·선택지는 host가 정한다
-import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=651f27c';
-import { Arena } from './pvp.js?v=651f27c';
-import { Party, seatsMax, seatsMin } from './party.js?v=651f27c';
-import { HEROES, MAPS, PVP, SKILL_COOLDOWN, CLASS_BONUS_TEXT } from './data.js?v=651f27c';
-import { Replica } from './replica.js?v=651f27c';
-import { encode, decode, isMine, audible } from './codec.js?v=651f27c';
-import { openLinks } from './net.js?v=651f27c';
-import { stateText, whyText, netPanel, takenHTML } from './net-view.js?v=651f27c';
-import { Renderer } from './render.js?v=651f27c';
-import { STAGE, clock, icon, slots, makeToast, heroGrid, heroInfo, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, Hud, Controls } from './ui.js?v=651f27c';
-import { makePanels, makeSoundButtons } from './panels.js?v=651f27c';
-import * as store from './storage.js?v=651f27c';
-import * as sound from './sound.js?v=651f27c';
-import { esc } from '../../common/util.js?v=651f27c';
-import { createSession } from '../../common/session.js?v=651f27c';
-import { createFinisher, survivorResult } from '../../play/js/results.js?v=651f27c';
+import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=1ea319b';
+import { Arena } from './pvp.js?v=1ea319b';
+import { Party, seatsMax, seatsMin, seating } from './party.js?v=1ea319b';
+import { HEROES, MAPS, PVP, BOTS, CHARGE_LEVELS, SKILL_COOLDOWN, CLASS_BONUS_TEXT } from './data.js?v=1ea319b';
+import { Replica } from './replica.js?v=1ea319b';
+import { encode, decode, isMine, audible } from './codec.js?v=1ea319b';
+import { openLinks } from './net.js?v=1ea319b';
+import { stateText, whyText, netPanel, takenHTML } from './net-view.js?v=1ea319b';
+import { Renderer } from './render.js?v=1ea319b';
+import { STAGE, clock, icon, slots, makeToast, heroGrid, heroInfo, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, Hud, Controls } from './ui.js?v=1ea319b';
+import { makePanels, makeSoundButtons } from './panels.js?v=1ea319b';
+import * as store from './storage.js?v=1ea319b';
+import * as sound from './sound.js?v=1ea319b';
+import { esc } from '../../common/util.js?v=1ea319b';
+import { createSession } from '../../common/session.js?v=1ea319b';
+import { createFinisher, survivorResult } from '../../play/js/results.js?v=1ea319b';
 
 const SEND = 1 / 15;         // 상태 보내기 간격 (보석은 세 번에 한 번)
 const REPORT = 1 / 20;       // 내 자리 알리기 간격
@@ -93,7 +93,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
     if (breaking) return; const at = Date.now();
     breaking = setInterval(() => {
       for (const id of g.seats) if (id !== me.id) links.sure(id, { type: 'broken' });
-      if (Date.now() - at > 6000) session.request({ type: 'over', result: { why: 'lost', at: Date.now(), time: 0, level: 1, rows: g.seats.map((id) => ({ id, name: g.players[id].name, color: g.players[id].color, hero: g.players[id].hero, kills: 0, weapons: [] })) } });
+      if (Date.now() - at > 6000) session.request({ type: 'over', result: { why: 'lost', at: Date.now(), time: 0, level: 1, rows: g.roster().map(({ bot, ...r }) => ({ ...r, kills: 0, weapons: [] })) } });
     }, 700);
   }
 
@@ -106,28 +106,33 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       if (s === 'linking' || s === 'fail') return `<small class="${s === 'fail' ? 'bad' : ''}">${stateText[s]}</small>`;
       return `${g.ready.includes(id) ? '<small class="ok">✔ 준비</small>' : '<small>고르는 중</small>'}${s === 'relay' ? `<small>${stateText.relay}</small>` : ''}`;
     };
+    const cells = seating(seats, g.bots, most); const crew = cells.filter((c) => c?.bot).length;
     const all = seats.every((id) => g.ready.includes(id)); const linkedSeats = seats.filter((id) => links.linked(id));
     let go = '';
     if (inSeat && amHost()) {
       const wait = seats.length - linkedSeats.length;
       const linking = stillLinking(seats);
-      const enough = (linking ? seats : linkedSeats).length >= few;
-      const text = !enough ? `겨루기는 ${few}명부터 할 수 있어요` : !all ? '모두 준비하면 시작할 수 있어요' : linking ? '친구와 잇는 중…' : wait ? `이어진 ${linkedSeats.length}명만 시작하기` : `출발! (${seats.length}명)`;
+      const enough = (linking ? seats : linkedSeats).length + crew >= few;
+      const text = !enough ? `겨루기는 ${few}명부터 할 수 있어요. 빈자리를 눌러 봇을 넣어도 돼요` : !all ? '모두 준비하면 시작할 수 있어요' : linking ? '친구와 잇는 중…' : wait ? `이어진 ${linkedSeats.length}명만 시작하기` : `출발! (${seats.length}명${crew ? ` + 봇 ${crew}` : ''})`;
       go = `<button class="cta" data-a="go" ${all && !linking && enough ? '' : 'disabled'}>${text}</button>`;
     } else if (inSeat && ready) go = `<p class="lead">모두 준비하면 ${esc(g.players[host]?.name ?? '')} 님이 시작해요</p>`;
     return `<h2>🦇 판타지 서바이벌</h2>
       <div class="modes" role="group" aria-label="방식">${[['coop', '🤝 함께 버티기', `2~${seatsMax('coop')}명`], ['pvp', '⚔️ 겨루기', `${PVP.min}~${PVP.max}명`]].map(([m, name, n]) => `<button data-mode="${m}" aria-pressed="${g.mode === m}" ${mine ? '' : 'disabled'}><b>${name}</b><small>${n}</small></button>`).join('')}</div>
       <p class="lead">${pvp ? '암흑의 구름이 땅을 좁혀 와요. 마지막까지 살아남으세요' : '함께 15분을 버티고 밤의 군주를 쓰러뜨리세요'}</p>
-      <ul class="party" aria-label="같이 하는 사람">${Array.from({ length: most }, (_, i) => {
-        const p = g.players[seats[i]];
-        return p ? `<li style="--c:${p.color}">${icon(`${p.hero}0`, 48)}<b>${seats[i] === host ? '👑 ' : ''}${esc(p.name)}</b>${state(seats[i])}</li>` : '<li class="empty">빈자리</li>';
+      <ul class="party" aria-label="같이 하는 사람">${cells.map((c, i) => {
+        if (c?.bot) return `<li class="bot b${c.bot.level}"><button data-cell="${i}" aria-label="봇 ${BOTS[c.bot.level].name}, 누르면 바뀌어요" ${mine ? '' : 'disabled'}>${icon(`${c.bot.hero}0`, 48)}<b>🤖 ${HEROES[c.bot.hero].name}</b><small>봇 ${BOTS[c.bot.level].name}</small></button></li>`;
+        if (!c) return `<li class="empty"><button data-cell="${i}" ${mine ? '' : 'disabled'}><b>빈자리</b><small>눌러서 봇 넣기</small></button></li>`;
+        const p = g.players[c.id]; return `<li style="--c:${p.color}">${icon(`${p.hero}0`, 48)}<b>${c.id === host ? '👑 ' : ''}${esc(p.name)}</b>${state(c.id)}</li>`;
       }).join('')}</ul>
+      <p class="hint">빈자리를 누를 때마다 봇이 상 → 중 → 하 → 없음으로 바뀌어요. 자리가 꽉 찼을 때 사람이 들어오면 봇 하나가 비켜 줘요</p>
       ${!inSeat ? `<p class="lead">${most}명까지 같이 할 수 있어요. 자리가 나면 들어갈 수 있어요</p>` : `
       ${ready ? '' : `${heroGrid(mine.hero)}${heroInfo(mine.hero)}`}
       <button class="${ready ? 'ghost' : 'cta ready'}" data-a="ready">${ready ? '캐릭터 다시 고르기' : '준비 완료'}</button>${go}`}
       ${(amHost() ? seats.filter((id) => id !== me.id) : [host]).filter((id) => links.state(id) === 'fail').slice(0, 2).map((id) => `<p class="alert">${whyText(links.why(id), esc(g.players[id]?.name ?? '친구'), amHost())}</p>`).join('')}
       ${mine && seats.length > 1 ? `<button class="ghost small" data-a="lead">👑 판 여는 사람 바꾸기 (지금 ${esc(g.players[host]?.name ?? '')})</button>` : ''}
-      <ul class="tips"><li><b>더블 클릭</b>하면 달리던 방향으로 그 캐릭터의 기술을 써요. 조이스틱 테두리의 초록 게이지가 다 차면 다시 쓸 수 있어요 (${SKILL_COOLDOWN}초)</li>
+      <ul class="tips"><li><b>더블 클릭</b>하면 달리던 방향으로 그 캐릭터의 기술을 써요. 조이스틱 테두리의 초록 게이지가 다 차면 다시 쓸 수 있어요 (${SKILL_COOLDOWN}초). 레벨 ${CHARGE_LEVELS}마다 연달아 쓸 수 있는 횟수가 하나 늘어요</li>
+      <li>나무와 상자를 부수면 체력·보석·자석이 나올 수 있어요. 벽 뒤에서는 날아오는 탄이 막혀요. 보스는 모두 부수며 지나가요</li>
+      <li>어울리는 무기 둘을 최고 레벨까지 키우고 상자를 열면 하나로 합쳐져요(🔗)</li>
       <li>내 직업과 같은 계열의 무기는 더 세요 (${CLASS_BONUS_TEXT})</li></ul>
       ${pvp ? `<ul class="tips"><li>서로 멀리 떨어진 곳에서 시작해요. 몬스터를 잡아 각자 자라세요</li>
       <li>상대가 어디 있는지는 알려 주지 않아요. 화면 안에 들어와야 보이고, 내 무기는 상대도 맞혀요</li>
@@ -135,7 +140,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       <li>화살표와 숫자는 가장 가까운 암흑의 구름이에요. 구름 속에 있으면 체력이 계속 줄어요</li>
       <li>고르는 동안에도 움직일 수 있어요. 그동안에도 맞아요</li>
       <li>👑 표시된 사람의 기기에서 게임이 돌아요. 그 사람이 나가거나 새로고침하면 판이 끝나요</li></ul>` : `<ul class="tips"><li>경험치와 레벨은 함께 오르고, 무기는 각자 골라요. 고르는 ${PICK_SECONDS}초 동안은 맞지 않아요</li>
-      <li>중간에 열리는 <b>특별 스테이지</b>를 함께 깨면 다음 지역으로 넘어가요. 하늘색 화살표가 목표를 가리켜요</li>
+      <li>중간에 열리는 <b>특별 스테이지</b>를 함께 깨면 다음 지역으로 넘어가요(보스와 싸우는 중이면 잡은 뒤에). 하늘색 화살표가 목표를 가리켜요</li>
       <li>보스 기술은 바닥에 먼저 표시돼요. 노랑은 약, 주황은 중, 빨강은 강, 분홍 💀은 한 방이에요. 더블 클릭 기술로 피하세요</li>
       <li>쓰러진 친구 옆에 3초 서 있으면 일으킬 수 있어요. 모두 쓰러지면 끝나요</li>
       <li>화면 밖 친구는 가장자리에 화살표로 보여요</li>
@@ -155,19 +160,20 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
     const b = e.target.closest('button'); const g = session.game; if (!b || !g) return;
     sound.unlock();
     if (b.dataset.mode) session.request({ type: 'mode', mode: b.dataset.mode });
+    else if (b.dataset.cell !== undefined) session.request({ type: 'bot', cell: Number(b.dataset.cell) });
     else if (b.dataset.hero) { store.save({ hero: b.dataset.hero }); session.request({ type: 'hero', hero: b.dataset.hero }); }
     else if (b.dataset.a === 'ready') session.request({ type: 'ready', on: !g.ready.includes(me.id) });
     else if (b.dataset.a === 'lead') { const id = nextLead(); if (id) session.request({ type: 'lead', id }); }
     else if (b.dataset.a === 'again') session.request({ type: 'again' });
     else if (b.dataset.a === 'go' && amHost()) {
       const seats = present().slice(0, seatsMax(g.mode)).filter((id) => links.linked(id));
-      opened = g.round; session.request({ type: 'go', seats: [me.id, ...seats.filter((id) => id !== me.id)] });
+      opened = g.round; session.request({ type: 'go', seats: [me.id, ...seats.filter((id) => id !== me.id)], crew: seating(present(), g.bots, seatsMax(g.mode)).flatMap((c) => (c?.bot ? [c.bot] : [])) });
     }
   });
 
   // ───── 싸움 ─────
   function begin(g) {
-    const roster = g.seats.map((id) => ({ id, name: g.players[id].name, color: g.players[id].color, hero: g.players[id].hero }));
+    const roster = g.roster();
     run = startRun({ pvp: g.mode === 'pvp', map: g.map, roster, index: g.seats.indexOf(me.id), hosting: g.host === me.id });
   }
   function finish() { run.stop(); run = null; linkingSince.clear(); }
@@ -196,10 +202,10 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
     renderer.load().then(() => { ready = true; }).catch(() => toast('그림을 불러오지 못했어요'));
 
     // ── 여는 사람: 받은 조작, 보낼 상태 ──
-    const guests = hosting ? world.players.slice(1).map((pl) => ({ pl, heard: performance.now(), silent: 0, told: '', events: [], token: 0, sent: 0, at: null })) : [];
+    const guests = hosting ? world.players.slice(1).filter((pl) => pl.bot === null).map((pl) => ({ pl, heard: performance.now(), silent: 0, told: '', events: [], token: 0, sent: 0, at: null })) : [];
     let sendIn = 0; let round = 0; let ended = 0;
     const buildOf = (pl) => ({
-      phase: pl.phase, weapons: pl.weapons.map(({ id, level, evolved }) => ({ id, level, evolved })), passives: pl.passives, choices: pl.choices, chest: pl.chest, chestBoss: pl.chestBoss, rerolls: pl.rerolls, stats: pl.stats,
+      phase: pl.phase, weapons: pl.weapons.map(({ id, level, evolved }) => ({ id, level, evolved })), passives: pl.passives, absorbed: pl.absorbed, choices: pl.choices, chest: pl.chest, chestBoss: pl.chestBoss, rerolls: pl.rerolls, stats: pl.stats,
       level: (pl.level ?? world.level) - pl.pendingLevels + 1, slow: pl.slow > 0, down: pl.down, rank: pl.rank, watch: pl.watch?.index, key: `${pl.phase}:${pl.pendingLevels}:${pl.rerolls}:${pl.level ?? world.level}:${pl.pendingChests.length}`,
     });
     function broadcast() {
@@ -321,9 +327,10 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       const left = world.players.filter((p) => !p.down && !p.gone).length;
       return `👥 ${left}명 남음 · ${z.moving ? '구름이 오는 중' : z.left > 0 ? '구름이 멈춤' : '온통 구름'}${z.left > 0 ? ` ${clock(Math.ceil(z.left))}` : ''}`;
     };
+    const person = (i) => { const { bot, ...r } = roster[i]; return r; };
     function resultOf() {
-      if (pvp && hosting) return { why: 'last', at: Date.now(), time: Math.floor(world.t), level: Math.max(...world.players.map((p) => p.level)), rows: world.ranking().map((p) => ({ ...roster[p.index], kills: p.kills, weapons: p.weapons.map(({ id, evolved }) => ({ id, evolved })), rank: p.rank, ko: p.ko })) };
-      const rows = roster.map((r, i) => ({ ...r, kills: world.players[i].kills ?? 0, weapons: hosting ? world.players[i].weapons.map(({ id, evolved }) => ({ id, evolved })) : [] }));
+      if (pvp && hosting) return { why: 'last', at: Date.now(), time: Math.floor(world.t), level: Math.max(...world.players.map((p) => p.level)), rows: world.ranking().map((p) => ({ ...person(p.index), kills: p.kills, weapons: p.weapons.map(({ id, evolved }) => ({ id, evolved })), rank: p.rank, ko: p.ko })) };
+      const rows = roster.map((_, i) => ({ ...person(i), kills: world.players[i].kills ?? 0, weapons: hosting ? world.players[i].weapons.map(({ id, evolved }) => ({ id, evolved })) : [] }));
       return { why: hosting ? world.ended : 'lost', at: Date.now(), time: Math.floor(world.t), level: world.level, rows };
     }
     function frame(now) {
@@ -335,7 +342,8 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
         if (pvp) { for (const o of guests) if (!world.ended && !o.pl.down && (o.silent += dt) > PVP.away) world.fall(o.pl, 'left'); } // 판이 멈춰 있던 시간은 세지 않는다
         else for (const o of guests) o.pl.gone = now - o.heard > AWAY_MS;
         carry(now); rest = Math.min(rest + dt, STEP * 4);
-        while (rest >= STEP && !world.ended) { world.update(controls.read()); rest -= STEP; }
+        const quick = pvp && !world.alive.some((p) => p.bot === null) ? 6 : 1; // 사람이 모두 쓰러지고 봇만 남으면 빨리 감는다
+        while (rest >= STEP && !world.ended) { for (let i = 0; i < quick && !world.ended; i++) world.update(controls.read()); rest -= STEP; }
         events = world.events; world.events = [];
         for (const e of events) if (SAY[e.type]) for (const o of guests) links.sure(o.pl.id, { type: 'say', e });
         for (const o of guests) { o.events.push(...events); if (o.events.length > 300) o.events.splice(0, o.events.length - 300); }
@@ -366,7 +374,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       const final = world.zone?.stage >= PVP.stages.length - 2; // 땅이 아주 좁아지면 음악이 바뀐다
       sound.setHeat(Math.min(1, world.t / (pvp ? 200 : 420))); sound.playMusic(world.ended ? null : boss || final ? 'boss' : 'battle');
       const mine = pvp && hosting ? world.as(world.me, () => ({ xp: world.xp / world.xpNeed, level: world.level })) : { xp: hosting ? world.xp / world.xpNeed : world.xp, level: world.level };
-      controls.gauge(eye === index && !world.players[index].down ? world.players[index].cool : undefined);
+      controls.gauge(eye === index && !world.players[index].down ? world.players[index].cool : undefined, world.players[index].charges);
       if (pvp && ready && !world.ended) { const r = renderer.region(world); if (r !== region) { if (region) toast(`${MAPS[r].mark} ${MAPS[r].name}`); region = r; } }
       if (build) hud.draw({ ...mine, t: world.t, kills: pvp ? world.me.kills : world.kills, ko: pvp ? (hosting ? world.me.ko : world.ko) : undefined, zone: zoneText(), boss: boss && { kind: boss.kind, ratio: boss.ratio ?? boss.hp / boss.maxHp }, build });
       panels.tick(); if (!world.ended) showChoice(); if (pvp) showWatching();

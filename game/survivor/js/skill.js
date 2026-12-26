@@ -1,19 +1,19 @@
 // 직업 스킬 (더블 클릭): 전사 무적 대시 · 도적 점프 · 마법사 점멸가 기본이고, 캐릭터마다 다른 기술도 있다. DOM·네트워크 없음
 // 여기는 움직임과 무적만. 피해 같은 효과는 skillfx.js. 숫자는 data.js의 CLASSES·SKILLS
-// p.cool = 다시 쓸 때까지 남은 초, p.act = 쓰는 중 { kind, t, dur, dist, dx, dy } (점멸는 바로 끝난다)
-import { CLASSES, SKILLS, SKILL_COOLDOWN, HEROES } from './data.js?v=651f27c';
+// p.cool = 모두 다시 찰 때까지 남은 초(한 번에 SKILL_COOLDOWN), p.charges = 연달아 쓸 수 있는 횟수, p.act = 쓰는 중 { kind, t, dur, dist, dx, dy } (점멸는 바로 끝난다)
+import { CLASSES, SKILLS, SKILL_COOLDOWN, HEROES } from './data.js?v=1ea319b';
 
 export const KINDS = ['dash', 'jump', 'blink', 'stay'];
 const GRACE = 0.15; // 끝난 뒤 잠깐은 안 맞는다 (몬스터 위에 내려도 바로 맞지 않게, 기기 사이 지연도 덮는다)
 export const skillOf = (hero) => SKILLS[HEROES[hero].skill] ?? CLASSES[HEROES[hero].cls].skill;
 
-export const canUse = (p, slack = 0) => p.cool <= slack && !p.act && !p.down && !p.gone;
+export const canUse = (p, slack = 0) => p.cool <= SKILL_COOLDOWN * ((p.charges ?? 1) - 1) + slack && !p.act && !p.down && !p.gone;
 /** 달리던 방향으로 시작. own = 이 기기에서 움직이는 사람(남의 자리는 그 기기가 알려 준다). 생긴 일을 돌려준다 */
 export function use(p, dx, dy, own = true) {
   const { kind, dist, time, guard = 0 } = skillOf(p.hero); const l = Math.hypot(dx, dy);
   if (!(l > 0)) { dx = p.face; dy = 0; } else { dx /= l; dy /= l; }
   const from = { type: 'skill', pl: p.index, kind, x: p.x, y: p.y, dx, dy, arrive: false };
-  p.cool = SKILL_COOLDOWN; p.guard = Math.max(p.guard ?? 0, guard);
+  p.cool += SKILL_COOLDOWN; p.guard = Math.max(p.guard ?? 0, guard);
   if (kind === 'stay') return [from];
   if (kind !== 'blink') { p.act = { kind, t: 0, dur: time, dist, dx, dy }; return [from]; }
   const to = { x: p.x + dx * dist, y: p.y + dy * dist };

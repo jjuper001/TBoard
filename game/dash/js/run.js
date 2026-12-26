@@ -1,7 +1,7 @@
 // 판타지 런 규칙: 달리기·뛰기·미끄러지기·매달리기, 부딪힘, 아이템. DOM 없음 (시험에서도 import)
 // 화면은 run을 읽어 그리고, run.events에 쌓인 일(소리·번쩍임)을 매 장면 꺼내 간다
-import { STEP, JUMP, BODY, HP, SAFE, FEVER, POWER, STAGES, STAGE_SEC, HEROES, DEFAULT_HERO, speedAt, timeAt } from './data.js?v=651f27c';
-import { PATTERNS, RAIDS, raid } from './patterns.js?v=651f27c';
+import { STEP, JUMP, BODY, HP, SAFE, FEVER, POWER, STAGES, STAGE_SEC, HEROES, DEFAULT_HERO, speedAt, timeAt } from './data.js?v=1ea319b';
+import { PATTERNS, RAIDS, raid } from './patterns.js?v=1ea319b';
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
