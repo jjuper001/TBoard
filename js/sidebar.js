@@ -275,6 +275,7 @@ export const LINE_ICONS = {
   login: svg('<path d="M14 5h5v14h-5"/><path d="M10 8l4 4-4 4M14 12H4"/>'),
   user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>'),
   image: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>'),
+  server: svg('<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01M12 7.5h4M12 16.5h4"/>'), // 서버 관리
   fitness: svg('<path d="M7 6v12M17 6v12M4 9v6M20 9v6M7 12h10"/>'), // J-Fitness: 아령
   summon: svg('<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>'), // TSummon: 별
   fold: svg('<path d="M15 6l-6 6 6 6"/>'),

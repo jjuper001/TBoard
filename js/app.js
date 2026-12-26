@@ -8,7 +8,7 @@ import {
 import { renderDocsBoard, openDocsPicker, closeDocFullscreen, docLink } from './docs-view.js';
 import { takeDocScroll } from './doc-back.js';
 import { docsFullPath, cleanDocsPath, listDocs, cachedDocDates, fetchDocDates, DOC_KINDS, docExt, docTitle } from './docs-board.js';
-import { SUPABASE_URL, SUPABASE_KEY, DOCS_CHAT_ID, NAVER_MAP_CLIENT_ID, TSUMMON_URL } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, DOCS_CHAT_ID, NAVER_MAP_CLIENT_ID, TSUMMON_URL, PROD_HOST } from './config.js';
 import { renderRich } from './rich-view.js';
 import { roomState } from './chat-rich.js';
 import { liveStatusHtml, mountChatPanel, roomBadge, watchRooms } from './chat-panel.js';
@@ -184,6 +184,34 @@ function memberLoginHref(next = location.hash || '#/') {
 const MEMBER_ONLY_ROOM = '채팅방 만들기는 회원만 할 수 있어요. 회원으로 로그인해 주세요.';
 const memberOnlyNote = (text, id = '') => `<a class="comment-login member-only"${id ? ` id="${id}"` : ''} href="${memberLoginHref()}">${esc(text)} ›</a>`;
 
+// ── 운영 서버 로그인 막기 (R0042, 관리자 → 서버 관리) ──
+// 운영 주소에서 열렸을 때만 설정을 읽는다(1분 기억). 막혀 있으면 회원 로그인·회원가입 대신 안내, 로그인해 둔 사람은 이 사이트에서만 로그아웃
+// 화면에서만 막는 것이다(DB와 회원은 개발 서버와 같다). 설정을 못 읽으면 이 기기가 마지막으로 읽은 값, 그것도 없으면 허용
+const isProdSite = () => location.hostname === PROD_HOST || window.__tttProdSite === true; // __tttProdSite: 화면 시험 전용
+const PROD_LOGIN_KEY = 'jb-prod-login';
+const LOGIN_CLOSED_TEXT = '지금은 이 사이트에서 회원 로그인과 회원가입을 할 수 없어요.';
+let loginClosed = false;
+let loginCheckedAt = 0;
+async function checkProdLogin(force = false) {
+  if (!isProdSite() || (!force && Date.now() - loginCheckedAt < 60_000)) return;
+  loginCheckedAt = Date.now();
+  let open;
+  try {
+    const slow = new Promise((_, reject) => { setTimeout(() => reject(new Error('timeout')), 4000); });
+    open = (await Promise.race([api.serverSettings(), slow])).prodLogin;
+    try { localStorage.setItem(PROD_LOGIN_KEY, open ? 'on' : 'off'); } catch { /* 무시 */ }
+  } catch {
+    try { open = localStorage.getItem(PROD_LOGIN_KEY) !== 'off'; } catch { open = true; }
+  }
+  loginClosed = !open;
+}
+async function leaveIfLoginClosed() {
+  if (!loginClosed || !(await api.currentUser().catch(() => null))) return;
+  if (api.calendarReady()) await disablePush(api).catch(() => {});
+  await api.logout({ hereOnly: true }).catch(() => {});
+  toast(LOGIN_CLOSED_TEXT);
+}
+
 // ── 상단 회원 메뉴 / 사이드바 ───────────────────────────
 function renderAuthNav(user) {
   // 유리 사이드바(2026-12-20): 이름은 맨 위 프로필(#side-me), 알림·관리자 화면·로그아웃은 사이드바 아래(#auth-nav)
@@ -201,7 +229,10 @@ function renderAuthNav(user) {
     nav.innerHTML = `${api.calendarReady() ? bellHtml() : ''}${row('button', ' type="button" id="btn-logout"', LINE_ICONS.logout, '로그아웃')}`;
   } else if (guest) {
     me.innerHTML = `<span class="user-name">${guestMark(true)}${esc(guest)}님</span>`;
-    nav.innerHTML = `${row('a', ` href="${loginHref(here)}"`, LINE_ICONS.login, '로그인')}${row('button', ' type="button" id="btn-guest-exit"', LINE_ICONS.logout, '나가기')}`;
+    nav.innerHTML = `${loginClosed ? '' : row('a', ` href="${loginHref(here)}"`, LINE_ICONS.login, '로그인')}${row('button', ' type="button" id="btn-guest-exit"', LINE_ICONS.logout, '나가기')}`;
+  } else if (loginClosed) {
+    me.innerHTML = '';
+    nav.innerHTML = row('a', ` href="${loginHref(here)}"`, LINE_ICONS.login, '비회원 입장');
   } else {
     me.innerHTML = `<span class="side-auth"><a class="side-auth-btn" href="${loginHref(here)}">로그인</a><a class="side-auth-btn" href="#/signup?next=${encodeURIComponent(here)}">회원가입</a></span>`;
     nav.innerHTML = row('a', ` href="${loginHref(here)}"`, LINE_ICONS.login, '로그인');
@@ -348,7 +379,7 @@ function renderSidebar(stats, activeBoard) {
   const adminHost = currentIsAdmin ? BOARDS.find((b) => b.depth === 1 && b.name.trim() === '관리자')?.slug ?? null : null;
   if (adminTab && adminHost) open.add(adminHost);
   // 회원 관리(안에 회원·비회원 탭) · 게시판 관리 (2026-12-20 사용자 요청)
-  const adminItems = !currentIsAdmin ? '' : ADMIN_SIDE_MENU.map(([k, label, tabs]) => { const on = tabs.includes(adminTab); return `<li class="depth-2 admin-item" data-admin-tab="${k}"><a href="#/admin?tab=${k}" class="${on ? 'active' : ''}"${on ? ' aria-current="page"' : ''}><span class="mi-icon">${LINE_ICONS[k === 'members' ? 'user' : k === 'home' ? 'image' : 'gear']}</span><span class="mi-name">${label}</span><span class="count"></span></a></li>`; }).join('');
+  const adminItems = !currentIsAdmin ? '' : ADMIN_SIDE_MENU.map(([k, label, tabs]) => { const on = tabs.includes(adminTab); return `<li class="depth-2 admin-item" data-admin-tab="${k}"><a href="#/admin?tab=${k}" class="${on ? 'active' : ''}"${on ? ' aria-current="page"' : ''}><span class="mi-icon">${LINE_ICONS[k === 'members' ? 'user' : k === 'home' ? 'image' : k === 'server' ? 'server' : 'gear']}</span><span class="mi-name">${label}</span><span class="count"></span></a></li>`; }).join('');
   const node = (b) => {
     const { count, extra: base } = info(b);
     const kids = calendarOnlyAggregate(b) ? [] : BOARDS.filter((c) => c.parent === b.slug);
@@ -2209,6 +2240,10 @@ async function renderSignup(params, isCurrent) {
     return 'all';
   }
   if (!isCurrent()) return 'all';
+  if (loginClosed) {
+    view.innerHTML = `<div class="auth-card"><h1 class="write-title">회원가입</h1><p class="admin-help" id="login-closed">${LOGIN_CLOSED_TEXT}</p><a class="btn" href="#/">첫 화면으로</a></div>`;
+    return 'all';
+  }
   view.innerHTML = `
     <div class="auth-card">
       <h1 class="write-title">회원가입</h1>
@@ -2403,7 +2438,8 @@ async function renderLogin(params, isCurrent) {
       <section class="auth-panel" id="panel-guest" role="tabpanel" aria-labelledby="tab-guest"></section>
 
       <section class="auth-panel" id="panel-member" role="tabpanel" aria-labelledby="tab-member">
-        <form class="form-grid" id="login-form" novalidate>
+        ${loginClosed ? `<p class="admin-help" id="login-closed">${LOGIN_CLOSED_TEXT}</p>` : ''}
+        <form class="form-grid" id="login-form" novalidate${loginClosed ? ' hidden' : ''}>
           <div class="field">
             <label for="l-email">이메일</label>
             <input class="input" id="l-email" name="email" type="email" maxlength="${LIMITS.email}" autocomplete="username" required>
@@ -2415,7 +2451,7 @@ async function renderLogin(params, isCurrent) {
           <p class="error" id="login-error"></p>
           <button class="btn btn-primary btn-block" type="submit">로그인</button>
         </form>
-        <p class="auth-switch">아직 회원이 아닌가요? <a href="#/signup?next=${encodeURIComponent(next)}">회원가입</a></p>
+        <p class="auth-switch"${loginClosed ? ' hidden' : ''}>아직 회원이 아닌가요? <a href="#/signup?next=${encodeURIComponent(next)}">회원가입</a></p>
       </section>
     </div>`;
 
@@ -2645,9 +2681,9 @@ function startGuestBeat() {
 // ── 관리자 ──────────────────────────────────────────────
 // 관리자만 볼 수 있다 (화면에서도 막고, 서버 함수도 관리자인지 다시 확인한다)
 // 탭: 회원(목록·관리자 지정·탈퇴) / 비회원(이름 해제) / 게시판(목록: 끌어서 옮기기·수정·삭제·만들기, 수정 화면: 이름·상위·비공개·접근할 수 있는 회원)
-const ADMIN_TABS = [['members', '회원'], ['guests', '비회원'], ['boards', '게시판'], ['home', '메인화면']];
+const ADMIN_TABS = [['members', '회원'], ['guests', '비회원'], ['boards', '게시판'], ['home', '메인화면'], ['server', '서버']];
 // 사이드바 "관리자" 묶음 아래 메뉴: [주소 탭, 이름, 이 메뉴가 고른 표시를 받는 탭들]
-const ADMIN_SIDE_MENU = [['members', '회원 관리', ['members', 'guests']], ['boards', '게시판 관리', ['boards']], ['home', '메인화면 관리', ['home']]];
+const ADMIN_SIDE_MENU = [['members', '회원 관리', ['members', 'guests']], ['boards', '게시판 관리', ['boards']], ['home', '메인화면 관리', ['home']], ['server', '서버 관리', ['server']]];
 
 const shortDate = (iso) => (iso ? formatFullDate(iso) : '-');
 
@@ -2703,8 +2739,8 @@ async function renderAdmin(params, isCurrent) {
   if (!user?.isAdmin) throw new Error('관리자만 볼 수 있는 화면이에요.');
   const tab = ADMIN_TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'members';
   // 사이드바 "관리자" 묶음 아래 회원 관리·게시판 관리 (2026-12-20 사용자 요청). 회원 관리 안에는 예전처럼 회원·비회원 탭
-  const tabs = tab === 'boards' || tab === 'home'
-    ? `<p class="admin-where">${tab === 'home' ? '메인화면 관리' : '게시판 관리'}</p>`
+  const tabs = tab === 'boards' || tab === 'home' || tab === 'server'
+    ? `<p class="admin-where">${{ home: '메인화면 관리', server: '서버 관리', boards: '게시판 관리' }[tab]}</p>`
     : `<p class="admin-where">회원 관리</p><nav class="admin-tabs" aria-label="회원 관리">${ADMIN_TABS.filter(([k]) => k === 'members' || k === 'guests')
       .map(([k, label]) => `<a href="#/admin?tab=${k}" class="${k === tab ? 'active' : ''}"${k === tab ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
 
@@ -2779,6 +2815,34 @@ async function renderAdmin(params, isCurrent) {
         } catch (err) { toast(err.message); }
       }));
     };
+  } else if (tab === 'server') {
+    // 서버 관리 (R0042, 2026-12-26 사용자 요청): 운영 서버 로그인 허용 켬/끔
+    const set = await api.serverSettings();
+    if (!isCurrent()) return 'admin';
+    if (!set.ready) {
+      body = '<p class="admin-help">서버 관리는 DB 변경(R0042)이 적용된 뒤에 쓸 수 있어요.</p>';
+    } else {
+      body = `
+        <div class="server-row">
+          <button type="button" class="pub-switch" id="prod-login" role="switch" aria-checked="${set.prodLogin}"><span class="pub-track" aria-hidden="true"><span class="pub-knob"></span></span><span class="pub-label">운영 서버 로그인</span></button>
+          <strong id="prod-login-state">${set.prodLogin ? '허용 중' : '막는 중'}</strong>
+        </div>
+        <p class="admin-help">끄면 운영 서버(${esc(PROD_HOST)})에서 관리자를 포함한 모든 회원이 로그인·회원가입을 할 수 없고, 로그인해 둔 사람은 로그아웃돼요. 개발 서버는 그대로예요.</p>
+        <p class="admin-help">다시 켜는 것은 개발 서버의 이 화면에서 해요.${set.updatedAt ? ` 마지막으로 바꾼 때: ${esc(shortDate(set.updatedAt))}` : ''}</p>`;
+      bind = () => {
+        view.querySelector('#prod-login').addEventListener('click', async (e) => {
+          const open = e.currentTarget.getAttribute('aria-checked') !== 'true';
+          const here = isProdSite() ? '\n지금 이 사이트가 운영 서버라 나도 바로 로그아웃돼요.' : '';
+          if (!open && !confirm(`운영 서버 로그인을 막을까요?\n운영 서버에 로그인해 둔 회원도 모두 로그아웃돼요.${here}`)) return;
+          try {
+            await withBusy(e.currentTarget, () => api.adminSetProdLogin(open));
+            toast(open ? '운영 서버 로그인을 허용했어요.' : '운영 서버 로그인을 막았어요.');
+            loginCheckedAt = 0;
+            render();
+          } catch (err) { toast(err.message); }
+        });
+      };
+    }
   } else if (tab === 'home') {
     // 메인화면 관리 (R0037, 2026-12-20 사용자 요청): 그림을 올리고 하나를 골라 첫 화면·탑 영역·유리 사이드바 배경으로 (회원·로그인 전 모두)
     // 사진은 긴 쪽 2560px JPEG로 줄여 올리고, GIF는 움직임을 지키려고 줄이지 않고 그대로(10MB까지) — 사용자 결정
@@ -3381,6 +3445,8 @@ async function render() {
   view.setAttribute('aria-busy', 'true');
   // 로그인하지 않은 사람(비로그인·비회원 이름만 정한 사람)은 메인 그림 외에는 아무것도 못 본다 (2026-12-17 사용자 요청, 작업 로그 106장)
   // body[data-anon]이 있으면 CSS가 게시판 메뉴·"게시판 보기"를 숨긴다. 로그인·회원가입 화면만 열려 있고, 다른 주소는 회원 로그인으로 보낸다
+  await checkProdLogin(name === 'login' || name === 'signup');
+  await leaveIfLoginClosed();
   const me = await api.currentUser().catch(() => null);
   if (!isCurrent()) return;
   // window.__tttAllowAnon: 화면 시험이 비로그인 막기를 끄는 스위치 (window.__tttChatAutoFit처럼 시험 전용)

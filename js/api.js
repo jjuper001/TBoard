@@ -853,8 +853,9 @@ export function createApi(client, { now = () => new Date() } = {}) {
       return true;
     },
 
-    async logout() {
-      const { error } = await client.auth.signOut();
+    // hereOnly: 이 사이트에서만 로그아웃 (운영 로그인을 막을 때 개발 서버 로그인까지 풀리지 않게)
+    async logout({ hereOnly = false } = {}) {
+      const { error } = await (hereOnly ? client.auth.signOut({ scope: 'local' }) : client.auth.signOut());
       cachedUser = null;
       if (error) throw translateError(error);
     },
@@ -1866,6 +1867,18 @@ export function createApi(client, { now = () => new Date() } = {}) {
           id: r.id, path: r.doc_path, requestedBy: r.requested_by_name, requestedAt: r.requested_at, devDeletedAt: r.dev_deleted_at ?? null, note: r.note ?? null,
         })),
       };
+    },
+    // ── 서버 관리 (R0042, 2026-12-26 사용자 요청): 운영 서버 로그인 허용 여부 ──
+    // → { ready, prodLogin, updatedAt }. 함수가 없으면(R0042 전) ready: false·허용. 그 밖의 오류는 던진다
+    async serverSettings() {
+      const { data, error } = await client.rpc('server_settings');
+      if (error?.code === 'PGRST202' || error?.code === '42883') return { ready: false, prodLogin: true, updatedAt: null };
+      if (error) throw translateError(error);
+      return { ready: true, prodLogin: data?.prod_login !== false, updatedAt: data?.updated_at ?? null };
+    },
+    async adminSetProdLogin(open) {
+      const data = unwrap(await client.rpc('admin_set_prod_login', { p_open: Boolean(open) }));
+      return { ready: true, prodLogin: data?.prod_login !== false, updatedAt: data?.updated_at ?? null };
     },
     // ── 메인 그림 관리 (R0037, 2026-12-20 사용자 요청): 저장소 tboard-home-images + 표 tboard_home_images ──
     homeImagesReady() { return hasHomeImages === true; },

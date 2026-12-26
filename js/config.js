@@ -18,5 +18,8 @@ export const DOCS_CHAT_ID = 33;
 // (네이버 클라우드 콘솔에서 "Web 서비스 URL"에 J-Board 주소 등록). 비어 있으면 지도 칸은 숨긴다
 export const NAVER_MAP_CLIENT_ID = 'qxwuverpeo';
 
+// 운영 서버 주소. 이 주소에서 열렸을 때만 "운영 서버 로그인" 설정(관리자 → 서버 관리, R0042)을 따른다
+export const PROD_HOST = 'j-board.github.io';
+
 // TSummon(소환수 게임) 주소: 사용자만 열 수 있는 비공개 페이지라 관리자 메뉴에만 새 창 링크로 보인다. 주소는 여기만 고치고, 비우면 메뉴가 숨는다 (2026-12-25 사용자 요청)
 export const TSUMMON_URL = 'https://claude.ai/artifact/6o7B6fxvzYHM5Wpj7WMs75';
