@@ -358,7 +358,7 @@ function labItemsHtml(depth) {
   const newTab = ' target="_blank" rel="noopener noreferrer"';
   const item = (id, href, icon, name, attrs = '') => `<li class="depth-${depth} app-item"><a${id ? ` id="${id}"` : ' data-lab-game'} href="${esc(href)}"${attrs}><span class="mi-icon">${icon}</span><span class="mi-name">${esc(name)}</span><span class="count"></span></a></li>`;
   return (hasFitness ? item('fitness-link', 'fitness/', LINE_ICONS.fitness, 'J-Fitness') : '')
-    + (currentIsAdmin && TSUMMON_URL ? item('summon-link', TSUMMON_URL, LINE_ICONS.summon, 'TSummon', newTab) : '')
+    + (currentIsAdmin && TSUMMON_URL ? item('summon-link', TSUMMON_URL, LINE_ICONS.summon, 'TGame_Summon', newTab) : '')
     + (currentIsAdmin ? LAB_GAMES.map((g) => item('', g.url, LINE_ICONS.arcade, g.name, newTab)).join('') : '');
 }
 
