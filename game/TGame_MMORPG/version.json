@@ -1,8 +1,8 @@
 {
- "versionCode": 4,
- "versionName": "1.0.3",
- "apkUrl": "FantasyArk-4.apk",
- "sha256": "2724fc11c18e7ffc0609e4b6f27ed5ee3c4179e32c8456774f9951ccba241ffe",
- "size": 54317348,
- "notes": "게임 이름이 판타지아크로 바뀌었습니다\n앱을 열면 새 버전을 알려 주고 받아서 설치합니다"
+ "versionCode": 5,
+ "versionName": "1.1.0",
+ "apkUrl": "FantasyArk-5.apk",
+ "sha256": "38c0fa7327ca5b096107a74d62be83e13250e8fca70466fd339855c4a33a9bc2",
+ "size": 54863505,
+ "notes": "게임 전체가 세로 화면과 그림책 디자인으로 바뀌었어요. 전투 단추, 메뉴, 첫 화면, 캐릭터 꾸미기, 대화까지 모두 새로 놓았어요. 옮겨 둔 단추 자리는 처음 한 번 기본 자리로 돌아가요."
 }
