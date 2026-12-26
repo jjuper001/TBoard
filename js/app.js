@@ -32,6 +32,7 @@ import { startPush, mountPushSettings, mountInstall, disablePush } from './push.
 import { bellHtml, bindBell } from './notify-ui.js';
 import { startHomeWidget } from './home-widget.js';
 import { setHomeSnow, refreshHomeSnow } from './home-snow.js';
+import { latestApkUrl } from './app-download.js';
 import { initSidebar, closeDrawer, updateGlassInk, todayCount, todayFromPosts, LINE_ICONS, animateSub } from './sidebar.js';
 
 const view = document.getElementById('view');
@@ -359,7 +360,17 @@ function labItemsHtml(depth) {
   const item = (id, href, icon, name, attrs = '') => `<li class="depth-${depth} app-item"><a${id ? ` id="${id}"` : ' data-lab-game'} href="${esc(href)}"${attrs}><span class="mi-icon">${icon}</span><span class="mi-name">${esc(name)}</span><span class="count"></span></a></li>`;
   return (hasFitness ? item('fitness-link', 'fitness/', LINE_ICONS.fitness, 'J-Fitness') : '')
     + (currentIsAdmin && TSUMMON_URL ? item('summon-link', TSUMMON_URL, LINE_ICONS.summon, 'TGame_Summon', newTab) : '')
-    + (currentIsAdmin ? LAB_GAMES.map((g) => item('', g.url, LINE_ICONS.arcade, g.name, newTab)).join('') : '');
+    + (currentIsAdmin ? LAB_GAMES.map((g) => (g.version ? item('', g.version, LINE_ICONS.arcade, g.name, ' data-lab-apk') : item('', g.url, LINE_ICONS.arcade, g.name, newTab))).join('') : '');
+}
+
+// 새 앱 받기: version.json을 읽은 뒤 새 창이 아니라 지금 창에서 받는다 (읽고 나서 새 창을 열면 휴대폰이 막는다. 설치 파일은 내려받기라 화면은 그대로 남는다)
+async function downloadLabApk(link) {
+  if (link.dataset.busy) return;
+  link.dataset.busy = '1';
+  const url = await latestApkUrl(link.href);
+  delete link.dataset.busy;
+  if (url) location.assign(url);
+  else toast('새 앱 정보를 읽지 못했어요. 잠시 뒤 다시 눌러 주세요.');
 }
 
 function renderSidebar(stats, activeBoard) {
@@ -3672,6 +3683,12 @@ function start() {
   startPush(); // 서비스 워커(알림)·앱 설치 (R0032)
   // 유리 사이드바 (2026-12-20): 접기·펼치기·끌기·휴대폰 서랍. "게시판 보기 ↓"는 없앴다
   initSidebar({ onCollapsedGroup: openMenuGroup, onOpenGroup: openMenuGroup });
+  document.getElementById('board-menu').addEventListener('click', (e) => {
+    const link = e.target.closest('[data-lab-apk]');
+    if (!link) return;
+    e.preventDefault();
+    downloadLabApk(link);
+  });
   initTopSearch();
   findFitness(); // 메뉴의 J-Fitness 바로가기
   startHomeWidget(); // 첫 화면 오른쪽 위 시간·서울 날씨

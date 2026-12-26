@@ -28,9 +28,12 @@ export const TSUMMON_URL = 'https://claude.ai/artifact/6o7B6fxvzYHM5Wpj7WMs75';
 // 메뉴 이름 = 작업자·저장소 이름 (2026-12-26 사용자 요청). 메뉴에 보일 순서대로. 여기만 고치면 되고, 비우면 메뉴에서 사라진다
 // GitHub는 로그인하지 않은 브라우저에 비공개 파일을 404로만 보여 준다(휴대폰에서 신고 2026-12-26) → 로그인 화면을 거쳐 파일로 보낸다. 이미 로그인했으면 바로 받는다
 const gameApk = (repo) => `https://github.com/login?return_to=${encodeURIComponent(`/jjuper001/${repo}/raw/main/release/${repo}.apk`)}`;
+// version이 있는 항목은 개발 서버에 올라간 앱: 누를 때 version.json을 읽어 늘 새 설치 파일을 로그인 없이 받는다 (js/app-download.js, 2026-12-27 사용자 결정 "메뉴 바꾸기")
+const gameVersion = (folder) => `https://jjuper001.github.io/TBoard/game/${folder}/version.json`;
 export const LAB_GAMES = [
+  { name: 'TGame_Summon 앱', version: gameVersion('TGame_Summon') },
   { name: 'TGame_FPS', url: gameApk('TGame_FPS') },
   { name: 'TGame_Race', url: gameApk('TGame_Race') },
   { name: 'TGame_Rhythm', url: gameApk('TGame_Rhythm') },
-  { name: 'TGame_MMORPG', url: gameApk('TGame_MMORPG') },
+  { name: '판타지아크', version: gameVersion('TGame_MMORPG') },
 ];
