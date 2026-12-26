@@ -8,7 +8,7 @@ import {
 import { renderDocsBoard, openDocsPicker, closeDocFullscreen, docLink } from './docs-view.js';
 import { takeDocScroll } from './doc-back.js';
 import { docsFullPath, cleanDocsPath, listDocs, cachedDocDates, fetchDocDates, DOC_KINDS, docExt, docTitle } from './docs-board.js';
-import { SUPABASE_URL, SUPABASE_KEY, DOCS_CHAT_ID, NAVER_MAP_CLIENT_ID, TSUMMON_URL, PROD_HOST } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, DOCS_CHAT_ID, NAVER_MAP_CLIENT_ID, TSUMMON_URL, LAB_GAMES, PROD_HOST } from './config.js';
 import { renderRich } from './rich-view.js';
 import { roomState } from './chat-rich.js';
 import { liveStatusHtml, mountChatPanel, roomBadge, watchRooms } from './chat-panel.js';
@@ -186,12 +186,12 @@ const memberOnlyNote = (text, id = '') => `<a class="comment-login member-only"$
 
 // ── 운영 서버의 로그인·게시판·오락실 끄기 (R0042·R0043, 관리자 → 서버 관리) ──
 // 운영 주소에서 열렸을 때만 설정을 읽는다(1분 기억). 화면에서만 막는 것이다(DB와 회원은 개발 서버와 같다)
-// - 로그인 끔: 회원 로그인·회원가입 대신 안내, 로그인해 둔 사람은 이 사이트에서만 로그아웃
+// - 로그인 끔: 첫 화면 그림과 안내만 남는다(회원·비회원 입장, 게시판, 오락실, 관리자 화면 모두 막음). 들어와 있던 사람은 이 사이트에서만 나가게 한다 (2026-12-26 사용자 결정 "모두 막히게 바꾸기")
 // - 게시판 끔: 오락실을 뺀 게시판·글·채팅방·검색·글쓰기 대신 안내, 메뉴에서도 뺌 / 오락실 끔: 오락실 게시판·오락실 글만. 둘 다 관리자도 같다(관리자 화면은 열림)
 // 설정을 못 읽으면 이 기기가 마지막으로 읽은 값, 그것도 없으면 모두 켬
 const isProdSite = () => location.hostname === PROD_HOST || window.__tttProdSite === true; // __tttProdSite: 화면 시험 전용
 const PROD_SETTINGS_KEY = 'jb-prod-settings';
-const LOGIN_CLOSED_TEXT = '지금은 이 사이트에서 회원 로그인과 회원가입을 할 수 없어요.';
+const SITE_CLOSED_TEXT = '지금은 이 사이트를 쓸 수 없어요.';
 const BOARDS_CLOSED_TEXT = '지금은 이 사이트에서 게시판을 볼 수 없어요.';
 const ARCADE_CLOSED_TEXT = '지금은 이 사이트에서 오락실을 열 수 없어요.';
 let loginClosed = false;
@@ -210,23 +210,29 @@ async function checkProdSettings(force = false) {
     try { set = JSON.parse(localStorage.getItem(PROD_SETTINGS_KEY)) ?? {}; } catch { /* 무시 */ }
   }
   loginClosed = set.prod_login === false;
-  boardsClosed = set.prod_boards === false;
-  arcadeClosed = set.prod_arcade === false;
+  boardsClosed = loginClosed || set.prod_boards === false;
+  arcadeClosed = loginClosed || set.prod_arcade === false;
   document.body.toggleAttribute('data-boards-closed', boardsClosed);
+  // 첫 화면은 본문이 없어 그림 위에 안내를 따로 띄운다
+  document.getElementById('site-closed')?.remove();
+  if (loginClosed) document.body.insertAdjacentHTML('beforeend', `<p id="site-closed" role="status">${SITE_CLOSED_TEXT}</p>`);
 }
 const isArcadePost = (post) => post.board === ARCADE_BOARD || post.post_type === 'arcade';
 const closedHtml = (text) => `<div class="empty" id="server-closed"><p>${text}</p><a class="btn" href="#/">첫 화면으로</a></div>`;
 // 지금 주소가 끈 화면이면 안내 글, 아니면 ''. 글(#/post/N)은 오락실 글인지 읽어 봐야 알아서 renderPost가 본다
 function closedText(name, arg, params) {
+  if (loginClosed) return name === 'board' && arg === undefined && !params.get('q') && !params.get('page') ? '' : SITE_CLOSED_TEXT;
   if ((name === 'board' && arg === ARCADE_BOARD) || (name === 'write' && params.get('board') === ARCADE_BOARD)) return arcadeClosed ? ARCADE_CLOSED_TEXT : '';
   const boardScreen = ['write', 'edit', 'room', 'chat'].includes(name) || (name === 'board' && (arg !== undefined || params.get('q') || params.get('page')));
   return boardsClosed && boardScreen ? BOARDS_CLOSED_TEXT : '';
 }
 async function leaveIfLoginClosed() {
-  if (!loginClosed || !(await api.currentUser().catch(() => null))) return;
+  if (!loginClosed) return;
+  if (guestName()) setGuestName(''); // 비회원도 나가게 한다 (정해 둔 이름은 기기에 남는다)
+  if (!(await api.currentUser().catch(() => null))) return;
   if (api.calendarReady()) await disablePush(api).catch(() => {});
   await api.logout({ hereOnly: true }).catch(() => {});
-  toast(LOGIN_CLOSED_TEXT);
+  toast(SITE_CLOSED_TEXT);
 }
 
 // ── 상단 회원 메뉴 / 사이드바 ───────────────────────────
@@ -244,12 +250,12 @@ function renderAuthNav(user) {
     me.innerHTML = `<a class="me-link${name === 'account' ? ' active' : ''}" id="me-link" href="#/account" title="회원 정보 보기"${name === 'account' ? ' aria-current="page"' : ''}>${esc(user.name)}님 <small>· 회원 정보</small></a>`;
     // 사이드바 아래 "관리자 화면" 줄은 없앴다 (2026-12-20 사용자 요청). 관리자 화면은 "관리자" 묶음 아래 회원 관리·게시판 관리로
     nav.innerHTML = `${api.calendarReady() ? bellHtml() : ''}${row('button', ' type="button" id="btn-logout"', LINE_ICONS.logout, '로그아웃')}`;
-  } else if (guest) {
-    me.innerHTML = `<span class="user-name">${guestMark(true)}${esc(guest)}님</span>`;
-    nav.innerHTML = `${loginClosed ? '' : row('a', ` href="${loginHref(here)}"`, LINE_ICONS.login, '로그인')}${row('button', ' type="button" id="btn-guest-exit"', LINE_ICONS.logout, '나가기')}`;
   } else if (loginClosed) {
     me.innerHTML = '';
-    nav.innerHTML = row('a', ` href="${loginHref(here)}"`, LINE_ICONS.login, '비회원 입장');
+    nav.innerHTML = '';
+  } else if (guest) {
+    me.innerHTML = `<span class="user-name">${guestMark(true)}${esc(guest)}님</span>`;
+    nav.innerHTML = `${row('a', ` href="${loginHref(here)}"`, LINE_ICONS.login, '로그인')}${row('button', ' type="button" id="btn-guest-exit"', LINE_ICONS.logout, '나가기')}`;
   } else {
     me.innerHTML = `<span class="side-auth"><a class="side-auth-btn" href="${loginHref(here)}">로그인</a><a class="side-auth-btn" href="#/signup?next=${encodeURIComponent(here)}">회원가입</a></span>`;
     nav.innerHTML = row('a', ` href="${loginHref(here)}"`, LINE_ICONS.login, '로그인');
@@ -341,7 +347,7 @@ function menuItemHtml(slug, name, count, extra, activeBoard, attrs = '') {
 }
 
 // "연구실" 묶음의 하위 게시판 뒤에 붙는 앱 바로가기 (2026-12-26 사용자 요청). 연구실이 안 보이는 사람에게는 함께 안 보인다
-// - J-Fitness: 이 사이트에 fitness/가 있을 때만 (운영 서버에는 올라가면 저절로 나온다). TSummon: 비공개 페이지라 관리자에게만, 새 창
+// - J-Fitness: 이 사이트에 fitness/가 있을 때만 (운영 서버에는 올라가면 저절로 나온다). TSummon·게임 앱(LAB_GAMES): 사용자만 열 수 있는 비공개 페이지라 관리자에게만, 새 창
 const LAB_BOARD = 'laboratory';
 let hasFitness = false;
 async function findFitness() {
@@ -349,9 +355,11 @@ async function findFitness() {
   if (hasFitness && document.querySelector(`#board-menu li[data-slug="${LAB_BOARD}"]`)) renderSidebar(menuStats, menuActive);
 }
 function labItemsHtml(depth) {
-  const item = (id, href, icon, name, attrs = '') => `<li class="depth-${depth} app-item"><a id="${id}" href="${esc(href)}"${attrs}><span class="mi-icon">${icon}</span><span class="mi-name">${name}</span><span class="count"></span></a></li>`;
+  const newTab = ' target="_blank" rel="noopener noreferrer"';
+  const item = (id, href, icon, name, attrs = '') => `<li class="depth-${depth} app-item"><a${id ? ` id="${id}"` : ' data-lab-game'} href="${esc(href)}"${attrs}><span class="mi-icon">${icon}</span><span class="mi-name">${esc(name)}</span><span class="count"></span></a></li>`;
   return (hasFitness ? item('fitness-link', 'fitness/', LINE_ICONS.fitness, 'J-Fitness') : '')
-    + (currentIsAdmin && TSUMMON_URL ? item('summon-link', TSUMMON_URL, LINE_ICONS.summon, 'TSummon', ' target="_blank" rel="noopener noreferrer"') : '');
+    + (currentIsAdmin && TSUMMON_URL ? item('summon-link', TSUMMON_URL, LINE_ICONS.summon, 'TSummon', newTab) : '')
+    + (currentIsAdmin ? LAB_GAMES.map((g) => item('', g.url, LINE_ICONS.arcade, g.name, newTab)).join('') : '');
 }
 
 function renderSidebar(stats, activeBoard) {
@@ -2264,10 +2272,6 @@ async function renderSignup(params, isCurrent) {
     return 'all';
   }
   if (!isCurrent()) return 'all';
-  if (loginClosed) {
-    view.innerHTML = `<div class="auth-card"><h1 class="write-title">회원가입</h1><p class="admin-help" id="login-closed">${LOGIN_CLOSED_TEXT}</p><a class="btn" href="#/">첫 화면으로</a></div>`;
-    return 'all';
-  }
   view.innerHTML = `
     <div class="auth-card">
       <h1 class="write-title">회원가입</h1>
@@ -2462,8 +2466,7 @@ async function renderLogin(params, isCurrent) {
       <section class="auth-panel" id="panel-guest" role="tabpanel" aria-labelledby="tab-guest"></section>
 
       <section class="auth-panel" id="panel-member" role="tabpanel" aria-labelledby="tab-member">
-        ${loginClosed ? `<p class="admin-help" id="login-closed">${LOGIN_CLOSED_TEXT}</p>` : ''}
-        <form class="form-grid" id="login-form" novalidate${loginClosed ? ' hidden' : ''}>
+        <form class="form-grid" id="login-form" novalidate>
           <div class="field">
             <label for="l-email">이메일</label>
             <input class="input" id="l-email" name="email" type="email" maxlength="${LIMITS.email}" autocomplete="username" required>
@@ -2475,7 +2478,7 @@ async function renderLogin(params, isCurrent) {
           <p class="error" id="login-error"></p>
           <button class="btn btn-primary btn-block" type="submit">로그인</button>
         </form>
-        <p class="auth-switch"${loginClosed ? ' hidden' : ''}>아직 회원이 아닌가요? <a href="#/signup?next=${encodeURIComponent(next)}">회원가입</a></p>
+        <p class="auth-switch">아직 회원이 아닌가요? <a href="#/signup?next=${encodeURIComponent(next)}">회원가입</a></p>
       </section>
     </div>`;
 
@@ -2847,10 +2850,10 @@ async function renderAdmin(params, isCurrent) {
       body = '<p class="admin-help">서버 관리는 DB 변경(R0042)이 적용된 뒤에 쓸 수 있어요.</p>';
     } else {
       const switches = [
-        ['prod_login', '로그인', '관리자를 포함한 모든 회원이 로그인·회원가입을 할 수 없고, 로그인해 둔 사람은 로그아웃돼요. 다시 켜는 것은 개발 서버에서 해요.', '운영 서버에 로그인해 둔 회원도 모두 로그아웃돼요.'],
+        ['prod_login', '로그인', '아무것도 쓸 수 없어요. 회원·비회원 모두 들어올 수 없고 게시판·오락실·게임이 함께 막혀요(첫 화면 그림과 안내만 보여요). 다시 켜는 것은 개발 서버에서 해요.', '운영 서버에서 회원·비회원 모두 나가게 되고, 게시판·오락실·게임을 아무도 쓸 수 없어요.'],
         ...(set.switchesReady ? [
           ['prod_boards', '게시판', '오락실을 뺀 모든 게시판·글·채팅방이 메뉴에서 사라지고 열리지 않아요. 첫 화면과 관리자 화면은 그대로예요.', '운영 서버에서 게시판·글·채팅방을 아무도 볼 수 없어요.'],
-          ['prod_arcade', '오락실', '오락실 게시판과 오락실 글이 메뉴에서 사라지고 열리지 않아요. 게임 주소로 바로 들어가는 것은 막지 않아요.', '운영 서버에서 오락실 게시판을 아무도 볼 수 없어요.'],
+          ['prod_arcade', '오락실', '오락실 게시판·글과 게임이 메뉴에서 사라지고, 게임 주소로 바로 들어와도 열리지 않아요. 하던 판은 끊지 않고 다음에 열 때부터 막혀요.', '운영 서버에서 오락실 게시판과 게임을 아무도 열 수 없어요.'],
         ] : []),
       ];
       body = `<p class="admin-help">운영 서버(${esc(PROD_HOST)})에만 적용돼요. 개발 서버는 늘 모두 켜져 있어요.</p>

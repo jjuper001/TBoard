@@ -23,3 +23,13 @@ export const PROD_HOST = 'j-board.github.io';
 
 // TSummon(소환수 게임) 주소: 사용자만 열 수 있는 비공개 페이지라 관리자 메뉴에만 새 창 링크로 보인다. 주소는 여기만 고치고, 비우면 메뉴가 숨는다 (2026-12-25 사용자 요청)
 export const TSUMMON_URL = 'https://claude.ai/artifact/6o7B6fxvzYHM5Wpj7WMs75';
+
+// 연구실 메뉴의 휴대폰 게임 앱 (2026-12-26 사용자 결정 "비공개 다운로드로 넣기"): 비공개 GitHub 저장소 안의 설치 파일(release/<저장소>.apk, 새 버전도 같은 이름으로 덮어씀). GitHub에 로그인한 사용자만 받을 수 있고, 관리자 메뉴에만 새 창 링크로 보인다
+// 메뉴에 보일 순서대로. 여기만 고치면 되고, 비우면 메뉴에서 사라진다
+const gameApk = (repo) => `https://github.com/jjuper001/${repo}/raw/main/release/${repo}.apk`;
+export const LAB_GAMES = [
+  { name: 'TGame FPS', url: gameApk('TGame_FPS') },
+  { name: 'TGame Race', url: gameApk('TGame_Race') },
+  { name: 'TGame 리듬', url: gameApk('TGame_Rhythm') },
+  { name: '나루지기', url: gameApk('TGame_MMORPG') },
+];

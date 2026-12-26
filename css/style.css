@@ -966,4 +966,6 @@ body[data-screen="home"] .home-snow:not([hidden]) { position: fixed; inset: 0; z
 .server-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 8px; }
 .server-list { list-style: none; margin: 0; padding: 0; }
 .server-list li { padding: 12px 0 4px; border-top: 1px solid var(--line); }
-#login-form[hidden] { display: none; }
+/* 운영 서버 로그인을 끈 동안 첫 화면 안내 */
+#site-closed { display: none; }
+body[data-screen="home"] #site-closed { display: block; position: fixed; left: 50%; bottom: 12vh; transform: translateX(-50%); z-index: 5; margin: 0; padding: 12px 20px; border-radius: 14px; background: rgba(255, 255, 255, .88); color: #1c2b45; font-size: 15px; font-weight: 600; white-space: nowrap; box-shadow: 0 4px 18px rgba(10, 30, 60, .2); }
