@@ -9,17 +9,17 @@
 import {
   BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, bossesAt, BOSS_MORE, bossRest, REVIVE, reviveTime, MAX_LEVEL, SLOTS,
   MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText, CLASS_BONUS, isMyClass, TOUR, WALK, FUSIONS, FUSE_BOOST, fusionsOf, GROWTH, SHIELD, BOTS, HARD, chargesAt,
-} from './data.js?v=c4b6d84';
-import { use, advance, canUse, dodges, skillOf } from './skill.js?v=c4b6d84';
-import { footing, openLand } from './terrain.js?v=c4b6d84';
-import { runMission } from './mission.js?v=c4b6d84';
-import { ultimate } from './ultimate.js?v=c4b6d84';
-import { runFx } from './skillfx.js?v=c4b6d84';
-import { bossTurn, grown, runMarks, runWall } from './boss.js?v=c4b6d84';
-import { detour } from './path.js?v=c4b6d84';
-import { brain } from './bot.js?v=c4b6d84';
-import { Props, chop, drink } from './props.js?v=c4b6d84';
-import { runWeapon, moveShots, runZones } from './weapons.js?v=c4b6d84';
+} from './data.js?v=28b10a1';
+import { use, advance, canUse, dodges, skillOf } from './skill.js?v=28b10a1';
+import { footing, openLand } from './terrain.js?v=28b10a1';
+import { runMission } from './mission.js?v=28b10a1';
+import { ultimate } from './ultimate.js?v=28b10a1';
+import { runFx } from './skillfx.js?v=28b10a1';
+import { bossTurn, grown, runMarks, runWall } from './boss.js?v=28b10a1';
+import { detour } from './path.js?v=28b10a1';
+import { brain } from './bot.js?v=28b10a1';
+import { Props, chop, drink } from './props.js?v=28b10a1';
+import { runWeapon, moveShots, runZones } from './weapons.js?v=28b10a1';
 
 export const STEP = 1 / 60;
 export const PLAYER_SPEED = WALK;
@@ -260,8 +260,8 @@ export class World {
       if (pl.phase !== 'play' && (pl.timer -= dt) <= 0) this.as(pl, () => (pl.phase === 'chest' ? this.closeChest() : this.choose(0)));
       if (!pl.down && pl.revives && (pl.rested += dt) >= REVIVE.rest) { pl.rested = 0; pl.revives--; }
       if (!pl.down || pl.gone) continue;
-      const helper = this.alive.some((o) => (o.x - pl.x) ** 2 + (o.y - pl.y) ** 2 < REVIVE_RANGE ** 2);
-      pl.revive = Math.max(0, pl.revive + (helper ? dt : -dt * 0.5));
+      const helpers = this.alive.filter((o) => (o.x - pl.x) ** 2 + (o.y - pl.y) ** 2 < REVIVE_RANGE ** 2).length;
+      pl.revive = Math.max(0, pl.revive + (helpers ? dt * (1 + REVIVE.team * (helpers - 1)) : -dt * 0.5));
       if (pl.revive >= reviveTime(pl.revives)) {
         pl.down = false; pl.revive = 0; pl.revives = Math.min(REVIVE.max, pl.revives + 1); pl.rested = 0; pl.sum.backs++; pl.hp = pl.maxHp * 0.5; pl.hurt = 2.5;
         this.emit('revive', { pl: pl.index, x: pl.x, y: pl.y });

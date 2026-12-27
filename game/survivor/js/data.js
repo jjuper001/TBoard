@@ -5,7 +5,8 @@ export const MAX_LEVEL = 8;      // 무기 최고 레벨
  * 쓰러진 친구 일으키기 (사용자 요청 2026-12-27). base = 처음 걸리는 초, 일으켜질 때마다 횟수가 1 쌓여 more초씩 길어진다(횟수는 max까지).
  * 쓰러지지 않고 rest초를 버틸 때마다 횟수가 1 줄어든다
  */
-export const REVIVE = { base: 3, more: 2, max: 6, rest: 60 };
+// team = 옆에 선 사람이 하나 늘 때마다 더 빨라지는 비율 (사용자 요청 2026-12-27, 봇도 센다)
+export const REVIVE = { base: 3, more: 2, max: 6, rest: 60, team: 0.2 };
 export const reviveTime = (count) => REVIVE.base + REVIVE.more * Math.min(count, REVIVE.max);
 export const WALK = 112;       // 사람이 1초에 걷는 거리
 export const SLOTS = 6;          // 무기·보조 아이템을 각각 몇 개까지 들 수 있나

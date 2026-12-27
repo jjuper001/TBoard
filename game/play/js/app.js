@@ -3,29 +3,29 @@
 //   '#이름'   방: # 뒤 글자가 방 이름. 같은 이름으로 들어온 사람끼리 모이고, 아무도 없으면 그 이름으로 방이 새로 생김
 //            입장 → 대기실(게임·난이도 고르기, 초대 링크) → 게임
 // 방 상태는 채널 tgame-room:<코드>, 게임은 판마다 채널 tgame-<게임>:<코드>:<판 번호> (room.js의 gameChannel)
-import { RoomMeta, GAMES, COUNTS, gameChannel, VOTE_MS, majority } from './room.js?v=c4b6d84';
-import { mountPickle } from '../../pickle/js/room-view.js?v=c4b6d84';
-import { openPickleGuide } from '../../pickle/js/guide.js?v=c4b6d84';
-import { BOT_LEVELS, ENDS, MAX_SEATS as PICKLE_SEATS } from '../../pickle/js/pickle.js?v=c4b6d84';
-import { mountDraw, MAX_DRAWERS } from '../../draw/js/room-view.js?v=c4b6d84';
-import { CATS, TURNS, SECS, cleanWords, MY_WORDS_MAX } from '../../draw/js/words.js?v=c4b6d84';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=c4b6d84';
-import { makeRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=c4b6d84';
-import { createSession } from '../../common/session.js?v=c4b6d84';
-import { resolveIdentity, identityBar, memberMark, hostMark } from '../../common/identity.js?v=c4b6d84';
-import { isAdmin } from '../../common/auth.js?v=c4b6d84';
-import { getClient } from '../../common/supabase.js?v=c4b6d84';
-import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=c4b6d84';
-import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=c4b6d84';
-import { reportResult } from './results.js?v=c4b6d84';
-import { mountSudoku } from '../../sudoku/js/coop-view.js?v=c4b6d84';
-import { mountLadder } from '../../ladder/js/room-view.js?v=c4b6d84';
-import { mountQueens } from '../../queens/js/coop-view.js?v=c4b6d84';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=c4b6d84';
-import { mountDash } from '../../dash/js/room-view.js?v=c4b6d84';
-import { mountSurvivor } from '../../survivor/js/room-view.js?v=c4b6d84';
-import { mountZip } from '../../zip/js/race-view.js?v=c4b6d84';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=c4b6d84';
+import { RoomMeta, GAMES, COUNTS, gameChannel, VOTE_MS, majority } from './room.js?v=28b10a1';
+import { mountPickle } from '../../pickle/js/room-view.js?v=28b10a1';
+import { openPickleGuide } from '../../pickle/js/guide.js?v=28b10a1';
+import { BOT_LEVELS, ENDS, MAX_SEATS as PICKLE_SEATS } from '../../pickle/js/pickle.js?v=28b10a1';
+import { mountDraw, MAX_DRAWERS } from '../../draw/js/room-view.js?v=28b10a1';
+import { CATS, TURNS, SECS, cleanWords, MY_WORDS_MAX } from '../../draw/js/words.js?v=28b10a1';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=28b10a1';
+import { makeRoomCode, isRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=28b10a1';
+import { createSession } from '../../common/session.js?v=28b10a1';
+import { resolveIdentity, identityBar, memberMark, hostMark } from '../../common/identity.js?v=28b10a1';
+import { isAdmin } from '../../common/auth.js?v=28b10a1';
+import { getClient } from '../../common/supabase.js?v=28b10a1';
+import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=28b10a1';
+import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=28b10a1';
+import { reportResult } from './results.js?v=28b10a1';
+import { mountSudoku } from '../../sudoku/js/coop-view.js?v=28b10a1';
+import { mountLadder } from '../../ladder/js/room-view.js?v=28b10a1';
+import { mountQueens } from '../../queens/js/coop-view.js?v=28b10a1';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=28b10a1';
+import { mountDash } from '../../dash/js/room-view.js?v=28b10a1';
+import { mountSurvivor } from '../../survivor/js/room-view.js?v=28b10a1';
+import { mountZip } from '../../zip/js/race-view.js?v=28b10a1';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=28b10a1';
 
 const app = document.getElementById('app');
 const CHOICE_KEY = 'tgame-room-choice';   // 마지막으로 고른 게임·난이도 (localStorage)
@@ -168,12 +168,17 @@ function postToArcade(code, me, done, fail = () => {}) {
 }
 
 // 게임 결과를 J-Board 오락실 게시판의 그 방 글 본문 아래에 올리기 (기다리지 않음, 실패하면 조용히 넘어감 — results.js)
-// 게임 화면이 판정 담당 화면에서만 부른다. 임시 방(오락실 글이 없는 방)인지는 서버 함수가 판단해 적지 않는다
-function postResult(code, result) {
+// 게임 화면이 판정 담당 화면에서만 부른다. 오락실 글이 없으면 서버 함수가 적지 않는다
+// → 이름 있는 방이면 그때 글을 만들고 다시 보낸다(made(글 번호)). 자동 이름 방은 그대로 글도 결과도 없음
+function postResult(code, result, me, made) {
   // ?local 시험 모드에서는 보내지 않는다 (방 채팅 화면 시험 ?local&chat 만 가짜 서버로 보낸다)
   if (!roomChatEnabled()) { console.info('[게임 결과] 서버 없는 시험 모드라 보내지 않음:', code, result); return; }
   getClient()
-    .then((client) => reportResult({ rpc: (fn, args) => client.rpc(fn, args), room: code, result }))
+    .then((client) => {
+      const rpc = (fn, args) => client.rpc(fn, args);
+      const revive = isRoomCode(code) ? null : async () => { const id = await createRoomPost({ rpc, room: code, me, storage: localStorage }); if (id) made(id); return id; };
+      return reportResult({ rpc, room: code, result, revive });
+    })
     .catch(() => {});
 }
 
@@ -360,7 +365,7 @@ function openRoom(code, me, named = false) {
         // 게임 안 판정 담당(화면엔 안 보임): 시작을 누른 사람(게임 자료를 만든 사람). 그 사람이 나가면 방의 판정 담당
         leader: () => (meta.game && meta.alive(meta.game.starter) ? meta.game.starter : meta.hostId()),
         // 게임이 끝나면 결과를 그 방의 오락실 글 본문 아래에 (판정 담당 화면에서 한 번, 임시 방은 서버가 적지 않음)
-        onFinish: (result) => { if (!closed) postResult(code, result); },
+        onFinish: (result) => { if (!closed) postResult(code, result, me, (id) => { if (closed) return; postId = id; chat?.setContext(null); chat?.retry(); }); },
       };
       const mine = startedByMe === m.round; // 내가 시작한 판이면 내가 게임 상태를 처음 만든다
       // 피클·그림 맞히기: 시작할 때 방에 있는 사람이 자리 (그 뒤에 온 사람은 구경하다 다음 게임부터)

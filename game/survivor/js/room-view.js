@@ -5,23 +5,23 @@
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (party.js)
 // - 싸움은 판을 여는 사람(host) 기기에서만 돌고, 1초에 15번 각자 화면만큼 잘라 직접 연결(net.js)로 보낸다. 받은 사람은 replica.js로 이어 그린다
 // - 자기 캐릭터는 각자 기기에서 바로 움직이고 자리만 알려 준다. 맞음·경험치·선택지는 host가 정한다
-import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=c4b6d84';
-import { Arena } from './pvp.js?v=c4b6d84';
-import { Party, seatsMax, seatsMin, seating } from './party.js?v=c4b6d84';
-import { HEROES, MAPS, PVP, BOTS, CHARGE_LEVELS, SKILL_COOLDOWN, CLASS_BONUS_TEXT, REVIVE } from './data.js?v=c4b6d84';
-import { Replica } from './replica.js?v=c4b6d84';
-import { encode, decode, isMine, audible } from './codec.js?v=c4b6d84';
-import { openLinks } from './net.js?v=c4b6d84';
-import { stateText, whyText, netPanel, takenHTML } from './net-view.js?v=c4b6d84';
-import { Renderer } from './render.js?v=c4b6d84';
-import { STAGE, clock, icon, slots, makeToast, heroGrid, openHero, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, sumKey, Hud, Controls } from './ui.js?v=c4b6d84';
-import { makePanels, makeSoundButtons } from './panels.js?v=c4b6d84';
-import { guideButton, openGuide, closeGuide } from './guide.js?v=c4b6d84';
-import * as store from './storage.js?v=c4b6d84';
-import * as sound from './sound.js?v=c4b6d84';
-import { esc } from '../../common/util.js?v=c4b6d84';
-import { createSession } from '../../common/session.js?v=c4b6d84';
-import { createFinisher, survivorResult } from '../../play/js/results.js?v=c4b6d84';
+import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=28b10a1';
+import { Arena } from './pvp.js?v=28b10a1';
+import { Party, seatsMax, seatsMin, seating } from './party.js?v=28b10a1';
+import { HEROES, MAPS, PVP, BOTS, CHARGE_LEVELS, SKILL_COOLDOWN, CLASS_BONUS_TEXT, REVIVE } from './data.js?v=28b10a1';
+import { Replica } from './replica.js?v=28b10a1';
+import { encode, decode, isMine, audible } from './codec.js?v=28b10a1';
+import { openLinks } from './net.js?v=28b10a1';
+import { stateText, whyText, netPanel, takenHTML } from './net-view.js?v=28b10a1';
+import { Renderer } from './render.js?v=28b10a1';
+import { STAGE, clock, icon, slots, makeToast, heroGrid, openHero, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, sumKey, Hud, Controls } from './ui.js?v=28b10a1';
+import { makePanels, makeSoundButtons } from './panels.js?v=28b10a1';
+import { guideButton, openGuide, closeGuide } from './guide.js?v=28b10a1';
+import * as store from './storage.js?v=28b10a1';
+import * as sound from './sound.js?v=28b10a1';
+import { esc } from '../../common/util.js?v=28b10a1';
+import { createSession } from '../../common/session.js?v=28b10a1';
+import { createFinisher, survivorResult } from '../../play/js/results.js?v=28b10a1';
 
 const SEND = 1 / 15;         // 상태 보내기 간격 (보석은 세 번에 한 번)
 const REPORT = 1 / 20;       // 내 자리 알리기 간격
@@ -148,7 +148,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       <li>👑 표시된 사람의 기기에서 게임이 돌아요. 그 사람이 나가거나 새로고침하면 판이 끝나요</li></ul>` : `<ul class="tips"><li>경험치와 레벨은 함께 오르고, 무기는 각자 골라요. 고르는 ${PICK_SECONDS}초 동안은 맞지 않아요</li>
       <li>중간에 열리는 <b>특별 스테이지</b>를 함께 깨면 다음 지역으로 넘어가요(보스와 싸우는 중이면 잡은 뒤에). 하늘색 화살표가 목표를 가리켜요</li>
       <li>보스 기술은 바닥에 먼저 표시돼요. 검은 구름이 낀 검붉은 바닥은 맞으면 한 방에 쓰러져요. 더블 클릭 기술로 피하세요</li>
-      <li>쓰러진 친구 옆에 ${REVIVE.base}초 서 있으면 일으킬 수 있어요. 일으켜질 때마다 다음에는 ${REVIVE.more}초씩 더 걸리고, 쓰러지지 않고 ${REVIVE.rest}초를 버티면 하나씩 줄어요. 모두 쓰러지면 끝나요</li>
+      <li>쓰러진 친구 옆에 ${REVIVE.base}초 서 있으면 일으킬 수 있어요. 여럿이 함께 서면 한 명마다 ${REVIVE.team * 100}%씩 빨라져요. 일으켜질 때마다 다음에는 ${REVIVE.more}초씩 더 걸리고, 쓰러지지 않고 ${REVIVE.rest}초를 버티면 하나씩 줄어요. 모두 쓰러지면 끝나요</li>
       <li>화면 밖 친구와 보스는 가장자리에 화살표로 보여요</li>
       <li>👑 표시된 사람의 기기에서 게임이 돌아요. 그 사람이 나가거나 새로고침하면 판이 끝나요</li></ul>`}`;
   }

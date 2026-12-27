@@ -6,9 +6,9 @@
 // - 임시 방(오락실 게시판에 방 글이 없는 방 = 게임 화면 아래 채팅이 숨는 방)인지는 서버가 판단해 적지 않는다 (null을 돌려줌)
 // - 같은 판을 여러 번 보내도(판정 담당이 바뀜·다시 그림) 서버가 열쇠(key)로 한 줄로 합친다. 나중에 온 등수로 바꾼다
 // - 오류(함수 없음 PGRST202 = R0015 적용 전, 연결 실패 등)는 조용히 넘어간다 → R0015 전에도 같이 하기는 그대로
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=c4b6d84';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=c4b6d84';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=c4b6d84';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=28b10a1';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=28b10a1';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=28b10a1';
 
 export const RESULT_RPC = 'tgame_result_post';
 export const MAX_RANKS = 20;   // 서버 검사와 같다
@@ -133,14 +133,17 @@ export function survivorResult(party, channel) {
  * @param {(fn: string, args: object) => Promise<{data: any, error: any}>} rpc Supabase client.rpc 모양
  * @param {string} room cleanRoomName 결과 그대로 (방 이름)
  * @param {{game, key, detail, ranks}} result 위의 *Result 함수가 만든 것
+ * @param {() => Promise<number|null>} [revive] 서버가 그 방의 (하루 안의) 오락실 글을 못 찾았을 때 글을 새로 만드는 일. 만들어지면 한 번만 다시 보낸다
+ *   링크·새로고침으로 들어온 이름 있는 방에서 글이 하루 넘으면 결과가 조용히 버려지던 문제 (사용자 신고 2026-12-27 "테스트방에는 전적 왜 안나와?")
  */
-export async function reportResult({ rpc, room, result }) {
+export async function reportResult({ rpc, room, result, revive = null }) {
   try {
     if (!result || !room) return null;
     const { data, error } = await rpc(RESULT_RPC, {
       p_room: room, p_game: result.game, p_detail: result.detail, p_key: result.key, p_ranks: result.ranks,
     });
     if (error) return null;
+    if (data == null && revive) return (await revive()) ? await reportResult({ rpc, room, result }) : null;
     const id = Number(data);
     return data != null && Number.isSafeInteger(id) && id > 0 ? id : null;
   } catch {
