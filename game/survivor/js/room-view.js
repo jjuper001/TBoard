@@ -5,22 +5,23 @@
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (party.js)
 // - 싸움은 판을 여는 사람(host) 기기에서만 돌고, 1초에 15번 각자 화면만큼 잘라 직접 연결(net.js)로 보낸다. 받은 사람은 replica.js로 이어 그린다
 // - 자기 캐릭터는 각자 기기에서 바로 움직이고 자리만 알려 준다. 맞음·경험치·선택지는 host가 정한다
-import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=316f1a7';
-import { Arena } from './pvp.js?v=316f1a7';
-import { Party, seatsMax, seatsMin, seating } from './party.js?v=316f1a7';
-import { HEROES, MAPS, PVP, BOTS, CHARGE_LEVELS, SKILL_COOLDOWN, CLASS_BONUS_TEXT } from './data.js?v=316f1a7';
-import { Replica } from './replica.js?v=316f1a7';
-import { encode, decode, isMine, audible } from './codec.js?v=316f1a7';
-import { openLinks } from './net.js?v=316f1a7';
-import { stateText, whyText, netPanel, takenHTML } from './net-view.js?v=316f1a7';
-import { Renderer } from './render.js?v=316f1a7';
-import { STAGE, clock, icon, slots, makeToast, heroGrid, heroInfo, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, Hud, Controls } from './ui.js?v=316f1a7';
-import { makePanels, makeSoundButtons } from './panels.js?v=316f1a7';
-import * as store from './storage.js?v=316f1a7';
-import * as sound from './sound.js?v=316f1a7';
-import { esc } from '../../common/util.js?v=316f1a7';
-import { createSession } from '../../common/session.js?v=316f1a7';
-import { createFinisher, survivorResult } from '../../play/js/results.js?v=316f1a7';
+import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=2a985c5';
+import { Arena } from './pvp.js?v=2a985c5';
+import { Party, seatsMax, seatsMin, seating } from './party.js?v=2a985c5';
+import { HEROES, MAPS, PVP, BOTS, CHARGE_LEVELS, SKILL_COOLDOWN, CLASS_BONUS_TEXT, REVIVE } from './data.js?v=2a985c5';
+import { Replica } from './replica.js?v=2a985c5';
+import { encode, decode, isMine, audible } from './codec.js?v=2a985c5';
+import { openLinks } from './net.js?v=2a985c5';
+import { stateText, whyText, netPanel, takenHTML } from './net-view.js?v=2a985c5';
+import { Renderer } from './render.js?v=2a985c5';
+import { STAGE, clock, icon, slots, makeToast, heroGrid, openHero, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, Hud, Controls } from './ui.js?v=2a985c5';
+import { makePanels, makeSoundButtons } from './panels.js?v=2a985c5';
+import { guideButton, openGuide, closeGuide } from './guide.js?v=2a985c5';
+import * as store from './storage.js?v=2a985c5';
+import * as sound from './sound.js?v=2a985c5';
+import { esc } from '../../common/util.js?v=2a985c5';
+import { createSession } from '../../common/session.js?v=2a985c5';
+import { createFinisher, survivorResult } from '../../play/js/results.js?v=2a985c5';
 
 const SEND = 1 / 15;         // 상태 보내기 간격 (보석은 세 번에 한 번)
 const REPORT = 1 / 20;       // 내 자리 알리기 간격
@@ -84,7 +85,11 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
     if (g.phase !== 'run') { clearInterval(breaking); breaking = 0; }
     if (g.phase === 'over') report(survivorResult(g, channel));
     const html = g.phase === 'over' ? overHTML(g) : g.phase === 'run' ? '<p class="lead">친구들이 싸우는 중이에요. 이번 판이 끝나면 같이 할 수 있어요</p>' : pickHTML(g);
-    if (html !== lobbyKey) { lobbyKey = html; lobby.innerHTML = html; }
+    if (html !== lobbyKey) {
+      lobbyKey = html; const mine = g.players[me.id]?.hero; const shown = lobby.querySelector('.hero.on')?.dataset.hero;
+      const draw = () => { lobby.innerHTML = html; };
+      if (shown && mine && shown !== mine) openHero(lobby, mine, draw); else draw();
+    }
   }
 
   // 판을 연 사람이 도중에 새로고침: 세상이 사라져 이어 갈 수 없다. 친구 화면에 남은 기록으로 끝내고, 답이 없으면 빈 기록으로
@@ -119,6 +124,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
     return `<h2>🦇 판타지 서바이벌</h2>
       <div class="modes" role="group" aria-label="방식">${[['coop', '🤝 함께 버티기', `2~${seatsMax('coop')}명`], ['pvp', '⚔️ 겨루기', `${PVP.min}~${PVP.max}명`]].map(([m, name, n]) => `<button data-mode="${m}" aria-pressed="${g.mode === m}" ${mine ? '' : 'disabled'}><b>${name}</b><small>${n}</small></button>`).join('')}</div>
       <p class="lead">${pvp ? '암흑의 구름이 땅을 좁혀 와요. 마지막까지 살아남으세요' : '함께 15분을 버티고 밤의 군주를 쓰러뜨리세요'}</p>
+      ${guideButton()}
       <ul class="party" aria-label="같이 하는 사람">${cells.map((c, i) => {
         if (c?.bot) return `<li class="bot b${c.bot.level}"><button data-cell="${i}" aria-label="봇 ${BOTS[c.bot.level].name}, 누르면 바뀌어요" ${mine ? '' : 'disabled'}>${icon(`${c.bot.hero}0`, 48)}<b>🤖 ${HEROES[c.bot.hero].name}</b><small>봇 ${BOTS[c.bot.level].name}</small></button></li>`;
         if (!c) return `<li class="empty"><button data-cell="${i}" ${mine ? '' : 'disabled'}><b>빈자리</b><small>눌러서 봇 넣기</small></button></li>`;
@@ -126,7 +132,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       }).join('')}</ul>
       <p class="hint">빈자리를 누를 때마다 봇이 상 → 중 → 하 → 없음으로 바뀌어요. 자리가 꽉 찼을 때 사람이 들어오면 봇 하나가 비켜 줘요</p>
       ${!inSeat ? `<p class="lead">${most}명까지 같이 할 수 있어요. 자리가 나면 들어갈 수 있어요</p>` : `
-      ${ready ? '' : `${heroGrid(mine.hero)}${heroInfo(mine.hero)}`}
+      ${ready ? '' : heroGrid(mine.hero)}
       <button class="${ready ? 'ghost' : 'cta ready'}" data-a="ready">${ready ? '캐릭터 다시 고르기' : '준비 완료'}</button>${go}`}
       ${(amHost() ? seats.filter((id) => id !== me.id) : [host]).filter((id) => links.state(id) === 'fail').slice(0, 2).map((id) => `<p class="alert">${whyText(links.why(id), esc(g.players[id]?.name ?? '친구'), amHost())}</p>`).join('')}
       ${mine && seats.length > 1 ? `<button class="ghost small" data-a="lead">👑 판 여는 사람 바꾸기 (지금 ${esc(g.players[host]?.name ?? '')})</button>` : ''}
@@ -142,7 +148,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       <li>👑 표시된 사람의 기기에서 게임이 돌아요. 그 사람이 나가거나 새로고침하면 판이 끝나요</li></ul>` : `<ul class="tips"><li>경험치와 레벨은 함께 오르고, 무기는 각자 골라요. 고르는 ${PICK_SECONDS}초 동안은 맞지 않아요</li>
       <li>중간에 열리는 <b>특별 스테이지</b>를 함께 깨면 다음 지역으로 넘어가요(보스와 싸우는 중이면 잡은 뒤에). 하늘색 화살표가 목표를 가리켜요</li>
       <li>보스 기술은 바닥에 먼저 표시돼요. 분홍색은 맞으면 한 방에 쓰러져요. 더블 클릭 기술로 피하세요</li>
-      <li>쓰러진 친구 옆에 3초 서 있으면 일으킬 수 있어요. 모두 쓰러지면 끝나요</li>
+      <li>쓰러진 친구 옆에 ${REVIVE.base}초 서 있으면 일으킬 수 있어요. 일으켜질 때마다 다음에는 ${REVIVE.more}초씩 더 걸리고, 쓰러지지 않고 ${REVIVE.rest}초를 버티면 하나씩 줄어요. 모두 쓰러지면 끝나요</li>
       <li>화면 밖 친구는 가장자리에 화살표로 보여요</li>
       <li>👑 표시된 사람의 기기에서 게임이 돌아요. 그 사람이 나가거나 새로고침하면 판이 끝나요</li></ul>`}`;
   }
@@ -159,7 +165,8 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
   lobby.addEventListener('click', (e) => {
     const b = e.target.closest('button'); const g = session.game; if (!b || !g) return;
     sound.unlock();
-    if (b.dataset.mode) session.request({ type: 'mode', mode: b.dataset.mode });
+    if (b.dataset.a === 'guide') openGuide(lobby.parentElement);
+    else if (b.dataset.mode) session.request({ type: 'mode', mode: b.dataset.mode });
     else if (b.dataset.cell !== undefined) session.request({ type: 'bot', cell: Number(b.dataset.cell) });
     else if (b.dataset.hero) { store.save({ hero: b.dataset.hero }); session.request({ type: 'hero', hero: b.dataset.hero }); }
     else if (b.dataset.a === 'ready') session.request({ type: 'ready', on: !g.ready.includes(me.id) });
@@ -173,6 +180,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
 
   // ───── 싸움 ─────
   function begin(g) {
+    closeGuide();
     const roster = g.roster();
     run = startRun({ pvp: g.mode === 'pvp', map: g.map, roster, index: g.seats.indexOf(me.id), hosting: g.host === me.id });
   }
@@ -273,7 +281,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
       if ((shown && !pvp) || !build) return;
       menu = true; shown = '';
       panels.open(`<h2>메뉴</h2><p class="sub">같이 하는 중이라 게임은 멈추지 않아요${lines()}</p><div class="mine">${slots(build, 28, true)}</div>${statList(world.players[index].hp, build.stats)}
-        <button class="cta" data-a="resume">이어서 하기</button><div class="row">${sounds.html()}<button class="ghost" data-a="leave">대기실로</button></div>`);
+        <button class="cta" data-a="resume">이어서 하기</button>${guideButton()}<div class="row">${sounds.html()}<button class="ghost" data-a="leave">대기실로</button></div>`);
     }
     const tell = (type, more = {}) => {
       if (!panels.settled()) return;
@@ -284,6 +292,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
     const click = (e) => {
       const b = e.target.closest('button'); if (!b) return;
       sound.unlock(); if (sounds.click(b)) return;
+      if (b.dataset.a === 'guide') { openGuide(lobby.parentElement); return; }
       if (b.dataset.pick !== undefined) { tell('pick', { i: Number(b.dataset.pick) }); return; }
       switch (b.dataset.a) {
         case 'pause': openMenu(); break;

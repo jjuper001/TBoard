@@ -7,18 +7,18 @@
 // - 겨루기(pvp.js의 Arena)는 이 규칙 위에 구름·사람끼리 공격을 더한다. 여기서는 몇 군데(targets·scale·pace·near의 owner 등)만 바꿀 수 있게 열어 둔다
 // - 같이 하기: 세상은 멈추지 않고 고르는 사람만 보호받는다 (사람마다 p.phase). 쓰러지면 친구가 옆에 서서 일으키고, 모두 쓰러지면 끝
 import {
-  BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, BOSS_MORE, bossRest, MAX_LEVEL, SLOTS,
+  BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, BOSS_MORE, bossRest, REVIVE, reviveTime, MAX_LEVEL, SLOTS,
   MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText, CLASS_BONUS, isMyClass, TOUR, WALK, FUSIONS, FUSE_BOOST, fusionsOf, GROWTH, SHIELD, BOTS, chargesAt,
-} from './data.js?v=316f1a7';
-import { use, advance, canUse, dodges, skillOf } from './skill.js?v=316f1a7';
-import { footing, openLand } from './terrain.js?v=316f1a7';
-import { runMission } from './mission.js?v=316f1a7';
-import { ultimate } from './ultimate.js?v=316f1a7';
-import { runFx } from './skillfx.js?v=316f1a7';
-import { bossTurn, runMarks } from './boss.js?v=316f1a7';
-import { brain } from './bot.js?v=316f1a7';
-import { Props, chop, drink } from './props.js?v=316f1a7';
-import { runWeapon, moveShots, runZones } from './weapons.js?v=316f1a7';
+} from './data.js?v=2a985c5';
+import { use, advance, canUse, dodges, skillOf } from './skill.js?v=2a985c5';
+import { footing, openLand } from './terrain.js?v=2a985c5';
+import { runMission } from './mission.js?v=2a985c5';
+import { ultimate } from './ultimate.js?v=2a985c5';
+import { runFx } from './skillfx.js?v=2a985c5';
+import { bossTurn, runMarks, runWall } from './boss.js?v=2a985c5';
+import { brain } from './bot.js?v=2a985c5';
+import { Props, chop, drink } from './props.js?v=2a985c5';
+import { runWeapon, moveShots, runZones } from './weapons.js?v=2a985c5';
 
 export const STEP = 1 / 60;
 export const PLAYER_SPEED = WALK;
@@ -33,7 +33,6 @@ export const TREASURE_SECONDS = 0.9; // 보스 보물을 먹고 창이 열리기
 /** 보석 크기 0~2 (색·소리) */
 export const gemSize = (v) => (v < 3 ? 0 : v < 12 ? 1 : 2);
 export const CHEST_SECONDS = 6;   // 같이 하기: 상자 창이 저절로 닫힘
-export const REVIVE_SECONDS = 3;  // 쓰러진 친구 옆에 서 있어야 하는 시간
 export const REVIVE_RANGE = 48;
 
 /** 같이 하기 처음 자리: 첫 사람 둘레에 겹치지 않게 */
@@ -75,6 +74,7 @@ export class World {
     this.grid = new Map(); // 몬스터 자리표 (첫 장면에 기술을 써도 되게 처음부터 둔다)
     this.items = [];
     this.marks = [];       // 보스 기술 안내 (boss.js)
+    this.wall = null;      // 보스의 장벽 { x, y, r, on, t } (boss.js)
     this.maxGems = MAX_GEMS; this.maxItems = 12;
     this.later = [];       // 조금 뒤에 할 일 { at, run }
     this.nextId = 1;
@@ -89,7 +89,7 @@ export class World {
       ...startAt(index), hp: 1, maxHp: 1, face: 1, dx: 1, dy: 0, moving: false, hurt: 0, walked: 0,
       phase: 'play',       // play | levelup | chest
       timer: 0,            // 같이 하기: 고르는 창이 저절로 끝날 때까지
-      down: false, revive: 0, gone: false, cool: 0, charges: 1, shield: 0, safeFor: 0, act: null, ghost: 0, guard: 0,
+      down: false, revive: 0, revives: 0, rested: 0, gone: false, cool: 0, charges: 1, shield: 0, safeFor: 0, act: null, ghost: 0, guard: 0,
       kills: 0, pendingLevels: 0, pendingChests: [], rerolls: 3, choices: [], chest: null, chestBoss: false, stats: null, aura: null,
       weapons: [],         // { id, level, evolved, timer, dealt }
       passives: [],        // { id, level }
@@ -207,6 +207,7 @@ export class World {
     this.spawn(dt);
     this.buildGrid();
     this.moveEnemies(dt);
+    runWall(this, dt);
     for (const pl of this.alive) this.as(pl, () => { for (const w of this.weapons) runWeapon(this, w, dt); });
     moveShots(this, dt);
     runZones(this, dt);
@@ -232,7 +233,7 @@ export class World {
   useSkill(pl = this.players[0], dir = pl) {
     const own = pl === this.players[0] || pl.bot !== null;
     if (this.phase !== 'play' || this.safe(pl) || !canUse(pl, own ? 0 : 1) || ![dir.dx, dir.dy].every(Number.isFinite)) return false;
-    const [from, ...rest] = use(pl, dir.dx, dir.dy, own); for (const { type, ...e } of [from, ...rest]) this.emit(type, e);
+    const [from, ...rest] = use(pl, dir.dx, dir.dy, own, this.wall); for (const { type, ...e } of [from, ...rest]) this.emit(type, e);
     this.as(pl, () => runFx(this, skillOf(pl.hero), from));
     return true;
   }
@@ -250,11 +251,12 @@ export class World {
   tend(dt) {
     for (const pl of this.players) {
       if (pl.phase !== 'play' && (pl.timer -= dt) <= 0) this.as(pl, () => (pl.phase === 'chest' ? this.closeChest() : this.choose(0)));
+      if (!pl.down && pl.revives && (pl.rested += dt) >= REVIVE.rest) { pl.rested = 0; pl.revives--; }
       if (!pl.down || pl.gone) continue;
       const helper = this.alive.some((o) => (o.x - pl.x) ** 2 + (o.y - pl.y) ** 2 < REVIVE_RANGE ** 2);
       pl.revive = Math.max(0, pl.revive + (helper ? dt : -dt * 0.5));
-      if (pl.revive >= REVIVE_SECONDS) {
-        pl.down = false; pl.revive = 0; pl.hp = pl.maxHp * 0.5; pl.hurt = 2.5;
+      if (pl.revive >= reviveTime(pl.revives)) {
+        pl.down = false; pl.revive = 0; pl.revives = Math.min(REVIVE.max, pl.revives + 1); pl.rested = 0; pl.hp = pl.maxHp * 0.5; pl.hurt = 2.5;
         this.emit('revive', { pl: pl.index, x: pl.x, y: pl.y });
       }
     }
@@ -386,7 +388,7 @@ export class World {
   /** 원 안에 닿는 살아 있는 몬스터(겨루기는 owner가 아닌 사람도)마다 fn. fn이 false를 돌려주면 멈춤 */
   near(x, y, rad, fn, owner = this.p) {
     if (this.props) chop(this, x, y, rad);
-    const reach = rad + 40; // 큰 몬스터(보스)까지
+    const reach = rad + 62; // 큰 몬스터(보스)까지
     const x0 = Math.floor((x - reach) / CELL); const x1 = Math.floor((x + reach) / CELL);
     const y0 = Math.floor((y - reach) / CELL); const y1 = Math.floor((y + reach) / CELL);
     for (let cx = x0; cx <= x1; cx++) {
@@ -652,15 +654,15 @@ export class World {
       const have = !!this.passive(w.pair);
       return {
         ...o, cls: w.cls, bonus: isMyClass(this.hero, o.id), icon: o.id, name: w.name, text: o.level === 1 ? w.desc : upText(o.id, o.level), tag: o.level === 1 ? '새 무기' : `레벨 ${o.level}`,
-        pair: { icon: `p_${w.pair}`, name: PASSIVES[w.pair].name, have },
-        mix: fusionsOf(o.id).filter((f) => this.weapon(f.mate)).map((f) => ({ icon: f.mate, name: FUSIONS[f.id].name })),
+        pair: { icon: `p_${w.pair}`, name: PASSIVES[w.pair].name, have, to: `${o.id}2`, made: w.evo.name },
+        mix: fusionsOf(o.id).filter((f) => this.weapon(f.mate)).map((f) => ({ icon: f.mate, name: WEAPONS[f.mate].name, to: f.id, made: FUSIONS[f.id].name })),
       };
     }
     const p = PASSIVES[o.id];
     const mates = Object.keys(WEAPONS).filter((id) => WEAPONS[id].pair === o.id); const mate = mates.find((id) => this.weapon(id)) ?? mates[0]; // 짝이 여럿이면 가진 무기부터
     return {
       ...o, icon: `p_${o.id}`, name: p.name, text: statText(p.stat, p.per), tag: o.level === 1 ? '새 아이템' : `레벨 ${o.level}`,
-      pair: mate ? { icon: mate, name: WEAPONS[mate].name, have: !!this.weapon(mate) } : null,
+      pair: mate ? { icon: mate, name: WEAPONS[mate].name, have: !!this.weapon(mate), to: `${mate}2`, made: WEAPONS[mate].evo.name } : null,
     };
   }
 

@@ -1,12 +1,13 @@
 // 판타지 서바이벌 혼자 하기 화면: 캐릭터 고르기 → 게임(레벨 업·상자·멈춤) → 결과
-import { World, STEP } from './game.js?v=316f1a7';
-import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=316f1a7';
-import { Renderer } from './render.js?v=316f1a7';
-import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, heroInfo, pairList, fusionList, statList, dealtList, Hud, Controls } from './ui.js?v=316f1a7';
-import { makePanels, makeSoundButtons } from './panels.js?v=316f1a7';
-import { randomLand } from './terrain.js?v=316f1a7';
-import * as store from './storage.js?v=316f1a7';
-import * as sound from './sound.js?v=316f1a7';
+import { World, STEP } from './game.js?v=2a985c5';
+import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=2a985c5';
+import { Renderer } from './render.js?v=2a985c5';
+import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, openHero, statList, dealtList, Hud, Controls } from './ui.js?v=2a985c5';
+import { makePanels, makeSoundButtons } from './panels.js?v=2a985c5';
+import { guideButton, openGuide } from './guide.js?v=2a985c5';
+import { randomLand } from './terrain.js?v=2a985c5';
+import * as store from './storage.js?v=2a985c5';
+import * as sound from './sound.js?v=2a985c5';
 
 const root = document.getElementById('sv');
 root.innerHTML = STAGE;
@@ -34,8 +35,8 @@ function drawTitle() {
   <div class="menu">
     <header><a class="round" href="../" aria-label="게임 목록으로">‹</a><h1>판타지 서바이벌</h1><span class="sounds">${sounds.html()}</span></header>
     <p class="lead">15분 동안 몰려오는 괴물을 버티고 밤의 군주를 쓰러뜨리세요</p>
-    ${heroGrid(hero, best)}
-    ${heroInfo(hero, `<p class="best">${b ? `최고 기록 ${b.win ? '👑 승리 ' : ''}${clock(b.time)} · 레벨 ${b.level} · ${b.kills.toLocaleString()}마리` : '아직 기록이 없어요'}</p>`)}
+    ${guideButton()}
+    ${heroGrid(hero, best, `<p class="best">${b ? `최고 기록 ${b.win ? '👑 승리 ' : ''}${clock(b.time)} · 레벨 ${b.level} · ${b.kills.toLocaleString()}마리` : '아직 기록이 없어요'}</p>`)}
     <button class="cta" data-a="start">시작하기</button>
     <a class="ghost together" href="../play/">👥 친구·봇과 같이 하기 · 겨루기</a>
     <details><summary>하는 법</summary><ul>
@@ -51,7 +52,6 @@ function drawTitle() {
       <li>기술이 많아지면 이펙트가 옅어지고 약한 기술은 안 보여요. 안 보여도 피해는 그대로예요</li>
       <li>지역은 판마다 무작위예요. 중간에 열리는 <b>특별 스테이지</b>를 깨면 다음 지역으로 넘어가요(보스와 싸우는 중이면 보스를 잡은 뒤에). 하늘색 화살표가 목표를 가리켜요</li>
       <li>보스가 기술을 쓰기 전에 바닥에 표시가 차올라요. <b>분홍색은 맞으면 한 방에 쓰러져요</b>. 뒤로 갈수록 넓고 빨라져요. 더블 클릭 기술로 피하세요. 다 차기 전에 벗어나세요</li></ul>
-      <h2>진화: 무기와 짝 아이템</h2>${pairList()}<h2>합체: 어울리는 무기 둘</h2>${fusionList()}
     </details>
     <p class="credit">그림: Dungeon Crawl Stone Soup 타일 (CC0) · 이펙트 일부: pixelfx (MIT)</p>
   </div>`;
@@ -82,7 +82,7 @@ function pause() {
   if (!world || paused || world.phase !== 'play') return;
   paused = true;
   panels.open(`<h2>잠깐 멈춤</h2><div class="mine">${slots(world, 28, true)}</div>${statList(world.p.hp, world.stats)}
-    <button class="cta" data-a="resume">이어서 하기</button>
+    <button class="cta" data-a="resume">이어서 하기</button>${guideButton()}
     <div class="row">${sounds.html()}<button class="ghost" data-a="quit">그만하기</button></div>`);
 }
 function resume() { paused = false; panels.close(); }
@@ -105,7 +105,8 @@ function act(ev) {
   const b = ev.target.closest('button'); if (!b) return;
   sound.unlock(); // 휴대폰은 누른 다음부터 소리를 낼 수 있다
   if (sounds.click(b)) return;
-  if (b.dataset.hero) { hero = b.dataset.hero; const y = scrollY; drawTitle(); scrollTo(0, y); $(`[data-hero="${hero}"]`).focus({ preventScroll: true }); return; }
+  if (b.dataset.a === 'guide') { openGuide(root); return; }
+  if (b.dataset.hero) { if (hero !== b.dataset.hero) { hero = b.dataset.hero; openHero(screen, hero, drawTitle, 84); } return; } // 84 = 아래에 떠 있는 시작하기 단추
   if (b.dataset.pick !== undefined) { if (tap(ev)) pick(Number(b.dataset.pick)); return; }
   switch (b.dataset.a) {
     case 'start': if (!world || tap(ev)) start(); break;

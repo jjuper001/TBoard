@@ -1,17 +1,18 @@
 // 봇: 빈자리를 채우는 컴퓨터. 판을 여는 기기에서만 돈다. DOM·네트워크 없음. 세기는 data.js의 BOTS
 // 사람과 같은 규칙으로 움직이고(걷는 속도·기술·고르기 모두 같음), 화면에 보이는 안내와 몬스터만 보고 피한다
-import { inside } from './boss.js?v=316f1a7';
-import { BOTS, BOSS_CHARGE, WALK } from './data.js?v=316f1a7';
-import { canUse, skillOf } from './skill.js?v=316f1a7';
-import { footing } from './terrain.js?v=316f1a7';
+import { inside } from './boss.js?v=2a985c5';
+import { hold } from './wall.js?v=2a985c5';
+import { BOTS, BOSS_CHARGE, WALK } from './data.js?v=2a985c5';
+import { canUse, skillOf } from './skill.js?v=2a985c5';
+import { footing } from './terrain.js?v=2a985c5';
 
 const TAU = Math.PI * 2;
 const DIRS = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i / 16) * TAU), y: Math.sin((i / 16) * TAU) }));
 const PLANS = [{ x: 0, y: 0, go: 0 }, ...[22, 50, 95, 150, 230].flatMap((go) => DIRS.map((d) => ({ ...d, go })))];
 
 /** 이 길로 가면 보스 기술에 얼마나 맞는가. plan = { x, y 방향, go 거리 }, marks = 알아챈 안내 */
-export function danger(marks, bosses, p, plan, v) {
-  const at = (t) => { const d = Math.min(plan.go, v * t); return { x: p.x + plan.x * d, y: p.y + plan.y * d }; };
+export function danger(marks, bosses, p, plan, v, wall = null) {
+  const at = (t) => { const d = Math.min(plan.go, v * t); const o = { x: p.x + plan.x * d, y: p.y + plan.y * d }; if (wall?.on) hold(wall, o); return o; };
   let sum = 0;
   for (const m of marks) {
     const left = Math.max(0, m.dur - m.t); const cost = 4 ** m.p;
@@ -19,13 +20,13 @@ export function danger(marks, bosses, p, plan, v) {
     else if (inside({ ...m, r: m.r + 7, w: m.s === 0 || m.s === 2 ? m.w : m.s === 3 ? m.w - 7 : m.w + 7 }, at(left))) sum += 2 * cost; // 아슬아슬한 자리
     if (m.s === 1 && m.run) for (const t of [0.2, 0.45, 0.7]) if (t * BOSS_CHARGE.speed < m.r + 100 && inside({ ...m, w: m.w + 6 }, at(left + t))) sum += 6 * cost;
   }
-  for (const e of bosses) if (e.run) { const m = { s: 1, x: e.x, y: e.y, r: e.run.left, a: Math.atan2(e.run.dy, e.run.dx), w: e.r * 1.25 + 8 }; for (const t of [0.05, 0.2, 0.4]) if (inside(m, at(t))) sum += 10 * 4 ** e.run.p; }
+  for (const e of bosses) if (e.run) { const m = { s: 1, x: e.x, y: e.y, r: e.run.left, a: Math.atan2(e.run.dy, e.run.dx), w: (e.def?.core ?? e.r) * 1.25 + 8 }; for (const t of [0.05, 0.2, 0.4]) if (inside(m, at(t))) sum += 10 * 4 ** e.run.p; }
   return sum;
 }
 /** 보스 기술만 보고 가장 안전한 길 */
-export function dodge(marks, bosses, p, v = WALK) {
+export function dodge(marks, bosses, p, v = WALK, wall = null) {
   let best = PLANS[0]; let low = Infinity;
-  for (const plan of PLANS) { const c = danger(marks, bosses, p, plan, v) + plan.go * 0.004; if (c < low) { low = c; best = plan; } }
+  for (const plan of PLANS) { const c = danger(marks, bosses, p, plan, v, wall) + plan.go * 0.004; if (c < low) { low = c; best = plan; } }
   return { ...best, cost: low };
 }
 
@@ -58,7 +59,7 @@ function steer(w, p, ai) {
   const shots = w.bullets.filter((b) => Math.abs(b.x - p.x) < 150 && Math.abs(b.y - p.y) < 150);
   let best = PLANS[0]; let low = Infinity;
   for (const plan of look ? PLANS : PLANS.slice(0, 1 + 16 * 3)) {
-    let cost = look ? danger(marks, bosses, p, plan, v) : 0;
+    let cost = look ? danger(marks, bosses, p, plan, v, w.wall) : 0;
     for (const t of [0.15, 0.45]) {
       const d = Math.min(plan.go, v * t); const x = p.x + plan.x * d; const y = p.y + plan.y * d;
       for (const e of foes) { const l = near(p, e) || 1; const step = Math.min(e.speed * t, l); const q = Math.hypot(e.x + ((p.x - e.x) / l) * step - x, e.y + ((p.y - e.y) / l) * step - y) - e.r - 9; cost += q < 4 ? 3 : q < 60 ? 0.5 * (1 - q / 60) : 0; }

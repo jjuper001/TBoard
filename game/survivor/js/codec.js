@@ -1,11 +1,11 @@
 // 같이 하기: 판을 여는 기기의 세상을 받는 사람 화면만큼 잘라 작은 바이트로 묶고 푼다. DOM·네트워크 없음
 // 자리는 받는 사람을 가운데로 한 상대 위치(1/8 단위)라 어디까지 걸어가도 2바이트면 된다
-import { ENEMIES, BOSSES, CLASSES, PROPS } from './data.js?v=316f1a7';
-import { KINDS as SKILLS } from './skill.js?v=316f1a7';
-import { KINDS as MISSIONS } from './mission.js?v=316f1a7';
-import { REGIONS } from './terrain.js?v=316f1a7';
+import { ENEMIES, BOSSES, CLASSES, PROPS, reviveTime } from './data.js?v=2a985c5';
+import { KINDS as SKILLS } from './skill.js?v=2a985c5';
+import { KINDS as MISSIONS } from './mission.js?v=2a985c5';
+import { REGIONS } from './terrain.js?v=2a985c5';
 
-const VERSION = 9; const VERSION_PVP = 10; // 겨루기는 뒤에 구름 정보가 더 붙는다
+const VERSION = 11; const VERSION_PVP = 12; // 겨루기는 뒤에 구름 정보가 더 붙는다
 export const KINDS = [...Object.keys(ENEMIES), ...BOSSES.map((b) => b.id)];
 const KIND_ID = Object.fromEntries(KINDS.map((k, i) => [k, i]));
 export const SPRITES = ['s_dart', 's_knife', 's_axe', 'scythe', 'scythe2', 'book', 'book2', 's_flame', 's_flame2', 's_ice', 's_arrow', 's_poison', 's_spear', 's_spirit', 's_spirit2', 'mine', 'mine2'];
@@ -66,7 +66,7 @@ export function encode(world, to, events = [], withGems = true) {
     if (hidden[p.index]) continue;
     w.f32(p.x); w.f32(p.y); w.u16(Math.ceil(p.hp)); w.u16(p.maxHp); w.u16(p.shield); w.u8(p.charges); w.u16(p.kills);
     w.u8(bits(p.face > 0, p.moving, p.down, p.gone, (p.hurt > 0 || p.flash > 0) && !p.down, p.phase !== 'play', p.aura?.evolved));
-    w.u16(p.walked % 65536); w.u8((p.revive / 3) * 255); w.u16(p.aura?.radius ?? 0);
+    w.u16(p.walked % 65536); w.u8(p.revives ?? 0); w.u8((p.revive / reviveTime(p.revives ?? 0)) * 255); w.u16(p.aura?.radius ?? 0);
   }
   const bosses = world.enemies.filter((e) => e.boss && !e.dead && (!pvp || inView(e))).slice(0, 4);
   w.u8(bosses.length); for (const b of bosses) { w.u8(KIND_ID[b.kind]); w.u16((b.hp / b.maxHp) * 65535); }
@@ -110,6 +110,7 @@ export function encode(world, to, events = [], withGems = true) {
   if (!pvp) { // 보스 기술 안내
     const marks = world.marks.filter((m) => inView(m, m.r)).slice(0, 40); w.u8(marks.length);
     for (const m of marks) { w.u8(m.s | (m.p << 2) | (m.name << 4)); w.at(m.x, m.y); w.u16(m.r); w.i16(m.a * 1000); w.u8(m.w); w.u8((m.t / m.dur) * 255); w.u8(m.dur * 50); }
+    const f = world.wall; w.u8(f ? (f.on ? 2 : 1) : 0); if (f) { w.at(f.x, f.y); w.u8(f.r); w.u16(f.t * 1000); }
     const q = world.mission; w.u8(REGIONS.indexOf(world.map)); w.u8(world.stage); w.u8(q ? MISSIONS.indexOf(q.kind) + 1 : 0); // 지역과 특별 스테이지
     if (q) { w.u16(q.need); w.u16(q.got * 10); w.u16(q.left * 100); w.u8(q.r); w.u8(q.points.length); for (const o of q.points) { w.at(o.x, o.y); w.u8(o.done ? 1 : 0); } }
   }
@@ -137,7 +138,7 @@ export function decode(buf) {
       if (pvp) { const h = r.u8(); if (h & 1) return { index, hidden: true, down: !!(h & 2), gone: !!(h & 4) }; }
       const p = { index, x: r.f32(), y: r.f32(), hp: r.u16(), maxHp: r.u16(), shield: r.u16(), charges: r.u8(), kills: r.u16() };
       const f = r.u8();
-      Object.assign(p, { face: f & 1 ? 1 : -1, moving: !!(f & 2), down: !!(f & 4), gone: !!(f & 8), hurt: f & 16 ? 0.3 : 0, choosing: !!(f & 32), walked: r.u16(), revive: (r.u8() / 255) * 3 });
+      Object.assign(p, { face: f & 1 ? 1 : -1, moving: !!(f & 2), down: !!(f & 4), gone: !!(f & 8), hurt: f & 16 ? 0.3 : 0, choosing: !!(f & 32), walked: r.u16(), revives: r.u8() }); p.revive = (r.u8() / 255) * reviveTime(p.revives);
       const radius = r.u16(); p.aura = radius ? { radius, evolved: !!(f & 64) } : null; if (pvp) p.hidden = false;
       return p;
     }, r.u8());
@@ -170,6 +171,7 @@ export function decode(buf) {
     s.broken = list(() => r.u32(), r.u8());
     s.marks = pvp ? [] : list(() => { const f = r.u8(); const m = r.at({ s: f & 3, p: (f >> 2) & 3, name: f >> 4 }); m.r = r.u16(); m.a = r.i16() / 1000; m.w = r.u8(); const k = r.u8() / 255; m.dur = r.u8() / 50; m.t = k * m.dur; return m; }, r.u8());
     if (!pvp) {
+      const f = r.u8(); s.wall = f ? r.at({ on: f === 2 }) : null; if (f) { s.wall.r = r.u8(); s.wall.t = r.u16() / 1000; }
       s.map = REGIONS[r.u8()]; s.stage = r.u8(); const k = r.u8(); if (!s.map || k > MISSIONS.length) return null;
       s.mission = k ? { kind: MISSIONS[k - 1], need: r.u16(), got: r.u16() / 10, left: r.u16() / 100, r: r.u8(), points: list(() => { const o = r.at({}); o.done = !!r.u8(); return o; }, r.u8()) } : null;
     }
