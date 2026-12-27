@@ -1,10 +1,30 @@
-// 기물: 벽·동상(막힘, 보스가 부수며 지나감) · 나무·상자(막힘, 때리면 부서지고 아이템) · 샘(다가가면 한 번 회복). DOM·네트워크 없음
+// 기물: 벽·동상(걸어서는 막히고 직업 기술로는 넘는다, 보스가 부수며 지나감) · 나무·상자(막힘, 때리면 부서지고 아이템) · 샘(다가가면 한 번 회복). DOM·네트워크 없음
 // 자리는 땅 번호와 좌표만으로 정해져 모든 기기에서 같다. 부서진 것(broken)만 여는 기기가 알려 준다 (codec.js). 숫자는 data.js의 PROPS
-import { PROPS } from './data.js?v=316f1a7';
-import { REGIONS, hash, isMix, mixAt, onPatch } from './terrain.js?v=316f1a7';
+import { PROPS } from './data.js?v=2a985c5';
+import { REGIONS, hash, isMix, mixAt, onPatch } from './terrain.js?v=2a985c5';
 
 const CELL = PROPS.cell;
 const part = (n, bits) => ((n >>> bits) % 1000) / 1000;
+
+/**
+ * 장벽의 모양 (사용자 요청 2026-12-27): [x, y, 곧은 벽이면 1 가로 · 0 세로]를 27 간격으로. 8개까지(번호가 8칸), 빈틈은 사람이 지나갈 만큼 넓거나 아예 없게
+ * 한 줄 말고 ㄱ자·휜 것·비스듬한 것·지그재그·가운데가 트인 것
+ */
+const STEP = 27; const bow = (n, r) => Array.from({ length: n }, (_, i) => { const a = ((i - (n - 1) / 2) * STEP) / r; return [Math.sin(a) * r, r * 0.55 - Math.cos(a) * r]; });
+const SHAPES = [
+  [[-54, 27, 1], [-27, 27, 1], [0, 27, 1], [27, 27], [27, 0, 0], [27, -27, 0]],
+  bow(6, 62), bow(5, 48),
+  [[-48, -29], [-24, -14.5], [0, 0], [24, 14.5], [48, 29]],
+  [[-60, 8], [-36, -6], [-12, 8], [12, -6], [36, 8], [60, -6]],
+  [[-74, 0, 1], [-47, 0, 1], [47, 0, 1], [74, 0, 1]],
+  [[-27, -27, 1], [0, -27], [0, 0, 0], [0, 27], [27, 27, 1]],
+];
+/** 무작위 숫자 둘로 모양 하나: 셋에 하나는 한 줄, 나머지는 SHAPES를 좌우·위아래로 뒤집거나 눕혀서 */
+function shape(n, k, j) {
+  const flat = (j >>> 21) & 1; if (k % 3 === 0) return Array.from({ length: n }, (_, i) => { const o = (i - (n - 1) / 2) * STEP; return flat ? [o, 0, 1] : [0, o, 0]; });
+  const sx = (j >>> 22) & 1 ? 1 : -1; const sy = (j >>> 23) & 1 ? 1 : -1;
+  return SHAPES[(k >>> 5) % SHAPES.length].map(([x, y, f]) => (flat ? [x * sx, y * sy, f] : [y * sy, x * sx, f === undefined ? f : 1 - f]));
+}
 
 export class Props {
   /** land = 'tour:번호' | 'mix:번호'. 그 밖(시험용 땅)에는 기물이 없다 */
@@ -18,9 +38,10 @@ export class Props {
     out = []; if (this.cells.size > 3000) this.cells.clear(); this.cells.set(key, out);
     const own = this.seed + (mix ? 0 : region * 7919); const k = hash(cx * 11 + own * 3 + 1, cy * 17 - own * 5); const j = hash(cy * 29 + own, cx * 23 + 7); const x = (cx + 0.24 + part(k, 7) * 0.52) * CELL; const y = (cy + 0.24 + part(k, 17) * 0.52) * CELL;
     let roll = part(j, 3); const kind = Object.keys(PROPS.kinds).find((name) => (roll -= PROPS.kinds[name].chance) < 0); if (!kind) return out;
-    const def = PROPS.kinds[kind]; const n = def.n[0] + ((j >>> 11) % (def.n[1] - def.n[0] + 1)); const flat = (j >>> 21) & 1;
-    for (let i = 0; i < n; i++) {
-      const o = { id: key * 8 + i, kind, r: def.r, x: x + (kind === 'wall' ? (flat ? (i - (n - 1) / 2) * 27 : 0) : i ? Math.cos(i * 2.3 + k) * def.gap : 0), y: y + (kind === 'wall' ? (flat ? 0 : (i - (n - 1) / 2) * 27) : i ? Math.sin(i * 2.3 + k) * def.gap : 0), look: (j >>> (4 + i * 3)) % 12, flat, map };
+    const def = PROPS.kinds[kind]; const count = def.n[0] + ((j >>> 11) % (def.n[1] - def.n[0] + 1));
+    const spots = kind === 'wall' ? shape(count, k, j) : Array.from({ length: count }, (_, i) => (i ? [Math.cos(i * 2.3 + k) * def.gap, Math.sin(i * 2.3 + k) * def.gap] : [0, 0]));
+    for (let i = 0; i < spots.length; i++) {
+      const [ox, oy, flat] = spots[i]; const o = { id: key * 8 + i, kind, r: def.r, x: x + ox, y: y + oy, look: hash(k + i * 7, j + i) % 12, flat, map };
       if (Math.hypot(o.x, o.y) < PROPS.clear) continue; // 처음 서 있는 자리는 비워 둔다
       if (mix) { const at = mixAt(map, o.x, o.y); if (at.edge < at.half + 26) continue; o.map = at.map; }
       if (!onPatch(map, o.x, o.y, def.r + 8)) out.push(o);
@@ -35,7 +56,7 @@ export class Props {
   push(map, o, r, slide = 0) {
     for (let i = slide ? 1 : 3; i > 0; i--) this.each(map, o.x, o.y, o.x, o.y, (p) => {
       if (p.kind === 'spring') return; const dx = o.x - p.x; const dy = o.y - p.y; const min = p.r + r; const q = dx * dx + dy * dy; if (q >= min * min) return;
-      if (p.kind === 'wall' && Math.abs(p.flat ? dx : dy) <= 13.6) { if (p.flat) { o.y = p.y + (dy < 0 ? -min : min); o.x += slide; } else { o.x = p.x + (dx < 0 ? -min : min); o.y += slide; } return; } // 벽은 옆으로 곧게 밀어낸다 (안에 내려도 빠져나온다)
+      if (p.flat !== undefined && Math.abs(p.flat ? dx : dy) <= 13.6) { if (p.flat) { o.y = p.y + (dy < 0 ? -min : min); o.x += slide; } else { o.x = p.x + (dx < 0 ? -min : min); o.y += slide; } return; } // 곧은 벽은 옆으로 곧게 밀어낸다 (안에 내려도 빠져나온다)
       const d = Math.sqrt(q) || 0.01; const ux = d < 0.02 ? 1 : dx / d; const uy = d < 0.02 ? 0 : dy / d; const turn = (p.id + (o.id ?? 0)) % 2 ? 1 : -1; o.x = p.x + ux * min - uy * slide * turn; o.y = p.y + uy * min + ux * slide * turn;
     });
   }

@@ -32,7 +32,12 @@ html.solo { background: #141a2b; }
 .sv .hero { position: relative; display: grid; justify-items: center; gap: 2px; padding: 8px 2px; border-radius: 10px; border: 2px solid #475583; background: var(--panel); }
 .sv .hero.on { border-color: var(--gold); background: #46568a; box-shadow: 0 0 0 2px var(--gold); }
 .sv .hero em { position: absolute; right: 5px; top: 3px; font-style: normal; font-size: .8rem; }
-.sv .info { margin-top: 12px; padding: 14px; border: 2px solid var(--gold); border-radius: 12px; background: var(--panel); }
+/* 고른 캐릭터의 줄 바로 아래가 열린다 */
+.sv .opened { grid-column: 1 / -1; display: grid; grid-template-rows: 1fr; } .sv .opened > div { min-height: 0; padding: 0 2px; overflow: hidden; }
+.sv .opened.grow { animation: sv-open .28s ease-out; } @keyframes sv-open { from { grid-template-rows: 0fr; opacity: .3; } }
+.sv .opened .info::before { content: ""; position: absolute; left: calc((var(--col) + .5) * 25%); top: -9px; width: 14px; height: 14px; margin-left: -7px; transform: rotate(45deg); border: solid var(--gold); border-width: 2px 0 0 2px; background: var(--panel); }
+@media (prefers-reduced-motion: reduce) { .sv .opened.grow { animation: none; } }
+.sv .info { position: relative; margin: 8px 0 4px; padding: 14px; border: 2px solid var(--gold); border-radius: 12px; background: var(--panel); }
 .sv .info small { display: block; color: var(--muted); font-size: .88rem; word-break: keep-all; }
 .sv .who, .sv .arm { display: flex; align-items: center; gap: 12px; }
 .sv .who b { font-size: 1.25rem; }
@@ -40,6 +45,8 @@ html.solo { background: #141a2b; }
 .sv .who li { background: var(--deep); border-radius: 6px; padding: 2px 7px; font-size: .85rem; }
 .sv .up { color: var(--good); } .sv .down { color: var(--bad); }
 .sv .arm { margin-top: 10px; padding-top: 10px; border-top: 1px solid #ffffff22; }
+.sv .traits.traits { margin-top: 12px; padding: 0; background: none; scroll-margin: 70px 0 96px; font-size: inherit; } .sv .traits summary { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 2px solid #5a6aa0; border-radius: 10px; background: var(--deep); list-style: none; } .sv .traits summary::-webkit-details-marker { display: none; }
+.sv .traits summary::after { content: "▼"; font-size: .7rem; color: var(--gold); } .sv .traits[open] summary::after { content: "▲"; } .sv .traits[open] > .arm { animation: sv-pop .2s ease-out; } .sv .traits summary + .arm { border-top: 0; }
 .sv .best { margin: 10px 0 0; font-size: .88rem; color: var(--gold); }
 .sv .cta { display: block; width: 100%; min-height: 52px; margin-top: 12px; border: 0; border-radius: 12px; background: #c9352f; color: #fff; font-size: 1.15rem; font-weight: 800; box-shadow: 0 4px 0 #7c1713; }
 .sv .cta:active { transform: translateY(3px); box-shadow: 0 1px 0 #7c1713; }
@@ -49,11 +56,33 @@ html.solo { background: #141a2b; }
 .sv summary { cursor: pointer; font-weight: 700; }
 .sv details ul { padding-left: 18px; line-height: 1.55; word-break: keep-all; }
 .sv details h2 { font-size: 1rem; margin: 14px 0 6px; }
-.sv .fused { position: relative; display: inline-block; flex: none; vertical-align: middle; border-radius: 6px; background: radial-gradient(#ffd35a88, #0000 70%); } .sv .fused .ico { position: absolute; left: 0; top: 0; } .sv .fused .ico + .ico { left: auto; top: auto; right: 0; bottom: 0; }
+/* 기술의 등급 테두리 (ui.js icon): 1 회색 · 2 초록 · 3 파랑 · 4 보라 · 5 금색. 뒤에 모양을 깔고 그 위에 그림 */
+.sv .fr { position: relative; isolation: isolate; display: inline-grid; place-items: center; flex: none; vertical-align: middle; font-style: normal; }
+.sv .fr::before, .sv .fr::after { content: ""; position: absolute; z-index: -1; inset: calc(var(--w) * -1); border-radius: 22%; background: var(--g); } .sv .fr::after { inset: 0; border-radius: 18%; background: #141a2b; }
+.sv .g1 { --g: #9aa3b8; } .sv .g2 { --g: #4fc96b; } .sv .g3 { --g: #4aa3ff; } .sv .g4 { --g: #b46bff; } .sv .g5 { --g: #ffb62e; }
+/* 진화: 여덟모 + 빛 */
+.sv .fr.ev { filter: drop-shadow(0 0 3px var(--g)); } .sv .fr.ev::before, .sv .fr.ev::after { border-radius: 0; clip-path: polygon(28% 0, 72% 0, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0 72%, 0 28%); } .sv .fr.ev::before { background: linear-gradient(135deg, #fff, var(--g) 35%, var(--g) 65%, #fff); }
+/* 합체: 1 여섯모 → 2 여덟 갈래 별 → 3 무지개 태양 */
+.sv .fr.fused .ico { position: absolute; left: 12%; top: 12%; } .sv .fr.fused .ico + .ico { left: auto; top: auto; right: 12%; bottom: 12%; }
+.sv .fr.fused::before, .sv .fr.fused::after { border-radius: 0; clip-path: var(--shape); } .sv .fr.fused::before { inset: calc(var(--w) * -1.7); } .sv .fr.fused::after { inset: 0; background: radial-gradient(#4a2a6a, #141a2b); }
+.sv .fu1 { --g: #3fe0d0; --shape: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); filter: drop-shadow(0 0 3px #3fe0d0); } .sv .fr.fu1::before { background: linear-gradient(160deg, #d8fffa, #3fe0d0 45%, #1b8f9c); }
+.sv .fu2 { --shape: polygon(50% 0, 62% 13%, 85% 15%, 87% 38%, 100% 50%, 87% 62%, 85% 85%, 62% 87%, 50% 100%, 38% 87%, 15% 85%, 13% 62%, 0 50%, 13% 38%, 15% 15%, 38% 13%); filter: drop-shadow(0 0 4px #ff5a3c); } .sv .fr.fu2::before { background: conic-gradient(#ffe08a, #ff5a3c, #ffe08a, #ff2f6d, #ffe08a, #ff5a3c, #ffe08a, #ff2f6d, #ffe08a); } .sv .fr.fu2::after { background: radial-gradient(#7a2418, #1c1018); }
+.sv .fu3 { --shape: polygon(50% 0, 58% 9%, 69% 4%, 73% 15%, 85% 15%, 85% 27%, 96% 31%, 91% 42%, 100% 50%, 91% 58%, 96% 69%, 85% 73%, 85% 85%, 73% 85%, 69% 96%, 58% 91%, 50% 100%, 42% 91%, 31% 96%, 27% 85%, 15% 85%, 15% 73%, 4% 69%, 9% 58%, 0 50%, 9% 42%, 4% 31%, 15% 27%, 15% 15%, 27% 15%, 31% 4%, 42% 9%); filter: drop-shadow(0 0 5px #fff6b0) drop-shadow(0 0 3px #ff7ae0); } .sv .fr.fu3::before { inset: calc(var(--w) * -2.4); background: conic-gradient(#ff7a72, #ffb04a, #ffe14a, #5fe07a, #6cbcff, #d09aff, #ff7a72); } .sv .fr.fu3::after { background: radial-gradient(#6a5310, #1a1430); }
+/* 창에서만 천천히 돈다 (게임 중 위쪽 정보에서는 멈춤) */
+.sv :is(.panel, .guide) .fr:is(.fu2, .fu3)::before { animation: sv-turn 7s linear infinite; } @media (prefers-reduced-motion: reduce) { .sv .fr::before { animation: none !important; } }
+.sv .slot:has(.fr) { border-color: #0000; background: none; }
 .sv .merged { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; color: var(--muted); }
-.sv .pairs { list-style: none; padding: 0; display: grid; gap: 6px; }
-.sv .pairs li { display: flex; align-items: center; gap: 5px; }
-.sv .pairs small { margin-left: 5px; color: var(--muted); } .sv .pairs b { color: var(--gold); }
+/* 📖 기술 가이드 팝업 */
+.sv [data-a="guide"] small { color: var(--muted); font-weight: 400; } .sv .menu > [data-a="guide"], .sv .lobby-box > [data-a="guide"] { margin: 0 0 12px; border-color: var(--gold); }
+.sv .guide { width: min(520px, calc(100% - 24px)); max-width: none; height: min(760px, calc(100% - 32px)); max-height: none; margin: auto; padding: 0; border: 3px solid var(--gold); border-radius: 14px; background: var(--panel); color: var(--ink); overflow: hidden; text-align: left; }
+.sv .guide[open] { display: flex; flex-direction: column; animation: sv-pop .16s ease-out; } .sv .guide::backdrop { background: #060914c0; }
+.sv .guide header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: var(--deep); } .sv .guide h2 { margin: 0; font-size: 1.25rem; color: var(--gold); }
+.sv .guide .tabs { flex: 0 0 100%; display: grid; grid-template-columns: repeat(3, auto); gap: 8px; } .sv .guide .tabs button { min-height: 44px; border: 2px solid #5a6aa0; border-radius: 10px; background: none; font-weight: 700; } .sv .guide .tabs [aria-pressed="true"] { border-color: var(--gold); background: #46568a; }
+.sv .guide .list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 14px 14px; } .sv .guide p { margin: 12px 0 0; font-size: .92rem; line-height: 1.5; word-break: keep-all; } .sv .guide h3 { margin: 16px 0 6px; font-size: 1rem; color: var(--gold); }
+.sv .guide ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; } .sv .guide li { display: grid; grid-template-columns: 1fr auto 1fr auto 1.15fr; align-items: center; gap: 2px 5px; padding: 8px; border-radius: 10px; background: var(--deep); text-align: center; }
+.sv .guide .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 12px 6px; } .sv .guide .chips span { display: grid; justify-items: center; align-content: start; gap: 6px; text-align: center; } .sv .guide .chips b { font-size: .8rem; line-height: 1.25; word-break: keep-all; }
+.sv .guide li span { display: grid; justify-items: center; gap: 3px; } .sv .guide li b { font-size: .85rem; line-height: 1.25; word-break: keep-all; } .sv .guide li .to b { color: var(--gold); } .sv .guide li > i { font-style: normal; font-weight: 800; color: var(--muted); } .sv .guide li small { grid-column: 1 / -1; margin-top: 3px; color: var(--muted); font-size: .82rem; word-break: keep-all; }
+@media (max-height: 480px) { .sv .guide h2 { flex: 1; } .sv .guide .tabs { flex: 0 1 300px; order: 0; } .sv .guide header .round { order: 1; } .sv .guide header { padding: 6px 12px; } }
 .sv .credit { color: var(--muted); font-size: .78rem; text-align: center; }
 
 /* 게임 중 */
@@ -89,7 +118,22 @@ html.solo { background: #141a2b; }
 .sv .choices small { display: block; color: #d3daf0; font-size: .87rem; word-break: keep-all; }
 .sv .choices em { flex: none; align-self: flex-start; font-style: normal; font-size: .8rem; font-weight: 700; color: var(--muted); }
 .sv .choices .new em { color: var(--gold); }
-.sv small.cls.cls { margin-top: 3px; font-size: .78rem; color: var(--muted); } .sv small.cls.cls.on { color: #7df09a; font-weight: 800; }
+/* 이미 가진 기술은 청록, 새 기술은 갈색 바탕 */
+.sv [data-pick].own.own { background: #1d3f4a; } .sv [data-pick].new.new { background: #473a2c; } .sv .choices > [data-pick]:is(:hover, :active) { border-color: var(--gold); filter: brightness(1.15); }
+/* 레벨의 색 (ui.js levelColor) */
+.sv .lv0 { --lv: #b9c0cf; } .sv .lv1 { --lv: #ffd84a; } .sv .lv2 { --lv: #5fe07a; } .sv .lv3 { --lv: #6cbcff; } .sv .lv4 { --lv: #ff7a72; } .sv .lv5 { --lv: #d09aff; }
+.sv .lv6 { --lv: #fff; --rainbow: linear-gradient(90deg, #ff7a72, #ffb04a, #ffe14a, #5fe07a, #6cbcff, #d09aff); }
+.sv .choices em[class*="lv"], .sv .tray em[class*="lv"], .sv .mine .slot em[class*="lv"] { color: var(--lv); }
+.sv .choices em.lv6, .sv .tray em.lv6, .sv .mine .slot em.lv6 { color: #0000; background: var(--rainbow); -webkit-background-clip: text; background-clip: text; text-shadow: none; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 0 #000); }
+.sv [data-pick] { position: relative; } .sv .choices > [data-pick] { padding-bottom: 16px; }
+.sv [data-pick] .gauge { position: absolute; left: 9px; right: 9px; bottom: 5px; display: flex; gap: 3px; height: 6px; } .sv .gauge i { flex: 1; border-radius: 3px; background: #ffffff22; } .sv .gauge i.full { background: var(--lv); } .sv .gauge i.next { animation: sv-next .8s ease-in-out infinite alternate; }
+.sv .gauge.lv6 i.full { background: linear-gradient(90deg, #ff7a72, #ffe14a, #5fe07a, #6cbcff, #d09aff); }
+@keyframes sv-next { to { opacity: .4; } }
+/* 결합 공식: 그림 + 그림 = 그림 */
+.sv .mixes { display: grid; gap: 5px; margin: 5px 0 2px 3px; } .sv .tray .mixes { margin: 3px 0; } .sv [data-pick] .mixes > span { flex: none; display: flex; align-items: center; gap: 3px; font-size: .85rem; font-weight: 800; color: #d3daf0; }
+.sv .tray [data-pick] { padding-bottom: 15px; }
+/* 내 직업 계열 기술의 이름: 전사 주황 · 도적 초록 · 마법사 보라 */
+.sv [data-pick] .my-warrior { color: #ffa05c; } .sv [data-pick] .my-rogue { color: #7df09a; } .sv [data-pick] .my-mage { color: #c9a6ff; } .sv [data-pick] b > span { font-size: .85em; }
 .sv .mine-cls span { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .sv .choices .pair { margin-top: 3px; font-size: .78rem; color: var(--muted); } .sv .choices .pair.have { color: var(--good); }
 .sv .loot > * { animation: sv-pop .3s backwards; }
@@ -114,17 +158,20 @@ html.solo { background: #141a2b; }
 .sv .score { display: flex; align-items: center; gap: 14px; margin-top: 12px; } .sv .score dl { flex: 1; grid-template-columns: 1fr; margin: 0; }
 .sv .dealt { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; font-size: .86rem; }
 .sv .dealt li { display: grid; grid-template-columns: 24px 7.2em 1fr auto; align-items: center; gap: 8px; text-align: left; }
-.sv .dealt i { height: 8px; border-radius: 4px; background: var(--deep); overflow: hidden; } .sv .dealt u { display: block; height: 100%; background: var(--gold); }
+.sv .dealt li > i:not(.fr) { height: 8px; border-radius: 4px; background: var(--deep); overflow: hidden; } .sv .dealt u { display: block; height: 100%; background: var(--gold); }
 /* 고르는 창이 작은 화면에서도 스크롤 없이 들어가게 */
 @media (max-height: 760px) { .sv .panel:has([data-pick]) { padding: 10px 12px; } .sv .panel:has([data-pick]) :is(h2) { font-size: 1.15rem; } .sv .panel [data-pick] { min-height: 58px; padding: 5px 9px; gap: 9px; } .sv .panel [data-pick] b { font-size: .95rem; } .sv .panel [data-pick] small { font-size: .78rem; line-height: 1.3; margin-top: 0; }
   .sv .panel:has([data-pick]) .choices { gap: 6px; margin: 8px 0; } .sv .panel:has([data-pick]) .ghost { min-height: 40px; margin-top: 6px; } .sv .panel:has([data-pick]) .mine { margin-top: 7px; } .sv .panel:has([data-pick]) .mine .slot { width: 32px; height: 32px; } .sv .panel:has([data-pick]) .mine > div { width: min(207px, 100%); } }
-@media (max-height: 600px) { .sv .panel:has([data-pick]) { padding: 5px 12px; } .sv .panel:has([data-pick]) .sub { display: none; } .sv .shade:has([data-pick]) { padding: 6px; } .sv .panel [data-pick] small.cls { display: none; } .sv .panel:has([data-pick]) .mine .slot { width: 27px; height: 27px; } .sv .panel:has([data-pick]) .mine > div { width: min(177px, 100%); } }
-@media (max-height: 860px) { .sv .panel:has([data-pick="3"]) .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } /* 넷이면 두 칸씩 */
-  .sv .choices:has([data-pick="3"]) > button { flex-wrap: wrap; align-content: start; gap: 3px 6px; padding: 6px 8px; } .sv .choices:has([data-pick="3"]) > button > span { order: 3; flex: 0 0 100%; } .sv .choices:has([data-pick="3"]) > button > em { order: 2; margin-left: auto; } }
-@media (max-height: 760px) { .sv .panel:has([data-pick="3"]) .sub { display: none; } .sv .panel .choices:has([data-pick="3"]) small.cls { display: none; } .sv .choices:has([data-pick="3"]) > button > :first-child { zoom: .62; } }
-@media (max-height: 520px) { .sv .panel:has([data-pick]) { width: min(780px, 100%); } .sv .panel .choices:has([data-pick]) { grid-template-columns: 1fr 1fr; } .sv .panel:has([data-pick]) .mine { grid-auto-flow: column; gap: 12px; } .sv .panel:has([data-pick]) .mine > div { width: min(357px, 100%); }
-  .sv .choices:has([data-pick="3"]) > button { flex-wrap: nowrap; } .sv .choices:has([data-pick="3"]) > button > span { flex: 1; order: 0; }
-  .sv .shade { place-items: start center; } .sv .panel { width: min(640px, 100%); } }
+@media (max-height: 600px) { .sv .panel:has([data-pick]) { padding: 5px 12px; } .sv .panel:has([data-pick]) .sub { display: none; } .sv .shade:has([data-pick]) { padding: 6px; }  .sv .panel:has([data-pick]) .mine .slot { width: 27px; height: 27px; } .sv .panel:has([data-pick]) .mine > div { width: min(177px, 100%); } }
+/* 선택지는 넷이어도 늘 세로로 하나씩 (사용자 요청 2026-12-27). 자리가 모자라면 그림과 공식을 줄인다 */
+@media (max-height: 860px) { .sv .panel .choices:has([data-pick="3"]) { gap: 6px; } .sv .panel .choices:has([data-pick="3"]) > button { min-height: 0; padding-top: 6px; } .sv .panel .choices:has([data-pick="3"]) .mixes { display: flex; flex-wrap: wrap; gap: 5px 8px; } .sv .panel .choices [data-pick] em { position: absolute; top: 6px; right: 10px; } .sv .panel .choices [data-pick] b { padding-right: 58px; } }
+@media (max-height: 760px) { .sv .panel:has([data-pick="3"]) .sub { display: none; } .sv .panel .mixes { zoom: .8; display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 4px; } .sv .panel [data-pick] > :first-child { zoom: .8; } .sv .panel .choices > [data-pick] { padding-top: 4px; padding-bottom: 13px; } }
+@media (max-height: 600px) { .sv .panel .mixes { zoom: .66; } .sv .panel [data-pick] > :first-child { zoom: .7; } }
+@media (max-height: 760px) { .sv .panel:has([data-pick="3"]) { padding: 5px 12px; } .sv .panel:has([data-pick="3"]) .merged { display: none; } .sv .panel .choices:has([data-pick="3"]) { margin: 4px 0; gap: 5px; } .sv .panel:has([data-pick="3"]) .ghost { min-height: 34px; margin-top: 4px; } }
+@media (max-height: 600px) { .sv .panel .choices:has([data-pick="3"]) { gap: 4px; } .sv .panel:has([data-pick="3"]) .mine { margin-top: 4px; } .sv .panel:has([data-pick="3"]) .mine .slot { width: 24px; height: 24px; min-height: 0; } .sv .panel:has([data-pick="3"]) .mine .fr { zoom: .85; } }
+/* 가로로 눕힌 휴대폰: 고를 것은 왼쪽에 세로로, 다시 뽑기와 가진 기술은 오른쪽에 */
+@media (max-height: 520px) and (min-width: 560px) { .sv .panel:has([data-pick]) { display: grid; grid-template-columns: minmax(0, 1fr) 200px; grid-template-rows: auto auto auto 1fr; column-gap: 14px; width: min(780px, 100%); } .sv .panel:has([data-pick]) > * { grid-column: 2; } .sv .panel:has([data-pick]) > .choices { grid-column: 1; grid-row: 1 / 6; margin: 4px 0; align-content: center; } .sv .panel:has([data-pick]) .mine { align-content: start; } }
+@media (max-height: 520px) { .sv .shade { place-items: start center; } .sv .panel { width: min(640px, 100%); } }
 
 /* 같이 하기 (play/ 방 안) */
 .sv.coop { text-align: left; }
@@ -169,7 +216,7 @@ html.solo { background: #141a2b; }
 .sv .tray .cards b { font-size: .84rem; line-height: 1.2; word-break: keep-all; }
 .sv .tray .cards small { font-size: .74rem; line-height: 1.25; color: #d3daf0; word-break: keep-all; }
 .sv .tray .cards em { font-style: normal; font-size: .7rem; font-weight: 700; color: var(--gold); }
-.sv .tray .cards small.cls { margin-top: 1px; }
+
 .sv .tray .ghost { min-height: 38px; margin-top: 6px; font-size: .86rem; }
 .sv.coop .sv-watching { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 9px 16px; border-radius: 12px; background: #0b1020e0; font-weight: 700; text-align: center; white-space: pre-line; word-break: keep-all; pointer-events: none; }
 .sv .team strong { width: 1.6em; text-align: center; font-size: 1.15rem; }

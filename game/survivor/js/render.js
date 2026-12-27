@@ -1,18 +1,18 @@
 // 판타지 서바이벌 그리기 (캔버스). world(혼자·판을 여는 사람은 World, 참가한 사람은 Replica)를 읽기만 하고, 생긴 일로 번쩍임·숫자를 만든다
-import { grow, isMine } from './codec.js?v=316f1a7';
-import { ATLAS, ATLAS_VERSION } from './atlas.js?v=316f1a7';
-import { cloudFrom } from './pvp.js?v=316f1a7';
-import { gemSize } from './game.js?v=316f1a7';
-import { BOSS_POWER, BOSS_MOVES, HEROES, ULTS, ULT_COLOR } from './data.js?v=316f1a7';
-import { drawUlt, drawUltHero, route } from './ultfx.js?v=316f1a7';
-import { PFX, PFX_VERSION } from './pfx.js?v=316f1a7';
-import { Gait } from './gait.js?v=316f1a7';
-import { PropArt, LOW_DECO } from './propfx.js?v=316f1a7';
-import { MOVES } from './boss.js?v=316f1a7';
-import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=316f1a7';
-import { boomLife, drawBoom, drawFireball, drawBurning, drawRune } from './firefx.js?v=316f1a7';
-import { crowdPlan, weakShot, weakZone, weakAura, weakFx } from './crowd.js?v=316f1a7';
-import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=316f1a7';
+import { grow, isMine } from './codec.js?v=2a985c5';
+import { ATLAS, ATLAS_VERSION } from './atlas.js?v=2a985c5';
+import { cloudFrom } from './pvp.js?v=2a985c5';
+import { gemSize } from './game.js?v=2a985c5';
+import { BOSS_POWER, BOSS_MOVES, BOSS_WALL, reviveTime, HEROES, ULTS, ULT_COLOR } from './data.js?v=2a985c5';
+import { drawUlt, drawUltHero, route } from './ultfx.js?v=2a985c5';
+import { PFX, PFX_VERSION } from './pfx.js?v=2a985c5';
+import { Gait } from './gait.js?v=2a985c5';
+import { PropArt, LOW_DECO } from './propfx.js?v=2a985c5';
+import { MOVES } from './boss.js?v=2a985c5';
+import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=2a985c5';
+import { boomLife, drawBoom, drawFireball, drawBurning, drawRune } from './firefx.js?v=2a985c5';
+import { crowdPlan, weakShot, weakZone, weakAura, weakFx } from './crowd.js?v=2a985c5';
+import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=2a985c5';
 
 const TAU = Math.PI * 2;
 const PFX_URL = `${new URL('../img/pfx.webp', import.meta.url).href.split('?')[0]}?v=${PFX_VERSION}`;
@@ -42,7 +42,7 @@ const WIPE = 1.3; // 지역이 바뀌는 장면(초)
 function outline(c, m, f) { c.beginPath(); if (m.s === 0) c.arc(0, 0, m.r * f, 0, TAU); else if (m.s === 1) c.rect(0, -m.w, m.r * f, m.w * 2); else if (m.s === 3) { c.arc(0, 0, m.r, 0, TAU); c.arc(0, 0, m.r - (m.r - m.w) * f, 0, TAU, true); } else { c.moveTo(0, 0); c.arc(0, 0, m.r * f, -m.w / 100, m.w / 100); c.closePath(); } }
 
 /** 달려오는 기술 · 하늘에서 떨어지는 기술 · 한꺼번에 여러 자리에 놓이는 기술 */
-const RUSH = new Set(['charge', 'rush']); const FALL = new Set(['missile', 'chase', 'cage']); const MANY = new Set(['missile', 'chase', 'cage', 'cross', 'rake']);
+const RUSH = new Set(['charge', 'rush']); const FALL = new Set(['missile', 'chase', 'cage']); const MANY = new Set(['missile', 'chase', 'cage', 'cross', 'rake', 'arena']);
 
 export class Renderer {
   constructor(canvas) {
@@ -251,7 +251,7 @@ export class Renderer {
     }
 
     // 아래쪽에 있는 것이 앞에 오게, 보스는 일반 몬스터보다 앞에
-    const list = world.enemies.filter((e) => seen(e, 70));
+    const list = world.enemies.filter((e) => seen(e, e.boss ? 130 : 70));
     const people = [...world.players.filter((o) => o !== p && !o.gone && !(world.pvp && (o.down || world.hides(o)))), p]; // 나를 맨 나중에
     list.sort((a, b) => !!a.boss - !!b.boss || a.y - b.y);
     for (const e of list) {
@@ -280,6 +280,7 @@ export class Renderer {
     if (world.zone) this.drawCloud(world.zone, left, top, vw, vh);
     this.drawNums(p, fxDt);
     for (const o of people) this.hero(world, o);
+    if (world.wall) this.drawWall(world.wall);
     if (world.marks?.length) this.drawMarkTop(world.marks);
     for (const b of world.bullets) this.drawBullet(b);
 
@@ -392,7 +393,8 @@ export class Renderer {
     if (p.down) {
       this.sprite(`${p.hero}0`, p.x, p.y + 6, { rot: Math.PI / 2, alpha: 0.75 });
       c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.arc(p.x, p.y, 26, 0, TAU); c.stroke();
-      c.strokeStyle = '#7fe08a'; c.beginPath(); c.arc(p.x, p.y, 26, -Math.PI / 2, -Math.PI / 2 + (p.revive / 3) * TAU); c.stroke();
+      c.strokeStyle = '#7fe08a'; c.beginPath(); c.arc(p.x, p.y, 26, -Math.PI / 2, -Math.PI / 2 + (p.revive / reviveTime(p.revives)) * TAU); c.stroke();
+      this.label(`${Math.ceil(reviveTime(p.revives) - p.revive)}초${p.revives ? ` · 부활 ${p.revives}회` : ''}`, p.x, p.y + 42, '#b8ffc0');
       this.label(mine ? '친구가 옆에 서면 일어나요' : '옆에 서서 일으켜 주세요', p.x, p.y - 32, '#ffd0d0');
     } else {
       if (act?.kind === 'dash') for (let i = 4; i > 0; i--) this.sprite(`${p.hero}1`, p.x - act.dx * i * 15, p.y - act.dy * i * 15, { flip: p.face > 0, white: true, alpha: 0.42 - i * 0.08, scale: 1.08 });
@@ -488,6 +490,21 @@ export class Renderer {
     this.cloudMark = { x, y, a, d, text, inside };
   }
 
+  /** 보스의 장벽: 불러오기 전에는 바닥에 원이 그려지고, 갇히면 빛나는 기둥이 둘러싼다 */
+  drawWall(m) {
+    const { c } = this; const k = m.on ? 1 : Math.min(1, m.t / BOSS_WALL.ready); const n = 36; const beat = 0.75 + 0.25 * Math.sin(this.time * 6);
+    c.save(); c.translate(m.x, m.y);
+    if (m.on) { c.fillStyle = 'rgba(12,4,30,.34)'; c.beginPath(); c.arc(0, 0, 1400, 0, TAU); c.arc(0, 0, m.r, 0, TAU, true); c.fill(); } // 밖은 어둡게
+    else { c.fillStyle = 'rgba(150,80,255,.16)'; c.beginPath(); c.arc(0, 0, m.r * k, 0, TAU); c.fill(); c.textAlign = 'center'; c.font = '900 16px system-ui, sans-serif'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(10,8,16,.9)'; c.strokeText(BOSS_MOVES.arena, 0, -34); c.fillStyle = '#d9b8ff'; c.fillText(BOSS_MOVES.arena, 0, -34); }
+    c.strokeStyle = `rgba(178,107,255,${0.35 * beat})`; c.lineWidth = 16; c.beginPath(); c.arc(0, 0, m.r, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.stroke();
+    c.strokeStyle = '#efe0ff'; c.lineWidth = 2.5; c.stroke();
+    if (m.on) for (let i = 0; i < n; i++) { // 기둥: 뒤쪽부터 앞쪽으로
+      const a = -Math.PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) / n * TAU; const x = Math.cos(a) * m.r; const y = Math.sin(a) * m.r; const h = 26 + 7 * Math.sin(this.time * 5 + i * 1.7);
+      const g = c.createLinearGradient(0, y - h, 0, y + 4); g.addColorStop(0, 'rgba(178,107,255,0)'); g.addColorStop(1, 'rgba(206,150,255,.85)'); c.fillStyle = g; c.fillRect(x - 5, y - h, 10, h + 4); c.fillStyle = '#fff'; c.fillRect(x - 1, y - h * 0.55, 2, h * 0.55);
+    }
+    c.restore();
+  }
+
   /** 보스 기술 안내: 넓은 자리를 옅게, 차오르는 만큼 진하게. 테두리 줄은 긋지 않는다 (사용자 요청 2026-12-26) */
   drawMarks(marks) {
     const { c } = this;
@@ -510,7 +527,7 @@ export class Renderer {
       c.restore();
       if (FALL.has(move) && k > 0.45) { const f = (1 - k) / 0.55; const at = (n) => ({ x: m.x + 60 * (f + n * 0.05), y: m.y - 320 * (f + n * 0.05) }); drawFireball(c, at(0).x, at(0).y, 12 + m.p * 3, this.busy || marks.length > 14 ? [2, 1].map(at) : [7, 6, 5, 4, 3, 2, 1].map(at), this.time); }
       if (said.has(m.name) && MANY.has(move)) continue; said.add(m.name); // 여러 자리인 기술은 이름을 한 번만
-      const far = RUSH.has(move) ? Math.min(230, m.r * 0.8) : move === 'cross' ? 130 : move === 'rake' ? m.r / 2 : m.r * 0.82; // 내 캐릭터와 보스를 가리지 않게
+      const far = RUSH.has(move) ? Math.min(230, m.r * 0.8) : move === 'cross' ? 130 : move === 'rake' || (move === 'arena' && m.s === 1) ? m.r / 2 : m.r * 0.82; // 내 캐릭터와 보스를 가리지 않게
       const line = m.s === 1 || m.s === 2; const x = line ? m.x + Math.cos(m.a) * far : m.x; const y = line ? m.y + Math.sin(m.a) * far : m.s === 3 ? m.y + m.w + 22 : m.y - m.r + (FALL.has(move) ? 8 : 26); const text = m.s === 3 ? `${BOSS_MOVES[move]} · 안쪽은 안전` : BOSS_MOVES[move];
       c.font = '900 14px system-ui, sans-serif'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(10,8,16,.9)'; c.strokeText(text, x, y + 12); c.fillStyle = `rgb(${color})`; c.fillText(text, x, y + 12); // 세기(약·중·강·즉사)는 글자로 쓰지 않는다 (사용자 요청 2026-12-26)
     }

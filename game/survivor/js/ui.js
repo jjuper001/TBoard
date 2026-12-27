@@ -1,16 +1,22 @@
 // 판타지 서바이벌 화면 부품: 혼자 하기(app.js)와 같이 하기(room-view.js)가 같이 쓴다
-import { HEROES, MAPS, MISSIONS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, BOSSES, SLOTS, FUSIONS, skillName, CLASS_BONUS_TEXT, GROWTH_TEXT, CHARGE_LEVELS, statText } from './data.js?v=316f1a7';
-import { ATLAS, ATLAS_SIZE } from './atlas.js?v=316f1a7';
-import { ATLAS_URL } from './render.js?v=316f1a7';
-import { skillOf } from './skill.js?v=316f1a7';
-import { esc } from '../../common/util.js?v=316f1a7';
+import { HEROES, MAPS, MISSIONS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, BOSSES, SLOTS, FUSIONS, MAX_LEVEL, gradeOf, fuseStep, skillName, CLASS_BONUS_TEXT, GROWTH_TEXT, CHARGE_LEVELS, statText } from './data.js?v=2a985c5';
+import { ATLAS, ATLAS_SIZE } from './atlas.js?v=2a985c5';
+import { ATLAS_URL } from './render.js?v=2a985c5';
+import { skillOf } from './skill.js?v=2a985c5';
+import { esc } from '../../common/util.js?v=2a985c5';
 
 export const clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
-/** 그림 한 칸을 글자처럼 넣는다 */
-export function icon(name, size = 32) {
-  if (FUSIONS[name]) { const [a, b] = FUSIONS[name].parts; return `<i class="fused" style="width:${size}px;height:${size}px">${icon(`${a}2`, size * 0.72)}${icon(`${b}2`, size * 0.72)}</i>`; } // 합체: 두 그림을 겹쳐서
+const picture = (name, size) => {
   const [x, y, w, h] = ATLAS[name]; const k = size / Math.max(w, h);
   return `<i class="ico" style="width:${size}px;height:${size}px;background:url('${ATLAS_URL}') -${x * k}px -${y * k}px / ${ATLAS_SIZE[0] * k}px ${ATLAS_SIZE[1] * k}px"></i>`;
+};
+/** 그림 한 칸을 글자처럼 넣는다. 기술이면 등급 테두리(g1~g5), 진화는 여덟모(ev), 합체는 단계마다 다른 모양(fu1~fu3) */
+export function icon(name, size = 32) {
+  const frame = (cls, html) => `<i class="fr ${cls}" style="width:${size}px;height:${size}px;--w:${size >= 30 ? 3 : size >= 21 ? 2 : 1}px">${html}</i>`;
+  if (FUSIONS[name]) { const [a, b] = FUSIONS[name].parts; return frame(`fused fu${fuseStep(name)}`, picture(`${a}2`, size * 0.62) + picture(`${b}2`, size * 0.62)); } // 합체: 두 그림을 겹쳐서
+  const base = name.endsWith('2') ? name.slice(0, -1) : '';
+  if (WEAPONS[base]) return frame(`ev g${gradeOf(base)}`, picture(name, size * 0.8));
+  return gradeOf(name) ? frame(`g${gradeOf(name)}`, picture(name, size)) : picture(name, size);
 }
 
 /** 게임 화면의 뼈대 (캔버스 · 조이스틱 · 위쪽 정보 · 창 · 알림) */
@@ -32,17 +38,38 @@ export function makeToast(el) {
 const face = (w) => (FUSIONS[w.id] ? w.id : w.evolved ? `${w.id}2` : w.id);
 /** 가진 무기·아이템 줄. b = { weapons, passives, absorbed } */
 export function slots(b, size, levels) {
-  const cell = (name, lv, evo) => `<span class="slot${evo ? ' evo' : ''}">${name ? icon(name, size) : ''}${name && levels ? `<em>${evo || lv}</em>` : ''}</span>`;
+  const cell = (name, lv, evo, max) => `<span class="slot${evo ? ' evo' : ''}">${name ? icon(name, size) : ''}${name && levels ? `<em class="${levelColor(evo ? max : lv, max)}">${evo || lv}</em>` : ''}</span>`;
   const row = (list, f, room = SLOTS) => `<div>${Array.from({ length: Math.max(room, list.length) }, (_, i) => (list[i] ? f(list[i]) : levels ? cell() : '')).join('')}</div>`;
-  return row(b.weapons, (w) => cell(face(w), w.level, FUSIONS[w.id] ? '합체' : w.evolved && '진화')) + row(b.passives, (p) => cell(`p_${p.id}`, p.level), Math.min(SLOTS, SLOTS * 2 - b.weapons.length)) // 칸은 모두 12개
+  return row(b.weapons, (w) => cell(face(w), w.level, FUSIONS[w.id] ? '합체' : w.evolved && '진화', MAX_LEVEL)) + row(b.passives, (p) => cell(`p_${p.id}`, p.level, false, PASSIVES[p.id].max), Math.min(SLOTS, SLOTS * 2 - b.weapons.length)) // 칸은 모두 12개
     + (levels && b.absorbed?.length ? `<small class="merged">무기에 합쳐진 아이템 ${b.absorbed.map((p) => `${icon(`p_${p.id}`, 18)}${p.level}`).join(' ')}</small>` : '');
 }
 
-export function heroGrid(hero, best = {}) {
+const HERO_COLS = 4; // style.css .heroes의 칸 수와 같다
+/** 캐릭터 고르기. 고른 캐릭터의 정보는 그 캐릭터가 있는 줄 바로 아래에 열린다. more = 정보 맨 아래에 더할 것 */
+export function heroGrid(hero, best = {}, more = '') {
+  const cells = (list) => {
+    const at = list.findIndex(([id]) => id === hero);
+    const html = list.map(([id, x]) => `<button role="radio" aria-checked="${id === hero}" data-hero="${id}" class="hero${id === hero ? ' on' : ''}">
+      ${best[id]?.win ? '<em title="이긴 캐릭터">👑</em>' : ''}<i title="${skillOf(id).name}">${skillOf(id).icon}</i>${icon(`${id}0`, 48)}<b>${x.name}</b></button>`);
+    if (at >= 0) html.splice((Math.floor(at / HERO_COLS) + 1) * HERO_COLS, 0, `<div class="opened" style="--col:${at % HERO_COLS}"><div>${heroInfo(hero, more)}</div></div>`);
+    return html.join('');
+  };
   return `<div role="radiogroup" aria-label="캐릭터">${Object.entries(CLASSES).map(([cls, k]) => `<h3 class="cls">${k.icon} ${k.name}</h3><div class="heroes">
-    ${Object.entries(HEROES).filter(([, x]) => x.cls === cls).map(([id, x]) => `<button role="radio" aria-checked="${id === hero}" data-hero="${id}" class="hero${id === hero ? ' on' : ''}">
-      ${best[id]?.win ? '<em title="이긴 캐릭터">👑</em>' : ''}<i title="${skillOf(id).name}">${skillOf(id).icon}</i>${icon(`${id}0`, 48)}<b>${x.name}</b></button>`).join('')}</div>`).join('')}
+    ${cells(Object.entries(HEROES).filter(([, x]) => x.cls === cls))}</div>`).join('')}
   </div>`;
+}
+/** 캐릭터를 바꿔 다시 그릴 때: 누른 캐릭터는 화면의 제자리에 두고 그 아래가 열린다. 정보가 화면 아래로 넘치면 보이는 만큼 올린다 */
+export function openHero(box, hero, draw, foot = 12) {
+  const button = () => box.querySelector(`[data-hero="${hero}"]`);
+  const before = button()?.getBoundingClientRect().top; draw();
+  const b = button(); const room = box.querySelector('.opened'); if (!b || !room) return;
+  b.focus({ preventScroll: true });
+  clearTimeout(box.openTimer); box.style.minHeight = `${box.offsetHeight}px`; // 열리는 동안 화면 길이가 줄어 밀리지 않게
+  box.openTimer = setTimeout(() => { box.style.minHeight = ''; }, 400);
+  if (before !== undefined) scrollBy({ top: b.getBoundingClientRect().top - before, behavior: 'instant' });
+  const over = Math.min(room.getBoundingClientRect().bottom - (innerHeight - foot), b.getBoundingClientRect().top - 64);
+  room.classList.add('grow');
+  if (over > 0) scrollBy({ top: over, behavior: 'smooth' });
 }
 /** 위쪽 한 줄: 지금 지역과 특별 스테이지 (혼자 하기·함께 버티기) */
 export function tourText(world) {
@@ -54,42 +81,59 @@ export const SAY = {
   boss: (e) => [`⚠️ ${e.name} 등장!`, true], swarm: (e) => [e.text],
   mission: (e) => [`특별 스테이지!\n${MISSIONS[e.kind].icon} ${MISSIONS[e.kind].say(e.need)}`, true], clear: (e) => [`성공! ${MAPS[e.map].mark} ${MAPS[e.map].name}(으)로 넘어가요`.replace('(으)', e.map === 'lake' ? '' : '으'), true], fail: () => ['시간이 다 됐어요. 조금 뒤에 다시 열려요'], ready: () => ['성공! 보스를 쓰러뜨리면 다음 지역으로 넘어가요', true],
 };
-export function heroInfo(hero, more = '') {
+/** 직업 특성(계열 보너스·기술·성장)을 펼쳐 둔 캐릭터. 친구 때문에 준비 화면을 다시 그려도 펼친 채로 */
+let traits = null;
+globalThis.document?.addEventListener('toggle', (e) => {
+  const el = e.target; const id = el.dataset?.traits; if (!id) return;
+  if (el.open && traits !== id) { traits = id; el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } else if (!el.open && traits === id) traits = null;
+}, true);
+function heroInfo(hero, more = '') {
   const h = HEROES[hero]; const w = WEAPONS[h.weapon]; const k = CLASSES[h.cls]; const sk = skillOf(hero);
   return `<section class="info">
     <div class="who">${icon(`${hero}0`, 88)}<div><b>${h.name}</b><small>${k.name} · ${h.job}</small>
       <ul>${Object.entries(h.bonus).map(([k, v]) => `<li class="${(k === 'cooldown' ? v < 0 : v > 0) ? 'up' : 'down'}">${statText(k, v)}</li>`).join('')}</ul></div></div>
     <div class="arm">${icon(h.weapon, 40)}<div><b>${w.name}</b><small>${w.desc}</small></div></div>
+    <details class="traits" data-traits="${hero}"${traits === hero ? ' open' : ''}><summary>${k.icon} ${k.name} 특성</summary>
     <div class="arm mine-cls"><i class="emo">${k.icon}</i><div><b>${k.name} 계열 보너스</b><small>${CLASS_BONUS_TEXT}</small><span>${Object.entries(WEAPONS).filter(([, x]) => x.cls === h.cls).map(([id]) => icon(id, 24)).join('')}</span></div></div>
     <div class="arm"><i class="emo">${sk.icon}</i><div><b>${sk.name}</b><small>${sk.desc}. 더블 클릭, ${SKILL_COOLDOWN}초마다. 레벨 ${CHARGE_LEVELS}마다 연달아 쓸 수 있는 횟수가 하나 늘어요</small></div></div>
-    <div class="arm"><i class="emo">📈</i><div><b>${k.name}의 성장</b><small>레벨이 오를 때마다 ${GROWTH_TEXT[h.cls]}${h.cls === 'warrior' ? '이' : '가'} 아주 조금씩 올라요</small></div></div>${more}
+    <div class="arm"><i class="emo">📈</i><div><b>${k.name}의 성장</b><small>레벨이 오를 때마다 ${GROWTH_TEXT[h.cls]}${h.cls === 'warrior' ? '이' : '가'} 아주 조금씩 올라요</small></div></div></details>${more}
   </section>`;
 }
-export const pairList = () => `<ul class="pairs">${Object.entries(WEAPONS).map(([id, x]) => `<li>${icon(id, 26)}<span>+</span>${icon(`p_${x.pair}`, 26)}<span>→</span>${icon(`${id}2`, 26)}<small>${CLASSES[x.cls].icon} ${x.name} + ${PASSIVES[x.pair].name} = <b>${x.evo.name}</b></small></li>`).join('')}</ul>`;
 
-/** 서로 어울리는 무기 둘 → 합체. 같은 갈래끼리 */
-export const fusionList = () => `<ul class="pairs">${Object.entries(FUSIONS).map(([id, f]) => `<li>${icon(f.parts[0], 26)}<span>+</span>${icon(f.parts[1], 26)}<span>→</span>${icon(id, 30)}<small>[${f.kin}] ${f.parts.map((x) => WEAPONS[x].name).join(' + ')} = <b>${f.name}</b></small></li>`).join('')}</ul>`;
-const mixMark = (c, size) => (c.mix?.length ? `<small class="pair have">🔗 ${c.mix.slice(0, 3).map((m) => `${icon(m.icon, size)} ${m.name}`).join(' · ')}</small>` : '');
+/** 결합 공식: 이 기술 + 가진 기술 = 결합 기술. 새 기술에만, 설명 아래에 하나에 한 줄 (그림만, 이름은 화면 읽기용) */
+const formulas = (c, size) => {
+  if (c.level !== 1) return '';
+  const all = [...(c.pair?.have ? [c.pair] : []), ...(c.mix ?? [])]; if (!all.length) return '';
+  return `<span class="mixes">${all.map((m) => `<span role="img" aria-label="${c.name} + ${m.name} = ${m.made}" title="${c.name} + ${m.name} = ${m.made}">${icon(c.icon, size)}+${icon(m.icon, size)}=${icon(m.to, size + 3)}</span>`).join('')}</span>`;
+};
+/** 레벨의 색: 회색 → 노랑 → 초록 → 파랑 → 빨강 → 보라 → 무지개(최고 레벨). 최고 레벨이 낮은 아이템도 끝은 무지개 */
+export const levelColor = (level, max) => `lv${max <= 1 ? 6 : Math.round((Math.min(level, max) - 1) / (max - 1) * 6)}`;
+const maxOf = (c) => (c.type === 'weapon' ? MAX_LEVEL : c.type === 'passive' ? PASSIVES[c.id].max : 0);
+/** 선택칸 아래 게이지: 고르면 될 레벨까지 차고, 이번에 오르는 칸은 깜빡인다 */
+const gauge = (c) => { const max = maxOf(c); return max ? `<span class="gauge ${levelColor(c.level, max)}" role="img" aria-label="레벨 ${c.level} / ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < c.level ? 'full' : ''}${i === c.level - 1 ? ' next' : ''}"></i>`).join('')}</span>` : ''; };
+const tag = (c) => `<em class="${c.level > 1 && maxOf(c) ? levelColor(c.level, maxOf(c)) : ''}">${c.tag}</em>`;
+/** 새 기술과 이미 가진 기술은 배경색이 다르다 */
+const newOrOwn = (c) => (maxOf(c) ? (c.level === 1 ? 'new' : 'own') : '');
 
 /** 겨루기: 움직이면서 고르게 아래쪽에 작게 놓는 창 */
-/** 무기의 계열. 내 직업 계열이면 보너스 표시 */
-const clsMark = (c) => (c.cls ? `<small class="cls${c.bonus ? ' on' : ''}">${CLASSES[c.cls].icon} ${CLASSES[c.cls].name} 계열${c.bonus ? ' 보너스' : ''}</small>` : '');
-export const levelUpTray = (b, sec) => `${countdown(sec)}<div class="cards">${b.choices.map((c, i) => `<button data-pick="${i}" class="${c.level === 1 ? 'new' : ''}">
-    ${icon(c.icon, 32)}<b>${c.name}</b><small>${c.text}</small>${c.bonus ? `<small class="cls on">${CLASSES[c.cls].icon} 보너스</small>` : ''}<em>${c.tag}${c.pair?.have ? ' · 짝' : ''}${c.mix?.length ? ' · 🔗' : ''}</em></button>`).join('')}</div>
+/** 고르는 창의 기술 이름: 앞에 직업 그림, 내 직업 계열(보너스를 받는 것)이면 그 계열의 색(style.css), 아니면 흰색 */
+const title = (c) => `<b class="${c.bonus ? `my-${c.cls}` : ''}">${c.cls ? `<span role="img" aria-label="${CLASSES[c.cls].name} 계열${c.bonus ? ', 보너스' : ''}">${CLASSES[c.cls].icon}</span> ` : ''}${c.name}</b>`;
+export const levelUpTray = (b, sec) => `${countdown(sec)}<div class="cards">${b.choices.map((c, i) => `<button data-pick="${i}" class="${newOrOwn(c)}">
+    ${icon(c.icon, 32)}${title(c)}<small>${c.text}</small>${formulas(c, 15)}${tag(c)}${gauge(c)}</button>`).join('')}</div>
   <button class="ghost" data-a="reroll" ${b.rerolls ? '' : 'disabled'}>🎲 다시 뽑기 (${b.rerolls})</button>`;
 export const chestTray = (b, sec) => `${countdown(sec)}<div class="cards loot">${b.chest.map((c) => `<button data-a="close-chest" class="${c.evolved ? 'evolved' : ''}">${icon(c.icon, 32)}<b>${c.name}</b><small>${c.tag || c.text}</small></button>`).join('')}</div>`;
 
 const countdown = (sec) => (sec ? `<div class="count"><i style="animation-duration:${sec}s"></i></div>` : '');
 /** 레벨 업 창. sec을 주면 남은 시간 막대 */
 export const levelUpPanel = (b, level, sec) => `<h2>레벨 ${level}!</h2><p class="sub">하나를 고르세요</p>${countdown(sec)}
-  <div class="choices">${b.choices.map((c, i) => `<button data-pick="${i}" class="${c.level === 1 ? 'new' : ''}">
-    ${icon(c.icon, 44)}<span><b>${c.name}</b><small>${c.text}</small>${clsMark(c)}
-    ${c.pair ? `<small class="pair${c.pair.have ? ' have' : ''}">${icon(c.pair.icon, 16)} ${c.pair.have ? '진화 짝을 가지고 있어요' : `진화 짝: ${c.pair.name}`}</small>` : ''}${mixMark(c, 16)}</span>
-    <em>${c.tag}</em></button>`).join('')}</div>
+  <div class="choices">${b.choices.map((c, i) => `<button data-pick="${i}" class="${newOrOwn(c)}">
+    ${icon(c.icon, 44)}<span>${title(c)}<small>${c.text}</small>${formulas(c, 20)}
+    ${c.level === 1 && c.pair && !c.pair.have ? `<small class="pair">${icon(c.pair.icon, 16)} 진화 짝: ${c.pair.name}</small>` : ''}</span>
+    ${tag(c)}${gauge(c)}</button>`).join('')}</div>
   <button class="ghost" data-a="reroll" ${b.rerolls ? '' : 'disabled'}>🎲 다시 뽑기 (${b.rerolls}번 남음)</button>
   <div class="mine">${slots(b, 24, true)}</div>`;
 export const chestPanel = (b, sec) => `${b.chestBoss ? `<div class="treasure" aria-hidden="true"><i class="glory"></i><b>👑</b>${Array.from({ length: 16 }, (_, i) => `<s style="--a:${i * 22.5}deg;--d:${90 + (i * 37) % 80}px;animation-delay:${(i % 4) * 0.05}s"></s>`).join('')}</div><p class="sub">보스를 쓰러뜨린 보상</p>` : ''}<h2>${b.chestBoss ? '보스의 보물!' : b.chest.some((c) => c.fused) ? '무기가 하나로 합쳐졌어요!' : b.chest.some((c) => c.evolved) ? '무기가 진화했어요!' : '보물 상자!'}</h2>${countdown(sec)}
-  <div class="choices loot${b.chestBoss ? ' royal' : ''}">${b.chest.map((c, i) => `<div class="${c.evolved ? 'evolved' : ''}" style="animation-delay:${i * 0.18}s">${icon(c.icon, 44)}<span><b>${c.name}</b><small>${c.text}</small></span><em>${c.tag}</em></div>`).join('')}</div>
+  <div class="choices loot${b.chestBoss ? ' royal' : ''}">${b.chest.map((c, i) => `<div class="${c.evolved ? 'evolved' : ''}" style="animation-delay:${i * 0.18}s">${icon(c.icon, 44)}<span><b>${c.name}</b><small>${c.text}</small></span>${tag(c)}</div>`).join('')}</div>
   <button class="cta" data-a="close-chest">받기</button>`;
 export const statList = (hp, s) => `<dl class="stats">${[['체력', `${Math.ceil(hp)} / ${s.maxHp}`], ['피해', `${Math.round(s.might * 100)}%`], ['범위', `${Math.round(s.area * 100)}%`],
   ['재사용 시간', `${Math.round(s.cooldown * 100)}%`], ['이동 속도', `${Math.round(s.move * 1000) / 10}%`], ['방어', Math.round(s.armor * 10) / 10], ...(s.shield ? [['쉴드', s.shield]] : [])].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;

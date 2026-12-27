@@ -1,8 +1,9 @@
 // 게임 위에 뜨는 창과 소리 단추: 혼자 하기(app.js)와 같이 하기(room-view.js)가 같이 쓴다. 창의 내용(html)은 ui.js
-import { TREASURE_SECONDS } from './game.js?v=316f1a7';
-import { levelUpPanel, chestPanel } from './ui.js?v=316f1a7';
-import * as store from './storage.js?v=316f1a7';
-import * as sound from './sound.js?v=316f1a7';
+import { TREASURE_SECONDS } from './game.js?v=2a985c5';
+import { levelUpPanel, chestPanel } from './ui.js?v=2a985c5';
+import { closeGuide } from './guide.js?v=2a985c5';
+import * as store from './storage.js?v=2a985c5';
+import * as sound from './sound.js?v=2a985c5';
 
 /** 배경음악·효과음 단추. 누르면 바꾸고 기기에 기억한다 */
 export function makeSoundButtons() {
@@ -23,7 +24,7 @@ export function makeSoundButtons() {
 
 export function makePanels({ screen, toast, controls, renderer }) {
   let shownAt = 0; let coming = null; // coming = 보스 보물의 빛이 터지는 동안 기다리는 창 { at, html }
-  const put = (html) => { coming = null; screen.innerHTML = html; shownAt = performance.now(); };
+  const put = (html) => { if (html) closeGuide(); coming = null; screen.innerHTML = html; shownAt = performance.now(); };
   const open = (html) => { toast.hide(); put(`<div class="shade"><div class="panel">${html}</div></div>`); controls.reset(); sound.hush(true); };
   const close = () => { put(''); controls.reset(); sound.hush(false); };
   return {

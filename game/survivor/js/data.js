@@ -1,6 +1,12 @@
 // 판타지 서바이벌: 캐릭터·무기·보조 아이템·몬스터·시간표. 규칙(game.js)과 화면이 같이 읽는다. DOM 없음
 
 export const MAX_LEVEL = 8;      // 무기 최고 레벨
+/**
+ * 쓰러진 친구 일으키기 (사용자 요청 2026-12-27). base = 처음 걸리는 초, 일으켜질 때마다 횟수가 1 쌓여 more초씩 길어진다(횟수는 max까지).
+ * 쓰러지지 않고 rest초를 버틸 때마다 횟수가 1 줄어든다
+ */
+export const REVIVE = { base: 3, more: 2, max: 6, rest: 60 };
+export const reviveTime = (count) => REVIVE.base + REVIVE.more * Math.min(count, REVIVE.max);
 export const WALK = 112;       // 사람이 1초에 걷는 거리
 export const SLOTS = 6;          // 무기·보조 아이템을 각각 몇 개까지 들 수 있나
 export const GAME_SECONDS = 900; // 15분에 마지막 보스
@@ -68,7 +74,7 @@ export const MAPS = {
 export const PROPS = {
   cell: 240, clear: 150, gap: 0.16, spring: 0.3,
   kinds: {
-    wall: { chance: 0.13, n: [3, 5], r: 15 },
+    wall: { chance: 0.13, n: [3, 5], r: 15 }, // 지역마다 모습이 다르고(propfx.js) 모양은 props.js의 SHAPES. n은 한 줄짜리의 길이
     statue: { chance: 0.1, n: [1, 1], r: 17 },
     tree: { chance: 0.27, n: [1, 3], r: 13, gap: 52, hp: 4, drop: { apple: 0.14, gems: 0.16, vacuum: 0.03 } },
     crate: { chance: 0.13, n: [1, 2], r: 13, gap: 34, hp: 2, drop: { apple: 0.3, meat: 0.12, vacuum: 0.16, bomb: 0.05, gems: 0.37 } },
@@ -274,6 +280,15 @@ export const PASSIVES = {
 };
 
 /**
+ * 기술의 등급 1~5 (사용자 요청 2026-12-27 "중요도와 강도에 따라"): 아이콘 테두리 색만 정하고 세기에는 영향이 없다.
+ * 무기 = 레벨 8로 혼자 싸우게 해 잰 1초 피해가 바탕. 제자리에서 재면 유리한 것(불꽃 발자국·폭발 룬)은 한 등급 낮추고, 느리게 하는 고드름은 하나 올림
+ * 아이템 = 모든 무기에 도움이 되는 것일수록 높게
+ */
+export const GRADES = [null, '일반', '고급', '희귀', '영웅', '전설'];
+const GRADE_LISTS = [[], ['wand', 'knife', 'spirit', 'bow', 'p_magnet', 'p_clover'], ['axe', 'book', 'ice', 'p_glove', 'p_spell', 'p_boots', 'p_regen'], ['aura', 'whip', 'beam', 'spear', 'p_heart', 'p_armor', 'p_crown'], ['trail', 'mine', 'poison', 'hammer', 'p_tome', 'p_candle'], ['fire', 'bolt', 'scythe', 'p_might', 'p_ring']];
+/** 그림 이름(무기 id, 아이템 p_id) → 등급. 없으면 0 */
+export const gradeOf = (name) => Math.max(0, GRADE_LISTS.findIndex((l) => l.includes(name)));
+/**
  * 합체: 서로 어울리는 무기 둘을 모두 최고 레벨까지 키우고 상자를 열면 하나로 합쳐진다 (사용자 요청 2026-12-26 "연관되 기술끼리 복합").
  * 둘 다 진화한 힘으로 함께 나가고(FUSE_BOOST배) extra가 더해진다(every초마다, 피해 dmg). 무기 칸이 하나 비어 새 기술을 배울 수 있다
  * extra = weapons.js의 EXTRA: burst 폭발 · storm 벼락 · frost 얼음 · blades 칼날 · venom 독 · rays 빛 · quake 땅울림
@@ -305,6 +320,9 @@ export const FUSIONS = {
   f_plague: { name: '역병 지뢰', kin: '독', parts: ['poison', 'mine'], extra: 'venom', every: 2.2, dmg: 28, desc: '룬이 터진 자리에 독이 고여요' },
   f_viper: { name: '독사의 화살', kin: '독', parts: ['poison', 'bow'], extra: 'venom', every: 2.2, dmg: 27, desc: '화살이 꽂힌 자리에 독이 번져요' },
 };
+/** 합체의 단계 1~3: 두 무기의 등급을 더해서 (5까지 1단계, 7까지 2단계, 그 위 3단계). 테두리 모양이 점점 화려해진다 */
+export const FUSE_STEPS = [null, '합체', '강한 합체', '궁극의 합체'];
+export const fuseStep = (id) => { const n = FUSIONS[id].parts.reduce((t, x) => t + gradeOf(x), 0); return n <= 5 ? 1 : n <= 7 ? 2 : 3; };
 /** 이 무기와 합쳐지는 것들: [{ id 합체, mate 짝 무기 }] */
 export const fusionsOf = (id) => Object.entries(FUSIONS).filter(([, f]) => f.parts.includes(id)).map(([key, f]) => ({ id: key, mate: f.parts[f.parts[0] === id ? 1 : 0] }));
 export const skillName = (w) => FUSIONS[w.id]?.name ?? (w.evolved ? WEAPONS[w.id].evo.name : WEAPONS[w.id].name);
@@ -379,19 +397,26 @@ export const BOSS_MOVES = {
   slam: '내려찍기', charge: '돌진', jump: '점프 공격', missile: '미사일', breath: '숨결',
   // 도망만 다녀서는 못 피하는 기술 (사용자 요청 2026-12-26)
   ring: '고리 폭발', chase: '추격 폭격', cross: '회전 광선', rake: '줄 세례', cage: '포위', rush: '연속 돌진',
+  arena: '장벽 소환',
 };
+/**
+ * 장벽 소환 (사용자 요청 2026-12-27): 모두를 한자리에 불러 모아 장벽에 가두고, 보스는 밖에서 기술을 쓴다. 장벽은 기술로도 못 넘는다.
+ * r = 장벽 반지름, ready = 불러오기 전에 바닥에 그려지는 시간, lane = 줄 너비 절반, hole = 고리의 안전한 안쪽, core = 가운데 폭발. 이 기술을 쓰는 보스는 덩치가 크다
+ */
+export const BOSS_WALL = { r: 150, ready: 1, lane: 32, hole: 78, core: 64 };
 /** 돌진: 적어도 min만큼, 멀리 있으면 그 사람을 over만큼 지나칠 때까지 (max까지). speed = 1초에 달리는 거리 */
 export const BOSS_CHARGE = { min: 820, over: 320, max: 1250, speed: 950 };
 /**
  * 보스. every = 기술 사이 초, moves = [기술, 세기 0 약·1 중·2 강·3 즉사]. at = 나오는 시각(초). 마지막 보스를 잡으면 이긴다
  * rage = 뒤로 갈수록 어렵게 (사용자 요청 2026-12-25): hit 아픔·area 범위·wind 안내가 차는 시간의 배율.
+ * r = 몸 반지름(부딪히고 맞는 크기), core = 기술의 넓이를 재는 몸 크기(없으면 r. 덩치만 크고 기술은 피할 수 있게), scale = 그림 크기
  * 안내를 보고 0.25초 뒤에 움직여도 기본 걸음으로 피할 길이 있어야 한다 (tests/survivor-boss.test.js가 길을 찾아본다)
  */
 export const BOSSES = [
-  { at: 180, id: 'b_treant', name: '성난 고목', hp: 900, speed: 38, dmg: 14, r: 28, scale: 2.4, shoot: 3.8, shots: 7, every: 4, rage: { hit: 0.6, area: 1, wind: 1 }, moves: [['slam', 0], ['missile', 0], ['jump', 1], ['charge', 0], ['rake', 0]] },
+  { at: 180, id: 'b_treant', name: '성난 고목', hp: 900, speed: 38, dmg: 14, r: 46, core: 28, scale: 4.4, shoot: 3.8, shots: 7, every: 4, rage: { hit: 0.6, area: 1, wind: 1 }, moves: [['slam', 0], ['missile', 0], ['jump', 1], ['charge', 0], ['rake', 0], ['arena', 0]] },
   { at: 360, id: 'b_spider', name: '거미 여왕', hp: 3800, speed: 54, dmg: 19, r: 30, scale: 2.6, shoot: 3.4, shots: 9, every: 3.6, rage: { hit: 0.8, area: 1.05, wind: 0.96 }, moves: [['jump', 1], ['rush', 0], ['cage', 1], ['chase', 0], ['missile', 1]] },
   { at: 540, id: 'b_lich', name: '고대의 리치', hp: 10500, speed: 50, dmg: 26, r: 30, scale: 2.6, shoot: 2.4, shots: 14, every: 3.3, rage: { hit: 1.2, area: 1.1, wind: 0.92 }, moves: [['cross', 1], ['breath', 2], ['ring', 2], ['chase', 1], ['charge', 1], ['missile', 1]] },
-  { at: 720, id: 'b_dragon', name: '뼈의 용', hp: 22000, speed: 66, dmg: 32, r: 38, scale: 3.1, shoot: 2.4, shots: 16, every: 3, rage: { hit: 1.7, area: 1.15, wind: 0.88 }, moves: [['rush', 1], ['breath', 3], ['jump', 3], ['rake', 2], ['ring', 2], ['chase', 1], ['slam', 1]] },
+  { at: 720, id: 'b_dragon', name: '뼈의 용', hp: 22000, speed: 66, dmg: 32, r: 60, core: 38, scale: 5.6, shoot: 2.4, shots: 16, every: 3, rage: { hit: 1.7, area: 1.15, wind: 0.88 }, moves: [['rush', 1], ['breath', 3], ['jump', 3], ['rake', 2], ['ring', 2], ['chase', 1], ['slam', 1], ['arena', 2]] },
   { at: GAME_SECONDS, id: 'b_vampire', name: '밤의 군주', hp: 48000, speed: 74, dmg: 38, r: 36, scale: 3.2, shoot: 1.8, shots: 20, every: 2.6, rage: { hit: 2, area: 1.25, wind: 0.8 }, moves: [['rush', 2], ['cage', 2], ['jump', 3], ['cross', 2], ['ring', 3], ['chase', 1], ['breath', 3], ['rake', 2]], last: true },
 ];
 

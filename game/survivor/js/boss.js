@@ -2,8 +2,9 @@
 // mark = { s 모양(0 원 · 1 줄 · 2 부채꼴 · 3 고리), p 세기(0 약 · 1 중 · 2 강 · 3 즉사), x, y, r 반지름·길이, a 방향,
 //          w 줄 너비 절반·부채 각도 절반(라디안×100)·고리 안쪽 반지름(255까지), t, dur, name 기술 번호, e 보스, fire() }
 // 도망만 다녀서는 못 피하게: 가는 쪽을 미리 노리거나(ahead) 바깥이 위험하고 안쪽이 안전한 기술을 섞는다
-import { BOSS_POWER, BOSS_MOVES, BOSS_CHARGE, WALK } from './data.js?v=316f1a7';
-import { chop } from './props.js?v=316f1a7';
+import { BOSS_POWER, BOSS_MOVES, BOSS_CHARGE, BOSS_WALL, WALK } from './data.js?v=2a985c5';
+import { hold } from './wall.js?v=2a985c5';
+import { chop } from './props.js?v=2a985c5';
 
 export const MOVES = Object.keys(BOSS_MOVES);
 const R = 9; // 사람 몸
@@ -42,18 +43,21 @@ const later = (e, at, go) => { (e.plan ??= []).push({ at, go }); };
 const boom = (w, m) => { w.emit('boom', { foe: true, x: m.x, y: m.y, r: m.r }); strike(w, m); };
 const ray = (w, m) => { w.emit('beam', { foe: true, x: m.x + (Math.cos(m.a) * m.r) / 2, y: m.y + (Math.sin(m.a) * m.r) / 2, a: m.a, len: m.r, wide: m.w * 0.7, evolved: true }); strike(w, m); };
 
+/** 기술의 넓이를 재는 몸 크기 */
+const core = (e) => e.def.core ?? e.r;
+
 /** 돌진 한 번. 안내가 차는 시간을 돌려준다 */
 function charge(w, e, to, mk, p, dur) {
   const at = guess(w, e, to, dur + 0.15); const a = Math.atan2(at.y - e.y, at.x - e.x);
   const len = Math.min(BOSS_CHARGE.max, Math.max(BOSS_CHARGE.min, Math.hypot(at.x - e.x, at.y - e.y) + BOSS_CHARGE.over)); e.face = Math.cos(a) >= 0 ? 1 : -1;
-  mk({ s: 1, run: true, x: e.x, y: e.y, r: len, a, w: e.r * rage(e).area + R * 0.5, dur, fire() { e.run = { dx: Math.cos(a), dy: Math.sin(a), left: len, hit: new Set(), p }; } });
+  mk({ s: 1, run: true, x: e.x, y: e.y, r: len, a, w: core(e) * rage(e).area + R * 0.5, dur, fire() { e.run = { dx: Math.cos(a), dy: Math.sin(a), left: len, hit: new Set(), p }; } });
   return dur;
 }
 
 /** 기술마다 안내를 놓고, 다 끝날 때까지의 시간을 돌려준다. d = 안내가 차는 시간 */
 const CAST = {
   /** 제자리 내려찍기 */
-  slam(w, e, to, mk, p, d0) { const d = p < 2 ? d0 * 1.15 : d0; mk({ s: 0, dur: d, x: e.x, y: e.y, r: (e.r + 95) * rage(e).area, fire(m) { w.emit('wave', { foe: true, x: m.x, y: m.y, r: m.r, tone: 1 }); chop(w, m.x, m.y, m.r * 0.8, true); strike(w, m); } }); return d; },
+  slam(w, e, to, mk, p, d0) { const d = p < 2 ? d0 * 1.15 : d0; mk({ s: 0, dur: d, x: e.x, y: e.y, r: (core(e) + 95) * rage(e).area, fire(m) { w.emit('wave', { foe: true, x: m.x, y: m.y, r: m.r, tone: 1 }); chop(w, m.x, m.y, m.r * 0.8, true); strike(w, m); } }); return d; },
   /** 돌진: 줄로 보여 준 만큼 멀리 달린다 */
   charge(w, e, to, mk, p, d) { return charge(w, e, to, mk, p, d); },
   /** 연속 돌진: 멈춘 자리에서 다시 노리고 달린다 (이어지는 것은 bossTurn에서) */
@@ -62,7 +66,7 @@ const CAST = {
   jump(w, e, to, mk, p, d0) {
     const d = p < 2 ? d0 * 1.2 : d0;
     const at = guess(w, e, to, d * 0.8);
-    const m = mk({ s: 0, dur: d, x: at.x, y: at.y, r: (e.r + 72) * rage(e).area, fire() { e.leap = null; e.air = 0; e.x = m.x; e.y = m.y; w.emit('wave', { foe: true, x: m.x, y: m.y, r: m.r, tone: 1 }); chop(w, m.x, m.y, m.r * 0.8, true); strike(w, m); } });
+    const m = mk({ s: 0, dur: d, x: at.x, y: at.y, r: (core(e) + 72) * rage(e).area, fire() { e.leap = null; e.air = 0; e.x = m.x; e.y = m.y; w.emit('wave', { foe: true, x: m.x, y: m.y, r: m.r, tone: 1 }); chop(w, m.x, m.y, m.r * 0.8, true); strike(w, m); } });
     e.leap = { x: e.x, y: e.y, m }; return d;
   },
   /** 미사일: 사람마다 한 발씩, 나머지는 둘레에 흩어져 차례로 떨어진다 */
@@ -82,10 +86,10 @@ const CAST = {
   },
   /** 고리 폭발: 바깥이 터지고 보스 바로 곁이 안전하다. 강부터는 바로 내려찍기가 이어져 다시 나와야 한다. 넓이는 안팎 어느 쪽으로든 걸어 나갈 수 있는 만큼 */
   ring(w, e, to, mk, p, d) {
-    const dur = d * 1.35; const hole = e.r + 95;
+    const dur = d * 1.35; const hole = core(e) + 95;
     mk({ s: 3, x: e.x, y: e.y, w: hole, r: hole + 2 * WALK * (dur - 0.25) * 0.72, dur, fire(m) { const mid = (m.w + m.r) / 2; for (let i = 0; i < 12; i++) w.emit('boom', { foe: true, x: m.x + Math.cos((i / 12) * TAU) * mid, y: m.y + Math.sin((i / 12) * TAU) * mid, r: (m.r - m.w) * 0.36 }); strike(w, m); } });
     if (p < 2) return dur;
-    const next = windOf(e, 1) * 1.65; later(e, dur, () => mk({ s: 0, p: 1, name: MOVES.indexOf('slam'), x: e.x, y: e.y, r: (e.r + 95) * rage(e).area, dur: next, fire(m) { w.emit('wave', { foe: true, x: m.x, y: m.y, r: m.r, tone: 1 }); strike(w, m); } }));
+    const next = windOf(e, 1) * 1.65; later(e, dur, () => mk({ s: 0, p: 1, name: MOVES.indexOf('slam'), x: e.x, y: e.y, r: (core(e) + 95) * rage(e).area, dur: next, fire(m) { w.emit('wave', { foe: true, x: m.x, y: m.y, r: m.r, tone: 1 }); strike(w, m); } }));
     return dur + next;
   },
   /** 추격 폭격: 가던 쪽 앞과 지금 자리에 번갈아 떨어진다. 곧게 도망쳐도 서 있어도 맞고, 방향을 바꾸면 빗나간다 */
@@ -115,9 +119,38 @@ const CAST = {
     later(e, d, () => { const who = w.closest(c.x, c.y); if (who) mk({ s: 0, x: who.x, y: who.y, r: 72 * rage(e).area, fire: (m) => boom(w, m) }); });
     return d * 2;
   },
+  /** 장벽 소환: 모두를 한자리에 불러 가두고 밖에서 줄 → 빈 줄 → 고리 → 가운데 차례로. 강부터는 방향을 바꿔 두 번 */
+  arena(w, e, to, mk, p, d) {
+    const { r, ready, lane, hole, core: mid } = BOSS_WALL; const c = { x: to.x, y: to.y };
+    const wall = w.wall = { ...c, r, on: false, t: 0, e };
+    const tall = to.view.h >= to.view.w; const out = tall ? { x: 0, y: -1 } : { x: w.rand() < 0.5 ? -1 : 1, y: 0 }; // 화면에 보이는 쪽에 선다
+    const from = Math.atan2(-out.y, -out.x);
+    const lanes = (k, a) => { for (let i = -2; i <= 2; i++) { const o = (i * 4 + k * 2) * lane; const near = Math.max(0, Math.abs(o) - lane); if (near >= r) continue; const far = Math.sqrt(r * r - near * near); mk({ s: 1, x: c.x - Math.cos(a) * far - Math.sin(a) * o, y: c.y - Math.sin(a) * far + Math.cos(a) * o, r: far * 2, a, w: lane, fire: (m) => ray(w, m) }); } };
+    const ring = () => mk({ s: 3, ...c, w: hole, r: r + 6, dur: d * 1.35, fire(m) { for (let i = 0; i < 12; i++) w.emit('boom', { foe: true, x: m.x + Math.cos((i / 12) * TAU) * 114, y: m.y + Math.sin((i / 12) * TAU) * 114, r: 34 }); strike(w, m); } });
+    const burst = () => mk({ s: 0, ...c, r: mid, dur: d * 1.35, fire: (m) => boom(w, m) });
+    later(e, ready, () => {
+      wall.on = true; w.bullets = w.bullets.filter((b) => Math.hypot(b.x - c.x, b.y - c.y) > r); chop(w, c.x, c.y, r, true);
+      const all = w.players.filter((o) => !o.gone); all.forEach((o, i) => { const a = (i / all.length) * TAU; const far = all.length > 1 ? 34 : 0; o.act = null; o.x = c.x + Math.cos(a) * far; o.y = c.y + Math.sin(a) * far; });
+      e.x = c.x + out.x * (r + e.r * 0.8 + 12); e.y = c.y + out.y * (r + e.r * 0.8 + 12); e.face = c.x >= e.x ? 1 : -1;
+      w.emit('wave', { foe: true, ...c, r, tone: 2 }); w.emit('swarm', { text: '장벽에 갇혔어요! 안에서 피하세요' });
+    });
+    let at = ready + 0.5; const go = (run, sec) => { later(e, at, run); at += sec + 0.12; };
+    for (let n = 0; n < (p < 2 ? 1 : 2); n++) { const a = from + (n * Math.PI) / 2; go(() => lanes(0, a), d); go(() => lanes(1, a), d); go(ring, d * 1.35); go(burst, d * 1.35); }
+    later(e, at, () => { if (w.wall === wall) w.wall = null; });
+    return at;
+  },
 };
+/** 장벽 한 장면: 사람은 못 나가고 몬스터와 탄은 못 들어온다. 보스가 쓰러지면 사라진다 */
+export function runWall(w, dt) {
+  const { wall } = w; if (!wall) return;
+  if (wall.e.dead || !w.enemies.includes(wall.e)) { w.wall = null; return; }
+  wall.t += dt; if (!wall.on) return;
+  for (const p of w.players) if (!p.gone) hold(wall, p);
+  for (const o of w.enemies) if (!o.boss && !o.dead) { const dx = o.x - wall.x; const dy = o.y - wall.y; const d = Math.hypot(dx, dy) || 1; const far = wall.r + o.r; if (d < far) { o.x = wall.x + (dx / d) * far; o.y = wall.y + (dy / d) * far; } }
+  w.bullets = w.bullets.filter((b) => (b.x - wall.x) ** 2 + (b.y - wall.y) ** 2 > wall.r ** 2);
+}
 /** 이 거리 안에서만 쓰는 기술. 없는 것은 어디서나 (돌진·점프로 따라붙거나, 사람 자리에 바로 떨어진다) */
-const REACH = { slam: (e) => (e.r + 95) * rage(e).area + 60, breath: (e) => 270 * rage(e).area + 30, ring: (e) => 330 * rage(e).area, cross: () => 420 };
+const REACH = { slam: (e) => (core(e) + 95) * rage(e).area + 60, breath: (e) => 270 * rage(e).area + 30, ring: (e) => 330 * rage(e).area, cross: () => 420, arena: () => 460 };
 
 /** 가진 기술을 섞어 한 바퀴씩 고루 쓴다. 지금 거리에서 쓸 수 있는 것 중 첫 번째 */
 function choose(w, e, far) {
@@ -133,9 +166,9 @@ export function bossTurn(w, e, target, dt) {
   if (e.plan?.length) { const due = []; e.plan = e.plan.filter((o) => { o.at -= dt; if (o.at <= 0) due.push(o); return o.at > 0; }); for (const o of due) o.go(); }
   if (e.run) {
     const { run } = e; const step = Math.min(run.left, BOSS_CHARGE.speed * dt); e.x += run.dx * step; e.y += run.dy * step; run.left -= step; e.face = run.dx >= 0 ? 1 : -1;
-    for (const p of w.alive) if (!run.hit.has(p) && Math.hypot(p.x - e.x, p.y - e.y) < e.r * rage(e).area + R) { run.hit.add(p); w.as(p, () => w.hurt(pain(e, run.p, p), 'boss')); }
+    for (const p of w.alive) if (!run.hit.has(p) && Math.hypot(p.x - e.x, p.y - e.y) < core(e) * rage(e).area + R) { run.hit.add(p); w.as(p, () => w.hurt(pain(e, run.p, p), 'boss')); }
     if (run.left <= 0) {
-      e.run = null; w.emit('wave', { foe: true, x: e.x, y: e.y, r: e.r + 30, tone: 0 }); const { again } = e;
+      e.run = null; w.emit('wave', { foe: true, x: e.x, y: e.y, r: core(e) + 30, tone: 0 }); const { again } = e;
       if (again?.left > 0) { again.left--; e.busy = charge(w, e, target, again.mk, again.p, windOf(e, again.p) * 0.75) + 0.35; w.emit('warn', { x: e.x, y: e.y, p: again.p }); }
     }
     return true;
