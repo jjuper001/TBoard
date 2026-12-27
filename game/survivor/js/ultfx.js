@@ -22,6 +22,7 @@ export function route(foes, vw, vh, rand = Math.random) {
       const e = near.length && rand() < 0.7 ? near[Math.floor(rand() * near.length)] : { x: (rand() - 0.5) * vw * 0.84, y: (rand() - 0.5) * vh * 0.7 };
       const a = Math.atan2(e.y - from.y, e.x - from.x); const v = Math.min(1, Math.hypot(e.x - from.x, e.y - from.y) / (vw * 0.4)) * (back === null ? 1 : 1.15 - Math.cos(a - back)) * (0.4 + rand() * 0.6); if (v > score) { score = v; best = { x: e.x, y: e.y }; }
     }
+    if (Math.hypot(best.x - from.x, best.y - from.y) < 40) { const to = from.x > 0 ? -1 : 1; best = { x: from.x + to * 60, y: from.y }; } // 드물게 여덟 자리가 모두 바로 옆이면 반대쪽으로
     back = Math.atan2(from.y - best.y, from.x - best.x); list.push(best);
   }
   return [...list, { x: 0, y: 0 }];
@@ -42,7 +43,8 @@ function crescent(c, x, y, a, size, rgb, q) {
 /** (x, y) = 쓴 사람 자리, sprite = 그림 그리기, icon = 무기 그림, hero = 캐릭터 이름 */
 export function drawUlt(c, f, k, x, y, { sprite, icon, rgb, vw, vh, time }) {
   const R = Math.hypot(vw, vh) * 0.52; const on = Math.min(1, k * 9) * Math.min(1, (1 - k) * 7); const last = 0.9;
-  c.save(); c.fillStyle = `rgba(8,6,22,${0.3 * on})`; c.fillRect(x - vw, y - vh, vw * 2, vh * 2); c.lineCap = 'round'; c.lineJoin = 'round';
+  c.save(); if (f.self) { c.fillStyle = `rgba(8,6,22,${0.3 * on})`; c.fillRect(x - vw, y - vh, vw * 2, vh * 2); } // 주변이 어두워지는 것은 쓴 사람 화면에서만 (사용자 요청 2026-12-27)
+  c.lineCap = 'round'; c.lineJoin = 'round';
   if (f.cls === 'warrior') {
     const turn = time * 19; const r = Math.min(vw, vh) * (0.2 + 0.36 * ease(k * 1.4)); const live = k < last ? on : 0;
     if (live) {

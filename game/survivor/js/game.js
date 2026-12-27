@@ -9,16 +9,17 @@
 import {
   BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, BOSS_MORE, bossRest, REVIVE, reviveTime, MAX_LEVEL, SLOTS,
   MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText, CLASS_BONUS, isMyClass, TOUR, WALK, FUSIONS, FUSE_BOOST, fusionsOf, GROWTH, SHIELD, BOTS, chargesAt,
-} from './data.js?v=2a985c5';
-import { use, advance, canUse, dodges, skillOf } from './skill.js?v=2a985c5';
-import { footing, openLand } from './terrain.js?v=2a985c5';
-import { runMission } from './mission.js?v=2a985c5';
-import { ultimate } from './ultimate.js?v=2a985c5';
-import { runFx } from './skillfx.js?v=2a985c5';
-import { bossTurn, runMarks, runWall } from './boss.js?v=2a985c5';
-import { brain } from './bot.js?v=2a985c5';
-import { Props, chop, drink } from './props.js?v=2a985c5';
-import { runWeapon, moveShots, runZones } from './weapons.js?v=2a985c5';
+} from './data.js?v=45605b5';
+import { use, advance, canUse, dodges, skillOf } from './skill.js?v=45605b5';
+import { footing, openLand } from './terrain.js?v=45605b5';
+import { runMission } from './mission.js?v=45605b5';
+import { ultimate } from './ultimate.js?v=45605b5';
+import { runFx } from './skillfx.js?v=45605b5';
+import { bossTurn, runMarks, runWall } from './boss.js?v=45605b5';
+import { detour } from './path.js?v=45605b5';
+import { brain } from './bot.js?v=45605b5';
+import { Props, chop, drink } from './props.js?v=45605b5';
+import { runWeapon, moveShots, runZones } from './weapons.js?v=45605b5';
 
 export const STEP = 1 / 60;
 export const PLAYER_SPEED = WALK;
@@ -430,11 +431,12 @@ export class World {
       const dx = p.x - e.x; const dy = p.y - e.y; const d = Math.hypot(dx, dy) || 1;
       if (!e.rush && !e.fixed && !e.run && !e.leap && (Math.abs(dx) > farX || Math.abs(dy) > farY)) { Object.assign(e, this.spot(undefined, e)); continue; } // 멀리 뒤처지면 앞에서 다시
       const busy = e.boss && !this.pvp && bossTurn(this, e, p, dt);
+      let way = null; // 벽에 막혔으면 돌아가는 쪽
       if (e.freeze > 0) e.freeze -= dt;
       else if (!e.fixed && !busy) {
         const v = e.speed * (e.slow > 0 ? 0.55 : 1) * (e.boss || e.rush || ENEMIES[e.kind].fly ? 1 : footing(this.map, e.x, e.y)) * dt;
         if (e.rush) { e.x += e.rush.x * v; e.y += e.rush.y * v; e.face = e.rush.x >= 0 ? 1 : -1; }
-        else if (d > e.r) { e.x += (dx / d) * v; e.y += (dy / d) * v; if (Math.abs(dx) > 4) e.face = dx > 0 ? 1 : -1; }
+        else if (d > e.r) { if (this.props && !e.boss && !ENEMIES[e.kind].fly) way = detour(this, e, p, dt); e.x += (way ? way.x : dx / d) * v; e.y += (way ? way.y : dy / d) * v; if (Math.abs(dx) > 4) e.face = dx > 0 ? 1 : -1; }
       }
       if (busy) e.kx = e.ky = 0;
       if (e.kx || e.ky) {
@@ -458,7 +460,7 @@ export class World {
         }
       }
       if (this.props && !e.fixed) { // 기물: 걷는 몬스터는 막히고, 나는 것은 넘고, 보스는 부순다
-        if (e.boss) { if (!e.air) chop(this, e.x, e.y, e.r * 0.8, true); } else if (!e.rush && !ENEMIES[e.kind].fly) this.props.push(this.map, e, Math.min(12, e.r), 0.7);
+        if (e.boss) { if (!e.air) chop(this, e.x, e.y, e.r * 0.8, true); } else if (!e.rush && !ENEMIES[e.kind].fly) this.props.push(this.map, e, Math.min(12, e.r), way ? 0.1 : 0.7);
       }
       if (d < e.r + PLAYER_R && e.freeze <= 0 && !e.air && !e.run && e.dmg > 0) this.as(p, () => this.hurt(e.dmg, e.kind));
       if (this.phase !== 'play') return;
@@ -570,7 +572,7 @@ export class World {
     const got = new Map(); const big = new Map(); // big = 이번에 주운 가장 큰 보석
     for (const g of this.gems) {
       if (!g.pull) {
-        for (const p of list) if ((p.x - g.x) ** 2 + (p.y - g.y) ** 2 < (PICK_RANGE * p.stats.magnet) ** 2) { g.pull = 120; g.to = p; break; }
+        for (const p of list) if ((p.x - g.x) ** 2 + (p.y - g.y) ** 2 < (PICK_RANGE * p.stats.magnet * (p.bot === null || this.pvp ? 1 : BOTS[p.bot].gem[2])) ** 2) { g.pull = 120; g.to = p; break; }
       }
       if (!g.pull) continue;
       if (!g.to || g.to.down || g.to.gone) g.to = this.closest(g.x, g.y);
@@ -654,15 +656,15 @@ export class World {
       const have = !!this.passive(w.pair);
       return {
         ...o, cls: w.cls, bonus: isMyClass(this.hero, o.id), icon: o.id, name: w.name, text: o.level === 1 ? w.desc : upText(o.id, o.level), tag: o.level === 1 ? '새 무기' : `레벨 ${o.level}`,
-        pair: { icon: `p_${w.pair}`, name: PASSIVES[w.pair].name, have, to: `${o.id}2`, made: w.evo.name },
-        mix: fusionsOf(o.id).filter((f) => this.weapon(f.mate)).map((f) => ({ icon: f.mate, name: WEAPONS[f.mate].name, to: f.id, made: FUSIONS[f.id].name })),
+        pair: { icon: `p_${w.pair}`, name: PASSIVES[w.pair].name, have, lv: this.passive(w.pair)?.level, to: `${o.id}2`, made: w.evo.name },
+        mix: fusionsOf(o.id).filter((f) => this.weapon(f.mate)).map((f) => ({ icon: f.mate, name: WEAPONS[f.mate].name, lv: this.weapon(f.mate).level, to: f.id, made: FUSIONS[f.id].name })),
       };
     }
     const p = PASSIVES[o.id];
     const mates = Object.keys(WEAPONS).filter((id) => WEAPONS[id].pair === o.id); const mate = mates.find((id) => this.weapon(id)) ?? mates[0]; // 짝이 여럿이면 가진 무기부터
     return {
       ...o, icon: `p_${o.id}`, name: p.name, text: statText(p.stat, p.per), tag: o.level === 1 ? '새 아이템' : `레벨 ${o.level}`,
-      pair: mate ? { icon: mate, name: WEAPONS[mate].name, have: !!this.weapon(mate), to: `${mate}2`, made: WEAPONS[mate].evo.name } : null,
+      pair: mate ? { icon: mate, name: WEAPONS[mate].name, have: !!this.weapon(mate), lv: this.weapon(mate)?.level, to: `${mate}2`, made: WEAPONS[mate].evo.name } : null,
     };
   }
 

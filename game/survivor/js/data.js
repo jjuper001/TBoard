@@ -99,25 +99,25 @@ export const ULT_COLOR = { whip: '255,90,110', axe: '255,170,80', aura: '255,225
 
 /** 캐릭터: 직업(cls) + 처음 무기 하나 + 타고난 능력 */
 export const HEROES = {
-  leon:  { name: '레온', cls: 'warrior', job: '뱀파이어 사냥꾼', weapon: 'whip', bonus: { maxHp: 20, regen: 0.2 } },
+  leon:  { name: '레온', cls: 'warrior', job: '붉은 망토 검사', weapon: 'whip', bonus: { maxHp: 20, regen: 0.2 } },
   iris:  { name: '이리스', cls: 'mage', job: '견습 마법사', weapon: 'wand', bonus: { cooldown: -0.1 } },
   kain:  { name: '카인', cls: 'rogue', job: '그림자 도적', weapon: 'knife', bonus: { move: 0.15, maxHp: -10 } },
   bron:  { name: '브론', cls: 'warrior', job: '드워프 전사', weapon: 'axe', bonus: { might: 0.15, armor: 1, move: -0.05 } },
   morga: { name: '모르가', cls: 'rogue', job: '밤의 수확자', weapon: 'scythe', bonus: { luck: 0.3, area: 0.1, maxHp: -10 } },
   elio:  { name: '엘리오', cls: 'mage', job: '떠돌이 사서', weapon: 'book', bonus: { growth: 0.15 } },
   igni:  { name: '이그니', cls: 'mage', job: '불꽃 술사', weapon: 'fire', bonus: { might: 0.2, maxHp: -10 } },
-  sera:  { name: '세라', cls: 'warrior', job: '빛의 사제', weapon: 'aura', bonus: { regen: 0.5, armor: 1 } },
-  toxi:  { name: '톡시', cls: 'rogue', job: '독 연금술사', weapon: 'poison', bonus: { duration: 0.2, magnet: 0.25 } },
+  sera:  { name: '세라', cls: 'warrior', job: '빛의 성기사', weapon: 'aura', bonus: { regen: 0.5, armor: 1 } },
+  toxi:  { name: '톡시', cls: 'rogue', job: '독 암살자', weapon: 'poison', bonus: { duration: 0.2, magnet: 0.25 } },
   volt:  { name: '볼트', cls: 'warrior', job: '천둥 기사', weapon: 'bolt', bonus: { area: 0.2, maxHp: 10 } },
   yuki:  { name: '유키', cls: 'mage', job: '서리 무녀', weapon: 'ice', bonus: { speed: 0.2, armor: 1 } },
   gareth: { name: '가렛', cls: 'warrior', job: '왕실 창기사', weapon: 'spear', skill: 'charge', bonus: { armor: 1, maxHp: 10 } },
   toram: { name: '토람', cls: 'warrior', job: '대지의 수문장', weapon: 'hammer', skill: 'quake', bonus: { maxHp: 30, move: -0.05 } },
-  rina:  { name: '리나', cls: 'warrior', job: '쌍검 무희', weapon: 'whip', skill: 'whirl', bonus: { might: 0.1, move: 0.05 } },
+  rina:  { name: '리나', cls: 'warrior', job: '쌍검 투사', weapon: 'whip', skill: 'whirl', bonus: { might: 0.1, move: 0.05 } },
   aldo:  { name: '알도', cls: 'warrior', job: '황금 성전사', weapon: 'aura', skill: 'guard', bonus: { armor: 2, move: -0.05 } },
   zephy: { name: '제피', cls: 'rogue', job: '그림자 닌자', weapon: 'knife', skill: 'shadow', bonus: { move: 0.12, maxHp: -10 } },
   miko:  { name: '미코', cls: 'rogue', job: '폭탄 장인', weapon: 'mine', skill: 'bombs', bonus: { area: 0.15 } },
-  loka:  { name: '로카', cls: 'rogue', job: '연막 술사', weapon: 'poison', skill: 'smoke', bonus: { duration: 0.15, luck: 0.15 } },
-  nari:  { name: '나리', cls: 'rogue', job: '바람 곡예사', weapon: 'scythe', skill: 'fan', bonus: { speed: 0.15, magnet: 0.25 } },
+  loka:  { name: '로카', cls: 'rogue', job: '연막 자객', weapon: 'poison', skill: 'smoke', bonus: { duration: 0.15, luck: 0.15 } },
+  nari:  { name: '나리', cls: 'rogue', job: '바람 도둑', weapon: 'scythe', skill: 'fan', bonus: { speed: 0.15, magnet: 0.25 } },
   orion: { name: '오리온', cls: 'mage', job: '별 점성술사', weapon: 'beam', bonus: { area: 0.1, luck: 0.1 } },
   selene: { name: '셀렌', cls: 'mage', job: '영혼 인도자', weapon: 'spirit', bonus: { duration: 0.2, maxHp: -10 } },
   frey:  { name: '프레이', cls: 'mage', job: '빙결 현자', weapon: 'ice', bonus: { cooldown: -0.08 } },
@@ -139,10 +139,10 @@ export const isMyClass = (hero, weapon) => HEROES[hero].cls === WEAPONS[weapon].
  */
 export const WEAPONS = {
   whip: {
-    name: '가시 채찍', cls: 'warrior', desc: '바라보는 쪽을 넓게 휘둘러요. 개수가 늘면 뒤쪽도 때려요', pair: 'heart',
+    name: '기사의 대검', cls: 'warrior', desc: '바라보는 쪽을 크게 베어요. 개수가 늘면 뒤쪽도 베어요', pair: 'heart',
     base: { dmg: 14, cd: 1.25, n: 1, area: 1, speed: 1, dur: 0.18, pierce: 999, knock: 60 },
     up: [{ n: 1 }, { dmg: 5 }, { dmg: 5, area: 0.1 }, { dmg: 5 }, { area: 0.15, cd: -0.1 }, { dmg: 6 }, { dmg: 8, area: 0.15 }],
-    evo: { name: '핏빛 채찍', desc: '때릴 때마다 체력을 조금 훔쳐요', set: { dmg: 58, cd: 1.0, n: 2, area: 1.65 } },
+    evo: { name: '핏빛 대검', desc: '벨 때마다 체력을 조금 훔쳐요', set: { dmg: 58, cd: 1.0, n: 2, area: 1.65 } },
   },
   wand: {
     name: '마법 지팡이', cls: 'mage', desc: '가장 가까운 적에게 마법탄을 쏴요', pair: 'tome',
@@ -181,10 +181,10 @@ export const WEAPONS = {
     evo: { name: '지옥불', desc: '화면을 뒤덮는 큰 폭발을 일으켜요', set: { dmg: 78, cd: 1.35, n: 4, area: 2, speed: 240 } },
   },
   aura: {
-    name: '빛의 성역', cls: 'warrior', desc: '내 둘레의 적을 계속 태워요', pair: 'regen',
+    name: '성기사의 방패', cls: 'warrior', desc: '방패의 빛이 내 둘레의 적을 계속 태워요', pair: 'regen',
     base: { dmg: 5, cd: 0.5, n: 1, area: 1, speed: 1, dur: 1, pierce: 999, knock: 14 },
     up: [{ area: 0.25 }, { dmg: 3 }, { area: 0.2 }, { dmg: 3, cd: -0.05 }, { area: 0.2 }, { dmg: 4 }, { dmg: 4, area: 0.25 }],
-    evo: { name: '태양의 성역', desc: '성역 안에서 쓰러뜨리면 체력을 회복해요', set: { dmg: 30, cd: 0.38, area: 2.5 } },
+    evo: { name: '태양의 방패', desc: '빛 안에서 쓰러뜨리면 체력을 회복해요', set: { dmg: 30, cd: 0.38, area: 2.5 } },
   },
   poison: {
     name: '독병', cls: 'rogue', desc: '가까운 땅에 깨뜨려 독 웅덩이를 만들어요', pair: 'magnet',
@@ -193,7 +193,7 @@ export const WEAPONS = {
     evo: { name: '죽음의 안개', desc: '독 안개가 나를 따라 움직이며 번져요', set: { dmg: 28, cd: 2.4, n: 5, area: 1.9, dur: 4.2 } },
   },
   bolt: {
-    name: '번개 반지', cls: 'warrior', desc: '화면 안 아무 적에게나 벼락을 내려요', pair: 'ring',
+    name: '천둥 검', cls: 'warrior', desc: '검을 치켜들어 화면 안 아무 적에게나 벼락을 내려요', pair: 'ring',
     base: { dmg: 21, cd: 2.3, n: 2, area: 1, speed: 1, dur: 0.25, pierce: 999, knock: 0 },
     up: [{ n: 1 }, { dmg: 10, area: 0.2 }, { n: 1 }, { dmg: 12 }, { n: 1, area: 0.2 }, { dmg: 14 }, { n: 2 }],
     evo: { name: '천둥의 심판', desc: '같은 자리에 벼락이 두 번 떨어져요', set: { dmg: 78, cd: 1.7, n: 9, area: 1.9 } },
@@ -217,10 +217,10 @@ export const WEAPONS = {
     evo: { name: '산을 부수는 망치', desc: '땅울림이 연달아 멀리 퍼져요', set: { dmg: 60, cd: 1.3, n: 2, area: 1.9 } },
   },
   mine: {
-    name: '폭발 룬', cls: 'rogue', desc: '발밑에 놓은 룬을 적이 밟으면 터져요', pair: 'might',
+    name: '폭발 덫', cls: 'rogue', desc: '발밑에 놓은 덫을 적이 밟으면 터져요', pair: 'might',
     base: { dmg: 24, cd: 1.9, n: 1, area: 1, speed: 1, dur: 7, pierce: 1, knock: 60 },
     up: [{ n: 1 }, { dmg: 9 }, { area: 0.2 }, { n: 1 }, { dmg: 12 }, { area: 0.2, cd: -0.3 }, { n: 1, dmg: 14 }],
-    evo: { name: '심판의 룬', desc: '커다란 룬이 사방에 깔려요', set: { dmg: 72, cd: 1.3, n: 5, area: 1.8 } },
+    evo: { name: '지뢰밭', desc: '커다란 덫이 사방에 깔려요', set: { dmg: 72, cd: 1.3, n: 5, area: 1.8 } },
   },
   beam: {
     name: '별의 광선', cls: 'mage', desc: '빛줄기가 한 줄의 적을 모두 태워요', pair: 'candle',
@@ -280,14 +280,12 @@ export const PASSIVES = {
 };
 
 /**
- * 기술의 등급 1~5 (사용자 요청 2026-12-27 "중요도와 강도에 따라"): 아이콘 테두리 색만 정하고 세기에는 영향이 없다.
- * 무기 = 레벨 8로 혼자 싸우게 해 잰 1초 피해가 바탕. 제자리에서 재면 유리한 것(불꽃 발자국·폭발 룬)은 한 등급 낮추고, 느리게 하는 고드름은 하나 올림
- * 아이템 = 모든 무기에 도움이 되는 것일수록 높게
+ * 기술의 힘 1~5: 합체의 단계(테두리 모양)를 정하고, 결합 공식이 많을 때 센 것부터 보여 주는 데만 쓴다. 화면에 등급으로 드러내지 않는다 (사용자 요청 2026-12-27)
+ * 무기 = 레벨 8로 혼자 싸우게 해 잰 1초 피해가 바탕. 제자리에서 재면 유리한 것(불꽃 발자국·폭발 덫)은 하나 낮추고, 느리게 하는 고드름은 하나 올림
  */
-export const GRADES = [null, '일반', '고급', '희귀', '영웅', '전설'];
-const GRADE_LISTS = [[], ['wand', 'knife', 'spirit', 'bow', 'p_magnet', 'p_clover'], ['axe', 'book', 'ice', 'p_glove', 'p_spell', 'p_boots', 'p_regen'], ['aura', 'whip', 'beam', 'spear', 'p_heart', 'p_armor', 'p_crown'], ['trail', 'mine', 'poison', 'hammer', 'p_tome', 'p_candle'], ['fire', 'bolt', 'scythe', 'p_might', 'p_ring']];
-/** 그림 이름(무기 id, 아이템 p_id) → 등급. 없으면 0 */
-export const gradeOf = (name) => Math.max(0, GRADE_LISTS.findIndex((l) => l.includes(name)));
+const POWER_LISTS = [[], ['wand', 'knife', 'spirit', 'bow', 'p_magnet', 'p_clover'], ['axe', 'book', 'ice', 'p_glove', 'p_spell', 'p_boots', 'p_regen'], ['aura', 'whip', 'beam', 'spear', 'p_heart', 'p_armor', 'p_crown'], ['trail', 'mine', 'poison', 'hammer', 'p_tome', 'p_candle'], ['fire', 'bolt', 'scythe', 'p_might', 'p_ring']];
+/** 그림 이름(무기 id, 아이템 p_id) → 힘. 없으면 0 */
+export const powerOf = (name) => Math.max(0, POWER_LISTS.findIndex((l) => l.includes(name)));
 /**
  * 합체: 서로 어울리는 무기 둘을 모두 최고 레벨까지 키우고 상자를 열면 하나로 합쳐진다 (사용자 요청 2026-12-26 "연관되 기술끼리 복합").
  * 둘 다 진화한 힘으로 함께 나가고(FUSE_BOOST배) extra가 더해진다(every초마다, 피해 dmg). 무기 칸이 하나 비어 새 기술을 배울 수 있다
@@ -296,14 +294,14 @@ export const gradeOf = (name) => Math.max(0, GRADE_LISTS.findIndex((l) => l.incl
 export const FUSE_BOOST = { dmg: 1.2, area: 1.1 };
 export const FUSIONS = {
   f_inferno: { name: '지옥불 행진', kin: '불', parts: ['fire', 'trail'], extra: 'burst', every: 2.4, dmg: 70, desc: '화염구와 불길에 큰 폭발이 더해져요' },
-  f_volcano: { name: '화산 룬', kin: '불', parts: ['fire', 'mine'], extra: 'burst', every: 2, dmg: 75, desc: '밟으면 터지는 룬과 화염구가 화산처럼 터져요' },
+  f_volcano: { name: '화산 덫', kin: '불', parts: ['fire', 'mine'], extra: 'burst', every: 2, dmg: 75, desc: '밟으면 터지는 덫과 화염구가 화산처럼 터져요' },
   f_lava: { name: '용암 지대', kin: '불', parts: ['mine', 'trail'], extra: 'quake', every: 2.6, dmg: 80, desc: '불길이 깔린 땅이 갈라지며 터져요' },
   f_blades: { name: '칼날 폭풍', kin: '칼날', parts: ['knife', 'scythe'], extra: 'blades', every: 1.6, dmg: 45, desc: '단검과 낫이 사방으로 휘몰아쳐요' },
   f_reaper: { name: '처형자의 원무', kin: '칼날', parts: ['axe', 'scythe'], extra: 'blades', every: 1.8, dmg: 50, desc: '도끼와 낫이 큰 원을 그리며 돌아요' },
   f_armory: { name: '무기고 개방', kin: '칼날', parts: ['knife', 'axe'], extra: 'blades', every: 1.6, dmg: 45, desc: '던질 수 있는 것은 모두 던져요' },
-  f_thornlance: { name: '가시 창술', kin: '전투', parts: ['whip', 'spear'], extra: 'blades', every: 1.8, dmg: 48, desc: '휘두르고 찌르는 틈에 가시가 날아가요' },
+  f_thornlance: { name: '검창 난무', kin: '전투', parts: ['whip', 'spear'], extra: 'blades', every: 1.8, dmg: 48, desc: '베고 찌르는 틈에 칼날이 날아가요' },
   f_giant: { name: '거인의 분노', kin: '전투', parts: ['axe', 'hammer'], extra: 'quake', every: 2.2, dmg: 90, desc: '도끼를 던지고 땅을 뒤흔들어요' },
-  f_crusade: { name: '성기사의 돌격', kin: '전투', parts: ['spear', 'aura'], extra: 'rays', every: 2.2, dmg: 60, desc: '성역 안에서 빛나는 창을 내질러요' },
+  f_crusade: { name: '성기사의 돌격', kin: '전투', parts: ['spear', 'aura'], extra: 'rays', every: 2.2, dmg: 60, desc: '방패를 앞세우고 빛나는 창을 내질러요' },
   f_hunter: { name: '바람 사냥꾼', kin: '사냥', parts: ['knife', 'bow'], extra: 'blades', every: 1.4, dmg: 42, desc: '화살과 단검이 바람처럼 쏟아져요' },
   f_pierce: { name: '꿰뚫는 별', kin: '사냥', parts: ['spear', 'bow'], extra: 'rays', every: 2, dmg: 58, desc: '창과 화살이 빛줄기가 되어 꿰뚫어요' },
   f_thunder: { name: '천둥 망치', kin: '벼락', parts: ['bolt', 'hammer'], extra: 'storm', every: 1.8, dmg: 70, desc: '땅을 칠 때 하늘에서 벼락이 쏟아져요' },
@@ -313,16 +311,15 @@ export const FUSIONS = {
   f_prism: { name: '얼음 프리즘', kin: '얼음', parts: ['ice', 'beam'], extra: 'rays', every: 1.9, dmg: 58, desc: '고드름에 꺾인 빛이 사방으로 뻗어요' },
   f_archmage: { name: '대마도서', kin: '마법', parts: ['wand', 'book'], extra: 'burst', every: 2.2, dmg: 62, desc: '책장이 넘어갈 때마다 마법이 터져요' },
   f_starfall: { name: '별빛 포화', kin: '마법', parts: ['wand', 'beam'], extra: 'rays', every: 1.8, dmg: 56, desc: '마법탄과 빛줄기를 쉬지 않고 쏴요' },
-  f_heaven: { name: '천상의 빛', kin: '빛', parts: ['aura', 'beam'], extra: 'rays', every: 1.8, dmg: 60, desc: '성역에서 빛기둥이 뻗어 나가요' },
-  f_scripture: { name: '성스러운 경전', kin: '빛', parts: ['aura', 'book'], extra: 'rays', every: 2.2, dmg: 60, desc: '빛나는 책이 성역을 지켜요' },
+  f_heaven: { name: '천상의 빛', kin: '빛', parts: ['aura', 'beam'], extra: 'rays', every: 1.8, dmg: 60, desc: '빛나는 방패에서 빛기둥이 뻗어 나가요' },
+  f_scripture: { name: '성스러운 경전', kin: '빛', parts: ['aura', 'book'], extra: 'rays', every: 2.2, dmg: 60, desc: '빛나는 책과 방패가 나를 지켜요' },
   f_curse: { name: '저주의 안개', kin: '죽음', parts: ['poison', 'spirit'], extra: 'venom', every: 2.4, dmg: 26, desc: '독 안개 속에서 혼령이 쫓아가요' },
   f_harvest: { name: '사신의 부름', kin: '죽음', parts: ['scythe', 'spirit'], extra: 'blades', every: 1.8, dmg: 48, desc: '낫이 지나간 자리에서 혼령이 일어나요' },
-  f_plague: { name: '역병 지뢰', kin: '독', parts: ['poison', 'mine'], extra: 'venom', every: 2.2, dmg: 28, desc: '룬이 터진 자리에 독이 고여요' },
+  f_plague: { name: '역병 지뢰', kin: '독', parts: ['poison', 'mine'], extra: 'venom', every: 2.2, dmg: 28, desc: '덫이 터진 자리에 독이 고여요' },
   f_viper: { name: '독사의 화살', kin: '독', parts: ['poison', 'bow'], extra: 'venom', every: 2.2, dmg: 27, desc: '화살이 꽂힌 자리에 독이 번져요' },
 };
-/** 합체의 단계 1~3: 두 무기의 등급을 더해서 (5까지 1단계, 7까지 2단계, 그 위 3단계). 테두리 모양이 점점 화려해진다 */
-export const FUSE_STEPS = [null, '합체', '강한 합체', '궁극의 합체'];
-export const fuseStep = (id) => { const n = FUSIONS[id].parts.reduce((t, x) => t + gradeOf(x), 0); return n <= 5 ? 1 : n <= 7 ? 2 : 3; };
+/** 합체의 단계 1~3: 두 무기의 힘을 더해서 (5까지 1단계, 7까지 2단계, 그 위 3단계). 테두리 모양이 점점 화려해진다 */
+export const fuseStep = (id) => { const n = FUSIONS[id].parts.reduce((t, x) => t + powerOf(x), 0); return n <= 5 ? 1 : n <= 7 ? 2 : 3; };
 /** 이 무기와 합쳐지는 것들: [{ id 합체, mate 짝 무기 }] */
 export const fusionsOf = (id) => Object.entries(FUSIONS).filter(([, f]) => f.parts.includes(id)).map(([key, f]) => ({ id: key, mate: f.parts[f.parts[0] === id ? 1 : 0] }));
 export const skillName = (w) => FUSIONS[w.id]?.name ?? (w.evolved ? WEAPONS[w.id].evo.name : WEAPONS[w.id].name);
@@ -384,12 +381,15 @@ export const BOSS_POWER = [
 /** 기술 이름. 순서가 번호라서(codec.js) 새 기술은 맨 뒤에 넣는다 (16개까지) */
 /**
  * 봇의 세기 0 상 · 1 중 · 2 하 (사용자 요청 2026-12-26). react = 보스 안내를 알아채기까지 초, think = 다시 생각하는 간격(초), see = 안내를 알아챌 확률,
+ * 함께 버티기의 성격(사용자 요청 2026-12-27, 상이 가장 든든하고 하로 갈수록 반감): gem = 경험치 보석을 찾는 거리·욕심·줍는 거리의 배율, item = 도움 아이템 욕심(0이면 사람에게 양보하고 비켜 감),
+ * eat = 체력이 이 비율 아래면 먹으러 감, near·far = 사람에게서 떨어지는 거리(화면 수, near부터 돌아오고 far면 다른 일을 멈추고 옴), roam = 혼자 돌아다니는 거리(화면 수),
+ * help = 쓰러진 친구를 알아채기까지 초와 살리려는 마음, hurry = 멀어졌거나 살리러 갈 때 걸음의 배율
  * wits = 무기를 고르는 눈(1이면 합체·진화·내 계열을 노림), worth = 몬스터를 늘릴 때 몇 사람 몫인가, power = 피해와 체력의 배율
  */
 export const BOTS = [
-  { name: '상', react: 0.2, think: 0.09, see: 1, wits: 1, worth: 1, power: 1.12 },
-  { name: '중', react: 0.45, think: 0.16, see: 0.8, wits: 0.5, worth: 0.8, power: 0.9 },
-  { name: '하', react: 0.8, think: 0.3, see: 0.5, wits: 0, worth: 0.55, power: 0.68 },
+  { name: '상', react: 0.2, think: 0.09, see: 1, wits: 1, worth: 1, power: 1.12, gem: [460, 8, 1.8], item: 0, eat: 0.35, near: 0.7, far: 1.2, roam: 0, help: [0, 16], hurry: 1.4 },
+  { name: '중', react: 0.45, think: 0.16, see: 0.8, wits: 0.5, worth: 0.8, power: 0.9, gem: [230, 1.6, 0.75], item: 2.2, eat: 0.55, near: 0.9, far: 1.9, roam: 1.2, help: [1.5, 9], hurry: 1.2 },
+  { name: '하', react: 0.8, think: 0.3, see: 0.5, wits: 0, worth: 0.55, power: 0.68, gem: [0, 0, 0.35], item: 5, eat: 1.1, near: 2.4, far: 4, roam: 3, help: [3, 10], hurry: 1.15 },
 ];
 /** 봇의 이름표 */
 export const botName = (hero, level) => `🤖 ${HEROES[hero].name}·${BOTS[level].name}`;

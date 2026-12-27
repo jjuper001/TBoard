@@ -1,6 +1,6 @@
 // 📖 기술 가이드: 진화와 합체 공식을 모은 팝업. 처음 화면·준비 화면·멈춤 창의 단추(data-a="guide")로 연다. 내용은 data.js에서 저절로 만든다
-import { WEAPONS, PASSIVES, FUSIONS, CLASSES, MAX_LEVEL, GRADES, gradeOf, FUSE_STEPS, fuseStep } from './data.js?v=2a985c5';
-import { icon } from './ui.js?v=2a985c5';
+import { WEAPONS, PASSIVES, FUSIONS, CLASSES, MAX_LEVEL } from './data.js?v=45605b5';
+import { icon } from './ui.js?v=45605b5';
 
 export const guideButton = (cls = '') => `<button class="ghost ${cls}" data-a="guide">📖 기술 가이드 <small>진화·합체 공식</small></button>`;
 
@@ -13,15 +13,9 @@ const evolutions = () => Object.entries(CLASSES).map(([cls, k]) => list(`${k.ico
 const fusions = () => [...new Set(Object.values(FUSIONS).map((f) => f.kin))].map((kin) => list(`${kin} 갈래`, Object.entries(FUSIONS).filter(([, f]) => f.kin === kin)
   .map(([id, f]) => row(weapon(f.parts[0]), weapon(f.parts[1]), id, f.name, f.desc)))).join('');
 
-const chips = (all) => `<div class="chips">${all.map(([id, name]) => `<span>${icon(id, 34)}<b>${name}</b></span>`).join('')}</div>`;
-const skills = [...Object.entries(WEAPONS).map(([id, w]) => [id, w.name]), ...Object.entries(PASSIVES).map(([id, p]) => [`p_${id}`, p.name])];
-const grades = () => GRADES.map((name, g) => (g ? `<h3>${g}등급 ${name}</h3>${chips(skills.filter(([id]) => gradeOf(id) === g))}` : '')).reverse().join('')
-  + FUSE_STEPS.map((name, n) => (n ? `<h3>${name}</h3>${chips(Object.entries(FUSIONS).filter(([id]) => fuseStep(id) === n).map(([id, f]) => [id, f.name]))}` : '')).join('');
-
 const TABS = {
   evo: { name: '⬆️ 진화', count: Object.keys(WEAPONS).length, how: `무기를 레벨 ${MAX_LEVEL}까지 키우고, 짝 아이템을 가진 채 상자를 열면 진화해요. 짝 아이템은 레벨이 낮아도 돼요`, body: evolutions },
-  mix: { name: '🔗 합체', count: Object.keys(FUSIONS).length, how: `무기 둘을 모두 레벨 ${MAX_LEVEL}까지 키우고 상자를 열면 하나로 합쳐져요. 무기 칸도 하나 비어요`, body: fusions },
-  rank: { name: '🏅 등급', count: '', how: '테두리 색이 기술의 등급이에요. 진화하면 여덟모 테두리로, 합체하면 특별한 모양으로 바뀌어요', body: grades },
+  mix: { name: '🔗 합체', count: Object.keys(FUSIONS).length, how: `무기 둘을 모두 레벨 ${MAX_LEVEL}까지 키우고 상자를 열면 하나로 합쳐져요. 무기 칸도 하나 비어요. 센 기술끼리 합칠수록 테두리가 화려해져요`, body: fusions },
 };
 
 let opened = null;
@@ -31,7 +25,7 @@ export function openGuide(root) {
   const el = document.createElement('dialog'); el.className = 'guide'; el.setAttribute('aria-label', '기술 가이드');
   const draw = (tab) => {
     el.innerHTML = `<header><h2>📖 기술 가이드</h2><button class="round" data-x aria-label="닫기">✕</button>
-      <div class="tabs">${Object.entries(TABS).map(([id, t]) => `<button data-tab="${id}" aria-pressed="${id === tab}">${t.name}${t.count && ` ${t.count}`}</button>`).join('')}</div></header>
+      <div class="tabs">${Object.entries(TABS).map(([id, t]) => `<button data-tab="${id}" aria-pressed="${id === tab}">${t.name} ${t.count}</button>`).join('')}</div></header>
       <div class="list"><p>${TABS[tab].how}</p>${TABS[tab].body()}</div>`;
   };
   draw('evo');

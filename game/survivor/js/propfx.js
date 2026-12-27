@@ -5,7 +5,7 @@ const LOOKS = {
   desert: { tree: [['e0', 1.7], ['e1', 1.7]], statue: [['e2', 1.5], ['e3', 1.6], ['e4', 1.5]], leaf: '#8f9a4c' },
   lake: { tree: [['d0', 1.9], ['l0', 1.9], ['d2', 1.9]], statue: [['l1', 1.5], ['l2', 1.5]], leaf: '#4fa56a' },
   snow: { tree: [['n0', 1.9], ['n1', 1.9]], statue: [['m2', 1.5]], leaf: '#dff2ff' },
-  rock: { tree: [['m0', 2.3], ['mine', 2.2]], statue: [['m3', 1.5], ['m1', 1.6]], leaf: '#a09484' },
+  rock: { tree: [['m0', 2.3], ['boulder', 2.2]], statue: [['m3', 1.5], ['m1', 1.6]], leaf: '#a09484' },
 };
 const DUST = { statue: '#b8bcc4', crate: '#c08a45', spring: '#ff8d8d' };
 

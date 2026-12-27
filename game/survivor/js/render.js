@@ -1,18 +1,18 @@
 // 판타지 서바이벌 그리기 (캔버스). world(혼자·판을 여는 사람은 World, 참가한 사람은 Replica)를 읽기만 하고, 생긴 일로 번쩍임·숫자를 만든다
-import { grow, isMine } from './codec.js?v=2a985c5';
-import { ATLAS, ATLAS_VERSION } from './atlas.js?v=2a985c5';
-import { cloudFrom } from './pvp.js?v=2a985c5';
-import { gemSize } from './game.js?v=2a985c5';
-import { BOSS_POWER, BOSS_MOVES, BOSS_WALL, reviveTime, HEROES, ULTS, ULT_COLOR } from './data.js?v=2a985c5';
-import { drawUlt, drawUltHero, route } from './ultfx.js?v=2a985c5';
-import { PFX, PFX_VERSION } from './pfx.js?v=2a985c5';
-import { Gait } from './gait.js?v=2a985c5';
-import { PropArt, LOW_DECO } from './propfx.js?v=2a985c5';
-import { MOVES } from './boss.js?v=2a985c5';
-import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=2a985c5';
-import { boomLife, drawBoom, drawFireball, drawBurning, drawRune } from './firefx.js?v=2a985c5';
-import { crowdPlan, weakShot, weakZone, weakAura, weakFx } from './crowd.js?v=2a985c5';
-import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=2a985c5';
+import { grow, isMine } from './codec.js?v=45605b5';
+import { ATLAS, ATLAS_VERSION } from './atlas.js?v=45605b5';
+import { cloudFrom } from './pvp.js?v=45605b5';
+import { gemSize } from './game.js?v=45605b5';
+import { BOSS_POWER, BOSS_MOVES, BOSS_WALL, reviveTime, HEROES, ULTS, ULT_COLOR } from './data.js?v=45605b5';
+import { drawUlt, drawUltHero, route } from './ultfx.js?v=45605b5';
+import { PFX, PFX_VERSION } from './pfx.js?v=45605b5';
+import { Gait } from './gait.js?v=45605b5';
+import { PropArt, LOW_DECO } from './propfx.js?v=45605b5';
+import { MOVES } from './boss.js?v=45605b5';
+import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=45605b5';
+import { boomLife, drawBoom, drawFireball, drawBurning, drawTrap } from './firefx.js?v=45605b5';
+import { crowdPlan, weakShot, weakZone, weakAura, weakFx } from './crowd.js?v=45605b5';
+import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=45605b5';
 
 const TAU = Math.PI * 2;
 const PFX_URL = `${new URL('../img/pfx.webp', import.meta.url).href.split('?')[0]}?v=${PFX_VERSION}`;
@@ -23,7 +23,7 @@ const LOW_FX = new Set(['wave', 'puff']); const PICK_TYPES = new Set(['pick', 'r
 const BOSS_RIM = '#ff3d4a'; const ITEM_RIM = '#fff3b0'; // 이펙트에 덮여도 보이게 그 위에 그리는 테두리
 const waveLife = (e) => (e.tone === 1 ? 0.8 : e.tone === 2 && e.r > 80 ? 0.95 : 0.38);
 export const ATLAS_URL = `${new URL('../img/atlas.png', import.meta.url).href.split('?')[0]}?v=${ATLAS_VERSION}`;
-const FIREBALL = { s_flame: 8, s_flame2: 11 }; const RUNES = new Set(['mine', 'mine2']); // 불 이펙트로 그리는 것
+const FIREBALL = { s_flame: 8, s_flame2: 11 }; const TRAPS = new Set(['mine', 'mine2']); // 불 이펙트로 그리는 것
 const LEFT_ART = new Set(['s_arrow', 's_spear']); // 왼쪽을 보고 그려진 화살
 /** 맵마다 땅 타일(k = 0~39 무작위), 느려지는 땅 그림, 꾸미기 [그림, 크기] */
 const LOOK = {
@@ -32,7 +32,7 @@ const LOOK = {
   lake: { tile: (k) => (k < 5 ? `g${3 + (k % 3)}` : `g${k % 3}`), tint: 'rgba(90,190,140,.16)', deco: [['d0', 1.9], ['d2', 1.9], ['l0', 1.9], ['d7', 1.25], ['d7', 1.25], ['d7', 1.1], ['l1', 1.4], ['l2', 1.4], ['d3', 1.25]], many: 44, patch: { fill: ['water0', 'water1', 'water2', 'water3'], deep: ['deep0', 'deep1', 'deep2', 'deep3'], rim: 'rgba(196,176,112,.95)', foam: 'rgba(235,255,255,.8)' } },
 };
 LOOK.snow = { tile: (k) => `snow${k % 4}`, tint: 'rgba(150,190,240,.12)', deco: [['n0', 1.9], ['n0', 1.7], ['n1', 1.9], ['n1', 1.6], ['n2', 1.25], ['n2', 1.2], ['n4', 1.5], ['n4', 1.2], ['d3', 1.25], ['m2', 1.4]], many: 44, patch: { fill: ['iced0', 'iced1', 'iced2', 'iced3'], deep: null, rim: 'rgba(120,160,205,.9)', foam: 'rgba(240,252,255,.9)' } };
-LOOK.rock = { tile: (k) => `rock${k % 4}`, tint: 'rgba(90,70,40,.12)', deco: [['m0', 2.6], ['m0', 2.1], ['m0', 1.6], ['mine', 2.4], ['mine', 1.7], ['e0', 1.2], ['m1', 1.4], ['d4', 1.4], ['m3', 1.5]], many: 46, patch: { fill: ['rubble0', 'rubble1', 'rubble2', 'rubble3'], deep: null, rim: 'rgba(48,38,28,.85)', foam: 'rgba(170,150,120,.5)' } };
+LOOK.rock = { tile: (k) => `rock${k % 4}`, tint: 'rgba(90,70,40,.12)', deco: [['m0', 2.6], ['m0', 2.1], ['m0', 1.6], ['boulder', 2.4], ['boulder', 1.7], ['e0', 1.2], ['m1', 1.4], ['d4', 1.4], ['m3', 1.5]], many: 46, patch: { fill: ['rubble0', 'rubble1', 'rubble2', 'rubble3'], deep: null, rim: 'rgba(48,38,28,.85)', foam: 'rgba(170,150,120,.5)' } };
 const RIVER = LOOK.lake.patch; const CHUNK = 512; // 겨루기 땅은 이 크기로 잘라 한 번 그려 두고 다시 쓴다
 const make = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
@@ -302,7 +302,7 @@ export class Renderer {
     this.c = main; main.globalAlpha = see * k; main.drawImage(o, left, top, o.width / zoom, o.height / zoom); main.globalAlpha = 1;
   }
 
-  /** 땅에 깔리는 것: 독·불·성역·폭발 룬 */
+  /** 땅에 깔리는 것: 독·불·방패의 빛·폭발 덫 */
   drawGround(world, faint) {
     const { c, plan } = this;
     const burning = world.zones.reduce((n, z) => n + (z.look === 1), 0) > 6 || this.busy; // 불이 많으면 하나하나는 간단히
@@ -321,8 +321,9 @@ export class Renderer {
       g.addColorStop(0, `rgba(${col},.08)`); g.addColorStop(0.85, `rgba(${col},.26)`); g.addColorStop(1, `rgba(${col},.05)`);
       c.fillStyle = g; c.beginPath(); c.arc(o.x, o.y, r, 0, TAU); c.fill();
       c.strokeStyle = `rgba(${col},.55)`; c.lineWidth = 1.5; c.stroke();
+      for (let i = 0; i < 3; i++) { const t = this.time * 1.6 + (i / 3) * TAU; this.sprite(o.aura.evolved ? 'aura2' : 'aura', o.x + Math.cos(t) * r * 0.86, o.y + Math.sin(t) * r * 0.86, { scale: o.aura.evolved ? 0.9 : 0.7 }); } // 빛의 가장자리를 도는 방패
     }
-    for (const b of world.shots) if (RUNES.has(b.sprite) && weakShot(plan, b) === faint) drawRune(c, b.x, b.y, 22 * b.scale + 8, this.time);
+    for (const b of world.shots) if (TRAPS.has(b.sprite) && weakShot(plan, b) === faint) drawTrap(c, b.x, b.y, 22 * b.scale + 8, this.time);
   }
 
   /** 그림의 테두리만 그린다. 처음 쓸 때 만들어 둔다 */
