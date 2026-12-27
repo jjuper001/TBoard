@@ -1,22 +1,25 @@
 import { h, big, btn, link, card, row, note, pick, field, hmText, hms, hm, paceText, kmText, n1, md } from '../ui.js';
 import { addDays, weekStart, dow, DOW, diffDays } from '../rules/dates.js';
-import { swaps, weekStats, doneOf, actOf, itemOf, strengthDone, preview, skipPre, sessions, nightsOf, draftWeek, rec } from '../model.js';
+import { swaps, weekStats, doneOf, actOf, itemOf, strengthDone, preview, skipPre, sessions, draftWeek, rec, coachModel } from '../model.js';
 import { findPast, pace, slowdown, scoreLong } from '../rules/after.js';
 import { LEVELS, PAINS } from '../rules/today.js';
-import { LMH, PARTS, doText, whyText, symptomFold, nameOf, KIND_NAME, isLong, sportOf } from './common.js';
-import { band } from './home.js';
+import { food, bowlText } from '../rules/food.js';
+import { LMH, PARTS, doText, whyText, symptomFold, nameOf, KIND_NAME, isLong, sportOf, effortTiles, stepList } from './common.js';
+import { restDay, strengthMoves } from '../rules/coach.js';
+import { around } from '../rules/menu.js';
 
-const HOW = { fast: (d) => `천천히 ${/[56]번/.test(d.name) ? 10 : 15}분 → 1km ${/(\d)번/.exec(d.name)?.[1] ?? 4}번, 사이 2분 쉼 → 천천히 마무리`, long: () => '처음 5km는 일부러 느리게. 말할 수 있는 힘으로 끝까지.', easy: () => '옆 사람과 말할 수 있는 힘으로.', swim: (d) => (/발차기/.test(d.name) ? '다리는 쓰지 않고 팔로만. 아프면 멈춰요.' : '몸풀기 → 100m 10번 조금 빠르게 → 천천히'), bike: () => '가볍게 돌려요.', bikejog: () => '자전거를 가볍게 타고, 쉬운 조깅을 따로 해도 돼요.', brick: () => '자전거에서 내려 바로 달려요. 첫 5분은 천천히.', longswim: () => '20분마다 한 번 먹거나 마셔요.', rest: () => '' };
-const EFFORT = { fast: '7쯤', long: '4~5', easy: '3~4', swim: '5쯤', bike: '3~4', bikejog: '3~4', brick: '5쯤', longswim: '5쯤' };
 const GOAL = { fast: '기본 속도 올리기', long: '오래 달리는 힘', easy: '몸을 풀며 거리 쌓기', swim: '수영 감각 지키기', bike: '다리를 쉬게 하며 지구력 지키기', bikejog: '다리를 쉬게 하며 지구력 지키기', brick: '자전거 뒤에 달리는 다리 만들기', longswim: '쉬지 않고 가는 거리 늘리기', rest: '회복' };
 
 export const weekStrip = (S, monday, day) => h`<ol class="strip">${S.weeks[monday].items.map((x) => { const v = doneOf(S, x.day), it = itemOf(S, x.day); return h`<li class="${x.day === day ? 'today' : ''} ${v >= 0.5 ? 'did' : v === 0 && x.day < day ? 'miss' : ''}"><b>${DOW[dow(x.day)]}</b><span>${{ rest: '쉼', easy: '조깅', fast: '빠름', long: n1(it.km), swim: '수영', bike: '자전거', bikejog: '자전거', brick: '이어서', longswim: '긴수영', race: '대회' }[it.kind]}</span><i>${v >= 0.5 ? '했음' : x.strength ? (strengthDone(S, x.day) ? '근력 함' : '근력') : ''}</i></li>`; })}</ol>`;
 
 export function workoutView({ S, H }) {
-  const { M, day } = H, d = M.dec, mon = weekStart(day), W = weekStats(S, mon), wk = S.weeks[mon], sw = swaps(S, day), m = M.rec.morning ?? {}, r = M.rec, on = d.min > 0, open = on && !r.post;
+  const { M, day } = H, d = M.dec, mon = weekStart(day), W = weekStats(S, mon), wk = S.weeks[mon], sw = swaps(S, day), m = M.rec.morning ?? {}, r = M.rec, on = d.min > 0, open = on && !r.post, C = coachModel(S, M), alts = restDay(d, { symptoms: r.symptoms?.list, strength: M.strength, zones: S.zones, heartOff: M.fx.heartOff });
   return h`${big('오늘의 운동', doText(d), whyText(d), M.stopped ? btn('멈춤 안내 보기', 'sheet', { v: 'stop' }) : !on ? (M.strength ? (strengthDone(S, day) ? h`<span class="did-t">근력 했어요</span>` : btn('근력 했어요', 'strength')) : '') : r.post ? btn('기록 고치기', 'post', { v: day, cls: 'quiet' }) : r.startedAt || M.act || r.done ? btn('어땠어요? 기록하기', 'post', { v: day }) : btn('운동 시작', 'pre'))}
-  ${on ? card('이렇게 해요', h`<p class="lead small">${HOW[d.kind]?.(d) ?? ''}</p>${row('c', '시간', `${d.min}분`)}${row('c', '힘든 정도', EFFORT[d.kind], '10점 만점')}${d.kind === 'fast' ? note('반복별 목표 페이스는 Garmin 활동 원본을 읽는 다음 버전부터 나와요. 그때까지는 힘든 정도 7로 맞춰요.') : ''}`) : ''}
-  ${card('왜 이 운동인가', h`${row('c', '목적', GOAL[d.kind])}${row('m', '피로', m.tired && nameOf(LMH, m.tired))}${row('m', '다리', m.legs && nameOf(LMH, m.legs))}${row('g', '잠', M.sig.noData ? '값 없음' : M.sig.sleepBad ? '모자람' : '평소')}${row('g', '심장 신호', M.fx.heartOff ? '판정에서 뺌' : M.sig.hrv.bad == null && M.sig.rhr.bad == null ? '모으는 중' : M.sig.heartBad ? '벗어남' : '평소', 'HRV와 안정시 심박')}${row('c', '판정', d.softened ? '센 운동만 바꿈' : LEVELS[d.level])}`)}
+  ${on ? card('이렇게 해요', h`${effortTiles(C.rx)}${stepList(C.rx)}${note([`${C.rx.talk}.`, C.rx.paceNote && `${C.rx.paceNote}.`, C.rx.tip].filter(Boolean).join(' '))}${!C.rx.hr && !M.fx.heartOff && sportOf(d.kind) !== 'swim' ? note('Garmin 심박 구간이 들어오면 심박 범위도 보여요.') : ''}`) : ''}
+  ${!on && alts.length ? card('쉬는 날에는 이렇게', alts.map(([a, t]) => row('c', a, '', t))) : ''}
+  ${M.strength && !strengthDone(S, day) ? card('근력 20분', h`${strengthMoves(S.card?.injuries).map(([n, t]) => row('c', n, t))}${note('아프면 그 동작은 빼요. 마지막 두 번이 조금 힘들 만큼만.')}`) : ''}
+  ${on && !M.foodOff && M.food ? card('이 운동의 먹기', around(M.food, { min: d.min, kg: M.kg }).map(([a, b, c]) => h`<div class="eat"><b>${a}</b><p>${b}<small>${c}</small></p></div>`), { to: 'health/meals' }) : ''}
+  ${card('왜 이 운동인가', h`${note(C.why)}${row('c', '목적', GOAL[d.kind])}${row('m', '피로', m.tired && nameOf(LMH, m.tired))}${row('m', '다리', m.legs && nameOf(LMH, m.legs))}${row('g', '잠', M.sig.noData ? '값 없음' : M.sig.sleepBad ? '모자람' : '평소')}${row('g', '심장 신호', M.fx.heartOff ? '판정에서 뺌' : M.sig.hrv.bad == null && M.sig.rhr.bad == null ? '모으는 중' : M.sig.heartBad ? '벗어남' : '평소', 'HRV와 안정시 심박')}${row('c', '최근 운동량', C.load.ratio == null ? '모으는 중' : C.load.high ? '많이 늘었음' : '평소', C.load.ratio == null ? '견줄 주가 셋 넘게 있어야 해요' : `지난 7일 ${hmText(C.load.week)}, 그 앞 4주 평균 ${hmText(C.load.avg)}`)}${row('c', '판정', d.softened ? '센 운동만 바꿈' : LEVELS[d.level])}`)}
   ${wk ? card('이번 주', h`${weekStrip(S, mon, day)}${row('c', '달린 거리', h`${n1(W.km)}<span class="of"> / ${wk.runKm}km</span>`)}${row('c', '근력', h`${W.strength}<span class="of"> / ${wk.strength}회</span>`)}`, { to: 'workout/week' }) : ''}
   ${open && !r.startedAt && sw.length ? card('오늘 바꾸기', h`<div class="chips">${sw.map((x) => btn(x.label, 'swap', { v: x.id, cls: 'ghost' }))}</div>${r.swap ? btn('원래 계획으로', 'unswap', { cls: 'quiet' }) : ''}`) : r.swap && !r.post ? h`<div class="acts">${btn('원래 계획으로', 'unswap', { cls: 'ghost' })}</div>` : ''}
   ${open && !M.act ? card('Garmin에 안 올라왔나요?', h`<div class="chips">${[['all', '했어요'], ['part', '일부만 했어요'], ['other', '다른 운동을 했어요']].map(([v, t]) => btn(t, 'mark', { v, cls: 'ghost' }))}</div>`) : ''}
@@ -56,11 +59,11 @@ export function stopSheet({ S }) {
 
 export function weekView({ S, H, ui }) {
   const now = weekStart(H.day), which = (ui.week ??= 'this'), mon = which === 'this' ? now : addDays(now, 7), p = S.weeks[mon] ?? draftWeek(S, mon), saved = !!S.weeks[mon], must = p.items.find((x) => x.day === p.must);
-  const next = [], sim = { km: p.items.find((x) => x.kind === 'long')?.km };
+  const EFF = { easy: '심박 2구간, 이야기할 수 있게', fast: '심박 4구간, 힘든 정도 7', long: '심박 2~3구간, 짧게 말할 수 있게', swim: '100m씩 끊어 조금 빠르게', longswim: '쉬지 않고 같은 속도', bike: '심박 2구간, 가볍게', bikejog: '심박 2구간, 가볍게', brick: '내려서 바로 달리기', race: '', rest: '산책이나 늘리기' }, eat = (it) => { if (H.M.foodOff) return ''; const f = food({ min: it.min || 0, hard: it.kind === 'fast', kg: H.M.kg, restBowls: S.settings.restBowls, lowFuel: H.M.food?.fill }); return f ? (f.bowls ? `밥 ${bowlText(f.bowls)} 더${f.perHour ? `, 운동 중 시간당 ${f.perHour}g` : ''}` : '밥은 기준만큼') : ''; };
   return h`${pick(ui, 'week', '주', [['this', '이번 주'], ['next', '다음 주']], { cls: 'seg' })}
   ${must ? big('이 주에 꼭 할 것 하나', must.name, `${DOW[dow(must.day)]}요일. 나머지는 못 해도 괜찮아요. ${p.why}`) : big('', '쉬어 가는 주', p.why)}
   ${p.holdWhy?.length || p.notes?.length ? card('이렇게 정한 까닭', h`<ul>${[...(p.holdWhy ?? []), ...(p.notes ?? [])].map((x) => h`<li>${x}</li>`)}</ul>`) : ''}
-  ${card('요일별', p.items.map((x) => { const v = saved ? doneOf(S, x.day) : null, it = saved ? itemOf(S, x.day) : x; return row('c', h`<span class="dowb">${DOW[dow(x.day)]}</span>${it.name}`, it.min ? (it.kind === 'long' ? hmText(it.min) : `${it.min}분`) : '', [x.strength && `근력 ${x.strength}분`, it.kind === 'bikejog' && it.bike && `자전거 ${it.bike}분 + 조깅 ${it.jog}분`, v >= 0.5 && '했어요'].filter(Boolean).join(' · '), x.day === p.must ? 'must' : ''); }))}
+  ${card('요일별', h`${p.items.map((x) => { const v = saved ? doneOf(S, x.day) : null, it = saved ? itemOf(S, x.day) : x; return row('c', h`<span class="dowb">${DOW[dow(x.day)]}</span>${it.name}`, it.min ? (it.kind === 'long' ? hmText(it.min) : `${it.min}분`) : '', [EFF[it.kind], x.strength && `근력 ${x.strength}분`, eat(it), it.kind === 'bikejog' && it.bike && `자전거 ${it.bike}분 + 조깅 ${it.jog}분`, v >= 0.5 && '했어요'].filter(Boolean).join(' · '), x.day === p.must ? 'must' : ''); })}${note(H.M.foodOff ? '그날 아침 몸 상태에 따라 더 쉽게 바뀔 수 있어요.' : '밥은 쉬는 날 기준보다 더하는 양이에요. 그날 아침 몸 상태에 따라 운동이 쉬워지면 밥도 함께 바뀌어요.')}`)}
   ${card('합계', h`${row('c', '달리는 거리', `${p.runKm}km`)}${row('c', '쓰는 시간', hmText(p.min), `쓸 수 있는 시간의 90%인 ${hmText(p.cap)}까지`)}${row('c', '근력', `${p.strength}회`)}${row('c', '늘리기', p.cycle === 3 ? '줄이는 주' : `${(p.cycle % 4) + 1}주째`, '3주 늘리고 1주 줄여요')}`)}
   ${must && ['long', 'longswim', 'brick'].includes(must.kind) && must.day >= H.day ? h`<details class="fold"><summary>요일 바꾸기</summary><div><p class="note">꼭 할 것을 어느 날로 옮길까요? 그날 운동과 맞바꿔요.</p><div class="chips seven">${p.items.filter((x) => x.day >= H.day).map((x) => btn(DOW[dow(x.day)], 'moveMust', { v: x.day, cls: x.day === must.day ? 'on ghost' : 'ghost' }))}</div></div></details>` : ''}
   ${p.confirmed ? note('확정한 계획이에요.', 'center') : h`<div class="acts end">${btn('이대로 확정', 'confirmWeek', { v: mon })}</div>`}`;

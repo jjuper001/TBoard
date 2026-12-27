@@ -1,6 +1,6 @@
 // 주간 계획 (기획서 계산 규칙 1). 목표에서 이번 주로 내려온다
 import { addDays, diffDays, dow, weekStart } from './dates.js';
-export const FILL = 0.9, GROW = 1.1, GROW_INJURED = 1.05, CUT = 0.7, LONG_CAP = 32, FAST_MIN = 60, STRENGTH_MIN = 20;
+export const FILL = 0.9, GROW = 1.1, GROW_INJURED = 1.05, CUT = 0.7, LONG_CAP = 32, BASE_CAP = 22, BUILD_WEEKS = 16, FAST_MIN = 60, STRENGTH_MIN = 20;
 const LEG = ['foot', 'calf', 'knee', 'thigh', 'back'];
 const roundKm = (x) => (x >= 25 ? Math.floor(x + 1e-9) : Math.floor(x * 2 + 1e-9) / 2);
 
@@ -45,6 +45,9 @@ export function makeWeek(o) {
   const full = (o.races ?? []).filter((r) => r.kind === 'marathon' && r.date >= o.week).sort((a, b) => a.date.localeCompare(b.date))[0];
   const toFull = full ? diffDays(weekStart(full.date), o.week) / 7 : null;
   let long = longKm({ ...o, injured });
+  // 몇 달씩 30km 넘게 되풀이하지 않게: 16주 전까지는 22km, 8주 전까지는 29km (기획서 규칙 1의 1~3월과 7월 뒤 표에서)
+  const roof = toFull == null || toFull > BUILD_WEEKS ? BASE_CAP : toFull > 8 ? 29 : LONG_CAP;
+  if (long.km > roof) long = { km: roof, why: toFull == null ? '마라톤 날짜가 없어 22km까지만 해요. 날짜를 넣으면 16주 앞부터 더 늘려요.' : `마라톤 ${toFull > BUILD_WEEKS ? 16 : 8}주 전까지는 ${roof}km로 지켜요. 그 뒤에 더 늘려요.` };
   if (toFull === 2) long = { km: Math.min(25, roundKm(o.longest30 || 5)), why: '대회 2주 전이라 줄여요.' };
   if (toFull === 1) long = { km: Math.min(16, roundKm(o.longest30 || 5)), why: '대회 1주 전이라 줄여요.' };
   if (lift === 'tri') long = { km: Math.min(16, roundKm(o.longest30 || 5)), why: '철인 시기에는 장거리를 2주에 한 번만 지켜요.' };

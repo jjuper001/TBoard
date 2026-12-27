@@ -3,6 +3,7 @@ import { addDays, weekStart, dow, DOW, diffDays, range } from '../rules/dates.js
 import { sessions, longest, weekStats } from '../model.js';
 import { findPast, compare, pace, slowdown, scoreLong } from '../rules/after.js';
 import { three, vdot } from '../rules/flow.js';
+import { actMore } from './dash.js';
 import { KIND_NAME, nameOf, LMH, lockedCard } from './common.js';
 export const SPORTS = [['all', '전체'], ['run', '달리기'], ['swim', '수영'], ['bike', '자전거'], ['strength', '근력']];
 const WORD = { better: '좋아짐', same: '비슷', worse: '느려짐' };
@@ -33,7 +34,7 @@ export function oneView({ S, H, ui, id }) {
   ${card(p ? `${prev} → 이번` : '이번 운동', h`${row(a.byHand ? 'm' : 'g', '거리', p ? two(kmText(p.km), kmText(a.km)) : kmText(a.km))}${row(a.byHand ? 'm' : 'g', '시간', p ? two(p.min && hms(p.min * 60), a.min && hms(a.min * 60)) : a.min && hms(a.min * 60))}${speed(a) ? row('c', '평균 페이스', p ? two(speed(p)?.split(' ')[0], speed(a)) : speed(a)) : ''}${a.hr ? row('g', '평균 심박', p ? two(p.hr, a.hr) : a.hr) : ''}${a.climb ? row('g', '오르막', p ? two(`${p.climb ?? 0}m`, `${a.climb}m`) : `${a.climb}m`) : ''}`)}
   ${card('그날의 조건', h`${row('m', '힘든 정도', p ? two(p.rpe, a.rpe) : a.rpe)}${row('m', '운동 전 몸', a.pre && { better: '나음', same: '같음', heavy: '무거움' }[a.pre])}${row('m', '운동 뒤 몸', P?.body && nameOf(LMH, P.body))}${row('g', '전날 잠', p ? two(p.sleepMin && hmText(p.sleepMin), a.sleepMin && hmText(a.sleepMin)) : a.sleepMin && hmText(a.sleepMin))}${row('m', '통증', P?.pain && { none: '없음', some: '조금', hurt: '아픔' }[P.pain])}`)}
   ${card('다음 한 걸음', h`<p class="lead small">${next}</p>`)}
-  ${lockedCard('반복별 페이스와 발걸음', 'Garmin 활동 원본을 읽는 다음 버전에서 열려요.')}`;
+  ${actMore(S, a.id)}${lockedCard('반복별 페이스', 'Garmin 활동 원본을 읽는 다음 버전에서 열려요.')}`;
 }
 const SP3 = SPORTS.slice(1, 4);
 export function trendView({ S, H, ui }) {

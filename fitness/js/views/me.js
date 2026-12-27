@@ -29,7 +29,7 @@ export function stepOk(d, i) {
   const s = d.s;
   if (i === 0) return s.goals?.length > 0 && (!s.goals.includes('marathon') || s.goalSec > 0) && s.recentLong > 0;
   if (i === 1) return cardOk(d.card);
-  if (i === 2) return s.days?.length > 0 && s.hours >= 1 && s.hours <= 40 && s.height >= 100 && s.height <= 230 && s.weight >= 30 && s.weight <= 250;
+  if (i === 2) return s.days?.length > 0 && s.hours >= 1 && s.hours <= 40 && s.height >= 100 && s.height <= 230 && s.weight >= 30 && s.weight <= 250 && (s.weightGoal !== 'lose' || (s.weightTo > 0 && s.weightTo < s.weight + 30 && s.weightTo / (s.height / 100) ** 2 >= 18.5));
   return true;
 }
 const RACES = [['marathon', '마라톤'], ['half', '하프'], ['tri', '철인']];
@@ -41,7 +41,7 @@ export function setupView({ S, ui }) {
     ${RACES.map(([k, t]) => h`<div class="ask line"><label for="f-d.${k}">${t} 대회 날짜<small>정했을 때만</small></label><span class="inp wide"><input id="f-d.${k}" type="date" data-k="d.${k}" data-kind="text" value="${d.d?.[k] ?? ''}"></span></div>`)}
     ${field(d, 's.fullSec', '마라톤 최고 기록', { kind: 'time', ph: '4:50:00' })}${field(d, 's.halfSec', '최근 하프', { kind: 'time', ph: '2:10:00' })}${field(d, 's.tenSec', '최근 10km', { kind: 'time', ph: '59:00' })}`,
     () => h`${note('병 이름이나 약 이름은 받지 않아요. 이 답이 모든 제안보다 먼저예요.')}${cardFields(d)}`,
-    () => h`${pick(d, 's.days', '운동할 수 있는 요일', [1, 2, 3, 4, 5, 6, 0].map((x) => [x, DOW[x]]), { multi: true, req: true, cls: 'seven' })}${field(d, 's.hours', '한 주에 쓸 수 있는 시간', { kind: 'num', unit: '시간', req: true })}${field(d, 's.height', '키', { kind: 'num', unit: 'cm', req: true })}${field(d, 's.weight', '체중', { kind: 'num', unit: 'kg', req: true })}${field(d, 's.thresholdSec', '젖산역치 페이스', { kind: 'time', unit: '/km', ph: '5:40', hint: 'Garmin 앱에 있으면' })}`,
+    () => h`${pick(d, 's.days', '운동할 수 있는 요일', [1, 2, 3, 4, 5, 6, 0].map((x) => [x, DOW[x]]), { multi: true, req: true, cls: 'seven' })}${field(d, 's.hours', '한 주에 쓸 수 있는 시간', { kind: 'num', unit: '시간', req: true })}${field(d, 's.height', '키', { kind: 'num', unit: 'cm', req: true })}${field(d, 's.weight', '체중', { kind: 'num', unit: 'kg', req: true })}${field(d, 's.thresholdSec', '젖산역치 페이스', { kind: 'time', unit: '/km', ph: '5:40', hint: 'Garmin 앱에 있으면' })}${off ? '' : h`${pick(d, 's.weightGoal', '체중 목표', [['keep', '유지'], ['lose', '줄이기'], ['gain', '늘리기']], { cls: 'seg' })}${s.weightGoal === 'lose' ? h`${field(d, 's.weightTo', '목표 체중', { kind: 'num', unit: 'kg', hint: '훈련을 해치지 않게 한 주 0.2kg쯤만 줄여요' })}${s.weightTo && s.height && s.weightTo / (s.height / 100) ** 2 < 18.5 ? note('키에 견줘 너무 낮은 목표예요. 조금 올려 주세요.', 'warn') : ''}` : ''}`}`,
     () => (off ? note('건강 카드에 따라 식사량은 묻지 않고, 식사 숫자와 제안도 꺼 둘게요.') : h`${note('쉬는 날 하루에 먹는 밥이 "내 기준"이 돼요. 앞으로 "한 공기 더"는 여기에 더하는 말이에요. 비우면 체중으로 어림해요.')}${pick(d, 'bowl.am', '아침 밥', BOWLS)}${pick(d, 'bowl.noon', '점심 밥', BOWLS)}${pick(d, 'bowl.pm', '저녁 밥', BOWLS)}${row('c', '내 쉬는 날 기준', `탄수화물 약 ${restCarb(s.weight, b)}g`, b == null ? '체중 1kg에 4g으로 어림' : `밥 ${b}공기 + 반찬·과일·간식`)}`),
   ];
   if (!first && d.step == null) return h`${card('', h`<nav class="menu">${STEPS.map((t, i) => h`<button type="button" data-act="step" data-v="${i}"><span>${t}<small>${[(s.goals ?? []).map((k) => nameOf(GOALS, k)).join(' → '), offList(cardEffects(S.card)).join(', ') || '꺼진 기능 없음', `주 ${s.hours}시간, ${s.days.length}일`, s.restBowls == null ? '체중으로 어림' : `밥 ${s.restBowls}공기`][i]}</small></span>${icon('go', 18)}</button>`)}</nav>`)}`;

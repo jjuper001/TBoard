@@ -11,6 +11,8 @@ import { workoutView, preSheet, postSheet, stopSheet, weekView } from './views/w
 import { historyView, oneView, trendView } from './views/history.js';
 import { goalsView, checkView, coachText } from './views/goals.js';
 import { meView, cardView, setupView, connectView, readCard, cardOk, bowlsOf, stepOk } from './views/me.js';
+import { dashView, dashOne, dashEdit, wants } from './views/dash.js';
+import { chosen, card as cardOf } from './rules/dash.js';
 import { sampleStore, TIMES } from './sample.js';
 import { remoteStore, session, login, sb } from './remote.js';
 
@@ -18,14 +20,14 @@ const root = document.getElementById('app'), $ = (s) => document.querySelector(s
 let store = null, S = null, ui = {}, screen = '', gate = { msg: '확인하는 중' };
 
 const VIEWS = {
-  home: ['오늘', homeView], health: ['건강', healthView], 'health/flow': ['몸 흐름', flowView, 'health'], 'health/meals': ['오늘 먹은 것', mealsView, 'health'], 'health/month': ['이번 달 재기', monthView, 'health'],
+  home: ['오늘', homeView], health: ['건강', healthView], 'health/flow': ['몸 흐름', flowView, 'health'], 'health/meals': ['오늘의 식사', mealsView, 'health'], 'health/dash': ['대시보드', dashView, 'health'], 'health/dash/*': ['대시보드', dashOne, 'health/dash'], 'health/dash-edit': ['카드 고르기', dashEdit, 'health/dash'], 'health/month': ['이번 달 재기', monthView, 'health'],
   workout: ['운동', workoutView], 'workout/week': ['주간 계획', weekView, 'workout'], history: ['기록', historyView], 'history/trend': ['쌓인 변화', trendView, 'history'], 'history/*': ['운동 하나', oneView, 'history'],
   goals: ['목표', goalsView], 'goals/check': ['이번 주 점검', checkView, 'goals'], me: ['나', meView, 'home'], 'me/setup': ['목표와 생활', setupView, 'me'], 'me/card': ['건강 카드', cardView, 'me'], 'me/connect': ['연결과 내 자료', connectView, 'me'],
 };
 const SHEETS = { morning: ['아침 체크', morningSheet], pre: ['운동 전 5초', preSheet], post: ['어땠어요?', postSheet], meal: ['먹은 것 남기기', mealSheet], stop: ['멈춤', stopSheet] };
 const copy = (x) => (x === undefined ? undefined : structuredClone(x));
 const now = () => store.now(), today = () => kstDay(now());
-function route() { const [p, sheet] = (location.hash.replace(/^#\/?/, '') || 'home').split('!'); const id = p.startsWith('history/') && p !== 'history/trend' ? decodeURIComponent(p.slice(8)) : null; const key = id ? 'history/*' : VIEWS[p] ? p : 'home'; return { path: id ? p : key, key, id, sheet: SHEETS[sheet] ? sheet : null }; }
+function route() { const [p, sheet] = (location.hash.replace(/^#\/?/, '') || 'home').split('!'); const id = p.startsWith('history/') && p !== 'history/trend' ? decodeURIComponent(p.slice(8)) : null; const did = p.startsWith('health/dash/') ? p.slice(12) : null; const key = id ? 'history/*' : did ? 'health/dash/*' : VIEWS[p] ? p : 'home'; return { path: id || did ? p : key, key, id: id ?? did, sheet: SHEETS[sheet] ? sheet : null }; }
 const go = (p) => { if (location.hash === `#/${p}`) draw(); else location.hash = `#/${p}`; };
 const openSheet = (n) => go(`${route().path}!${n}`);
 const closeSheet = (to) => go(to ?? route().path);
@@ -39,6 +41,8 @@ function freshDraft(key, sheet, id) {
   if (sheet === 'meal') return { slot: slotAt(new Date(now() + 9 * 3600000).getUTCHours()) };
   if (key === 'home') return { symptoms: copy(r.symptoms) ?? {} };
   if (key === 'health/month') { const m = S.months[`${day.slice(0, 7)}-01`]; return copy(m) ?? {}; }
+  if (key === 'health/meals') return { avoid: S.settings.avoid?.length ? [...S.settings.avoid] : ['none'] };
+  if (key === 'health/dash-edit') return copy(chosen(S.settings.dash));
   if (key === 'goals/check') { const c = S.weeks[weekStart(day)]?.check; return { reason: c?.reason ?? undefined, move: c?.move ?? true, coach: S.weeks[weekStart(day)]?.coach }; }
   const cardDraft = S.card ? { ...copy(S.card), injuries: S.card.injuries.length ? [...S.card.injuries] : ['none'] } : {};
   if (key === 'me/card') return { card: cardDraft };
@@ -53,17 +57,29 @@ function draw() {
   let R = route();
   if (!model.setupDone(S) && !['me/setup', 'me/connect', 'me'].includes(R.key)) R = { path: 'me/setup', key: 'me/setup', id: null, sheet: null };
   const name = `${R.path}!${R.sheet ?? ''}`, fresh = name !== screen;
-  if (fresh) { ui.draft = freshDraft(R.key, R.sheet, R.id); ui.changing = ui.cutting = ui.wiping = false; ui.moreHist = false; ui.mode = 'last'; }
+  if (fresh) { ui.draft = freshDraft(R.key, R.sheet, R.id); ui.changing = ui.cutting = ui.wiping = false; ui.moreHist = false; ui.mode = 'last'; ui.dday = undefined; }
   ui.now = now(); ui.kcal = S.settings.kcal ?? 'show'; ui.coach = S.settings.coach ?? 'words';
-  const H = model.homeModel(S, now()), ctx = { S, H, ui, store, id: R.id }, [title, view, back] = VIEWS[R.key], tab = R.key.split('/')[0];
+  const H = model.homeModel(S, now()), ctx = { S, H, ui, store, id: R.id }, [title0, view, back] = VIEWS[R.key], title = R.key === 'health/dash/*' ? cardOf(R.id)?.name ?? title0 : title0, tab = R.key.split('/')[0];
   const keep = grab(fresh), done = model.setupDone(S);
   root.innerHTML = String(h`${store.sample ? h`<div class="demo"><b>견본</b><span>지어낸 자료예요</span><label class="sr" for="demo-time">견본 때</label><select id="demo-time" data-act-change="time">${TIMES.map(([t, v]) => h`<option value="${v}" ${v === now() ? h`selected` : ''}>${t}</option>`)}</select></div>` : ''}
   <div class="page" ${R.sheet ? h`inert` : ''}><header class="top">${back && done ? h`<a class="ib" href="#/${back}" aria-label="뒤로">${icon('back')}</a>` : OUT}<h1 tabindex="-1">${done || R.key !== 'me/setup' ? title : '첫 설정'}</h1>${tab !== 'me' && done ? h`<a class="ib me" href="#/me" aria-label="나, 설정">${icon('me')}</a>` : ''}</header><main class="t-${tab}">${view(ctx)}</main></div>
   ${done ? h`<nav class="tabs" ${R.sheet ? h`inert` : ''}>${TABS.map(([k, t]) => h`<a href="#/${k}" class="t-${k}" ${tab === k ? h`aria-current="page"` : ''}>${icon(k)}<span>${t}</span></a>`)}</nav>` : ''}
   ${R.sheet ? h`<div class="shade"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t"><header class="top"><h1 id="sheet-t" tabindex="-1">${SHEETS[R.sheet][0]}</h1><a class="ib" href="#/${R.path}" aria-label="닫기">${icon('close')}</a></header><div class="sbody t-${R.sheet === 'morning' || R.sheet === 'meal' ? 'health' : 'workout'}">${SHEETS[R.sheet][1](ctx)}</div></div>` : ''}`);
   screen = name; document.title = `${R.sheet ? SHEETS[R.sheet][0] : title} · J-Fitness`;
-  restore(keep, fresh, R); root.dataset.drawn = location.hash;
+  restore(keep, fresh, R); root.dataset.drawn = location.hash; if (!R.sheet) load(R);
 }
+/** 화면이 필요로 하는 Garmin 기록을 달마다 읽는다. 먼저 그린 뒤에 채우고, 다 오면 한 번 더 그린다 */
+let queue = 0;
+async function load(R) {
+  if (!store.raw) return; const mine = S, todo = [];
+  for (const [k, ms] of wants(R.key, R.id, ui, today(), S)) for (const m of ms) if (!S.raw[k]?.[m]) todo.push([k, m]);
+  const open = todo.filter(([k, m]) => !busy.has(`${k}/${m}`)); if (!open.length) return;
+  open.forEach(([k, m]) => busy.add(`${k}/${m}`)); queue++; ui.loading = true; if (route().key === R.key) { const el = $('main'); if (el && !el.querySelector('.note.center')) draw(); }
+  const got = [], raw = S.raw, one = async () => { for (let x; (x = open.shift());) { const [k, m] = x; try { got.push([k, m, await store.raw(k, m)]); } catch (e) { console.warn('Garmin 기록을 읽지 못함', k, m); got.push([k, m, []]); mine.rawFail = true; } finally { busy.delete(`${k}/${m}`); } } };
+  await Promise.all(Array.from({ length: 6 }, one)); for (const [k, m, l] of got) (raw[k] ??= {})[m] = l;
+  queue--; if (S !== mine) return; ui.loading = queue > 0; if (['home', 'health/dash', 'health/dash/*', 'history/*'].includes(route().key) && !route().sheet) draw();
+}
+const busy = new Set();
 /** 다시 그려도 적던 글자·커서·펼침·자리를 지킨다. Garmin 키는 화면 칸에만 두고 변수·저장소에 옮기지 않는다 */
 function grab(fresh) {
   const a = document.activeElement, scroller = $('.sbody');
@@ -90,10 +106,10 @@ let toastT; function toast(t, bad) { let e = $('#toast'); if (!e) { e = document
 // ── 저장: 화면 값을 먼저 바꾸고, 실패하면 되돌린다
 let saving = false, typing = false;
 /** 할 일이 다 끝났나: 지금 주소의 화면을 그렸고, 저장·연결·적은 값 반영이 남아 있지 않다 (시험이 이것을 기다린다) */
-window.jfSettled = () => root.dataset.drawn === location.hash && !saving && !typing && !ui.busy;
+window.jfSettled = () => root.dataset.drawn === location.hash && !saving && !typing && !ui.busy && !ui.loading;
 async function save(change, puts, msg) {
   if (saving) return false; saving = true;
-  const { nights, acts, garmin, ...mine } = S, before = structuredClone(mine);
+  const { nights, acts, garmin, raw, ...mine } = S, before = structuredClone(mine);
   try { change(); await Promise.all(puts().map((p) => p())); if (msg) toast(msg); return true; } catch (e) { console.error(e); Object.assign(S, before); toast(e.message || '저장하지 못했어요.', true); draw(); return false; } finally { saving = false; }
 }
 const setDay = (day, patch) => { const d = { ...S.days[day], ...patch }; for (const k of Object.keys(d)) if (d[k] === undefined || d[k] === null) delete d[k]; S.days[day] = d; const M = model.dayModel(S, day); d.level = M.live.level; };
@@ -108,7 +124,7 @@ const ACT = {
   go: (v) => go(v), sheet: (v) => openSheet(v), close: () => closeSheet(), meal: () => openSheet('meal'), pre: () => openSheet('pre'), post: (v) => { ui.postDay = v; openSheet('post'); },
   boot, demo: () => { store = sampleStore(); start(); }, leave: () => { store = S = null; screen = ''; location.hash = ''; boot(); },
   pick: (v, el) => {
-    const k = el.dataset.k, val = el.dataset.t === 'number' ? Number(v) : el.dataset.t === 'boolean' ? v === 'true' : v, t = ['period', 'week', 'sport', 'tsport', 'mode', 'kcal', 'coach'].includes(k) && !(k === 'coach' && route().key === 'goals/check') ? ui : ui.draft;
+    const k = el.dataset.k, val = el.dataset.t === 'number' ? Number(v) : el.dataset.t === 'boolean' ? v === 'true' : v, t = ['period', 'week', 'sport', 'tsport', 'mode', 'kcal', 'coach', 'dspan', 'dgroup'].includes(k) && !(k === 'coach' && route().key === 'goals/check') ? ui : ui.draft;
     if (el.dataset.multi) { let a = [...(at(t, k) ?? [])]; const n = el.dataset.none; a = a.includes(val) ? a.filter((x) => x !== val) : val === n ? [n] : [...a.filter((x) => x !== n), val]; setAt(t, k, a); } else setAt(t, k, val);
     if (k === 'kcal' || k === 'coach') { save(() => { S.settings[k] = val; }, () => [putSet]).then(draw); return; }
     draw();
@@ -167,6 +183,9 @@ const ACT = {
   copyCoach: async () => { try { await navigator.clipboard.writeText(coachText(S, today())); toast('요약을 복사했어요'); } catch { toast('복사하지 못했어요. 브라우저에서 복사를 허용해 주세요.', true); } },
   goalFirst: async (v) => { await save(() => { S.settings.goals = [v, ...S.settings.goals.filter((x) => x !== v)]; }, () => [putSet], '다음 주 계획부터 바뀌어요'); draw(); },
   // 먹기
+  menuNext: async (v) => { const d = today(), m = { ...S.days[d]?.menu }; m[v] = (m[v] ?? 0) + 1; await save(() => setDay(d, { menu: m }), () => [putDay(d)]); draw(); },
+  menuAte: async (v) => { const M = model.dayModel(S, today()), x = model.coachModel(S, M).menu?.slots[v]; if (!x) return; const m = { day: today(), slot: v, source: 'usual', data: { name: x.name, kcal: x.kcal, carb: x.c, protein: x.p, fat: x.f } }; let added; if (await save(() => {}, () => [async () => { added = await store.addMeal(m); }], '먹은 것으로 남겼어요')) { S.meals.push(added); draw(); } },
+  saveAvoid: async () => { const a = ui.draft.avoid ?? []; if (await save(() => { S.settings.avoid = a.filter((x) => x !== 'none'); }, () => [putSet], '메뉴를 다시 골랐어요')) draw(); },
   addMeal: (v) => { const m = usual(S.meals)[Number(v)]; const { mine, ...data } = m; return addMeal('usual', data); },
   addAmount: (v) => addMeal('amount', { name: { less: '평소보다 덜', same: '평소만큼', more: '평소보다 더' }[v], amount: v }),
   addManual: () => { const x = ui.draft; if (!x.name) return toast('음식 이름을 적어 주세요.', true); if (x.kcal != null && !(x.kcal >= 0 && x.kcal <= 5000)) return toast('칼로리를 다시 봐 주세요.', true); return addMeal('manual', { name: x.name.slice(0, 60), ...Object.fromEntries(['kcal', 'carb', 'protein'].filter((k) => x[k] != null).map((k) => [k, x[k]])) }); },
@@ -174,6 +193,11 @@ const ACT = {
   delMeal: async (v) => { await save(() => { S.meals = S.meals.filter((m) => String(m.id) !== v); }, () => [() => store.delMeal(v)], '지웠어요'); draw(); },
   saveMonth: async () => { const k = `${today().slice(0, 7)}-01`, x = ui.draft; if (x.waist != null && !(x.waist >= 40 && x.waist <= 200)) return toast('허리둘레를 다시 봐 주세요.', true); if (await save(() => { S.months[k] = JSON.parse(JSON.stringify(x)); }, () => [() => store.putMonth(k)], '저장했어요')) go('health'); },
   month: (v) => { const [y, m] = ui.month.split('-').map(Number), t = new Date(Date.UTC(y, m - 1 + Number(v), 1)).toISOString().slice(0, 7); ui.month = t; draw(); }, moreHist: () => { ui.moreHist = true; draw(); },
+  // 대시보드
+  dday: (v) => { const d = addDays(ui.dday ?? today(), Number(v)); if (d <= today()) { ui.dday = d; draw(); } },
+  dashOff: (v) => { const d = ui.draft; d.on = d.on.filter((x) => x !== v); d.off.push(v); draw(); }, dashOn: (v) => { const d = ui.draft; d.off = d.off.filter((x) => x !== v); d.on.push(v); draw(); },
+  dashTop: (v) => { ui.draft.on = [v, ...ui.draft.on.filter((x) => x !== v)]; draw(); }, dashUp: (v) => shift(v, -1), dashDown: (v) => shift(v, 1), dashReset: () => { ui.draft = chosen(null); draw(); },
+  dashSave: async () => { const { on, off } = ui.draft; if (await save(() => { S.settings.dash = { on, off }; }, () => [putSet], '저장했어요')) go('health/dash'); },
   // 설정
   step: (v) => { ui.draft.step = Number(v); draw(); scrollTo(0, 0); $('.top h1').focus({ preventScroll: true }); },
   saveCard: async () => { if (await save(() => { S.card = readCard(ui.draft.card); }, () => [() => store.putCard()], '저장했어요')) go('me'); },
@@ -195,6 +219,7 @@ const ACT = {
   wipeAsk: () => { ui.wiping = true; draw(); }, wipeCancel: () => { ui.wiping = false; draw(); },
   wipeAll: async () => { try { await store.deleteAll(); S = await store.load(); screen = ''; toast('모두 지웠어요'); go('me/setup'); } catch (e) { toast(e.message, true); } },
 };
+const shift = (v, n) => { const a = ui.draft.on, i = a.indexOf(v), j = i + n; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; draw(); };
 async function addMeal(source, data) {
   const m = { day: today(), slot: ui.draft.slot, source, data }; let added;
   if (await save(() => {}, () => [async () => { added = await store.addMeal(m); }], '저장했어요')) { S.meals.push(added); closeSheet(); }
@@ -218,6 +243,8 @@ function replan(mon) {
 
 // ── 누르기·적기
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) { e.preventDefault(); ACT[b.dataset.act]?.(b.dataset.v, b); } });
+// 그래프를 누르거나 문지르면 그 날의 값을 위에 적는다
+for (const t of ['pointerdown', 'pointermove']) document.addEventListener(t, (e) => { const el = (e.pointerType === 'mouse' || t === 'pointerdown' ? e.target : document.elementFromPoint(e.clientX, e.clientY))?.closest?.('[data-tip]'); if (!el) return; const p = el.closest('.plot'); p.querySelector('.read').textContent = el.dataset.tip; p.querySelector('.hit.on')?.classList.remove('on'); el.classList.add('on'); });
 let typeT, down = false;
 addEventListener('pointerdown', () => { down = true; }, true); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { setTimeout(() => { down = false; }, 60); }, true);
 const later = () => { typing = true; clearTimeout(typeT); typeT = setTimeout(() => { if (down) return later(); typing = false; draw(); }, 450); };

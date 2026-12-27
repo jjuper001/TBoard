@@ -3,6 +3,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { empty } from './model.js';
 import { addDays, kstDay } from './rules/dates.js';
 import { BUCKET, readFile, merge } from './archive.js';
+import { zoneFloors } from './rules/coach.js';
 let client;
 // 게시판과 같은 설정이라 같은 주소에서는 게시판 로그인을 함께 쓴다 (storageKey를 바꾸지 않는다)
 export const sb = () => (client ??= window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { detectSessionInUrl: false } }) : null);
@@ -39,16 +40,27 @@ export function remoteStore(userId) {
     }));
     return out;
   }
+  /** Garmin이 준 나머지 칸(raw/종류/해/해-달). 달마다 한 번만 읽고 화면이 열려 있는 동안만 기억한다. 있는 파일만 받는다 */
+  const seen = new Map(), once = (k, f) => { if (!seen.has(k)) seen.set(k, f().catch((e) => { seen.delete(k); throw e; })); return seen.get(k); };
+  const raw = (kind, ym) => once(`${kind}/${ym}`, async () => {
+    const b = sb().storage.from(BUCKET), dir = `${userId}/raw/${kind}/${ym.slice(0, 4)}`, names = await once(dir, async () => { const l = await b.list(dir, { limit: 100 }); if (l.error) throw l.error; return l.data.map((x) => x.name); });
+    if (!names.includes(`${ym}.json.gz`)) return [];
+    const r = await b.download(`${dir}/${ym}.json.gz`, { cacheNonce: crypto.randomUUID() }, { cache: 'no-store' }); if (r.error) throw r.error; return readFile(r.data, true);
+  });
+  /** 심박 구간 설정은 28일마다 한 번 온다. 못 읽어도 다른 화면은 그대로 */
+  async function loadZones() { const d = kstDay(Date.now()); try { const l = (await Promise.all([0, 31, 62].map((n) => raw('zones', addDays(d.slice(0, 8) + '15', -n).slice(0, 7))))).flat().sort((x, y) => (x.day < y.day ? 1 : -1)); S.zones = zoneFloors(l[0]); } catch { S.zones = null; } }
   async function loadGarmin() {
+    seen.clear(); S.raw = {}; S.rawFail = false;
     const from = addDays(kstDay(Date.now()), -400); // 새 서버에서는 DB에 최근 31일만 있다. 옛 서버면 400일이 온다
     const [n, a, g] = await Promise.all([all('thealth_garmin_days', 'day', from), all('thealth_activities', 'day', from), T('thealth_garmin_state').select('*').maybeSingle().then(ok)]);
     const old = g?.past?.v === 1 ? await archive() : { days: [], acts: [], ok: true }, days = merge(old.days, n, (x) => x.day), acts = merge(old.acts, a, (x) => x.garmin_id ?? x.id);
     S.nights = Object.fromEntries(days.map((x) => [x.day, { sleepMin: x.sleep_min, sleepScore: x.sleep_score, bed: x.bed_min, wake: x.wake_min, hrv: x.hrv, rhr: x.rhr, vo2: x.vo2max, weight: num(x.weight_kg), steps: x.steps, stress: x.stress, battery: x.battery, kcal: x.kcal }]));
     S.acts = acts.map((x) => ({ id: x.garmin_id ?? x.id, day: x.day, start: x.start_min, sport: x.sport, km: num(x.km), min: num(x.min), hr: x.hr, climb: x.climb_m }));
     S.garmin = g ? { connected: g.connected, last4: g.last4, expiresOn: g.expires_on, lastOkAt: g.last_ok_at ? Date.parse(g.last_ok_at) : null, lastError: g.last_error, seen: g.seen ?? {}, past: pastOf(g.past, g.past_until, Date.now()), oldFail: !old.ok } : null;
+    if (S.garmin?.past) await loadZones();
   }
   return {
-    sample: false, now: () => Date.now(),
+    sample: false, now: () => Date.now(), raw,
     async load() {
       const from = addDays(kstDay(Date.now()), -400);
       const [st, card, days, meals, plans, months, can] = await Promise.all([

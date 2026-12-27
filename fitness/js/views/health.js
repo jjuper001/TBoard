@@ -1,7 +1,8 @@
 import { h, big, btn, link, card, row, note, pick, field, empty, hmText, hm, clock, n1, lineChart, mdw, md } from '../ui.js';
 import { addDays, diffDays, mean, range } from '../rules/dates.js';
 import { three, trend, hrvSinking, bedSpread, weightTrend, fuelCount } from '../rules/flow.js';
-import { mealsOf, mealSum, nightsOf, weightsOf, preview, lastMonth, longRuns } from '../model.js';
+import { mealsOf, mealSum, nightsOf, weightsOf, preview, lastMonth, longRuns, coachModel } from '../model.js';
+import { AVOID, around } from '../rules/menu.js';
 import { SLOTS, usual } from '../meals.js';
 import { LMH, TAGS, PARTS, nameOf, doText, whyText, foodText, foodNote, symptomFold, offNote, lockedCard } from './common.js';
 import { band } from './home.js';
@@ -15,7 +16,8 @@ export function weightLine(S, day) {
 export function healthView({ S, H }) {
   const { M, day } = H, n = nightsOf(S)[day] ?? {}, sum = mealSum(mealsOf(S, day)), f = M.food, [wt, wn] = weightLine(S, day), mon = lastMonth(S, day);
   const bad = [M.sig.sleepBad && '잠', M.sig.heartBad && '심장 신호'].filter(Boolean);
-  return h`${card(`오늘 몸${Object.keys(n).length ? ` · ${bad.length ? `${bad.join('과 ')} 벗어남` : '평소 범위 안'}` : ''}`, h`${row('g', '수면 점수', n.sleepScore)}${row(n.byHand ? 'm' : 'g', '잔 시간', n.sleepMin && hmText(n.sleepMin))}${row('g', 'HRV, 7일 평균', M.sig.hrv.avg && Math.round(M.sig.hrv.avg), band(M))}${row('g', '안정시 심박', n.rhr, M.sig.rhr.base ? `평소 ${Math.round(M.sig.rhr.base)}` : '')}`, { to: 'health/flow' })}
+  return h`${card('Garmin 대시보드', note('심박, 잠, 바디 배터리, 스트레스, 걸음, 훈련 부하까지 받아 둔 기록을 모두 카드로 봐요.'), { to: 'health/dash' })}
+  ${card(`오늘 몸${Object.keys(n).length ? ` · ${bad.length ? `${bad.join('과 ')} 벗어남` : '평소 범위 안'}` : ''}`, h`${row('g', '수면 점수', n.sleepScore)}${row(n.byHand ? 'm' : 'g', '잔 시간', n.sleepMin && hmText(n.sleepMin))}${row('g', 'HRV, 7일 평균', M.sig.hrv.avg && Math.round(M.sig.hrv.avg), band(M))}${row('g', '안정시 심박', n.rhr, M.sig.rhr.base ? `평소 ${Math.round(M.sig.rhr.base)}` : '')}`, { to: 'health/flow' })}
   <div class="acts">${btn(M.rec.morning ? '아침 체크 고치기' : '아침 체크', 'sheet', { v: 'morning', cls: 'ghost' })}</div>
   ${card('오늘 먹기', M.foodOff ? h`${note(offNote)}${mealsOf(S, day).map((m) => row('m', nameOf(SLOTS, m.slot), m.data.name))}` : h`<p class="lead">${foodText(M)}</p>${showK(S) ? h`${row('c', '지금까지', sum.known ? `약 ${sum.kcal.toLocaleString('en')}kcal` : '기록 없음', sum.known ? `실제는 ${sum.lo.toLocaleString('en')}~${sum.hi.toLocaleString('en')} 사이일 수 있어요` : '')}${row('c', '탄수화물', h`${sum.carb}<span class="of"> / ${f.carb}g</span>`, '오늘 필요한 양까지')}${row('c', '단백질', h`${sum.protein}<span class="of"> / ${f.protein}g</span>`)}` : row('m', '남긴 끼니', `${sum.count}끼`)}`, { to: 'health/meals' })}
   <div class="acts">${btn('먹은 것 남기기', 'meal')}</div>
@@ -58,12 +60,20 @@ export function flowView({ S, H, ui }) {
   ${card('참고 · 판정에는 안 써요', h`${row('g', '바디배터리, 가장 높을 때', n.battery)}${row('g', '스트레스 평균', n.stress)}${row('g', '걸음', n.steps?.toLocaleString('en'))}`, { cls: 'dim' })}`;
 }
 
-export function mealsView({ S, H }) {
-  const { M, day } = H, list = mealsOf(S, day), s = mealSum(list), f = M.food, k = showK(S) && !M.foodOff;
-  return h`${M.foodOff ? note(offNote) : k ? big('지금까지', s.known ? `약 ${s.kcal.toLocaleString('en')}kcal` : '아직 기록이 없어요', s.known ? `실제는 ${s.lo.toLocaleString('en')}~${s.hi.toLocaleString('en')} 사이일 수 있어요. 하루 숫자로 많이 먹었다고 판정하지 않아요.` : '한 끼를 고르면 남은 끼니에 먹을 양을 알려 드려요.') : big('오늘 먹을 양', foodText(M), foodNote(M))}
-  ${card('끼니', h`${SLOTS.map(([id, name]) => { const m = list.filter((x) => x.slot === id); return m.length ? m.map((x) => h`<div class="row"><span class="lab"><i class="src m" title="내가 적음">나</i>${name}<small>${x.data.name}</small></span><b class="val">${k ? (x.data.kcal ?? '숫자 없음') : ''}<button type="button" class="mini" data-act="delMeal" data-v="${x.id}" aria-label="${`${name} ${x.data.name} 지우기`}">지우기</button></b></div>`) : row('m', name, h`<span class="none">기록 없음</span>`); })}<div class="acts">${btn('먹은 것 남기기', 'meal')}</div>`)}
-  ${k ? card('오늘 필요한 것까지', h`${row('c', '탄수화물', h`${s.carb}<span class="of"> / ${f.carb}g</span>`, `쉬는 날 ${f.base}${f.extraG ? ` + 운동분 ${f.extraG}` : ''}${f.fill ? ' + 채우기 35' : ''}`)}${row('c', '단백질', h`${s.protein}<span class="of"> / ${f.protein}g</span>`, '체중 1kg에 1.6g')}${row('c', '지방', `${s.fat}g`)}`) : ''}
-  ${M.foodOff ? '' : card('저녁 제안', h`<p class="lead">${f.eve ? `평소보다 밥 ${({ 0.5: '반 공기', 1: '한 공기', 1.5: '한 공기 반' })[f.eve] ?? `${f.eve}공기`} 더` : '평소만큼'}</p>${note(k && s.protein >= f.protein * 0.75 ? '단백질은 거의 채웠어요. 채소와 과일을 곁들여요.' : '생선이나 두부, 달걀 같은 단백질 반찬 하나를 챙겨요.')}`)}
+export function mealsView({ S, H, ui }) {
+  const { M, day } = H, list = mealsOf(S, day), s = mealSum(list), f = M.food, k = showK(S) && !M.foodOff, C = coachModel(S, M), m = C.menu, wp = M.weight;
+  const logged = card('남긴 끼니', h`${SLOTS.map(([id, name]) => { const l = list.filter((x) => x.slot === id); return l.length ? l.map((x) => h`<div class="row"><span class="lab"><i class="src m" title="내가 적음">나</i>${name}<small>${x.data.name}</small></span><b class="val">${k ? (x.data.kcal ?? '숫자 없음') : ''}<button type="button" class="mini" data-act="delMeal" data-v="${x.id}" aria-label="${`${name} ${x.data.name} 지우기`}">지우기</button></b></div>`) : row('m', name, h`<span class="none">기록 없음</span>`); })}<div class="acts">${btn('먹은 것 남기기', 'meal', { cls: m ? 'ghost' : '' })}</div>`);
+  if (M.foodOff) return h`${note(offNote)}${logged}`;
+  return h`${big('오늘 먹을 양', foodText(M), foodNote(M))}
+  ${m ? SLOTS.map(([id, name]) => { const x = m.slots[id]; if (!x) return ''; const w = x.swaps; return card(`${name} · ${x.name}`, h`<ul class="plate">${x.items.map((i) => h`<li><span>${i.name}</span><b>${i.text}</b></li>`)}</ul><p class="sum">${k ? `약 ${x.kcal}kcal · ` : ''}탄수화물 ${x.c}g · 단백질 ${x.p}g</p>${x.added ? note('앞 끼니가 적어서 조금 더했어요.') : ''}
+  <details class="peek"><summary>바꿔 먹기</summary>${w.staple.to.length ? note(`${w.staple.from} 대신: ${w.staple.to.join(', ')}`) : ''}${w.main.to.length ? note(`${w.main.from} 대신: ${w.main.to.join(', ')}`) : ''}</details>
+  <div class="acts">${x.eaten ? h`<span class="did-t">남겼어요</span>` : btn('이대로 먹었어요', 'menuAte', { v: id })}${x.choices > 1 ? btn('다른 메뉴', 'menuNext', { v: id, cls: 'ghost' }) : ''}</div>`); }) : M.dec.level === 5 ? note('식사는 평소처럼 드세요. 못 먹겠으면 진료 때 함께 말하세요.') : ''}
+  ${M.dec.min ? card('운동 앞뒤로', around(f, { min: M.dec.min, kg: M.kg }).map(([a, b, c]) => h`<div class="eat"><b>${a}</b><p>${b}<small>${c}</small></p></div>`)) : ''}
+  ${card('오늘 필요한 것까지', h`${s.known ? row('m', '남긴 것', k ? `약 ${s.kcal.toLocaleString('en')}kcal` : `${s.count}끼`, k ? `실제는 ${s.lo.toLocaleString('en')}~${s.hi.toLocaleString('en')} 사이일 수 있어요. 하루 숫자로 많이 먹었다고 판정하지 않아요` : '') : ''}${row('c', '탄수화물', h`${s.carb}<span class="of"> / ${f.carb}g</span>`, `쉬는 날 ${f.base}${f.extraG ? ` + 운동분 ${f.extraG}` : ''}${f.fill ? ' + 채우기 35' : ''}${f.cut ? ` − 덜기 ${f.cut}` : ''}${f.gain ? ' + 늘리기 20' : ''}`)}${row('c', '단백질', h`${s.protein}<span class="of"> / ${f.protein}g</span>`, '체중 1kg에 1.6g, 네 번에 나눠')}`)}
+  ${wp.goal === 'lose' ? card('체중 줄이기', wp.on ? h`${row('c', '목표', h`${n1(M.kg)}<span class="of"> → ${n1(wp.to) ?? '?'}kg</span>`, wp.weeks ? `한 주 0.2kg쯤이면 ${wp.weeks}주쯤. 한도는 한 주 ${n1(wp.limit * 10) / 10}kg` : '')}${row('c', '오늘', f.cut ? '저녁 밥 반 공기와 간식 조금 덜기' : '덜지 않는 날', f.cut ? '쉬운 날에만, 하루 약 300kcal' : '세거나 긴 운동 날과 그 앞날, 몸이 무거운 날에는 덜지 않아요')}` : h`${note(wp.locks[0], 'warn')}`) : ''}
+  ${logged}
+  <details class="fold"><summary>안 먹는 것 고르기</summary><div>${pick(ui.draft, 'avoid', '메뉴에서 뺄 것', [['none', '없음'], ...AVOID.map(([a, b]) => [a, b])], { multi: true, none: 'none' })}<div class="acts">${btn('메뉴에 반영', 'saveAvoid')}</div>${note('알레르기가 있으면 포장의 표시도 꼭 확인하세요. 양념에 든 것까지는 거르지 못해요.')}</div></details>
+  ${note('양은 어림값이에요. 재료 값은 농촌진흥청 식품성분표에서, 채소 반찬과 국은 어림으로 계산했어요.')}
   ${lockedCard('사진으로 남기기', '아직 꺼 두었어요. 사진을 유료 AI 회사로 보내야 해서 허락을 받은 뒤에 열어요.')}`;
 }
 export function mealSheet({ S, H, ui }) {

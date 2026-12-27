@@ -22,8 +22,8 @@ export function decide(i) {
   const feel = !!(i.tired || i.legs || i.preHeavy), n = why.length, low = n > 1 && feel, heavy3 = !!i.heavy3 && low;
   let hard = k.hard, kind = i.kind, name = i.name ?? k.name;
   const soften = () => { if (hard) { hard = false; kind = 'easy'; name = KINDS.easy.name; } };
-  const swappedCheck = k.hard && !!i.needCheck, swappedNight = k.hard && !!i.both3;
-  if (swappedCheck || swappedNight) soften();
+  const swappedCheck = k.hard && !!i.needCheck, swappedNight = k.hard && !!i.both3, swappedLoad = k.hard && !!(i.loadHigh || i.hardYesterday); // 최근 운동량(THealth 추천안 2026-12-27): 더 쉬운 쪽으로만 바꾼다
+  if (swappedCheck || swappedNight || swappedLoad) soften();
   const hit = m0 > 0 && ((i.leg && k.uses.length > 0) || (i.arm && k.uses.includes('arm')));
   const level = i.danger ? 5
     : (i.fever || i.painStop || heavy3 || (i.cold && (i.leg || i.arm)) || (i.leg && i.arm)) ? 4
@@ -38,11 +38,11 @@ export function decide(i) {
   const changed = level > 0 || (wasFast && !hard);
   return {
     level, label: LEVELS[level], kind: level > 3 ? 'rest' : kind, name, min, hard, why, low, feel, planned: { kind: i.kind, min: m0, name: i.name ?? k.name },
-    changed, softened: level === 0 && wasFast && !hard, byCheck: swappedCheck, byNight: swappedNight,
+    changed, softened: level === 0 && wasFast && !hard, byCheck: swappedCheck, byNight: swappedNight, byLoad: swappedLoad ? (i.hardYesterday ? 'yesterday' : 'week') : null,
     // 센 운동만 바꾼 날과 그대로인 날: 운동 전에 다시 물을까 (심장 신호 하나만이면 알려만 준다)
     askBefore: level === 0 && m0 > 0 && !i.preHeavy && n > 0 && !onlyHeart,
     warmFirst: level === 0 && m0 > 0 && n === 1 && !!i.preHeavy,
-    noGrow: !!i.both3, onlyHeart: onlyHeart && level === 0,
+    noGrow: !!i.both3, loadHigh: !!i.loadHigh, onlyHeart: onlyHeart && level === 0,
     doctor: !!(i.fever || i.painStop || i.danger), heavy3,
     // 근력 20분: 쉬거나 아픈 날, 몸이 무거운 날은 뺀다 (설계값)
     strengthOk: level === 0 && !low && !i.leg && !i.arm && !i.cold,
@@ -69,6 +69,8 @@ export function explain(d) {
   if (d.level === 1) return `빠른 구간은 빼고 시간을 25% 줄였어요. ${w}.`;
   if (d.byCheck) return '센 운동은 최근 1년 안에 의료 확인을 받은 뒤에 열려요.' + (d.askBefore ? ` 운동 전에 한 번 더 물을게요. (${w})` : '');
   if (d.noGrow) return `잠과 심장 신호가 함께 3일째 벗어났어요.${d.softened ? ' 센 운동만 쉬운 운동으로 바꿨어요.' : d.planned.kind === 'long' ? ' 지난 장거리보다 늘리지 마세요.' : ''}${d.askBefore ? ' 운동 전에 꼭 한 번 더 물을게요.' : ''}`;
+  if (d.byLoad) return `${d.byLoad === 'yesterday' ? '어제 세거나 긴 운동을 해서' : '지난 7일 운동 시간이 그 앞 4주 평균의 1.5배를 넘어서'} 빠른 운동은 쉬운 조깅으로 바꿨어요.${d.askBefore ? ' 운동 전에 한 번 더 물을게요.' : ''}`;
+  if (d.loadHigh && d.planned.kind === 'long') return '지난 7일 운동 시간이 그 앞 4주 평균의 1.5배를 넘어서, 장거리는 지난번보다 늘리지 않아요.';
   if (d.onlyHeart) return 'HRV나 안정시 심박이 평소를 벗어났어요. 이것만으로는 바꾸지 않아요.';
   if (d.warmFirst) return '아침에는 괜찮았으니 첫 10분을 천천히 해 보고, 계속 무거우면 쉬운 조깅으로 바꿔요.';
   if (d.askBefore) return `계획은 그대로예요. 운동 전에 한 번 더 물을게요. (${w})`;

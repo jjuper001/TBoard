@@ -6,10 +6,13 @@ import { decide, symptomFlags, KINDS } from './rules/today.js';
 import { food } from './rules/food.js';
 import { makeWeek, growth } from './rules/week.js';
 import { matchPlan, scoreLong, SPORT_OF } from './rules/after.js';
-import { fuelCount } from './rules/flow.js';
+import { fuelCount, weightTrend } from './rules/flow.js';
 import { nowTask } from './rules/home.js';
+import { recentLoad, hardYesterday } from './rules/load.js';
+import { menu } from './rules/menu.js';
+import { prescribe, because, weightPlan, roadmap } from './rules/coach.js';
 
-export const empty = () => ({ settings: {}, card: null, days: {}, meals: [], weeks: {}, months: {}, acts: [], nights: {}, garmin: null, canGarmin: false });
+export const empty = () => ({ settings: {}, card: null, days: {}, meals: [], weeks: {}, months: {}, acts: [], nights: {}, raw: {}, zones: null, garmin: null, canGarmin: false });
 export const rec = (S, d) => S.days[d] ?? {};
 export const heavy = (v) => v === 'heavy';
 export const setupDone = (S) => !!S.settings.setupAt && !!S.card;
@@ -93,11 +96,15 @@ export function draftWeek(S, monday) {
   return { ...plan, n, pace, triN: plan.lift === 'tri' ? (prev?.triN ?? 0) + 1 : 0, hold: g.hold, holdWhy: g.why, freezeUntil: g.freezeUntil, confirmed: false };
 }
 
+/** 최근 운동량. 센 운동이나 장거리 날에만 판정에 쓴다 */
+function loadOf(S, day, item) { if (item.kind !== 'fast' && item.kind !== 'long') return {}; const l = lately(S, day); return { loadHigh: recentLoad(l, day).high, hardYesterday: item.kind === 'fast' && hardYesterday(l, day) }; }
+/** 최근 8주 운동만 (옛 기록이 많아도 빠르게) */
+const lately = (S, day) => { const from = addDays(day, -63); return sessions({ ...S, weeks: Object.fromEntries(Object.entries(S.weeks).filter(([d]) => d >= from)), acts: S.acts.filter((a) => a.day >= from) }); };
 /** 하루의 판정에 넣을 값 */
 function inputs(S, day, item) {
   const r = rec(S, day), fx = cardEffects(S.card ?? {}), m = r.morning ?? {}, p = r.pre ?? {}, f = symptomFlags(r.symptoms), sig = signals(nightsOf(S), day, fx.heartOff);
   if (r.injury === 'hurt') { if (fx.injuries.includes('shoulder')) f.arm = true; if (fx.injuries.some((x) => x !== 'shoulder')) f.leg = true; }
-  return { kind: item.kind === 'race' ? 'long' : item.kind, min: item.min, name: item.name, reps: item.reps, tired: heavy(m.tired ?? p.tired), legs: heavy(m.legs ?? p.legs), preHeavy: heavy(p.feel), ...f, sleepBad: sig.sleepBad, heartBad: sig.heartBad, both3: sig.both3, needCheck: fx.needCheck, danger: f.danger || stopped(S), sig, fx };
+  return { kind: item.kind === 'race' ? 'long' : item.kind, min: item.min, name: item.name, reps: item.reps, tired: heavy(m.tired ?? p.tired), legs: heavy(m.legs ?? p.legs), preHeavy: heavy(p.feel), ...f, sleepBad: sig.sleepBad, heartBad: sig.heartBad, both3: sig.both3, needCheck: fx.needCheck, ...loadOf(S, day, item), danger: f.danger || stopped(S), sig, fx };
 }
 export const stopped = (S) => !!S.settings.stop && !S.settings.stop.cleared;
 const lowDay = (S, day) => { const i = inputs(S, day, { kind: 'easy', min: 60 }); return decide(i).low; };
@@ -105,18 +112,28 @@ const lowDay = (S, day) => { const i = inputs(S, day, { kind: 'easy', min: 60 })
 export function dayModel(S, day) {
   const r = rec(S, day); let item = itemOf(S, day) ?? { day, kind: 'rest', min: 0, name: '쉼', strength: 0 };
   let i = inputs(S, day, item);
-  if (item.kind === 'long' && i.sig.both3) { // 지난 장거리보다 늘리지 않는다
+  if (item.kind === 'long' && (i.sig.both3 || i.loadHigh)) { // 지난 장거리보다 늘리지 않는다
     const l = longRuns(S, day).at(-1);
     if (l && l.km < item.km) { item = { ...item, km: l.km, min: Math.round(item.min * l.km / item.km), name: `장거리 ${l.km}km` }; i = inputs(S, day, item); }
   }
   const dec = decide({ ...i, heavy3: lowDay(S, addDays(day, -1)) && lowDay(S, addDays(day, -2)) });
   const shown = r.locked ? { ...dec, ...r.locked } : dec, kg = weightAt(S, day);
+  const wp = weightOf(S, day, kg, i.fx.foodOff), tm = planItem(S, addDays(day, 1)), calm = !shown.hard && shown.min <= 75 && shown.level === 0 && !shown.low && !['long', 'race', 'brick', 'longswim'].includes(tm?.kind); // 덜기는 쉬운 날에만. 아프거나 무거운 날, 긴 운동 앞날에는 덜지 않는다
+  const eve = (S.settings.races ?? []).some((x) => x.kind === 'marathon' && diffDays(x.date, day) >= 1 && diffDays(x.date, day) <= 2);
   return {
-    day, rec: r, item, sig: i.sig, fx: i.fx, dec: shown, live: dec, act: actOf(S, day), done: doneOf(S, day), kg, stopped: stopped(S),
-    food: food({ min: shown.min, hard: shown.hard, kg, lowFuel: lowFuel(S, day), off: i.fx.foodOff, restBowls: S.settings.restBowls }), foodOff: i.fx.foodOff,
+    weight: wp, eve, night: nightsOf(S)[day] ?? null, day, rec: r, item, sig: i.sig, fx: i.fx, dec: shown, live: dec, act: actOf(S, day), done: doneOf(S, day), kg, stopped: stopped(S),
+    food: food({ min: shown.min, hard: shown.hard, kg, lowFuel: lowFuel(S, day), off: i.fx.foodOff, restBowls: S.settings.restBowls, cut: wp.on && calm, gain: wp.goal === 'gain', load: eve }), foodOff: i.fx.foodOff,
     strength: item.strength > 0 && dec.strengthOk,
   };
 }
+export const weightOf = (S, day, kg = weightAt(S, day), foodOff = cardEffects(S.card ?? {}).foodOff) => (S.settings.weightGoal === 'lose' ? weightPlan({ st: S.settings, kg, waist: lastMonth(S, day)?.waist, foodOff, lowFuel: lowFuel(S, day), trend: weightTrend(weightsOf(S), day), roadKm: S.weeks[weekStart(day)]?.items.find((x) => x.kind === 'long')?.km ?? 0, day }) : { goal: S.settings.weightGoal ?? 'keep', on: false, locks: [], to: S.settings.weightTo ?? null });
+/** 화면에 보일 자세한 운동과 식사. 판정(dayModel)이 끝난 뒤에 그것을 풀어 쓴다 */
+export function coachModel(S, M) {
+  const day = M.day, list = lately(S, day), load = recentLoad(list, day), rx = prescribe(M.dec, { item: M.item, list, day, zones: S.zones ?? null, heartOff: M.fx.heartOff, settings: S.settings });
+  const eaten = mealsOf(S, day).map((m) => ({ slot: m.slot, carb: m.data.carb ?? null, protein: m.data.protein ?? null }));
+  return { load, rx, why: because(M, { load, hasMorning: !!M.rec.morning }), menu: M.dec.level === 5 ? null : menu({ food: M.food, day, long: M.dec.min > 75 || M.item.kind === 'race', gi: M.rec.gi, avoid: S.settings.avoid, pick: M.rec.menu, eaten }) };
+}
+export const roadOf = (S, day) => roadmap({ settings: S.settings, injuries: S.card?.injuries, plan: S.weeks[weekStart(day)], longest30: longest(S, day), pace: S.weeks[weekStart(day)]?.pace, day });
 /** 아침 체크를 "넣어 본다면" 어떻게 되는지 (저장 전 미리 보기) */
 export const preview = (S, day, patch) => dayModel({ ...S, days: { ...S.days, [day]: { ...rec(S, day), locked: undefined, ...patch } } }, day);
 
