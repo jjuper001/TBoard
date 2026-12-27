@@ -1,18 +1,18 @@
 // 판타지 서바이벌 그리기 (캔버스). world(혼자·판을 여는 사람은 World, 참가한 사람은 Replica)를 읽기만 하고, 생긴 일로 번쩍임·숫자를 만든다
-import { grow, isMine } from './codec.js?v=2a985c5';
-import { ATLAS, ATLAS_VERSION } from './atlas.js?v=2a985c5';
-import { cloudFrom } from './pvp.js?v=2a985c5';
-import { gemSize } from './game.js?v=2a985c5';
-import { BOSS_POWER, BOSS_MOVES, BOSS_WALL, reviveTime, HEROES, ULTS, ULT_COLOR } from './data.js?v=2a985c5';
-import { drawUlt, drawUltHero, route } from './ultfx.js?v=2a985c5';
-import { PFX, PFX_VERSION } from './pfx.js?v=2a985c5';
-import { Gait } from './gait.js?v=2a985c5';
-import { PropArt, LOW_DECO } from './propfx.js?v=2a985c5';
-import { MOVES } from './boss.js?v=2a985c5';
-import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=2a985c5';
-import { boomLife, drawBoom, drawFireball, drawBurning, drawRune } from './firefx.js?v=2a985c5';
-import { crowdPlan, weakShot, weakZone, weakAura, weakFx } from './crowd.js?v=2a985c5';
-import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=2a985c5';
+import { grow, isMine } from './codec.js?v=28b10a1';
+import { ATLAS, ATLAS_VERSION } from './atlas.js?v=28b10a1';
+import { cloudFrom } from './pvp.js?v=28b10a1';
+import { gemSize } from './game.js?v=28b10a1';
+import { BOSS_POWER, BOSS_MOVES, BOSS_WALL, reviveTime, HEROES, ULTS, ULT_COLOR } from './data.js?v=28b10a1';
+import { drawUlt, drawUltHero, route } from './ultfx.js?v=28b10a1';
+import { PFX, PFX_VERSION } from './pfx.js?v=28b10a1';
+import { Gait } from './gait.js?v=28b10a1';
+import { PropArt, LOW_DECO } from './propfx.js?v=28b10a1';
+import { MOVES } from './boss.js?v=28b10a1';
+import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=28b10a1';
+import { boomLife, drawBoom, drawFireball, drawBurning, drawTrap } from './firefx.js?v=28b10a1';
+import { crowdPlan, weakShot, weakZone, weakAura, weakFx } from './crowd.js?v=28b10a1';
+import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=28b10a1';
 
 const TAU = Math.PI * 2;
 const PFX_URL = `${new URL('../img/pfx.webp', import.meta.url).href.split('?')[0]}?v=${PFX_VERSION}`;
@@ -23,7 +23,7 @@ const LOW_FX = new Set(['wave', 'puff']); const PICK_TYPES = new Set(['pick', 'r
 const BOSS_RIM = '#ff3d4a'; const ITEM_RIM = '#fff3b0'; // 이펙트에 덮여도 보이게 그 위에 그리는 테두리
 const waveLife = (e) => (e.tone === 1 ? 0.8 : e.tone === 2 && e.r > 80 ? 0.95 : 0.38);
 export const ATLAS_URL = `${new URL('../img/atlas.png', import.meta.url).href.split('?')[0]}?v=${ATLAS_VERSION}`;
-const FIREBALL = { s_flame: 8, s_flame2: 11 }; const RUNES = new Set(['mine', 'mine2']); // 불 이펙트로 그리는 것
+const FIREBALL = { s_flame: 8, s_flame2: 11 }; const TRAPS = new Set(['mine', 'mine2']); // 불 이펙트로 그리는 것
 const LEFT_ART = new Set(['s_arrow', 's_spear']); // 왼쪽을 보고 그려진 화살
 /** 맵마다 땅 타일(k = 0~39 무작위), 느려지는 땅 그림, 꾸미기 [그림, 크기] */
 const LOOK = {
@@ -32,17 +32,29 @@ const LOOK = {
   lake: { tile: (k) => (k < 5 ? `g${3 + (k % 3)}` : `g${k % 3}`), tint: 'rgba(90,190,140,.16)', deco: [['d0', 1.9], ['d2', 1.9], ['l0', 1.9], ['d7', 1.25], ['d7', 1.25], ['d7', 1.1], ['l1', 1.4], ['l2', 1.4], ['d3', 1.25]], many: 44, patch: { fill: ['water0', 'water1', 'water2', 'water3'], deep: ['deep0', 'deep1', 'deep2', 'deep3'], rim: 'rgba(196,176,112,.95)', foam: 'rgba(235,255,255,.8)' } },
 };
 LOOK.snow = { tile: (k) => `snow${k % 4}`, tint: 'rgba(150,190,240,.12)', deco: [['n0', 1.9], ['n0', 1.7], ['n1', 1.9], ['n1', 1.6], ['n2', 1.25], ['n2', 1.2], ['n4', 1.5], ['n4', 1.2], ['d3', 1.25], ['m2', 1.4]], many: 44, patch: { fill: ['iced0', 'iced1', 'iced2', 'iced3'], deep: null, rim: 'rgba(120,160,205,.9)', foam: 'rgba(240,252,255,.9)' } };
-LOOK.rock = { tile: (k) => `rock${k % 4}`, tint: 'rgba(90,70,40,.12)', deco: [['m0', 2.6], ['m0', 2.1], ['m0', 1.6], ['mine', 2.4], ['mine', 1.7], ['e0', 1.2], ['m1', 1.4], ['d4', 1.4], ['m3', 1.5]], many: 46, patch: { fill: ['rubble0', 'rubble1', 'rubble2', 'rubble3'], deep: null, rim: 'rgba(48,38,28,.85)', foam: 'rgba(170,150,120,.5)' } };
+LOOK.rock = { tile: (k) => `rock${k % 4}`, tint: 'rgba(90,70,40,.12)', deco: [['m0', 2.6], ['m0', 2.1], ['m0', 1.6], ['boulder', 2.4], ['boulder', 1.7], ['e0', 1.2], ['m1', 1.4], ['d4', 1.4], ['m3', 1.5]], many: 46, patch: { fill: ['rubble0', 'rubble1', 'rubble2', 'rubble3'], deep: null, rim: 'rgba(48,38,28,.85)', foam: 'rgba(170,150,120,.5)' } };
+// 성 내부: 대리석 바닥에 붉은 융단이 길게. 지하 던전: 어두운 돌바닥에 쇠창살 배수구와 녹색 늪
+LOOK.castle = { tile: (k) => `hall${k % 4}`, tint: 'rgba(40,24,40,.22)', over: carpet, deco: [['d3', 1.2], ['d4', 1.3]], many: 0, patch: { fill: ['ruin0', 'ruin1', 'ruin2', 'ruin3'], deep: null, still: true, rim: 'rgba(40,30,38,.85)', foam: 'rgba(190,178,170,.45)' } };
+LOOK.dungeon = { tile: (k) => `cell${k % 4}`, tint: 'rgba(12,14,34,.1)', over: drains, deco: [['b1', 1]], many: 0, patch: { fill: ['murk0', 'murk1', 'murk2', 'murk3'], deep: null, rim: 'rgba(14,22,14,.9)', foam: 'rgba(150,230,110,.5)' } };
+function carpet(g) { // 세로 융단 둘과 가장자리의 금실, 돌바닥의 어두운 무늬 칸
+  g.fillStyle = 'rgba(20,14,34,.2)'; for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if ((x + y) % 2) g.fillRect(x * 32, y * 32, 32, 32);
+  g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(188, 0, 104, 512); g.fillStyle = '#7a1f2b'; g.fillRect(192, 0, 96, 512); g.fillStyle = '#8f2a35'; g.fillRect(208, 0, 64, 512);
+  g.fillStyle = '#c99a3e'; g.fillRect(196, 0, 4, 512); g.fillRect(280, 0, 4, 512); for (let y = 0; y < 512; y += 64) { for (const [r, col] of [[15, '#c99a3e'], [10, '#7a1f2b'], [4, '#c99a3e']]) { g.fillStyle = col; g.beginPath(); g.moveTo(240, y + 32 - r); g.lineTo(240 + r, y + 32); g.lineTo(240, y + 32 + r); g.lineTo(240 - r, y + 32); g.fill(); } }
+}
+function drains(g) {
+  for (const [x, y] of [[96, 64], [352, 320]]) { g.fillStyle = '#4b4e63'; g.fillRect(x, y, 64, 64); g.fillStyle = '#0b0d18'; g.fillRect(x + 5, y + 5, 54, 54); g.fillStyle = '#6d718a'; for (let i = 0; i < 4; i++) g.fillRect(x + 12 + i * 12, y + 5, 4, 54); g.fillStyle = '#565a72'; g.fillRect(x + 5, y + 30, 54, 4); }
+  g.strokeStyle = 'rgba(8,10,20,.5)'; g.lineWidth = 2; for (const [x, y] of [[250, 90], [60, 300], [420, 190], [210, 430]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 18, y + 14); g.lineTo(x + 14, y + 30); g.lineTo(x + 34, y + 44); g.stroke(); }
+}
 const RIVER = LOOK.lake.patch; const CHUNK = 512; // 겨루기 땅은 이 크기로 잘라 한 번 그려 두고 다시 쓴다
 const make = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
 const WIPE = 1.3; // 지역이 바뀌는 장면(초)
 
 /** 공격 자리의 모양(원·줄·부채꼴). f = 차오른 만큼 */
-function outline(c, m, f) { c.beginPath(); if (m.s === 0) c.arc(0, 0, m.r * f, 0, TAU); else if (m.s === 1) c.rect(0, -m.w, m.r * f, m.w * 2); else if (m.s === 3) { c.arc(0, 0, m.r, 0, TAU); c.arc(0, 0, m.r - (m.r - m.w) * f, 0, TAU, true); } else { c.moveTo(0, 0); c.arc(0, 0, m.r * f, -m.w / 100, m.w / 100); c.closePath(); } }
+function outline(c, m, f) { c.beginPath?.(); if (m.s === 0) c.arc(0, 0, m.r * f, 0, TAU); else if (m.s === 1) c.rect(0, -m.w, m.r * f, m.w * 2); else if (m.s === 3) { c.arc(0, 0, m.r, 0, TAU); c.arc(0, 0, m.r - (m.r - m.w) * f, 0, TAU, true); } else { c.moveTo(0, 0); c.arc(0, 0, m.r * f, -m.w / 100, m.w / 100); c.closePath(); } }
 
 /** 달려오는 기술 · 하늘에서 떨어지는 기술 · 한꺼번에 여러 자리에 놓이는 기술 */
-const RUSH = new Set(['charge', 'rush']); const FALL = new Set(['missile', 'chase', 'cage']); const MANY = new Set(['missile', 'chase', 'cage', 'cross', 'rake', 'arena']);
+const RUSH = new Set(['charge', 'rush']); const FALL = new Set(['missile', 'chase', 'cage']); const MANY = new Set(['missile', 'chase', 'cage', 'cross', 'rake', 'arena', 'star', 'spin']);
 
 export class Renderer {
   constructor(canvas) {
@@ -69,6 +81,9 @@ export class Renderer {
       d.addColorStop(0, `rgba(${rgb},.95)`); d.addColorStop(0.55, `rgba(${rgb},.7)`); d.addColorStop(1, `rgba(${rgb},0)`);
       q.fillStyle = d; q.fillRect(0, 0, 96, 96); return o;
     });
+    // 즉사하는 자리의 검은 구름: 뭉게뭉게 여러 덩이를 한 장으로
+    this.soot = make(128, 128); const soot = this.soot.getContext('2d');
+    for (const [x, y, r] of [[64, 70, 44], [36, 74, 30], [92, 76, 30], [50, 46, 30], [80, 44, 28], [64, 94, 26], [24, 60, 18], [106, 58, 18]]) { const q = soot.createRadialGradient(x, y - r * 0.2, r * 0.1, x, y, r); q.addColorStop(0, 'rgba(20,8,12,.62)'); q.addColorStop(0.6, 'rgba(6,2,6,.5)'); q.addColorStop(1, 'rgba(6,2,6,0)'); soot.fillStyle = q; soot.fillRect(x - r, y - r, r * 2, r * 2); }
     // 이펙트 그림(pixelfx)은 크므로 게임을 막지 않고 뒤에서 받는다. 받기 전·못 받으면 코드로 그린 이펙트
     const fx = new Image(); fx.src = PFX_URL; fx.decode().then(() => { this.pfx = fx; }, () => {});
     this.gem = ['#4aa3ff', '#46d160', '#ff4d5e'].map((color, i) => {
@@ -89,8 +104,8 @@ export class Renderer {
   }
   land(map) {
     if (this.lands[map]) return this.lands[map];
-    const { tile, tint, patch } = LOOK[map]; const fill = (list) => list && this.c.createPattern(this.sheet((k) => list[k % list.length]), 'repeat');
-    const ground = this.sheet(tile, tint);
+    const { tile, tint, patch, over } = LOOK[map]; const fill = (list) => list && this.c.createPattern(this.sheet((k) => list[k % list.length]), 'repeat');
+    const ground = this.sheet(tile, tint); over?.(ground.getContext('2d'));
     return (this.lands[map] = { ground, floor: this.c.createPattern(ground, 'repeat'), fill: fill(patch?.fill), deep: fill(patch?.deep) });
   }
 
@@ -99,7 +114,7 @@ export class Renderer {
     const { c } = this;
     const path = (o, k, more = 0) => { c.beginPath(); for (let i = 0; i <= 44; i++) { const a = (i / 44) * TAU; const r = edgeAt(o, a) * k + more; c.lineTo(o.x + Math.cos(a) * r, o.y + Math.sin(a) * r); } c.closePath(); };
     for (const o of patches(map, left, top, left + vw, top + vh)) {
-      const look = LOOK[o.map].patch; const land = this.land(o.map); const still = o.map === 'snow' || o.map === 'rock'; const wave = still ? 0 : Math.sin(this.time * 1.6 + o.p); c.lineJoin = 'round';
+      const look = LOOK[o.map].patch; const land = this.land(o.map); const still = look.still ?? (o.map === 'snow' || o.map === 'rock'); const wave = still ? 0 : Math.sin(this.time * 1.6 + o.p); c.lineJoin = 'round';
       path(o, 1, 7); c.fillStyle = look.rim; c.fill();
       path(o, 1); c.fillStyle = land.fill; c.fill();
       if (land.deep) { path(o, 0.62); c.globalAlpha = 0.5; c.fillStyle = land.deep; c.fill(); path(o, 0.42); c.fill(); c.globalAlpha = 1; }
@@ -213,7 +228,7 @@ export class Renderer {
     c.setTransform(dpr * zoom, 0, 0, dpr * zoom, 0, 0);
     c.imageSmoothingEnabled = false;
     const left = p.x - vw / 2 + (this.shake ? Math.sin(this.time * 90) * 3 : 0); const top = p.y - vh / 2;
-    c.translate(-left, -top);
+    c.translate(-left, -top); this.box = { left, top, vw, vh };
 
     // 지역이 바뀌면 하얗게 덮였다가 새 지역이 나타난다
     if (this.shown === null) this.shown = world.map; else if (this.shown !== world.map && !this.wipe) this.wipe = WIPE;
@@ -288,7 +303,7 @@ export class Renderer {
     if (this.flash) { c.fillStyle = `rgba(255,255,255,${this.flash * 1.8})`; c.fillRect(0, 0, w, h); }
     if (world.mission) this.drawGoals(world.mission, left, top, vw, vh);
     if (this.wipe) { const k = this.wipe / WIPE; c.fillStyle = `rgba(240,248,255,${k > 0.55 ? (1 - k) / 0.45 : k / 0.55})`; c.fillRect(0, 0, w, h); }
-    if (world.zone) this.drawCloudMark(world); else if (world.coop && !world.pvp) this.drawFriends(world, left, top);
+    if (world.zone) this.drawCloudMark(world); else if (!world.pvp) this.drawFar(world, left, top);
     if (this.shake) { c.fillStyle = `rgba(210,20,30,${this.shake})`; c.fillRect(0, 0, w, h); }
   }
 
@@ -302,7 +317,7 @@ export class Renderer {
     this.c = main; main.globalAlpha = see * k; main.drawImage(o, left, top, o.width / zoom, o.height / zoom); main.globalAlpha = 1;
   }
 
-  /** 땅에 깔리는 것: 독·불·성역·폭발 룬 */
+  /** 땅에 깔리는 것: 독·불·방패의 빛·폭발 덫 */
   drawGround(world, faint) {
     const { c, plan } = this;
     const burning = world.zones.reduce((n, z) => n + (z.look === 1), 0) > 6 || this.busy; // 불이 많으면 하나하나는 간단히
@@ -321,8 +336,9 @@ export class Renderer {
       g.addColorStop(0, `rgba(${col},.08)`); g.addColorStop(0.85, `rgba(${col},.26)`); g.addColorStop(1, `rgba(${col},.05)`);
       c.fillStyle = g; c.beginPath(); c.arc(o.x, o.y, r, 0, TAU); c.fill();
       c.strokeStyle = `rgba(${col},.55)`; c.lineWidth = 1.5; c.stroke();
+      for (let i = 0; i < 3; i++) { const t = this.time * 1.6 + (i / 3) * TAU; this.sprite(o.aura.evolved ? 'aura2' : 'aura', o.x + Math.cos(t) * r * 0.86, o.y + Math.sin(t) * r * 0.86, { scale: o.aura.evolved ? 0.9 : 0.7 }); } // 빛의 가장자리를 도는 방패
     }
-    for (const b of world.shots) if (RUNES.has(b.sprite) && weakShot(plan, b) === faint) drawRune(c, b.x, b.y, 22 * b.scale + 8, this.time);
+    for (const b of world.shots) if (TRAPS.has(b.sprite) && weakShot(plan, b) === faint) drawTrap(c, b.x, b.y, 22 * b.scale + 8, this.time);
   }
 
   /** 그림의 테두리만 그린다. 처음 쓸 때 만들어 둔다 */
@@ -417,12 +433,13 @@ export class Renderer {
     c.strokeText(text, x, y); c.fillStyle = color; c.fillText(text, x, y);
   }
 
-  /** 화면 밖 친구: 가장자리에 그 사람 색 화살표·얼굴·이름·거리·체력 */
-  drawFriends(world, left, top) {
+  /** 화면 밖 보스와 친구: 가장자리에 화살표와 얼굴. 보스는 붉은색으로 방향만, 친구는 그 사람 색에 이름·거리·체력까지 */
+  drawFar(world, left, top) {
     const { c, w, h, zoom } = this;
     const pad = { x: 40, top: this.safeTop ?? 128, bottom: 78 };
     const cx = w / 2; const cy = h / 2; this.marks = [];
-    for (const p of world.players) {
+    const bosses = (world.bosses ?? world.enemies.filter((e) => e.boss && !e.dead)).map((e) => ({ boss: true, id: 'boss', x: e.x, y: e.y, face: e.kind, color: '#ff5a3c' })); // 보스부터 자리를 잡는다
+    for (const p of [...bosses, ...world.players]) {
       if (p === world.me || p.gone) continue;
       const sx = (p.x - left) * zoom; const sy = (p.y - top) * zoom;
       if (sx > 6 && sx < w - 6 && sy > 6 && sy < h - 6) continue;
@@ -440,14 +457,14 @@ export class Renderer {
       c.save(); c.rotate(a); c.fillStyle = p.down ? '#ff4d5e' : p.color; c.strokeStyle = '#0b1020'; c.lineWidth = 2;
       c.beginPath(); c.moveTo(34, 0); c.lineTo(20, -10); c.lineTo(20, 10); c.closePath(); c.fill(); c.stroke(); c.restore();
       c.beginPath(); c.arc(0, 0, 20, 0, TAU); c.fillStyle = alarm ? '#7c1713' : '#1c2440ee'; c.fill(); c.lineWidth = 3; c.strokeStyle = p.down ? '#ff4d5e' : p.color; c.stroke();
-      c.save(); c.beginPath(); c.arc(0, 0, 18, 0, TAU); c.clip(); this.sprite(`${p.hero}0`, 0, 8, { scale: 1.35, alpha: p.down ? 0.6 : 1 }); c.restore();
+      c.save(); c.beginPath(); c.arc(0, 0, 18, 0, TAU); c.clip(); this.sprite(p.boss ? p.face : `${p.hero}0`, 0, p.boss ? 0 : 8, { scale: p.boss ? 1.1 : 1.35, alpha: p.down ? 0.6 : 1 }); c.restore();
+      this.marks.push({ x, y, id: p.id }); if (p.boss) { c.restore(); continue; } // 보스는 방향만 (사용자 요청 2026-12-27)
       c.fillStyle = '#16080a'; c.fillRect(-17, 21, 34, 5); c.fillStyle = '#e2343f'; c.fillRect(-16, 22, 32 * Math.max(0, Math.min(1, p.hp / p.maxHp)), 3);
       const near = Math.round(Math.hypot(p.x - world.me.x, p.y - world.me.y) / 16);
       c.font = '800 11px system-ui, sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = 'rgba(8,10,20,.9)';
       const name = p.name.length > 6 ? `${p.name.slice(0, 5)}…` : p.name;
       for (const [text, yy, col] of [[name, -26, '#fff'], [p.down ? '도와줘요!' : `${near}m`, 38, p.down ? '#ff9aa2' : '#ffe9a8']]) { c.strokeText(text, 0, yy); c.fillStyle = col; c.fillText(text, 0, yy); }
       c.restore();
-      this.marks.push({ x, y, id: p.id });
     }
   }
 
@@ -507,29 +524,44 @@ export class Renderer {
 
   /** 보스 기술 안내: 넓은 자리를 옅게, 차오르는 만큼 진하게. 테두리 줄은 긋지 않는다 (사용자 요청 2026-12-26) */
   drawMarks(marks) {
-    const { c } = this;
+    const { c } = this; this.drawDoom(marks.filter((m) => m.p === 3), 1);
     for (const m of marks) {
-      const { color } = BOSS_POWER[m.p]; const k = Math.min(1, m.t / m.dur);
+      if (m.p === 3) continue; const { color } = BOSS_POWER[m.p]; const k = Math.min(1, m.t / m.dur);
       c.save(); c.translate(m.x, m.y); if (m.s) c.rotate(m.a);
       outline(c, m, 1); c.fillStyle = `rgba(${color},.3)`; c.fill(); outline(c, m, k); c.fillStyle = `rgba(${color},.42)`; c.fill();
       c.restore();
     }
   }
+  /** 맞으면 즉사하는 자리: 검붉은 바닥에 검은 구름이 떠다닌다 (사용자 요청 2026-12-27). 여러 자리는 하나로 이어 한 번에 그린다 */
+  drawDoom(marks, see) {
+    if (!marks.length) return; const { c, box: { left, top, vw, vh }, time } = this; const all = new Path2D();
+    for (const m of marks) { const one = new Path2D(); outline(one, m, 1); all.addPath(one, new DOMMatrix().translate(m.x, m.y).rotate(m.s ? (m.a * 180) / Math.PI : 0)); }
+    c.save(); c.globalAlpha = see; c.fillStyle = 'rgba(112,0,14,.8)'; c.fill(all); c.save(); c.clip(all);
+    c.imageSmoothingEnabled = true; // 자욱하게: 넓게 깔린 구름 위로 작은 구름이 다른 빠르기로 흐른다
+    for (const [D, big, dark, speed] of this.busy ? [[58, 54, 0.8, 0.9]] : [[62, 56, 0.62, 0.6], [50, 34, 0.66, -1.3]]) for (let gx = Math.floor(left / D) - 2; gx <= (left + vw) / D + 1; gx++) for (let gy = Math.floor(top / D) - 2; gy <= (top + vh) / D + 1; gy++) {
+      const n = hash(gx * 3 + D, gy); const size = big + (n >>> 6) % 18 + Math.sin(time * 1.4 + n) * 4; const x = gx * D + (n >>> 3) % D + Math.sin(time * speed + n) * 16; const y = gy * D + (n >>> 9) % D + Math.cos(time * speed * 0.8 + n) * 11;
+      c.globalAlpha = see * (dark + 0.16 * Math.sin(time * 1.9 + n)); c.drawImage(this.soot, x - size, y - size * 0.8, size * 2, size * 1.6);
+    }
+    c.globalAlpha = see;
+    for (const m of marks) { c.save(); c.translate(m.x, m.y); if (m.s) c.rotate(m.a); outline(c, m, Math.min(1, m.t / m.dur)); c.fillStyle = 'rgba(205,14,30,.3)'; c.fill(); c.restore(); } // 차오르는 만큼 붉어진다
+    c.restore(); c.restore();
+  }
   /** 몬스터와 이펙트에 덮여도 자리가 보이게 옅게 한 번 더, 그리고 글자와 떨어지는 미사일 */
   drawMarkTop(marks) {
     const { c } = this; const said = new Set();
+    this.drawDoom(marks.filter((m) => m.p === 3), 0.16);
     c.textAlign = 'center'; c.lineJoin = 'round';
     for (const m of marks) {
-      const { color } = BOSS_POWER[m.p]; const move = MOVES[m.name]; const k = Math.min(1, m.t / m.dur); const beat = m.p >= 2 ? 0.75 + 0.25 * Math.sin(this.time * 22) : 1;
+      const { color, word = color } = BOSS_POWER[m.p]; const move = MOVES[m.name]; const k = Math.min(1, m.t / m.dur); const beat = m.p >= 2 ? 0.75 + 0.25 * Math.sin(this.time * 22) : 1;
       c.save(); c.translate(m.x, m.y); if (m.s) c.rotate(m.a);
-      outline(c, m, 1); c.fillStyle = `rgba(${color},${0.13 * beat})`; c.fill(); outline(c, m, k); c.fillStyle = `rgba(${color},${0.2 * beat})`; c.fill();
+      if (m.p < 3) { outline(c, m, 1); c.fillStyle = `rgba(${color},${0.13 * beat})`; c.fill(); outline(c, m, k); c.fillStyle = `rgba(${color},${0.2 * beat})`; c.fill(); }
       if (RUSH.has(move)) { c.strokeStyle = `rgba(${color},.9)`; c.lineWidth = 4; for (let i = 60 + ((this.time * 260) % 70); i < m.r; i += 70) { c.beginPath(); c.moveTo(i - 12, -m.w * 0.45); c.lineTo(i + 6, 0); c.lineTo(i - 12, m.w * 0.45); c.stroke(); } } // 달려오는 쪽
       c.restore();
       if (FALL.has(move) && k > 0.45) { const f = (1 - k) / 0.55; const at = (n) => ({ x: m.x + 60 * (f + n * 0.05), y: m.y - 320 * (f + n * 0.05) }); drawFireball(c, at(0).x, at(0).y, 12 + m.p * 3, this.busy || marks.length > 14 ? [2, 1].map(at) : [7, 6, 5, 4, 3, 2, 1].map(at), this.time); }
       if (said.has(m.name) && MANY.has(move)) continue; said.add(m.name); // 여러 자리인 기술은 이름을 한 번만
-      const far = RUSH.has(move) ? Math.min(230, m.r * 0.8) : move === 'cross' ? 130 : move === 'rake' || (move === 'arena' && m.s === 1) ? m.r / 2 : m.r * 0.82; // 내 캐릭터와 보스를 가리지 않게
-      const line = m.s === 1 || m.s === 2; const x = line ? m.x + Math.cos(m.a) * far : m.x; const y = line ? m.y + Math.sin(m.a) * far : m.s === 3 ? m.y + m.w + 22 : m.y - m.r + (FALL.has(move) ? 8 : 26); const text = m.s === 3 ? `${BOSS_MOVES[move]} · 안쪽은 안전` : BOSS_MOVES[move];
-      c.font = '900 14px system-ui, sans-serif'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(10,8,16,.9)'; c.strokeText(text, x, y + 12); c.fillStyle = `rgb(${color})`; c.fillText(text, x, y + 12); // 세기(약·중·강·즉사)는 글자로 쓰지 않는다 (사용자 요청 2026-12-26)
+      const far = RUSH.has(move) ? Math.min(230, m.r * 0.8) : move === 'cross' || move === 'spin' ? 130 : move === 'rake' || (move === 'arena' && m.s === 1) ? m.r / 2 : m.r * 0.82; // 내 캐릭터와 보스를 가리지 않게
+      const line = m.s === 1 || m.s === 2; const x = line ? m.x + Math.cos(m.a) * far : m.x; const y = line ? m.y + Math.sin(m.a) * far : m.s === 3 ? m.y + m.w + 22 : m.y - m.r + (FALL.has(move) ? 8 : 26); const text = m.s === 3 && move !== 'star' ? `${BOSS_MOVES[move]} · 안쪽은 안전` : BOSS_MOVES[move];
+      c.font = '900 14px system-ui, sans-serif'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(10,8,16,.9)'; c.strokeText(text, x, y + 12); c.fillStyle = `rgb(${word})`; c.fillText(text, x, y + 12); // 세기(약·중·강·즉사)는 글자로 쓰지 않는다 (사용자 요청 2026-12-26)
     }
   }
 

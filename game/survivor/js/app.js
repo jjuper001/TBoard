@@ -1,13 +1,13 @@
 // 판타지 서바이벌 혼자 하기 화면: 캐릭터 고르기 → 게임(레벨 업·상자·멈춤) → 결과
-import { World, STEP } from './game.js?v=2a985c5';
-import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=2a985c5';
-import { Renderer } from './render.js?v=2a985c5';
-import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, openHero, statList, dealtList, Hud, Controls } from './ui.js?v=2a985c5';
-import { makePanels, makeSoundButtons } from './panels.js?v=2a985c5';
-import { guideButton, openGuide } from './guide.js?v=2a985c5';
-import { randomLand } from './terrain.js?v=2a985c5';
-import * as store from './storage.js?v=2a985c5';
-import * as sound from './sound.js?v=2a985c5';
+import { World, STEP } from './game.js?v=28b10a1';
+import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=28b10a1';
+import { Renderer } from './render.js?v=28b10a1';
+import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, openHero, statList, dealtList, sums, sumKey, Hud, Controls } from './ui.js?v=28b10a1';
+import { makePanels, makeSoundButtons } from './panels.js?v=28b10a1';
+import { guideButton, openGuide } from './guide.js?v=28b10a1';
+import { randomLand } from './terrain.js?v=28b10a1';
+import * as store from './storage.js?v=28b10a1';
+import * as sound from './sound.js?v=28b10a1';
 
 const root = document.getElementById('sv');
 root.innerHTML = STAGE;
@@ -51,7 +51,7 @@ function drawTitle() {
       <li>레벨이 오를수록 괴물도 많아져요. ${BOSSES.map((x) => x.at / 60).join('·')}분에 보스가 나오고, 레벨이 높으면 그 사이에도 더 자주 나와요. 보스는 한 번에 하나만 나와요</li>
       <li>기술이 많아지면 이펙트가 옅어지고 약한 기술은 안 보여요. 안 보여도 피해는 그대로예요</li>
       <li>지역은 판마다 무작위예요. 중간에 열리는 <b>특별 스테이지</b>를 깨면 다음 지역으로 넘어가요(보스와 싸우는 중이면 보스를 잡은 뒤에). 하늘색 화살표가 목표를 가리켜요</li>
-      <li>보스가 기술을 쓰기 전에 바닥에 표시가 차올라요. <b>분홍색은 맞으면 한 방에 쓰러져요</b>. 뒤로 갈수록 넓고 빨라져요. 더블 클릭 기술로 피하세요. 다 차기 전에 벗어나세요</li></ul>
+      <li>보스가 기술을 쓰기 전에 바닥에 표시가 차올라요. <b>검은 구름이 낀 검붉은 바닥은 맞으면 한 방에 쓰러져요</b>. 뒤로 갈수록 넓고 빨라져요. 더블 클릭 기술로 피하세요. 다 차기 전에 벗어나세요</li></ul>
     </details>
     <p class="credit">그림: Dungeon Crawl Stone Soup 타일 (CC0) · 이펙트 일부: pixelfx (MIT)</p>
   </div>`;
@@ -59,10 +59,10 @@ function drawTitle() {
 
 // ───── 게임 ─────
 function start() {
-  sound.setHeat(0); sound.playMusic('battle');
   store.save({ hero });
   renderer.reset();
   world = new World(hero, { view, map: randomLand('tour') });
+  sound.setHeat(0); sound.playMusic(world.map);
   paused = false; panels.close();
   hudEl.hidden = false; touch.hidden = false; root.classList.add('playing');
   hud = new Hud(hudEl);
@@ -72,7 +72,7 @@ function start() {
 
 function drawHud() {
   const w = world; const boss = w.enemies.find((e) => e.boss && !e.dead);
-  sound.setHeat(Math.min(1, w.t / 420)); sound.playMusic(boss ? 'boss' : 'battle');
+  sound.setHeat(Math.min(1, w.t / 420)); sound.playMusic(boss ? 'boss' : w.map);
   hud.draw({ xp: w.xp / w.xpNeed, level: w.level, t: w.t, kills: w.kills, boss: boss && { kind: boss.kind, ratio: boss.hp / boss.maxHp }, build: w, zone: tourText(w) }); controls.gauge(w.p.cool, w.p.charges);
 }
 
@@ -94,6 +94,7 @@ function showResult() {
   panels.open(`<h2 class="${win ? 'win' : 'lose'}">${win ? '아침이 밝았어요!' : '쓰러졌어요'}</h2>
     <p class="sub">${win ? '밤의 군주를 쓰러뜨렸어요' : w.t >= GAME_SECONDS ? '밤의 군주까지 만났어요. 조금만 더!' : '다음에는 더 오래 버틸 수 있어요'}${record ? ' · <b>새 최고 기록!</b>' : ''}</p>
     <div class="score"><div>${icon(`${hero}0`, 64)}</div><dl><div><dt>버틴 시간</dt><dd>${clock(w.t)}</dd></div><div><dt>레벨</dt><dd>${w.level}</dd></div><div><dt>쓰러뜨린 몬스터</dt><dd>${w.kills.toLocaleString()}</dd></div></dl></div>
+    ${sums(w.p.sum, true)}${sumKey(false, true)}
     ${dealtList(w.weapons)}
     <button class="cta" data-a="start">다시 하기</button><button class="ghost" data-a="title">캐릭터 고르기</button>`);
   if (!ok) toast('기록을 저장하지 못했어요');

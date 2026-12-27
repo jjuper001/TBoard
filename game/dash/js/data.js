@@ -1,5 +1,5 @@
 // 판타지 런 숫자 모음. 길이는 화면 단위, 시간은 초. 땅 높이 = 0, 위로 갈수록 +
-import { HEROES as CAST } from '../../survivor/js/data.js?v=2a985c5';
+import { HEROES as CAST } from '../../survivor/js/data.js?v=28b10a1';
 
 export const STEP = 1 / 60;
 export const SPEED = { start: 330, more: 3.2, max: 620 };           // 처음 빠르기, 1초 달릴 때마다 빨라지는 정도, 한도
@@ -26,13 +26,13 @@ export const STAGES = [
 
 /** 판타지 서바이벌과 같은 캐릭터. 능력은 하나씩 (hit 덜 아픔 · hp 체력 · jumps 뛰는 횟수 · pull 마나석 끌어당김 · long 아이템 시간 · fever/feverSec 달빛 질주 · potion 고기) */
 const RUNNERS = {
-  leon: { desc: '단단한 사냥꾼. 부딪혀도 30% 덜 아파요', hit: 0.7 },
+  leon: { desc: '단단한 검사. 부딪혀도 30% 덜 아파요', hit: 0.7 },
   bron: { desc: '튼튼한 드워프. 체력이 25% 많아요', hp: 1.25 },
   sera: { desc: '빛의 축복. 고기를 먹으면 체력이 절반 더 차요', potion: 1.5 },
   volt: { desc: '우렁찬 천둥 기사. 거인의 힘이 두 배로 오래가요', long: { giant: 2 } },
   kain: { desc: '날렵한 도적. 공중에서 두 번 더 뛰어요', jumps: 3 },
   morga: { desc: '밤의 수확자. 마나석을 넓게 끌어당겨요', pull: 90 },
-  toxi: { desc: '연금술사. 자석 반지가 두 배로 오래가요', long: { magnet: 2 }, pull: 40 },
+  toxi: { desc: '독 암살자. 자석 반지가 두 배로 오래가요', long: { magnet: 2 }, pull: 40 },
   silvi: { desc: '숲의 궁수. 바람 장화를 신으면 두 배로 오래 달려요', long: { turbo: 2 } },
   iris: { desc: '견습 마법사. 달빛 질주가 25% 빨리 차요', fever: 0.75 },
   elio: { desc: '떠돌이 사서. 모든 아이템이 40% 오래가요', long: { magnet: 1.4, giant: 1.4, turbo: 1.4 } },

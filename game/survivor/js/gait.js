@@ -5,7 +5,7 @@ const TAU = Math.PI * 2;
 const N = 12; const K = 3; const PAD = 4; const SIZE = 32 + PAD * 2; const HIP = 22;
 const STEP_LENGTH = 46; // 두 발을 한 번씩 딛는 동안 가는 거리
 const AMPS = [0.5, 1];  // 걷기 시작·멈출 때는 작은 걸음
-const ROBES = new Set(['iris', 'morga', 'elio', 'igni', 'sera', 'toxi', 'yuki', 'rina', 'nari', 'orion', 'selene', 'frey', 'ember']);
+const ROBES = new Set(['iris', 'elio', 'igni', 'yuki', 'orion', 'selene', 'frey', 'ember']);
 
 function pose(g, img, ax, ay, phase, amp, side, robe) {
   const bob = ((1 - Math.cos(phase * 2)) / 2) * 1.5 * amp;

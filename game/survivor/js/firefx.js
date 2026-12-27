@@ -89,7 +89,8 @@ export function drawBurning(c, z, a, time, many = false) {
   c.restore();
 }
 
-/** 땅에 놓인 폭발 룬 아래의 작은 마법진 */
-export function drawRune(c, x, y, r, time) {
-  c.save(); spot(c, arts().scorch, x, y, r * 1.3, 0.8); spot(c, arts().ember, x, y, r * 1.3, 0.5 + Math.sin(time * 6 + x) * 0.2); rune(c, x, y, r, time * 1.3 + x, 0.85); c.restore();
+/** 땅에 놓인 폭발 덫: 그을린 땅 위에서 빨간 불이 깜빡인다 */
+export function drawTrap(c, x, y, r, time) {
+  const on = Math.sin(time * 7 + x) > 0.2; c.save(); spot(c, arts().scorch, x, y, r * 1.2, 0.7); if (on) spot(c, arts().ember, x, y, r * 1.1, 0.55);
+  c.strokeStyle = on ? 'rgba(255,90,60,.9)' : 'rgba(120,40,30,.6)'; c.lineWidth = 1.5; c.setLineDash([5, 5]); c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.restore();
 }
