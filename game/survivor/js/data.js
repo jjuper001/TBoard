@@ -66,6 +66,9 @@ export const MAPS = {
   lake: { name: '호수', mark: '🌊', patch: { cell: 620, chance: 0.75, r: [120, 230], shift: 90, slow: 0.65 } },
   snow: { name: '설산', mark: '❄️', patch: { cell: 520, chance: 0.6, r: [70, 150], shift: 110, slow: 0.7 } },
   rock: { name: '돌산', mark: '⛰️', patch: { cell: 440, chance: 0.6, r: [50, 105], shift: 100, slow: 0.65 } },
+  // 실내 (사용자 요청 2026-12-27): 무너진 바닥, 고인 늪이 느려지는 곳
+  castle: { name: '성 내부', mark: '🏰', patch: { cell: 460, chance: 0.6, r: [55, 105], shift: 100, slow: 0.7 } },
+  dungeon: { name: '지하 던전', mark: '🗝️', patch: { cell: 470, chance: 0.6, r: [55, 115], shift: 100, slow: 0.6 } },
 };
 /**
  * 기물 (사용자 요청 2026-12-26). cell 크기의 칸마다 많아야 한 무리. chance = 그 칸에 나올 확률, n = 몇 개, r = 막는 반지름, gap = 무리 사이 거리
@@ -84,10 +87,10 @@ export const PROPS = {
 /** 겨루기 땅: 지역 하나의 크기, 경계가 강일 확률, 강·수풀 폭의 절반과 그 안에서의 빠르기 */
 export const MIX = { cell: 1250, river: 0.55, riverHalf: 46, bushHalf: 40, riverSlow: 0.65, bushSlow: 0.85 };
 /** 지역 넘어가기: first초에 첫 특별 스테이지, 그 뒤로 every초마다. 못 깨면 retry초 뒤 다시. 깨면 heal만큼 회복, 다음 것까지 적어도 rest초. 보스와 싸우는 동안에는 열리지도 넘어가지도 않고, 잡고 나서 after초 뒤에 */
-export const TOUR = { first: 80, every: 180, retry: 35, rest: 60, heal: 0.3, after: 3 };
+export const TOUR = { first: 80, every: 120, retry: 35, rest: 60, heal: 0.3, after: 3 };
 /** 특별 스테이지. sec = 제한 시간, need = 채울 것 (hunt는 지역마다 more씩 늘고 사람 수를 따라 많아진다) */
 export const MISSIONS = {
-  hunt: { icon: '⚔️', name: '토벌', sec: 45, need: 45, more: 30, say: (n) => `몬스터 ${n}마리를 잡으세요` },
+  hunt: { icon: '⚔️', name: '토벌', sec: 45, need: 45, more: 20, say: (n) => `몬스터 ${n}마리를 잡으세요` },
   hold: { icon: '🔯', name: '마법진', sec: 45, need: 12, r: 78, say: (n) => `마법진 안에서 ${n}초 버티세요` },
   break: { icon: '💎', name: '수정', sec: 50, need: 3, away: [190, 330], say: (n) => `수정 ${n}개를 부수세요` },
   collect: { icon: '⭐', name: '별 조각', sec: 45, need: 6, away: [180, 420], say: (n) => `별 조각 ${n}개를 모으세요` },
@@ -376,7 +379,7 @@ export const BOSS_POWER = [
   { color: '255,225,80', wind: 0.8, hit: 0.16 },
   { color: '255,150,40', wind: 1.1, hit: 0.28 },
   { color: '255,55,55', wind: 1.6, hit: 0.45 },
-  { color: '255,60,235', wind: 1.9, hit: 1 }, // 체력·방어와 상관없이 한 방
+  { color: '130,0,14', word: '255,96,96', wind: 1.9, hit: 1 }, // 체력·방어와 상관없이 한 방. 검붉은 바닥에 검은 구름 (사용자 요청 2026-12-27)
 ];
 /** 기술 이름. 순서가 번호라서(codec.js) 새 기술은 맨 뒤에 넣는다 (16개까지) */
 /**
@@ -398,12 +401,23 @@ export const BOSS_MOVES = {
   // 도망만 다녀서는 못 피하는 기술 (사용자 요청 2026-12-26)
   ring: '고리 폭발', chase: '추격 폭격', cross: '회전 광선', rake: '줄 세례', cage: '포위', rush: '연속 돌진',
   arena: '장벽 소환',
+  star: '오망성', spin: '회전 숨결', // 사용자 요청 2026-12-27
 };
 /**
  * 장벽 소환 (사용자 요청 2026-12-27): 모두를 한자리에 불러 모아 장벽에 가두고, 보스는 밖에서 기술을 쓴다. 장벽은 기술로도 못 넘는다.
- * r = 장벽 반지름, ready = 불러오기 전에 바닥에 그려지는 시간, lane = 줄 너비 절반, hole = 고리의 안전한 안쪽, core = 가운데 폭발. 이 기술을 쓰는 보스는 덩치가 크다
+ * r = 장벽 반지름(지름이 화면 긴 쪽의 절반쯤, 사용자 요청 2026-12-27. 255까지), ready = 불러오기 전에 바닥에 그려지는 시간, lane = 줄 너비 절반, slow = 고리와 가운데 폭발의 안내가 더 천천히 차는 배율(넓어진 만큼 걸어 나올 시간). 이 기술을 쓰는 보스는 덩치가 크다
  */
-export const BOSS_WALL = { r: 150, ready: 1, lane: 32, hole: 78, core: 64 };
+export const BOSS_WALL = { r: 220, ready: 1, lane: 32, slow: 1.7 };
+/** 오망성: 화면을 거의 채우는 별과 둘레가 바닥에 그려지고 그 줄 위가 터진다. 줄 사이의 좁은 빈 곳으로 들어가야 한다. r = 반지름, w = 줄 너비 절반, ring = 둘레 띠의 두께 */
+export const BOSS_STAR = { r: 300, w: 38, ring: 70 };
+/** 회전 숨결: 보스 둘레를 한 바퀴 도는 불길. n = 나눈 조각, step = 조각 사이 초, r = 닿는 거리(화면 전체), half = 조각 각도의 절반(라디안×100). 가까우면 불길 뒤로 넘어가거나 같이 돌아 피하지만, 멀수록 폭이 넓어 피하기 어렵다 */
+export const BOSS_SPIN = { n: 18, step: 0.17, r: 760, half: 21 };
+/**
+ * 보스의 진화 (사용자 요청 2026-12-27 "기믹이 다양해지고 마지막에는 한방에 죽는 기술로 진화해서").
+ * rage = 체력이 이 비율 아래로 내려가면 분노해 모든 기술이 한 단계 세진다, late = 제 시각보다 이만큼(초) 늦게 다시 나올 때마다 한 단계 더 세지고 learn의 기술을 하나 더 배운다,
+ * top = 이 시각(초) 전에는 진화해도 이 단계까지 [시각, 단계]. 그 뒤로는 한 방(3)까지. dash = 바짝 붙어 있으면 걸어서 못 피하므로 진화해도 한 방이 되지 않는 기술
+ */
+export const BOSS_GROW = { rage: 0.35, late: 200, learn: ['cross', 'star', 'spin', 'cage'], top: [[720, 1]], dash: ['rush', 'charge'] };
 /** 돌진: 적어도 min만큼, 멀리 있으면 그 사람을 over만큼 지나칠 때까지 (max까지). speed = 1초에 달리는 거리 */
 export const BOSS_CHARGE = { min: 820, over: 320, max: 1250, speed: 950 };
 /**
@@ -414,11 +428,29 @@ export const BOSS_CHARGE = { min: 820, over: 320, max: 1250, speed: 950 };
  */
 export const BOSSES = [
   { at: 180, id: 'b_treant', name: '성난 고목', hp: 900, speed: 38, dmg: 14, r: 46, core: 28, scale: 4.4, shoot: 3.8, shots: 7, every: 4, rage: { hit: 0.6, area: 1, wind: 1 }, moves: [['slam', 0], ['missile', 0], ['jump', 1], ['charge', 0], ['rake', 0], ['arena', 0]] },
-  { at: 360, id: 'b_spider', name: '거미 여왕', hp: 3800, speed: 54, dmg: 19, r: 30, scale: 2.6, shoot: 3.4, shots: 9, every: 3.6, rage: { hit: 0.8, area: 1.05, wind: 0.96 }, moves: [['jump', 1], ['rush', 0], ['cage', 1], ['chase', 0], ['missile', 1]] },
-  { at: 540, id: 'b_lich', name: '고대의 리치', hp: 10500, speed: 50, dmg: 26, r: 30, scale: 2.6, shoot: 2.4, shots: 14, every: 3.3, rage: { hit: 1.2, area: 1.1, wind: 0.92 }, moves: [['cross', 1], ['breath', 2], ['ring', 2], ['chase', 1], ['charge', 1], ['missile', 1]] },
-  { at: 720, id: 'b_dragon', name: '뼈의 용', hp: 22000, speed: 66, dmg: 32, r: 60, core: 38, scale: 5.6, shoot: 2.4, shots: 16, every: 3, rage: { hit: 1.7, area: 1.15, wind: 0.88 }, moves: [['rush', 1], ['breath', 3], ['jump', 3], ['rake', 2], ['ring', 2], ['chase', 1], ['slam', 1], ['arena', 2]] },
-  { at: GAME_SECONDS, id: 'b_vampire', name: '밤의 군주', hp: 48000, speed: 74, dmg: 38, r: 36, scale: 3.2, shoot: 1.8, shots: 20, every: 2.6, rage: { hit: 2, area: 1.25, wind: 0.8 }, moves: [['rush', 2], ['cage', 2], ['jump', 3], ['cross', 2], ['ring', 3], ['chase', 1], ['breath', 3], ['rake', 2]], last: true },
+  { at: 360, id: 'b_spider', name: '거미 여왕', hp: 3800, speed: 54, dmg: 19, r: 30, scale: 2.6, shoot: 3.4, shots: 9, every: 3.6, rage: { hit: 0.8, area: 1.05, wind: 0.96 }, moves: [['jump', 1], ['rush', 0], ['cage', 1], ['chase', 0], ['missile', 1], ['cross', 0]] },
+  { at: 540, id: 'b_lich', name: '고대의 리치', hp: 10500, speed: 50, dmg: 26, r: 30, scale: 2.6, shoot: 2.4, shots: 14, every: 3.3, rage: { hit: 1.2, area: 1.1, wind: 0.92 }, moves: [['cross', 1], ['breath', 2], ['ring', 2], ['chase', 1], ['charge', 1], ['missile', 1], ['star', 1]] },
+  { at: 720, id: 'b_dragon', name: '뼈의 용', hp: 22000, speed: 66, dmg: 32, r: 60, core: 38, scale: 5.6, shoot: 2.4, shots: 16, every: 3, rage: { hit: 1.7, area: 1.15, wind: 0.88 }, moves: [['rush', 1], ['breath', 3], ['jump', 3], ['rake', 2], ['ring', 2], ['chase', 1], ['slam', 1], ['arena', 2], ['spin', 1], ['star', 1]] },
+  { at: GAME_SECONDS, id: 'b_vampire', name: '밤의 군주', hp: 34000, speed: 74, dmg: 38, r: 36, scale: 3.2, shoot: 1.8, shots: 20, every: 2.6, rage: { hit: 2, area: 1.25, wind: 0.8 }, moves: [['rush', 2], ['cage', 2], ['jump', 3], ['cross', 2], ['ring', 3], ['chase', 1], ['breath', 3], ['rake', 2], ['star', 2], ['spin', 2], ['missile', 2]], last: true },
 ];
+
+/**
+ * 자리마다 바꿔 나오는 보스 (사용자 요청 2026-12-27 "보스도 다양하게"): slot = BOSSES의 몇 번째 자리를 대신하는가. 적지 않은 숫자는 그 자리의 보스와 같다.
+ * 판마다 자리 하나에 셋 가운데 하나가 무작위로 나온다. 마지막은 언제나 밤의 군주. 새 보스는 맨 뒤에 넣는다(순서가 번호)
+ */
+const OTHERS = [
+  { slot: 0, id: 'b_jelly', name: '황금 젤리왕', hp: 1050, speed: 34, r: 30, core: 28, scale: 2.8, shoot: 3, shots: 9, moves: [['jump', 1], ['slam', 0], ['missile', 0], ['chase', 0], ['cage', 1]] },
+  { slot: 0, id: 'b_ettin', name: '쌍두 거인', hp: 950, speed: 46, r: 30, core: 28, scale: 2.8, shoot: 9, shots: 5, moves: [['charge', 0], ['slam', 1], ['rake', 0], ['rush', 0], ['ring', 0]] },
+  { slot: 1, id: 'b_hydra', name: '늪의 히드라', hp: 4100, speed: 42, r: 47, core: 30, scale: 4.2, shoot: 2.6, shots: 11, moves: [['breath', 2], ['cross', 0], ['missile', 1], ['spin', 0], ['arena', 0], ['slam', 0]] },
+  { slot: 1, id: 'b_manti', name: '저주받은 만티코어', hp: 3500, speed: 64, r: 30, scale: 2.8, shoot: 2.8, shots: 7, moves: [['rush', 1], ['jump', 1], ['chase', 0], ['slam', 0], ['ring', 0]] },
+  { slot: 2, id: 'b_frost', name: '서리 거인', hp: 11500, speed: 44, r: 46, core: 32, scale: 4.2, shoot: 3.4, shots: 10, moves: [['slam', 1], ['ring', 2], ['rake', 1], ['cage', 2], ['arena', 1], ['jump', 2]] },
+  { slot: 2, id: 'b_eye', name: '핏빛 눈', hp: 9800, speed: 52, r: 32, core: 30, scale: 3, shoot: 2, shots: 16, moves: [['spin', 1], ['cross', 1], ['star', 1], ['chase', 1], ['missile', 1]] },
+  { slot: 3, id: 'b_balor', name: '불의 마왕', hp: 23000, speed: 68, r: 40, core: 36, scale: 3.8, shoot: 2.6, shots: 14, moves: [['breath', 3], ['spin', 1], ['missile', 1], ['jump', 3], ['rush', 1], ['star', 1]] },
+  { slot: 3, id: 'b_reaper', name: '죽음의 사신', hp: 20000, speed: 76, r: 36, core: 34, scale: 3.4, shoot: 2.2, shots: 18, moves: [['cross', 2], ['star', 1], ['charge', 1], ['cage', 2], ['jump', 3], ['ring', 2]] },
+].map((b) => { const { core, ...base } = BOSSES[b.slot]; return { ...base, ...b }; });
+export const ALL_BOSSES = [...BOSSES, ...OTHERS];
+/** 이 자리에 나올 수 있는 보스들 */
+export const bossesAt = (slot) => [BOSSES[slot], ...OTHERS.filter((b) => b.slot === slot)];
 
 /**
  * 정해진 시각의 보스 사이에 더 나오는 보스 (사용자 요청 2026-12-26 "레벨이 올라갈수록 보스가 자주", "동시에 나오면 안 됨").
@@ -447,6 +479,13 @@ export const packFor = (level) => 2 + Math.floor(level / 4);
 export const gapFor = (seconds, level) => Math.max(0.22, 1.1 - seconds / 1500 - level * 0.012);
 /** 몬스터 체력 배율 */
 export const hpScale = (seconds, level) => 1 + (seconds / 60) * 0.07 + (level - 1) * 0.02;
+
+/**
+ * 기술이 진화하고 합쳐질수록 몬스터와 보스도 계속 세진다 (사용자 요청 2026-12-27 "계속 쌔져야되 … 클리어가 힘들어야"). 혼자 하기·함께 버티기만.
+ * from초부터 1분마다 hp·boss(보스 체력)·dmg배씩 곱해진다(끝이 없다). evo·fuse = 한 사람이 가진 진화·합체 하나마다 더해지는 체력 비율,
+ * fury = 보스가 제 시각보다 늦게 나올수록 1분마다 기술이 아파지는 비율, haste = from 뒤 1분마다 보스 기술 사이가 짧아지는 배율(least까지)
+ */
+export const HARD = { from: 360, hp: 1.07, boss: 1.03, dmg: 1.02, evo: 0.02, fuse: 0.05, fury: 0.08, haste: 0.97, least: 0.65 };
 
 /** 같이 하기 최대 인원과, 사람 수에 따른 배율: 몬스터 수 · 체력 · 보스 체력 · 필요한 경험치 */
 export const MAX_PARTY = 8;

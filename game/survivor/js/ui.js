@@ -1,9 +1,9 @@
 // 판타지 서바이벌 화면 부품: 혼자 하기(app.js)와 같이 하기(room-view.js)가 같이 쓴다
-import { HEROES, MAPS, MISSIONS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, BOSSES, SLOTS, FUSIONS, MAX_LEVEL, powerOf, fuseStep, skillName, CLASS_BONUS_TEXT, GROWTH_TEXT, CHARGE_LEVELS, statText } from './data.js?v=45605b5';
-import { ATLAS, ATLAS_SIZE } from './atlas.js?v=45605b5';
-import { ATLAS_URL } from './render.js?v=45605b5';
-import { skillOf } from './skill.js?v=45605b5';
-import { esc } from '../../common/util.js?v=45605b5';
+import { HEROES, MAPS, MISSIONS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, ALL_BOSSES, SLOTS, FUSIONS, MAX_LEVEL, powerOf, fuseStep, skillName, CLASS_BONUS_TEXT, GROWTH_TEXT, CHARGE_LEVELS, statText } from './data.js?v=c4b6d84';
+import { ATLAS, ATLAS_SIZE } from './atlas.js?v=c4b6d84';
+import { ATLAS_URL } from './render.js?v=c4b6d84';
+import { skillOf } from './skill.js?v=c4b6d84';
+import { esc } from '../../common/util.js?v=c4b6d84';
 
 export const clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 const picture = (name, size) => {
@@ -143,11 +143,19 @@ export function dealtList(weapons) {
   const total = weapons.reduce((n, x) => n + x.dealt, 0) || 1;
   return `<ul class="dealt">${[...weapons].sort((a, b) => b.dealt - a.dealt).map((x) => `<li>${icon(face(x), 24, x.level)}<span>${skillName(x)}</span><i><u style="width:${(x.dealt / total) * 100}%"></u></i><b>${Math.round(x.dealt).toLocaleString()}</b></li>`).join('')}</ul>`;
 }
+/** 큰 수는 짧게: 12,345 → 1.2만 */
+const short = (n) => (n < 1e4 ? Math.round(n).toLocaleString() : n < 1e8 ? `${(n / 1e4).toFixed(n < 1e6 ? 1 : 0)}만` : `${(n / 1e8).toFixed(1)}억`);
+/** 결과 창의 합계 아이콘 (사용자 요청 2026-12-27). 다시 일어날 수 없는 혼자 하기·겨루기(alone)에서는 피해와 경험치만 */
+const SUMS = [['💥', '준 피해', 'dmg'], ['💎', '모은 경험치', 'xp'], ['👻', '쓰러진 횟수', 'downs'], ['💖', '부활한 횟수', 'backs']];
+const sumsOf = (alone) => (alone ? SUMS.slice(0, 2) : SUMS);
+export const sums = (s, alone = false) => (s ? `<p class="sums">${sumsOf(alone).map(([mark, name, key]) => `<span role="img" aria-label="${name} ${short(s[key])}">${mark} ${short(s[key])}</span>`).join('')}</p>` : '');
+/** 아이콘이 무슨 뜻인지 한 줄 */
+export const sumKey = (pvp = false, solo = false) => `<p class="sumkey">${[...(pvp ? [['⚔', '쓰러뜨린 사람']] : []), ...(solo ? [] : [['💀', '잡은 몬스터']]), ...sumsOf(pvp || solo)].map(([mark, name]) => `<span>${mark} ${name}</span>`).join('')}</p>`;
 /** 같이 하기 결과: 사람마다 한 줄. rows = [{ name, color, hero, kills, weapons: [{ id, evolved }] }] */
-export const teamList = (rows) => `<ul class="team">${rows.map((r) => `<li style="--c:${r.color}">${icon(`${r.hero}0`, 44)}<span><b>${esc(r.name)}</b><small>${r.weapons.map((w) => icon(face(w), 20, w.level)).join('')}</small></span><em>💀 ${r.kills.toLocaleString()}</em></li>`).join('')}</ul>`;
+export const teamList = (rows) => `<ul class="team">${rows.map((r) => `<li style="--c:${r.color}">${icon(`${r.hero}0`, 44)}<span><b>${esc(r.name)}</b><small>${r.weapons.map((w) => icon(face(w), 20, w.level)).join('')}</small>${sums(r.sum)}</span><em>💀 ${r.kills.toLocaleString()}</em></li>`).join('')}</ul>`;
 
 /** 겨루기 결과: 1등부터. rows에 rank·ko가 더 있다 */
-export const rankList = (rows) => `<ul class="team">${rows.map((r) => `<li class="${r.rank === 1 ? 'first' : ''}" style="--c:${r.color}"><strong>${r.rank === 1 ? '👑' : r.rank}</strong>${icon(`${r.hero}0`, 44)}<span><b>${esc(r.name)}</b><small>${r.weapons.map((w) => icon(face(w), 20, w.level)).join('')}</small></span><em>⚔ ${r.ko}<br>💀 ${r.kills.toLocaleString()}</em></li>`).join('')}</ul>`;
+export const rankList = (rows) => `<ul class="team">${rows.map((r) => `<li class="${r.rank === 1 ? 'first' : ''}" style="--c:${r.color}"><strong>${r.rank === 1 ? '👑' : r.rank}</strong>${icon(`${r.hero}0`, 44)}<span><b>${esc(r.name)}</b><small>${r.weapons.map((w) => icon(face(w), 20, w.level)).join('')}</small>${sums(r.sum, true)}</span><em>⚔ ${r.ko}<br>💀 ${r.kills.toLocaleString()}</em></li>`).join('')}</ul>`;
 
 /** 위쪽 정보. 값이 바뀐 것만 고친다 */
 export class Hud {
@@ -167,7 +175,7 @@ export class Hud {
     const key = JSON.stringify([build.weapons.map((x) => [x.id, x.evolved, x.level]), build.passives.map((x) => [x.id, x.level])]);
     if (key !== this.key) { this.key = key; q['.slots'].innerHTML = slots(build, 22); }
     q['.boss'].hidden = !boss;
-    if (boss) { q['.boss b'].textContent = BOSSES.find((b) => b.id === boss.kind)?.name ?? ''; q['.boss i'].style.width = `${boss.ratio * 100}%`; }
+    if (boss) { q['.boss b'].textContent = ALL_BOSSES.find((b) => b.id === boss.kind)?.name ?? ''; q['.boss i'].style.width = `${boss.ratio * 100}%`; }
   }
 }
 

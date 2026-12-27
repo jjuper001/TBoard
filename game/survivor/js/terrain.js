@@ -1,7 +1,7 @@
-// 땅: 지역(풀숲·사막·호수·설산·돌산)마다 느려지는 곳과, 겨루기에서 지역이 이어지는 경계(강·수풀). DOM·네트워크 없음. 숫자는 data.js의 MAPS·MIX
+// 땅: 지역(풀숲·사막·호수·설산·돌산·성 내부·지하 던전)마다 느려지는 곳과, 겨루기에서 지역이 이어지는 경계(강·수풀). DOM·네트워크 없음. 숫자는 data.js의 MAPS·MIX
 // 자리는 좌표만으로 정해져 모든 기기에서 같다 (땅 이름만 주고받으면 된다)
-//   땅 이름: 'forest' 같은 지역 하나 | 'tour:번호' 다섯 지역을 차례로(함께 버티기·혼자 하기) | 'mix:번호' 다섯 지역이 한 땅에(겨루기)
-import { MAPS, MIX } from './data.js?v=45605b5';
+//   땅 이름: 'forest' 같은 지역 하나 | 'tour:번호' 일곱 지역을 차례로(함께 버티기·혼자 하기) | 'mix:번호' 일곱 지역이 한 땅에(겨루기)
+import { MAPS, MIX } from './data.js?v=c4b6d84';
 
 const TAU = Math.PI * 2;
 export const REGIONS = Object.keys(MAPS);
@@ -22,7 +22,7 @@ const mixOf = (map) => (mixes[map] ??= { seed: seedOf(map), order: shuffled(seed
 /** 큰 칸마다 지역의 가운데 하나. 옆 칸끼리는(대각선도) 늘 다른 지역이 된다 */
 function siteIn(m, cx, cy) {
   const key = cx * 4096 + cy; let s = m.sites.get(key);
-  if (!s) { const k = hash(cx * 19 + m.seed, cy * 23 - m.seed); s = { x: (cx + 0.5 + (part(k, 3) - 0.5) * 0.7) * MIX.cell, y: (cy + 0.5 + (part(k, 14) - 0.5) * 0.7) * MIX.cell, n: ((cx + 2 * cy) % 5 + 5) % 5, id: k }; s.map = m.order[s.n]; m.sites.set(key, s); }
+  if (!s) { const k = hash(cx * 19 + m.seed, cy * 23 - m.seed); s = { x: (cx + 0.5 + (part(k, 3) - 0.5) * 0.7) * MIX.cell, y: (cy + 0.5 + (part(k, 14) - 0.5) * 0.7) * MIX.cell, n: ((cx + 2 * cy) % REGIONS.length + REGIONS.length) % REGIONS.length, id: k }; s.map = m.order[s.n]; m.sites.set(key, s); }
   return s;
 }
 /** 이 자리의 지역(map), 가장 가까운 경계까지의 거리(edge), 그 경계가 강인지 수풀인지(kind)와 폭의 절반(half) */

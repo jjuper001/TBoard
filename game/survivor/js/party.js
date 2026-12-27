@@ -1,8 +1,8 @@
 // 같이 하기 준비·결과 규칙 (네트워크·DOM 없음). 싸움 자체는 여기에 없다: 판을 여는 사람(host)의 기기에서 game.js의 World가 돈다
 // phase: 'pick' 캐릭터 고르기 → 'run' 싸우는 중 → 'over' 결과 → (한 판 더) 'pick'
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=45605b5';
-import { isLand, randomLand } from './terrain.js?v=45605b5';
-import { HEROES, WEAPONS, FUSIONS, MAX_PARTY, SLOTS, PVP, BOTS, botName } from './data.js?v=45605b5';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=c4b6d84';
+import { isLand, randomLand } from './terrain.js?v=c4b6d84';
+import { HEROES, WEAPONS, FUSIONS, MAX_PARTY, SLOTS, PVP, BOTS, botName } from './data.js?v=c4b6d84';
 
 export { MAX_PARTY };
 /** 방식: coop 함께 버티기 | pvp 겨루기 (마지막 한 사람) */
@@ -25,12 +25,14 @@ export function seating(people, bots, most) {
   return cells;
 }
 const isIds = (a, max = MAX_PLAYERS) => Array.isArray(a) && a.length <= max && a.every(isId) && new Set(a).size === a.length;
+/** 결과 줄의 합계 (없어도 된다) */
+const isSum = (s) => s === undefined || (!!s && ['dmg', 'xp', 'downs', 'backs'].every((k) => isNum(s[k], 1e12)));
 const isNum = (n, max = 1e9) => Number.isFinite(n) && n >= 0 && n <= max;
 
-/** 결과: { why: 'win'|'over'|'lost'|'last'(겨루기: 한 사람이 남음, 줄마다 rank·ko), at(끝난 시각, 결과 글의 열쇠), time, level, rows: [{ id, name, color, hero, kills, weapons: [{ id, evolved }] }] } */
+/** 결과: { why: 'win'|'over'|'lost'|'last'(겨루기: 한 사람이 남음, 줄마다 rank·ko), at(끝난 시각, 결과 글의 열쇠), time, level, rows: [{ id, name, color, hero, kills, sum: { dmg 준 피해, xp 모은 경험치, downs 쓰러진 횟수, backs 부활한 횟수 }, weapons: [{ id, evolved }] }] } */
 export function isResult(r) {
   return !!r && ['win', 'over', 'lost', 'last'].includes(r.why) && isNum(r.time) && isNum(r.level) && (r.at === undefined || isNum(r.at, 1e14)) && Array.isArray(r.rows) && r.rows.length <= MOST
-    && r.rows.every((p) => p && isId(p.id) && cleanName(p.name) === p.name && COLORS.includes(p.color) && isHero(p.hero) && isNum(p.kills) && (r.why !== 'last' || (isRank(p.rank) && isNum(p.ko, MOST)))
+    && r.rows.every((p) => p && isId(p.id) && cleanName(p.name) === p.name && COLORS.includes(p.color) && isHero(p.hero) && isNum(p.kills) && isSum(p.sum) && (r.why !== 'last' || (isRank(p.rank) && isNum(p.ko, MOST)))
       && Array.isArray(p.weapons) && p.weapons.length <= SLOTS * 2 && p.weapons.every((w) => w && (Object.hasOwn(WEAPONS, w.id) || Object.hasOwn(FUSIONS, w.id)) && typeof w.evolved === 'boolean'));
 }
 

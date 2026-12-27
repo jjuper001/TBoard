@@ -7,19 +7,19 @@
 // - 겨루기(pvp.js의 Arena)는 이 규칙 위에 구름·사람끼리 공격을 더한다. 여기서는 몇 군데(targets·scale·pace·near의 owner 등)만 바꿀 수 있게 열어 둔다
 // - 같이 하기: 세상은 멈추지 않고 고르는 사람만 보호받는다 (사람마다 p.phase). 쓰러지면 친구가 옆에 서서 일으키고, 모두 쓰러지면 끝
 import {
-  BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, BOSS_MORE, bossRest, REVIVE, reviveTime, MAX_LEVEL, SLOTS,
-  MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText, CLASS_BONUS, isMyClass, TOUR, WALK, FUSIONS, FUSE_BOOST, fusionsOf, GROWTH, SHIELD, BOTS, chargesAt,
-} from './data.js?v=45605b5';
-import { use, advance, canUse, dodges, skillOf } from './skill.js?v=45605b5';
-import { footing, openLand } from './terrain.js?v=45605b5';
-import { runMission } from './mission.js?v=45605b5';
-import { ultimate } from './ultimate.js?v=45605b5';
-import { runFx } from './skillfx.js?v=45605b5';
-import { bossTurn, runMarks, runWall } from './boss.js?v=45605b5';
-import { detour } from './path.js?v=45605b5';
-import { brain } from './bot.js?v=45605b5';
-import { Props, chop, drink } from './props.js?v=45605b5';
-import { runWeapon, moveShots, runZones } from './weapons.js?v=45605b5';
+  BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, bossesAt, BOSS_MORE, bossRest, REVIVE, reviveTime, MAX_LEVEL, SLOTS,
+  MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText, CLASS_BONUS, isMyClass, TOUR, WALK, FUSIONS, FUSE_BOOST, fusionsOf, GROWTH, SHIELD, BOTS, HARD, chargesAt,
+} from './data.js?v=c4b6d84';
+import { use, advance, canUse, dodges, skillOf } from './skill.js?v=c4b6d84';
+import { footing, openLand } from './terrain.js?v=c4b6d84';
+import { runMission } from './mission.js?v=c4b6d84';
+import { ultimate } from './ultimate.js?v=c4b6d84';
+import { runFx } from './skillfx.js?v=c4b6d84';
+import { bossTurn, grown, runMarks, runWall } from './boss.js?v=c4b6d84';
+import { detour } from './path.js?v=c4b6d84';
+import { brain } from './bot.js?v=c4b6d84';
+import { Props, chop, drink } from './props.js?v=c4b6d84';
+import { runWeapon, moveShots, runZones } from './weapons.js?v=c4b6d84';
 
 export const STEP = 1 / 60;
 export const PLAYER_SPEED = WALK;
@@ -79,7 +79,7 @@ export class World {
     this.maxGems = MAX_GEMS; this.maxItems = 12;
     this.later = [];       // 조금 뒤에 할 일 { at, run }
     this.nextId = 1;
-    this.bossIndex = 0;
+    this.bossIndex = 0; const cast = rng(seed ^ 0x5b055); this.cast = BOSSES.map((_, i) => { const l = bossesAt(i); return l[Math.floor(cast() * l.length)]; }); // 이번 판에 나올 보스들
     this.calm = 0; this.pause = 0; // 보스 없이 지난 초, 보스를 잡은 뒤 쉬는 남은 초
     this.nextElite = 60;
     this.nextSwarm = 95;
@@ -91,6 +91,7 @@ export class World {
       phase: 'play',       // play | levelup | chest
       timer: 0,            // 같이 하기: 고르는 창이 저절로 끝날 때까지
       down: false, revive: 0, revives: 0, rested: 0, gone: false, cool: 0, charges: 1, shield: 0, safeFor: 0, act: null, ghost: 0, guard: 0,
+      sum: { dmg: 0, xp: 0, downs: 0, backs: 0 }, // 결과 창: 준 피해·모은 경험치·쓰러진 횟수·부활한 횟수
       kills: 0, pendingLevels: 0, pendingChests: [], rerolls: 3, choices: [], chest: null, chestBoss: false, stats: null, aura: null,
       weapons: [],         // { id, level, evolved, timer, dealt }
       passives: [],        // { id, level }
@@ -140,6 +141,11 @@ export class World {
   get size() { return this.players.reduce((n, p) => n + (p.bot === null ? 1 : BOTS[p.bot].worth), 0); }
   /** 몬스터가 세지는 시계 (겨루기는 한 판이 짧아 빨리 감는다) */
   get pace() { return this.t; }
+  /** 후반에 몬스터가 더 세지는 배율: 시간이 흐를수록, 진화·합체가 많을수록 (겨루기는 그대로) */
+  get hard() {
+    const min = Math.max(0, this.t - HARD.from) / 60; let made = 0; for (const p of this.players) for (const w of p.weapons) made += w.parts ? HARD.fuse : w.evolved ? HARD.evo : 0;
+    const more = 1 + made / this.players.length; return { hp: HARD.hp ** min * more, boss: HARD.boss ** min * more, dmg: HARD.dmg ** min, every: Math.max(HARD.least, HARD.haste ** min) };
+  }
   /** 자동 공격이 노릴 수 있는 것들 */
   targets() { return this.enemies; }
   /** 같이 하기에서 고르는 중이면 맞지 않는다 */
@@ -257,7 +263,7 @@ export class World {
       const helper = this.alive.some((o) => (o.x - pl.x) ** 2 + (o.y - pl.y) ** 2 < REVIVE_RANGE ** 2);
       pl.revive = Math.max(0, pl.revive + (helper ? dt : -dt * 0.5));
       if (pl.revive >= reviveTime(pl.revives)) {
-        pl.down = false; pl.revive = 0; pl.revives = Math.min(REVIVE.max, pl.revives + 1); pl.rested = 0; pl.hp = pl.maxHp * 0.5; pl.hurt = 2.5;
+        pl.down = false; pl.revive = 0; pl.revives = Math.min(REVIVE.max, pl.revives + 1); pl.rested = 0; pl.sum.backs++; pl.hp = pl.maxHp * 0.5; pl.hurt = 2.5;
         this.emit('revive', { pl: pl.index, x: pl.x, y: pl.y });
       }
     }
@@ -294,13 +300,13 @@ export class World {
 
   addEnemy(id, pos, extra = {}) {
     const def = ENEMIES[id] ?? extra.def;
-    const hp = def.hp * hpScale(this.pace, this.level) * this.scale[extra.boss ? 'boss' : 'hp'] * (extra.hpMul ?? 1);
+    const { hard } = this; const hp = def.hp * hard[extra.boss ? 'boss' : 'hp'] * hpScale(this.pace, this.level) * this.scale[extra.boss ? 'boss' : 'hp'] * (extra.hpMul ?? 1);
     const e = {
       id: this.nextId++, kind: id, x: pos.x, y: pos.y, hp, maxHp: hp, speed: def.speed * speedScale(this.pace) * (0.92 + this.rand() * 0.16), dmg: def.dmg,
       xp: def.xp ?? 0, r: def.r, scale: 1, flash: 0, slow: 0, freeze: 0, kx: 0, ky: 0, shoot: def.shoot ? def.shoot * (0.5 + this.rand()) : 0, face: 1,
       dead: false, ...extra,
     };
-    e.dmg *= dmgScale(this.pace);
+    e.dmg *= dmgScale(this.pace) * hard.dmg; if (e.boss) { e.fury = 1 + (Math.max(0, this.t - def.at) / 60) * HARD.fury; e.haste = hard.every; }
     this.enemies.push(e);
     return e;
   }
@@ -342,14 +348,14 @@ export class World {
   nextBoss(dt) {
     if (this.enemies.some((e) => e.boss && !e.dead)) { this.calm = 0; this.pause = BOSS_MORE.after; return; }
     this.calm += dt; this.pause = Math.max(0, this.pause - dt);
-    const next = BOSSES[this.bossIndex];
+    const next = this.cast[this.bossIndex];
     if (next && this.t >= next.at) { if (!this.pause) { this.bossIndex++; this.callBoss(next); } return; }
     if (!next || !this.bossIndex || this.calm < bossRest(this.level) || next.at - this.t < BOSS_MORE.room || this.mission || this.ready) return; // 특별 스테이지 중에는 기다린다
-    const def = BOSSES[Math.floor(this.rand() * this.bossIndex)];
-    this.callBoss(def, Math.max(1, (BOSSES[this.bossIndex - 1].hp * BOSS_MORE.hp) / def.hp));
+    const met = bossesAt(Math.floor(this.rand() * this.bossIndex)); const def = met[Math.floor(this.rand() * met.length)];
+    this.callBoss(def, Math.max(1, (this.cast[this.bossIndex - 1].hp * BOSS_MORE.hp) / def.hp));
   }
-  callBoss(def, hpMul = 1) {
-    this.addEnemy(def.id, this.spot(50), { def, boss: true, last: !!def.last, name: def.name, scale: def.scale, shots: def.shots, xp: 60, speed: def.speed, hpMul });
+  callBoss(base, hpMul = 1) {
+    const def = grown(base, this.t); this.addEnemy(def.id, this.spot(50), { def, boss: true, last: !!def.last, name: def.name, scale: def.scale, shots: def.shots, xp: 60, speed: def.speed, hpMul });
     this.emit('boss', { name: def.name });
   }
 
@@ -505,7 +511,7 @@ export class World {
     if (p.hp > 0) return;
     p.hp = 0;
     if (!this.coop) { this.ended = 'over'; this.emit('over'); return; }
-    p.down = true; p.revive = 0; p.moving = false;
+    p.down = true; p.sum.downs++; p.revive = 0; p.moving = false;
     this.shots = this.shots.filter((b) => b.o !== p);
     this.emit('down', { pl: p.index, x: p.x, y: p.y });
   }
@@ -523,7 +529,7 @@ export class World {
   hit(e, dmg, w, { knock = 0, fx = 0, fy = 0, slow = 0, freeze = 0 } = {}) {
     if (e.dead) return;
     const n = Math.max(1, dmg * (0.9 + this.rand() * 0.2));
-    if (w) w.dealt += Math.min(n, e.hp);
+    const real = Math.min(n, e.hp); if (w) w.dealt += real; (w?.owner ?? this.p).sum.dmg += real;
     e.hp -= n;
     e.flash = 0.09;
     this.emit('dmg', { x: e.x, y: e.y - e.r, n: Math.round(n) });
@@ -583,7 +589,7 @@ export class World {
     }
     if (got.size) {
       this.gems = this.gems.filter((g) => g.v > 0);
-      for (const [p, v] of got) this.as(p, () => { this.gainXp(v); this.emit('gem', { pl: p.index, size: big.get(p) }); });
+      for (const [p, v] of got) this.as(p, () => { p.sum.xp += v; this.gainXp(v); this.emit('gem', { pl: p.index, size: big.get(p) }); });
     }
     for (const p of list) this.as(p, () => this.pickItems());
     this.items = this.items.filter((it) => !it.taken);

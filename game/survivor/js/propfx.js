@@ -6,6 +6,8 @@ const LOOKS = {
   lake: { tree: [['d0', 1.9], ['l0', 1.9], ['d2', 1.9]], statue: [['l1', 1.5], ['l2', 1.5]], leaf: '#4fa56a' },
   snow: { tree: [['n0', 1.9], ['n1', 1.9]], statue: [['m2', 1.5]], leaf: '#dff2ff' },
   rock: { tree: [['m0', 2.3], ['boulder', 2.2]], statue: [['m3', 1.5], ['m1', 1.6]], leaf: '#a09484' },
+  castle: { tree: [['k0', 1.45]], statue: [['k1', 1.5], ['k2', 1.5], ['k3', 1.5], ['e3', 1.6]], leaf: '#c07a3c' },
+  dungeon: { tree: [['e5', 1.5], ['d3', 1.5]], statue: [['u0', 1.5], ['u1', 1.5], ['u2', 1.5]], leaf: '#b8a27a' },
 };
 const DUST = { statue: '#b8bcc4', crate: '#c08a45', spring: '#ff8d8d' };
 
@@ -41,8 +43,22 @@ const WALLS = {
     c.strokeStyle = '#4c7a3a'; c.lineWidth = 2; for (let i = 0; i < 4; i++) { const lx = x - 12 + i * 8; const h = 22 + ((n + i * 7) % 4) * 3; c.beginPath(); c.moveTo(lx, y + 6); c.lineTo(lx + (i % 2 ? 2 : -2), y - h); c.stroke(); c.fillStyle = '#7a4a24'; c.fillRect(lx + (i % 2 ? 2 : -2) - 2, y - h - 3, 4, 9); }
     for (const [ly, r, off] of [[y + 8, 7.5, 0], [y - 4, 6.5, n % 2 ? 3 : -3]]) { c.fillStyle = '#2b1d12'; c.fillRect(x - 17 + off, ly - r - 1.4, 34, r * 2 + 2.8); c.fillStyle = '#7b5a3a'; c.fillRect(x - 17 + off, ly - r, 34, r * 2); c.fillStyle = '#6fae55'; c.fillRect(x - 17 + off, ly - r, 34, 4.4); c.fillStyle = '#c9a57a'; c.beginPath(); c.ellipse(x + 14 + off, ly, 4, r, 0, 0, TAU); c.fill(); c.strokeStyle = '#7b5a3a'; c.lineWidth = 1.2; c.beginPath(); c.ellipse(x + 14 + off, ly, 2, r * 0.5, 0, 0, TAU); c.stroke(); }
   },
+  /** 성 내부: 요철이 있는 돌벽, 금실 두른 붉은 깃발 */
+  castle(c, x, y, n) {
+    c.fillStyle = '#1d1a26'; c.fillRect(x - 16.5, y - 20, 33, 36); c.fillRect(x - 16.5, y - 28, 12, 10); c.fillRect(x + 4.5, y - 28, 12, 10); c.fillStyle = '#8d8a99'; c.fillRect(x - 15, y - 18.5, 30, 33); c.fillRect(x - 15, y - 26.5, 9, 9); c.fillRect(x + 6, y - 26.5, 9, 9);
+    c.fillStyle = '#b6b3c2'; c.fillRect(x - 15, y - 26.5, 9, 2.6); c.fillRect(x + 6, y - 26.5, 9, 2.6); c.fillRect(x - 6, y - 18.5, 12, 2.4); c.fillStyle = '#5b5868'; for (let i = 0; i < 3; i++) { c.fillRect(x - 15, y - 8 + i * 8, 30, 1.6); c.fillRect(x + (i % 2 ? -7 : 3), y - 15 + i * 8, 1.6, 7); }
+    if (n % 3 === 0) { poly(c, '#5a0f18', [x - 8, y - 17], [x + 8, y - 17], [x + 8, y + 9], [x, y + 3], [x - 8, y + 9]); poly(c, '#b32634', [x - 6.6, y - 16], [x + 6.6, y - 16], [x + 6.6, y + 6], [x, y + 1], [x - 6.6, y + 6]); c.fillStyle = '#e3b750'; c.fillRect(x - 8, y - 18, 16, 2.4); c.beginPath(); c.arc(x, y - 8, 3, 0, TAU); c.fill(); }
+  },
+  /** 지하 던전: 거칠고 이끼 낀 벽돌, 쇠창살, 횃불 */
+  dungeon(c, x, y, n, time = 0) {
+    c.fillStyle = '#0d0e18'; c.fillRect(x - 16.5, y - 24, 33, 40); c.fillStyle = '#4f5268'; c.fillRect(x - 15, y - 22.5, 30, 37); c.fillStyle = '#6e728c'; c.fillRect(x - 15, y - 22.5, 30, 4);
+    if (n % 3 === 1) { c.fillStyle = '#0a0b13'; c.fillRect(x - 10, y - 15, 20, 24); c.fillStyle = '#8b8fa6'; for (let i = 0; i < 4; i++) c.fillRect(x - 8.5 + i * 5, y - 15, 2.4, 24); c.fillRect(x - 10, y - 5, 20, 2.2); }
+    else { c.fillStyle = '#2c2e40'; for (let i = 0; i < 4; i++) { c.fillRect(x - 15, y - 13 + i * 7.5, 30, 1.8); c.fillRect(x + ((i + n) % 2 ? -8 : 4), y - 19 + i * 7.5, 1.8, 7); } }
+    c.fillStyle = '#5c8f45'; for (let i = 0; i < 4; i++) c.fillRect(x - 15 + ((i * 9 + n * 5) % 27), y - 22.5, 4, 3 + ((i + n) % 3) * 2);
+    if (n % 5 === 0) { const f = Math.sin(time * 11 + n + x) * 1.5; c.fillStyle = `rgba(255,150,50,${0.2 + f * 0.02})`; c.beginPath(); c.arc(x, y - 14, 24 + f, 0, TAU); c.fill(); c.fillStyle = '#3b2412'; c.fillRect(x - 2, y - 10, 4, 14); poly(c, '#ff7a1e', [x - 5, y - 9], [x + f, y - 24 - f], [x + 5, y - 9]); poly(c, '#ffe27a', [x - 2.6, y - 9], [x + f * 0.5, y - 17 - f], [x + 2.6, y - 9]); }
+  },
 };
-const WALL_DUST = { rock: '#a3937f', snow: '#d9f3ff', forest: '#ab7540', desert: '#d39a55', lake: '#7b5a3a' };
+const WALL_DUST = { castle: '#b6b3c2', dungeon: '#6e728c', rock: '#a3937f', snow: '#d9f3ff', forest: '#ab7540', desert: '#d39a55', lake: '#7b5a3a' };
 function crate(c, x, y) {
   c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(x, y + 13, 15, 5, 0, 0, TAU); c.fill();
   c.fillStyle = '#2b1808'; c.fillRect(x - 13, y - 13, 26, 27); c.fillStyle = '#c58f4a'; c.fillRect(x - 11.5, y - 11.5, 23, 7); c.fillStyle = '#9b6630'; c.fillRect(x - 11.5, y - 3.5, 23, 16);
@@ -62,7 +78,7 @@ export class PropArt {
     world.props.each(map, left - 20, top - 20, left + vw + 20, top + vh + 40, (o) => { list.push(o); }); list.sort((a, b) => a.y - b.y);
     for (const o of list) {
       const s = this.shakes.find((q) => Math.abs(q.x - o.x) < 1 && Math.abs(q.y - o.y) < 1); const x = o.x + (s ? Math.sin(s.age * 90) * 3 * (1 - s.age * 4) : 0); const look = LOOKS[o.map] ?? LOOKS.forest;
-      if (o.kind === 'wall') { shade(c, x, o.y); (WALLS[o.map] ?? WALLS.forest)(c, x, o.y, o.look); continue; }
+      if (o.kind === 'wall') { shade(c, x, o.y); (WALLS[o.map] ?? WALLS.forest)(c, x, o.y, o.look, time); continue; }
       if (o.kind === 'crate') { crate(c, x, o.y); continue; }
       const [name, scale] = o.kind === 'spring' ? ['d8', 1.35] : look[o.kind][o.look % look[o.kind].length]; const up = 32 * scale * 0.5 - o.r; // 밑동이 막히는 자리에 오게
       if (o.kind === 'spring') { c.fillStyle = `rgba(255,120,130,${0.2 + 0.1 * Math.sin(time * 4)})`; c.beginPath(); c.arc(o.x, o.y, 30, 0, TAU); c.fill(); }

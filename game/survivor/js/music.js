@@ -1,5 +1,6 @@
-// 판타지 서바이벌 배경음악: 이 게임을 위해 새로 지은 곡 세 개를 브라우저가 바로 연주한다 (음악 파일 없음). DOM 없음
+// 판타지 서바이벌 배경음악: 이 게임을 위해 새로 지은 곡들을(처음 화면·보스 + 지역마다 하나) 브라우저가 바로 연주한다 (음악 파일 없음). DOM 없음
 // 한 마디 = 8칸(8분음표). 가락은 음 이름, '-' 앞 음을 이어 감, '.' 쉼. chords는 마디마다 화음 하나
+// kick·snare = 북을 치는 칸(한 마디 0~7), hat = 챙챙 소리의 크기, chop = 잘게 쪼갠 화음의 소리와 크기, bass = 낮은 음을 치는 칸
 
 export const TRACKS = {
   // 처음 화면: 느리고 쓸쓸하게
@@ -10,8 +11,9 @@ export const TRACKS = {
       E4 - - - A4 - B4 -   C5 - - - A4 - - -   G4 - - - E4 - G4 -   D5 - - - B4 - - -
       C5 - - - B4 - A4 -   F4 - - - A4 - - -   G#4 - - - B4 - - -  E4 - - - . . . .`,
   },
-  // 전투: 빠르게 몰아침. 앞 8마디와 뒤 8마디가 번갈아 나온다
-  battle: {
+  // ── 지역마다 다른 전투 음악 (사용자 요청 2026-12-27). 이름은 data.js의 MAPS와 같다 ──
+  // 풀숲: 빠르게 몰아침. 앞 8마디와 뒤 8마디가 번갈아 나온다
+  forest: {
     bpm: 146, lead: 'square', leadVol: 0.085, drums: 1,
     chords: 'Am Am F G Am C Dm E  F G Em Am F G E E',
     melody: `
@@ -19,6 +21,66 @@ export const TRACKS = {
       E5 - - C5 A4 - C5 E5    G5 - E5 - C5 - D5 E5   F5 - D5 - A4 - D5 F5    E5 - D5 - B4 - G#4 -
       A5 - G5 F5 - C5 F5 -    G5 - F5 D5 - B4 D5 -   E5 - G5 - B4 - E5 -     C5 - B4 A4 - . A4 C5
       F5 - E5 - C5 - A4 C5    D5 - G5 - F5 - D5 -    E5 - F5 E5 D5 - B4 -    G#4 - B4 - E5 - . .`,
+  },
+  // 사막: 한 음씩 미끄러지는 이국의 가락, 손북
+  desert: {
+    bpm: 132, lead: 'sawtooth', leadVol: 0.065, drums: 1, kick: [0, 3, 6], snare: [2, 5, 7], hat: 0.5, chop: ['triangle', 0.045], bass: [0, 3, 4, 6],
+    chords: 'E E F E  Am F E E  E F G F  Dm F E E',
+    melody: `
+      E5 - F5 E5 D5 C5 B4 -    G#4 - B4 - D5 C5 B4 -    A4 - C5 F5 E5 - C5 A4   B4 - - - G#4 - E4 -
+      A4 - B4 C5 D5 - C5 B4    A4 - F4 - A4 C5 B4 A4    G#4 - A4 B4 C5 - B4 A4  G#4 - - - . . B4 D5
+      E5 - G#5 - A5 G#5 F5 E5  F5 - A5 - G5 F5 E5 D5    B4 - D5 - G5 F5 E5 D5   C5 - F5 E5 D5 C5 A4 -
+      D5 - F5 - A5 G5 F5 E5    F5 E5 D5 C5 A4 - C5 -    B4 C5 B4 A4 G#4 - B4 -  E4 - - - . . . .`,
+  },
+  // 호수: 맑고 넘실거리는 장조
+  lake: {
+    bpm: 126, lead: 'triangle', leadVol: 0.2, drums: 1, kick: [0, 5], snare: [4], hat: 0.55, chop: ['sine', 0.075], bass: [0, 3, 6],
+    chords: 'D A Bm G  D G A A  G A F#m Bm  G Em A D',
+    melody: `
+      F#4 - A4 - D5 - - E5      C#5 - A4 - E4 - A4 -      B4 - D5 - F#5 - E5 D5    B4 - - - G4 - B4 -
+      A4 - D5 - F#5 - A5 -      G5 - F#5 - D5 - B4 -      E5 - - D5 C#5 - B4 -     A4 - - - . . A4 B4
+      B4 - D5 - G5 - F#5 E5     E5 - C#5 - A4 - C#5 -     A4 - C#5 - F#5 - E5 C#5  D5 - - - B4 - F#4 -
+      G4 - B4 - D5 - G5 -       E5 - G5 - F#5 - E5 -      C#5 - E5 - A5 - G5 E5    D5 - - - - - . .`,
+  },
+  // 설산: 종소리처럼 높고 차갑게
+  snow: {
+    bpm: 118, lead: 'sine', leadVol: 0.24, drums: 1, kick: [0, 4], snare: [6], hat: 0.8, chop: ['triangle', 0.06], bass: [0, 4],
+    chords: 'Bm G D A  Bm G Em F#  G A Bm D  Em G F# F#',
+    melody: `
+      F#5 - - B5 - - F#5 -    D5 - - G5 - - D5 -      A5 - F#5 - D5 - F#5 -    E5 - - - C#5 - E5 -
+      B5 - - A5 F#5 - D5 -    B4 - D5 - G5 - F#5 -    E5 - G5 - B5 - G5 -      F#5 - - - A#4 - C#5 -
+      D5 - G5 - B5 - A5 G5    A5 - E5 - C#5 - E5 -    F#5 - D5 - B4 - D5 -     F#5 - A5 - - - F#5 -
+      G5 - E5 - B4 - E5 -     D5 - B4 - G4 - B4 -     C#5 - E5 - A#5 - F#5 -   F#5 - - - . . . .`,
+  },
+  // 돌산: 무거운 발걸음, 낮은 가락
+  rock: {
+    bpm: 138, lead: 'square', leadVol: 0.09, drums: 1, kick: [0, 2, 4, 7], snare: [2, 6], hat: 0.4, chop: ['sawtooth', 0.018], bass: [0, 1, 2, 4, 5, 6],
+    chords: 'Em Em C D  Em G D Em  Am Em C D  Am C D B',
+    melody: `
+      E4 E4 - G4 - E4 A4 -    G4 - E4 - D4 - E4 -     C4 - E4 G4 - C5 - B4    A4 - F#4 - D4 - F#4 -
+      E4 E4 - G4 - B4 E5 -    D5 - B4 - G4 - B4 -     A4 - D5 - C5 B4 A4 F#4  E4 - - - . . E4 G4
+      A4 A4 - C5 - A4 E5 -    G4 - B4 - E5 - D5 B4    C5 - G4 - E4 - G4 -     F#4 - A4 - D5 - C5 -
+      C5 - A4 - E4 - A4 -     E5 - C5 - G4 - C5 -     D5 - A4 - F#4 - A4 -    B4 - D#5 - F#5 - . .`,
+  },
+  // 성 내부: 건반처럼 또각또각 달리는 옛 궁정풍
+  castle: {
+    bpm: 140, lead: 'square', leadVol: 0.07, drums: 1, kick: [0, 4], snare: [2, 6], hat: 0.35, chop: ['sawtooth', 0.02], bass: [0, 2, 4, 6],
+    chords: 'Dm A Dm C  F C Gm A  Dm Gm C F  A# Gm A Dm',
+    melody: `
+      D5 E5 F5 D5 A5 - F5 D5    C#5 D5 E5 C#5 A4 - C#5 E5  F5 E5 D5 F5 A5 - D5 F5   E5 D5 C5 E5 G5 - C5 E5
+      A5 G5 F5 A5 C5 - F5 A5    G5 F5 E5 G5 C5 - E5 G5     D5 G5 A#5 G5 D5 - G4 A#4 A4 C#5 E5 G5 E5 C#5 A4 -
+      D5 A4 F4 A4 D5 F5 E5 D5   G5 D5 A#4 D5 G5 A5 G5 F5   E5 C5 G4 C5 E5 G5 F5 E5  F5 C5 A4 C5 F5 A5 G5 F5
+      D5 F5 A#5 A5 G5 F5 E5 D5  A#4 D5 G5 F5 E5 D5 C5 A#4  A4 C#5 E5 A5 G5 E5 C#5 E5 D5 - - - . . . .`,
+  },
+  // 지하 던전: 느리고 음산하게, 반음씩 기어드는 가락
+  dungeon: {
+    bpm: 108, lead: 'triangle', leadVol: 0.21, drums: 1, kick: [0, 3], snare: [6], hat: 0.3, chop: ['sine', 0.06], bass: [0, 5],
+    chords: 'Cm Cm G# G  Cm Fm C# G  Fm Cm G# G  C# Cm G Cm',
+    melody: `
+      C5 - - - D#5 - D5 C5    B4 - C5 - G4 - - -       G#4 - - C5 - - D#5 -   D5 - C#5 - B4 - G4 -
+      C5 - D#5 - F#5 - G5 -   F5 - D#5 - C5 - G#4 -    C#5 - - F5 - - E5 D#5  D5 - - - B4 - . .
+      G#4 - C5 - F5 - E5 F5   D#5 - D5 - C5 - B4 C5    G#4 - A4 - A#4 - B4 -  C5 - B4 - G4 - F#4 G4
+      C#5 - F5 - G#5 - F5 -   G5 - F#5 - D#5 - C5 -    B4 - D5 - F5 - D5 B4   C5 - - - . . . .`,
   },
   // 보스: 더 빠르고 낮게 으르렁거림
   boss: {
@@ -94,14 +156,15 @@ export function playStep(ctx, out, name, index, t, heat = 1) {
     return;
   }
   // 낮은 음: 둥둥둥둥
-  tone(ctx, out, 'triangle', hz(root + (beat % 4 === 3 ? 12 : 0)), t, sec * 0.8, 0.26);
+  if (!s.bass || s.bass.includes(beat)) tone(ctx, out, 'triangle', hz(root + (beat % 4 === 3 ? 12 : 0)), t, sec * 0.8, 0.26);
   // 잘게 쪼갠 화음 (한 칸에 두 번)
-  if (heat > 0.2) for (let k = 0; k < 2; k++) tone(ctx, out, 'square', hz(root + 24 + notes[(beat * 2 + k) % 4]), t + (k * sec) / 2, sec * 0.38, 0.022);
+  const [voice, loud] = s.chop ?? ['square', 0.022];
+  if (heat > 0.2) for (let k = 0; k < 2; k++) tone(ctx, out, voice, hz(root + 24 + notes[(beat * 2 + k) % 4]), t + (k * sec) / 2, sec * 0.38, loud);
   // 북
-  const kick = s.drums === 2 ? beat % 2 === 0 : beat === 0 || beat === 4 || beat === 5;
+  const kick = s.kick ? s.kick.includes(beat) : s.drums === 2 ? beat % 2 === 0 : beat === 0 || beat === 4 || beat === 5;
   if (kick) tone(ctx, out, 'sine', 150, t, 0.13, 0.42, 42);
-  if (beat === 2 || beat === 6) hiss(ctx, out, t, 0.13, 0.17, 'bandpass', 1900);
-  if (heat > 0.35 || s.drums === 2) hiss(ctx, out, t, 0.035, beat % 2 ? 0.075 : 0.045, 'highpass', 7500);
+  if (s.snare ? s.snare.includes(beat) : beat === 2 || beat === 6) hiss(ctx, out, t, 0.13, 0.17, 'bandpass', 1900);
+  if (heat > 0.35 || s.drums === 2) hiss(ctx, out, t, 0.035, (beat % 2 ? 0.075 : 0.045) * (s.hat ?? 1), 'highpass', 7500);
 }
 
 /** 곡을 이어서 연주하는 기계. 소리는 조금 앞서 예약해 화면이 바빠도 박자가 흔들리지 않는다 */

@@ -1,10 +1,11 @@
 // 봇: 빈자리를 채우는 컴퓨터. 판을 여는 기기에서만 돈다. DOM·네트워크 없음. 세기는 data.js의 BOTS
 // 사람과 같은 규칙으로 움직이고(걷는 속도·기술·고르기 모두 같음), 화면에 보이는 안내와 몬스터만 보고 피한다
-import { inside } from './boss.js?v=45605b5';
-import { hold } from './wall.js?v=45605b5';
-import { BOTS, BOSS_CHARGE, WALK } from './data.js?v=45605b5';
-import { canUse, skillOf } from './skill.js?v=45605b5';
-import { footing } from './terrain.js?v=45605b5';
+import { inside } from './boss.js?v=c4b6d84';
+import { hold } from './wall.js?v=c4b6d84';
+import { BOTS, BOSS_CHARGE, WALK } from './data.js?v=c4b6d84';
+import { canUse, skillOf } from './skill.js?v=c4b6d84';
+import { footing } from './terrain.js?v=c4b6d84';
+import { detour } from './path.js?v=c4b6d84';
 
 const TAU = Math.PI * 2;
 const DIRS = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i / 16) * TAU), y: Math.sin((i / 16) * TAU) }));
@@ -39,13 +40,13 @@ const leader = (w, p) => w.players.filter((o) => o.bot === null && !o.gone && o 
 
 /** 함께 버티기: 상은 사람 곁에서 보석을 챙기고 바로 살리러 오고, 하는 멀리 돌아다니며 도움 아이템부터 먹는다 (숫자는 BOTS) */
 function follow(w, p, ai) {
-  const def = BOTS[p.bot]; const list = []; const want = (o, pull, stop = 0) => { if (o) list.push({ x: o.x, y: o.y, pull, stop }); };
+  const def = BOTS[p.bot]; const list = []; const want = (o, pull, stop = 0) => { if (o) list.push({ x: o.x, y: o.y, pull, stop, who: o.hero ? o : null }); };
   const lead = leader(w, p); const away = lead ? screens(p, lead) : 0; ai.hurry = lead && away > def.near * 1.6;
   // 쓰러진 친구: 사람 먼저. 누구나 살리러 오지만 늦게 알아챈다
   for (const o of w.players) if (!o.down || o.gone) ai.fallen.delete(o.index); else if (!ai.fallen.has(o.index)) ai.fallen.set(o.index, w.t);
   const down = w.players.filter((o) => o.down && !o.gone && w.t - ai.fallen.get(o.index) >= def.help[0]).sort((a, b) => (a.bot !== null) - (b.bot !== null) || near(a, p) - near(b, p))[0];
-  if (down) { ai.hurry = true; return { x: down.x, y: down.y, pull: def.help[1], stop: 26 }; }
-  if (lead && away > def.far) { ai.roam = null; return { x: lead.x, y: lead.y, pull: 11, stop: 60 }; }
+  if (down) { ai.hurry = true; return { x: down.x, y: down.y, pull: def.help[1], stop: 26, who: down }; }
+  if (lead && away > def.far) { ai.roam = null; return { x: lead.x, y: lead.y, pull: 11, stop: 60, who: lead }; }
   const reach = (o) => !lead || screens(o, lead) < def.far * 0.85; // 사람에게서 너무 먼 것은 포기
   if (p.hp < p.maxHp * def.eat) { want(w.items.filter((it) => (it.kind === 'apple' || it.kind === 'meat') && near(it, p) < 420 && reach(it)).sort((a, b) => near(a, p) - near(b, p))[0], 5); let spring = null; w.props?.each(w.map, p.x - 260, p.y - 260, p.x + 260, p.y + 260, (o) => { if (o.kind === 'spring') spring ??= o; }); if (p.hp < p.maxHp * 0.55) want(spring, 4, 20); }
   if (lead && away > def.near) want(lead, 3 + (away - def.near) * 6, 90);
@@ -74,9 +75,18 @@ function wish(w, p, ai) {
   let gem = null; let best = 0; for (const g of w.gems) { const d = near(g, p); if (d < 230 && !g.pull) { const s = (1 + g.v) / (40 + d); if (s > best) { best = s; gem = g; } } } want(gem, 1.8);
   return list.sort((a, b) => b.pull - a.pull)[0] ?? null;
 }
+/** 사람에게 가는 길이 벽에 막혔으면 돌아가는 쪽을 먼저 노린다 */
+function around(w, p, ai, goal) {
+  if (!goal?.who || !w.props || w.pvp) return goal;
+  const still = ai.feet && Math.hypot(ai.feet.x - p.x, ai.feet.y - p.y) < 1.5; const feet = Object.assign(ai.feet ??= { id: p.index }, { x: p.x, y: p.y }); let way = detour(w, feet, goal.who, BOTS[p.bot].think);
+  if (!way && feet.stuck) { const d = near(goal, p) || 1; way = { x: (goal.x - p.x) / d, y: (goal.y - p.y) / d }; } // 너무 멀어 길을 못 구했다
+  if (way && still && w.t > (ai.slip?.until ?? 0)) ai.slip = { until: w.t + 0.7, turn: ai.slip?.turn === 1 ? -1 : 1 }; // 벽에 붙어 제자리면 번갈아 옆으로 비켜 본다
+  if (way && w.t < (ai.slip?.until ?? 0)) way = { x: -way.y * ai.slip.turn, y: way.x * ai.slip.turn };
+  return way ? { ...goal, x: p.x + way.x * 60, y: p.y + way.y * 60, stop: 0, pull: Math.max(goal.pull, 5), way } : goal;
+}
 /** 갈 길 하나 고르기: 보스 안내 > 몬스터·탄 > 벽 > 가고 싶은 곳 */
 function steer(w, p, ai) {
-  const v = WALK * p.stats.move * footing(w.map, p.x, p.y); const goal = wish(w, p, ai); const shy = !w.pvp && !BOTS[p.bot].item && p.hp > p.maxHp * BOTS[p.bot].eat ? w.items.filter((it) => it.kind !== 'chest' && near(it, p) < 130) : []; const bosses = w.enemies.filter((e) => e.boss && !e.dead);
+  const v = WALK * p.stats.move * footing(w.map, p.x, p.y); const goal = around(w, p, ai, wish(w, p, ai)); const shy = !w.pvp && !BOTS[p.bot].item && p.hp > p.maxHp * BOTS[p.bot].eat ? w.items.filter((it) => it.kind !== 'chest' && near(it, p) < 130) : []; const bosses = w.enemies.filter((e) => e.boss && !e.dead);
   const marks = w.marks.filter((m) => { const s = ai.seen.get(m); return s && !s.missed && w.t - s.at >= BOTS[p.bot].react; }); const look = marks.length || bosses.some((e) => e.run);
   const foes = []; for (const e of w.enemies) if (!e.dead && e.dmg > 0 && Math.abs(e.x - p.x) < 170 && Math.abs(e.y - p.y) < 170) foes.push(e); if (foes.length > 40) foes.length = 40;
   const shots = w.bullets.filter((b) => Math.abs(b.x - p.x) < 150 && Math.abs(b.y - p.y) < 150);
@@ -89,7 +99,7 @@ function steer(w, p, ai) {
       for (const it of shy) if (Math.hypot(it.x - x, it.y - y) < 44) cost += 0.8; // 도움 아이템은 사람이 먹게 비켜 간다
       for (const b of shots) if (Math.hypot(b.x + b.vx * t - x, b.y + b.vy * t - y) < 17) cost += 2.5;
     }
-    if (w.props && plan.go && w.props.blocks(w.map, p.x + plan.x * 26, p.y + plan.y * 26, 8)) cost += 2.5;
+    if (goal?.way) { if (plan.go && plan.x * goal.way.x + plan.y * goal.way.y < 0.9) cost += 1.5; } else if (w.props && plan.go && w.props.blocks(w.map, p.x + plan.x * 26, p.y + plan.y * 26, 8)) cost += 2.5;
     if (goal) { const d = Math.min(plan.go, v * 0.5); const now = Math.max(0, near(p, goal) - goal.stop); const then = Math.max(0, Math.hypot(p.x + plan.x * d - goal.x, p.y + plan.y * d - goal.y) - goal.stop); cost += ((then - now) / 56) * goal.pull; }
     if (plan.x * ai.dir.x + plan.y * ai.dir.y > 0.9) cost -= 0.12; // 갈팡질팡하지 않게
     if (cost < low) { low = cost; best = plan; }
