@@ -1,27 +1,29 @@
 // 판타지 서바이벌 3D 그리기. 규칙(World)은 원래 게임 그대로이고 여기서는 읽기만 한다
 // ① 풍경(하늘·언덕·나무·연기)을 작은 화면에 그려 도트처럼 키우고 ② 그 위에 캐릭터(상자 입체)와 몬스터(그림)를 깊이를 맞춰 얹고 ③ 글자·숫자는 맨 위 2D 화면에
 // 바닥에 깔리는 것(그림자·보스 공격 자리·베기·독…)은 원래 게임의 그리기로 512점짜리 한 장에 그려 언덕에 입힌다
-import { Renderer, ATLAS_URL } from '../../survivor/js/render.js?v=00b5914';
-import { ATLAS } from '../../survivor/js/atlas.js?v=00b5914';
-import { grow, isMine } from '../../survivor/js/codec.js?v=00b5914';
-import { BOSS_MOVES, BOSS_POWER, BOSS_WALL } from '../../survivor/js/data.js?v=00b5914';
-import { MOVES } from '../../survivor/js/boss.js?v=00b5914';
-import { gemSize } from '../../survivor/js/game.js?v=00b5914';
-import { crowdPlan, weakShot, weakZone, weakFx } from '../../survivor/js/crowd.js?v=00b5914';
-import { HITS } from '../../survivor/js/hitfx.js?v=00b5914';
-import { hash } from '../../survivor/js/terrain.js?v=00b5914';
-import { Camera, height, figureDot } from './camera.js?v=00b5914';
-import { SHADERS, RAMP, rampPixels, program, batch, sphere, grid } from './gl.js?v=00b5914';
-import { Boxes, frame, crate, chest } from './model.js?v=00b5914';
-import { build, slab, swings, waddle, topTurn, PIVOT, STRIDE } from './figure.js?v=00b5914';
-import { Effects, HIT_ART, cut, middle } from './fx.js?v=00b5914';
-import { FX_SIZE, FX_VERSION } from './fxsheet.js?v=00b5914';
-import { sunset } from './sunset.js?v=00b5914';
+import { Renderer, ATLAS_URL } from '../../survivor/js/render.js?v=6e14160';
+import { ATLAS } from '../../survivor/js/atlas.js?v=6e14160';
+import { grow, isMine } from '../../survivor/js/codec.js?v=6e14160';
+import { BOSS_MOVES, BOSS_POWER, BOSS_WALL } from '../../survivor/js/data.js?v=6e14160';
+import { MOVES } from '../../survivor/js/boss.js?v=6e14160';
+import { gemSize } from '../../survivor/js/game.js?v=6e14160';
+import { crowdPlan, weakShot, weakZone, weakFx } from '../../survivor/js/crowd.js?v=6e14160';
+import { HITS } from '../../survivor/js/hitfx.js?v=6e14160';
+import { hash } from '../../survivor/js/terrain.js?v=6e14160';
+import { Camera, height, figureDot } from './camera.js?v=6e14160';
+import { SHADERS, RAMP, rampPixels, program, batch, sphere, grid } from './gl.js?v=6e14160';
+import { Boxes, frame, crate, chest } from './model.js?v=6e14160';
+import { build, slab, swings, waddle, topTurn, PIVOT, STRIDE } from './figure.js?v=6e14160';
+import { relief, nearest, facing, pose } from './beast.js?v=6e14160';
+import { ARMS, forge, hold } from './arms.js?v=6e14160';
+import { Effects, HIT_ART, cut, middle } from './fx.js?v=6e14160';
+import { FX_SIZE, FX_VERSION } from './fxsheet.js?v=6e14160';
+import { sunset } from './sunset.js?v=6e14160';
 
 const TAU = Math.PI * 2; const GROUND = 512; const SPAN = 1024; const SEE = 1300;
 const FX_URL = `${new URL('../img/fx.webp', import.meta.url).href.split('?')[0]}?v=${FX_VERSION}`;
 const make = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-const FALL = new Set(['missile', 'chase', 'cage']); const LEFT_ART = new Set(['s_arrow', 's_spear']); 
+const FALL = new Set(['missile', 'chase', 'cage']); 
 /** 날아가는 마법 → [pixelfx 그림, 크기]. 나머지 무기는 원래 그림 */
 const FLYING = { s_flame: ['fireball', 0.6], s_flame2: ['fireball', 0.8], s_ice: ['lance', 0.5], s_dart: ['dart', 0.75], s_poison: ['venom', 0.6], s_spirit: ['soul', 0.5], s_spirit2: ['soul', 0.65] };
 const SOLID = new Set(['boom', 'bolt', 'kill', 'dark', 'blink', 'slash', 'beam', 'puff']); // 바닥이 아니라 세워서 그리는 것 (고리와 필살기는 바닥에도 자리를 보여 준다)
@@ -43,7 +45,7 @@ export class Renderer3D {
     const art = new Image(); art.src = FX_URL; art.decode().then(() => { this.fxArt = art; this.fxTex = this.texture(art); }, () => {}); // 이펙트 그림은 게임을 막지 않고 뒤에서 받는다
   }
   build() {
-    const { gl } = this; this.figures = {}; this.p = Object.fromEntries(Object.entries(SHADERS).map(([k, s]) => [k, program(gl, s)])); this.empty = gl.createVertexArray();
+    const { gl } = this; this.figures = {}; this.beasts = {}; this.herd = []; this.p = Object.fromEntries(Object.entries(SHADERS).map(([k, s]) => [k, program(gl, s)])); this.empty = gl.createVertexArray();
     this.land = batch(gl, grid()); this.blobs = batch(gl, { ...sphere(), inst: 2 }); this.trees = batch(gl, { ...sphere(), inst: 2 }); this.quads = batch(gl, { base: new Float32Array([-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5]), dim: 2, inst: 3 }); this.shine = batch(gl, { base: new Float32Array([-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5]), dim: 2, inst: 4 });
     this.boxVao = gl.createVertexArray(); this.boxBuf = gl.createBuffer(); gl.bindVertexArray(this.boxVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.boxBuf); for (const [i, n, at] of [[0, 3, 0], [1, 3, 12], [2, 4, 24]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, at); } gl.bindVertexArray(null);
     const tex = this.texture = (src, w, h) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); if (src instanceof Uint8Array) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, src); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); this.near(); return t; };
@@ -70,8 +72,14 @@ export class Renderer3D {
   }
   /** 캐릭터의 입체. 처음 쓸 때 한 번 만든다 */
   figure(id) {
-    if (this.figures[id]) return this.figures[id]; const { gl } = this; const thing = !ATLAS[`${id}0`]; const px = this.pixels.getImageData(...ATLAS[thing ? id : `${id}0`].slice(0, 2), 32, 32).data; const f = thing ? slab(px) : build(px, id); const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, f.data, gl.STATIC_DRAW);
+    if (this.figures[id]) return this.figures[id]; const { gl } = this; const arm = id.startsWith('@'); const thing = !ATLAS[`${id}0`]; const px = !arm && this.pixels.getImageData(...ATLAS[thing ? id : `${id}0`].slice(0, 2), 32, 32).data; const f = arm ? forge(id.slice(1)) : thing ? slab(px) : build(px, id); const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, f.data, gl.STATIC_DRAW);
     for (const [i, n, at] of [[0, 3, 0], [1, 3, 12], [2, 4, 24]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, at); } gl.bindVertexArray(null); return (this.figures[id] = { vao, count: f.count, hand: f.hand });
+  }
+
+  /** 몬스터의 입체. 한 장면에 하나씩만 만들어 끊기지 않게 하고, 만들기 전에는 null(그림 한 장으로 그린다) */
+  beast(kind) {
+    if (this.beasts[kind]) return this.beasts[kind]; const a = this.where[kind]; if (this.building || !a) return null; this.building = true; const { gl } = this; const f = relief(this.sheet.getContext('2d').getImageData(...a).data, a[2], a[3], kind); const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, f.data, gl.STATIC_DRAW);
+    for (const [i, n, at] of [[0, 3, 0], [1, 3, 12], [2, 4, 24]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, at); } gl.bindVertexArray(null); return (this.beasts[kind] = { vao, count: f.count });
   }
 
   /** 나무·덤불·장벽: 자리가 바뀌거나 부서졌을 때만 다시 모은다 */
@@ -113,10 +121,12 @@ export class Renderer3D {
     const mine = cam.view === 'back' ? cam.project(p.x, p.y, 16)?.w - 6 : 0; const clear = (x, y, up) => { if (top) return 1; const q = cam.project(x, y, up)?.w ?? 0; return q < mine ? (Math.abs((x - p.x) * cam.right[0] + (y - p.y) * cam.right[2]) < 60 ? 0.12 : 0.3) * Math.max(0, Math.min(1, (q - 45) / 70)) : Math.max(0, (q - 14) / 34); }; // 카메라와 나 사이에 낀 것은 비쳐 보이게
     const put = (name, x, y, up, scale, { rot = 0, flip = false, white = 0, alpha = 1, sy = 1 } = {}) => { const a = this.where[name]; if (a) pic.push(x, height(x, y) + up, y, rot, a[0], a[1], a[2], a[3], a[2] * scale * (flip ? -1 : 1), a[3] * scale * sy, white, alpha * clear(x, y, up)); };
     // 몬스터: 처음 나타날 때는 점이 모이듯이
-    const now = new Map();
+    const now = new Map(); this.herd = []; this.building = false; const solid = top ? new Map() : nearest(world.enemies, p, art.busy);
     for (const e of world.enemies) {
       const born = this.seen.get(e.id) ?? time; now.set(e.id, born); const still = e.freeze > 0 || e.fixed; const wob = time * (e.speed / 9) + e.id; const fly = FLY.has(e.kind); const m = art.hits.move(e, p.x); const dir = ((p.x - e.x) * cam.right[0] + (p.y - e.y) * cam.right[2]) * (e.face && top ? 0 : 1); const flip = top ? e.face > 0 : dir > 0; const age = time - born;
-      put(e.kind, e.x, e.y, 5 + 15 * e.scale * cp + (e.air ?? 0) * 150 + (still ? 0 : Math.abs(Math.sin(wob)) * (fly ? 7 : 2.5)) + (fly ? 8 * cp : 0), e.scale, { flip, rot: (still ? 0 : Math.sin(wob) * 0.08) - (m?.rot ?? 0), white: m?.white ? m.white * (e.boss ? 0.5 : 1) : e.freeze > 0 ? 0.25 : 0, alpha: Math.min(1, 0.15 + age * 3), sy: fly && !still ? 1 + Math.sin(wob * 2.2) * 0.12 : 1 });
+      const up = 5 + 15 * e.scale * cp + (e.air ?? 0) * 150 + (still ? 0 : Math.abs(Math.sin(wob)) * (fly ? 7 : 2.5)) + (fly ? 8 * cp : 0); const body = solid.has(e.id) && age > 0.3 && clear(e.x, e.y, up) >= 1 ? this.beast(e.kind) : null; // 비쳐 보여야 하는 것(카메라 앞을 막는 것)은 그림 한 장으로
+      if (body) this.herd.push({ body, white: m?.white ? m.white * (e.boss ? 0.5 : 1) : e.freeze > 0 ? 0.25 : 0, f: pose([e.x, height(e.x, e.y) + up, e.y], cam, { turn: facing(e, p, cam.right, cam.dir, solid.get(e.id)), roll: (still ? 0 : Math.sin(wob) * 0.08) - (m?.rot ?? 0), flip, scale: e.scale, tall: fly && !still ? 1 + Math.sin(wob * 2.2) * 0.12 : 1, deep: fly && !still ? 1 + Math.sin(wob * 2.2) * 0.5 : 1 }) });
+      else put(e.kind, e.x, e.y, up, e.scale, { flip, rot: (still ? 0 : Math.sin(wob) * 0.08) - (m?.rot ?? 0), white: m?.white ? m.white * (e.boss ? 0.5 : 1) : e.freeze > 0 ? 0.25 : 0, alpha: Math.min(1, 0.15 + age * 3), sy: fly && !still ? 1 + Math.sin(wob * 2.2) * 0.12 : 1 });
       if (e.freeze > 0 && e.id % 3 === 0) lobe(e.x, e.y, 6, e.r * 0.7, 'smoke', e.id, 0.5);
     } this.seen = now;
     for (const g of world.gems) if (Math.abs(g.x - p.x) < 620 && Math.abs(g.y - p.y) < 620) put(`gem${gemSize(g.v)}`, g.x, g.y, 7 + Math.sin(time * 3 + g.x) * 1.5, 0.95);
@@ -126,8 +136,8 @@ export class Renderer3D {
     const plan = art.plan;
     for (const b of world.shots) {
       if (plan.load && weakShot(plan, b) && !plan.dim) continue; if (b.sprite.startsWith('mine')) { lobe(b.x, b.y, 3, 6 * b.scale, 'fire', b.id, 0.3 + 0.3 * Math.sin(time * 8), 0.5); continue; }
-      if (b.sprite.startsWith('book') || (FLYING[b.sprite] && this.fxTex)) continue; // people·glow에서 그린다
-      const q = b.rot + (LEFT_ART.has(b.sprite) ? Math.PI : 0); const rot = top ? -q : Math.atan2(Math.cos(q) * cam.dir[0] + Math.sin(q) * cam.dir[2], Math.cos(q) * cam.right[0] + Math.sin(q) * cam.right[2]); put(b.sprite, b.x, b.y, 15, b.scale * grow(b), { rot, alpha: plan.load && weakShot(plan, b) ? plan.dim : 1 });
+      if (b.sprite.startsWith('book') || ARMS[b.sprite] || (FLYING[b.sprite] && this.fxTex)) continue; // people·glow에서 그린다
+      const q = b.rot; const rot = top ? -q : Math.atan2(Math.cos(q) * cam.dir[0] + Math.sin(q) * cam.dir[2], Math.cos(q) * cam.right[0] + Math.sin(q) * cam.right[2]); put(b.sprite, b.x, b.y, 15, b.scale * grow(b), { rot, alpha: plan.load && weakShot(plan, b) ? plan.dim : 1 });
     }
     for (const b of world.bullets) { lobe(b.x, b.y, 15, 8 + Math.sin(time * 14), 'foe', 1); lobe(b.x, b.y, 15, 11, 'dark', 2, 0.6); }
     this.players = world.players; this.glow(world, plan, fxDt); this.marks(world, lobe);
@@ -142,6 +152,8 @@ export class Renderer3D {
     // 몸 둘레를 떠서 도는 방패와 책
     const float = (id, x, y, o, scale, k) => people.push({ id, f: (top ? lay : (f) => f)(frame([x, height(x, y) + 19 + Math.sin(time * 3 + k * 2) * 2.5, y], top ? Math.PI - Math.max(-0.7, Math.min(0.7, (x - o.x) / 90)) : Math.atan2(x - o.x, -(y - o.y)), scale)), s: [0, 0, 0, 0, 0, 0, 0], white: 0, only: -1 });
     for (const o of world.players) if (o.aura && !o.down && !o.gone) for (let i = 0; i < 3; i++) { const t = time * 1.6 + (i / 3) * TAU; const r = o.aura.radius * 0.86; float(o.aura.evolved ? 'aura2' : 'aura', o.x + Math.cos(t) * r, o.y + Math.sin(t) * r, o, o.aura.evolved ? 0.8 : 0.68, i); }
+    let flying = 0; for (const b of world.shots) { const arm = ARMS[b.sprite]; if (!arm || Math.hypot(b.x - p.x, b.y - p.y) > 700 || flying > 70) continue; const weak = plan.load && weakShot(plan, b); if (weak && !plan.dim) continue; const w = first ? cam.project(b.x, b.y, 15)?.w ?? 0 : 99; if (w < 48) continue; flying++; const [name, way, size] = arm; const close = Math.min(1, Math.max(0.35, Math.hypot(b.x - p.x, b.y - p.y) / (way === 'fly' ? 30 : 75))); // 막 던진 것은 작게: 나와 눈앞을 가리지 않게
+      people.push({ id: `@${name}`, f: hold([b.x, height(b.x, b.y) + 15, b.y], cam, way, b.rot, b.scale * grow(b) * size * close * (weak ? 0.7 : 1)), s: [0, 0, 0, 0, 0, 0, 0], white: 0, only: -1 }); } // 날아가는 무기
     for (const b of world.shots) if (b.sprite.startsWith('book')) { const o = b.o ?? p; float(b.sprite, b.x, b.y, o, b.scale * grow(b) * 0.85, b.id); }
     if (first && !p.down) { const [x, y, z] = [cam.right, cam.upv, cam.dir]; const bob = Math.sin((p.walked / STRIDE) * TAU * 2) * 0.6; const hit = Math.sin((this.swing / 0.32) * Math.PI); const [hx, hy] = this.figure(p.hero).hand; const lean = 0.2; const X = x.map((v, i) => v * Math.cos(lean) + y[i] * Math.sin(lean)); const Y = y.map((v, i) => v * Math.cos(lean) - x[i] * Math.sin(lean)); const o = cam.eye.map((v, i) => v + x[i] * (Math.min(13, 17 / cam.f[0]) - hit * 6) + y[i] * (-9.5 + bob + hit * 3) + z[i] * 32 - X[i] * hx - Y[i] * hy); people.push({ id: p.hero, f: { o, x: X, y: Y, z }, s: [0, -0.12 + hit * 0.7, 0, 0, 0, 0, 0], pivot: hy, white: 0, only: 1 }); }
     this.people = people;
@@ -186,9 +198,10 @@ export class Renderer3D {
     u = use(this.p.blob); tex(0, this.ramps, u.P); const me = cam.project(p.x, p.y, 16); const behind = cam.view === 'back' && me; gl.uniform4f(u.H, me ? (me.x * 0.5 + 0.5) * low.W : 0, me ? (me.y * 0.5 + 0.5) * low.H : 0, behind ? low.H * 0.15 : 0, me ? me.w - 6 : 0); this.trees.draw(); if (behind) gl.uniform4f(u.H, (me.x * 0.5 + 0.5) * low.W, (me.y * 0.5 + 0.5) * low.H, low.H * 0.12, me.w + 60); this.blobs.draw(); // 터지는 연기도 나를 가리지 않게
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h); gl.depthFunc(gl.ALWAYS); u = use(this.p.copy); tex(0, low.color, u.A); tex(1, low.depth, u.B); gl.uniform1f(u.S, this.dot); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LEQUAL);
     const bias = top ? 70 : 8; u = use(this.p.sprite); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, bias); gl.uniform3fv(u.R, cam.right); gl.uniform3fv(u.U, cam.upv); gl.uniform2f(u.S, this.sheet.width, this.sheet.height); tex(0, this.atlas, u.A); this.quads.draw();
+    if (this.herd.length) { u = use(this.p.figure); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, bias); gl.uniform3fv(u.D, cam.dir); gl.uniform1f(u.P, 1); gl.uniform1i(u.K, -1); gl.uniform2fv(u['S[0]'], new Float32Array(14)); for (const { body, f: { o, x, y, z }, white } of this.herd) { gl.uniformMatrix4fv(u.F, false, [...x, 0, ...y, 0, ...z, 0, ...o, 1]); gl.uniform1f(u.W, white); gl.bindVertexArray(body.vao); gl.drawArrays(gl.TRIANGLES, 0, body.count); } } // 보스와 가까운 몬스터
     u = use(this.p.box); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, top ? 150 : 6); gl.bindVertexArray(this.boxVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.boxBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(boxes), gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, boxes.length / 10);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sharp.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    u = use(this.p.figure); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, top ? 150 : cam.view === 'back' ? 34 : 6); gl.uniform3fv(u.D, cam.dir); for (const { id, f: { o, x, y, z }, s, pivot, white, only } of this.people) { const g = this.figure(id); gl.uniformMatrix4fv(u.F, false, [...x, 0, ...y, 0, ...z, 0, ...o, 1]); gl.uniform2fv(u['S[0]'], s.flatMap((a, i) => [a, pivot ?? PIVOT[i]])); gl.uniform1f(u.W, white); gl.uniform1i(u.K, only); gl.bindVertexArray(g.vao); gl.drawArrays(gl.TRIANGLES, 0, g.count); }
+    u = use(this.p.figure); gl.uniform1f(u.P, 0); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, top ? 150 : cam.view === 'back' ? 34 : 6); gl.uniform3fv(u.D, cam.dir); for (const { id, f: { o, x, y, z }, s, pivot, white, only } of this.people) { const g = this.figure(id); gl.uniformMatrix4fv(u.F, false, [...x, 0, ...y, 0, ...z, 0, ...o, 1]); gl.uniform2fv(u['S[0]'], s.flatMap((a, i) => [a, pivot ?? PIVOT[i]])); gl.uniform1f(u.W, white); gl.uniform1i(u.K, only); gl.bindVertexArray(g.vao); gl.drawArrays(gl.TRIANGLES, 0, g.count); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); u = use(this.p.pixel); tex(0, this.sharp.color, u.A); tex(1, this.sharp.depth, u.B); gl.uniform1f(u.D, figureDot(cam.view, this.dot)); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0); // 도트 칸으로 모아 화면에
     if (this.fxTex) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); u = use(this.p.fx); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, top ? 170 : 42); gl.uniform3fv(u.R, cam.right); gl.uniform3fv(u.U, cam.upv); gl.uniform2fv(u.S, FX_SIZE); tex(0, this.fxTex, u.A); this.shine.draw(); gl.depthMask(true); gl.disable(gl.BLEND); } gl.bindVertexArray(null);
   }
