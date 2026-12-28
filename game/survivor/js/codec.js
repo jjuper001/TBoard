@@ -1,11 +1,11 @@
 // 같이 하기: 판을 여는 기기의 세상을 받는 사람 화면만큼 잘라 작은 바이트로 묶고 푼다. DOM·네트워크 없음
 // 자리는 받는 사람을 가운데로 한 상대 위치(1/8 단위)라 어디까지 걸어가도 2바이트면 된다
-import { ENEMIES, ALL_BOSSES, CLASSES, PROPS, reviveTime } from './data.js?v=28b10a1';
-import { KINDS as SKILLS } from './skill.js?v=28b10a1';
-import { KINDS as MISSIONS } from './mission.js?v=28b10a1';
-import { REGIONS } from './terrain.js?v=28b10a1';
+import { ENEMIES, ALL_BOSSES, CLASSES, PROPS, reviveTime } from './data.js?v=9320e38';
+import { KINDS as SKILLS } from './skill.js?v=9320e38';
+import { KINDS as MISSIONS } from './mission.js?v=9320e38';
+import { REGIONS } from './terrain.js?v=9320e38';
 
-const VERSION = 13; const VERSION_PVP = 14; // 겨루기는 뒤에 구름 정보가 더 붙는다
+const VERSION = 15; const VERSION_PVP = 16; // 겨루기는 뒤에 구름 정보가 더 붙는다
 export const KINDS = [...Object.keys(ENEMIES), ...ALL_BOSSES.map((b) => b.id)];
 const KIND_ID = Object.fromEntries(KINDS.map((k, i) => [k, i]));
 export const SPRITES = ['s_dart', 's_knife', 's_axe', 'scythe', 'scythe2', 'book', 'book2', 's_flame', 's_flame2', 's_ice', 's_arrow', 's_poison', 's_spear', 's_spirit', 's_spirit2', 'mine', 'mine2'];
@@ -95,7 +95,7 @@ export function encode(world, to, events = [], withGems = true) {
   w.u8(evs.length);
   for (const e of evs) {
     w.u8(EVENTS.indexOf(e.type)); w.at(e.x ?? pl.x, e.y ?? pl.y);
-    if (e.type === 'dmg' || e.type === 'heal') w.u16(e.n);
+    if (e.type === 'dmg') { w.u16(e.n); w.u8(Math.min(255, e.r ?? 10)); w.u8(e.look ?? 0); } else if (e.type === 'heal') w.u16(e.n);
     else if (e.type === 'kill') { w.u8(KIND_ID[e.kind]); w.u8(e.scale * 32); w.u8(e.face > 0 ? 1 : 0); }
     else if (e.type === 'boom' || e.type === 'bolt') w.u16(far(e));
     else if (e.type === 'slash') { w.u8(hidden[e.pl] ? 255 : e.pl); w.u8(bits(e.side > 0, e.evolved)); w.u16(e.len); w.u16(e.half); w.i16(e.dy); }
@@ -157,7 +157,7 @@ export function decode(buf) {
     s.gems = r.u8() ? list(() => { const g = r.at({ id: r.u16() }); g.v = [1, 5, 20][r.u8()]; return g; }) : null;
     s.events = list(() => {
       const e = r.at({ type: EVENTS[r.u8()] });
-      if (e.type === 'dmg' || e.type === 'heal') e.n = r.u16();
+      if (e.type === 'dmg') { e.n = r.u16(); e.r = r.u8(); e.look = r.u8(); } else if (e.type === 'heal') e.n = r.u16();
       else if (e.type === 'kill') { e.kind = KINDS[r.u8()]; e.scale = r.u8() / 32; e.face = r.u8() ? 1 : -1; }
       else if (e.type === 'boom' || e.type === 'bolt') reach(e, r.u16());
       else if (e.type === 'slash') { e.pl = r.u8(); const f = r.u8(); e.side = f & 1 ? 1 : -1; e.evolved = !!(f & 2); e.len = r.u16(); e.half = r.u16(); e.dy = r.i16(); }

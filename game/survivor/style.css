@@ -97,8 +97,9 @@ html.solo { background: #141a2b; }
 .sv .slot { position: relative; display: grid; place-items: center; min-width: 26px; min-height: 26px; border-radius: 5px; background: #0b102099; border: 1px solid #ffffff2b; }
 .sv .slot.evo { border-color: var(--gold); background: #5b431299; }
 .sv .boss { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(440px, 84%); text-align: center; }
-.sv .boss div { height: 12px; margin-top: 4px; border: 2px solid var(--gold); border-radius: 6px; background: #1a0609; overflow: hidden; }
-.sv .boss i { display: block; height: 100%; background: #d92c3a; }
+.sv .boss div { position: relative; height: 12px; margin-top: 4px; border: 2px solid var(--gold); border-radius: 6px; background: #1a0609; overflow: hidden; }
+.sv .boss i { position: relative; display: block; height: 100%; background: #d92c3a; }
+.sv .boss u { position: absolute; left: 0; top: 0; height: 100%; background: #fff6e0; transition: width .45s ease-out .15s; }
 .sv .toast { white-space: pre-line; word-break: keep-all; width: max-content; max-width: calc(100vw - 24px); text-align: center; position: fixed; left: 50%; top: 24%; transform: translate(-50%, -8px); opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; padding: 8px 16px; border-radius: 10px; background: #0b1020dd; font-weight: 800; z-index: 5; }
 .sv .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .sv .toast.loud { font-size: 1.25rem; background: #7c1713ee; border: 2px solid var(--gold); }

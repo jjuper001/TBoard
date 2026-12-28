@@ -1,9 +1,9 @@
 // 판타지 서바이벌 화면 부품: 혼자 하기(app.js)와 같이 하기(room-view.js)가 같이 쓴다
-import { HEROES, MAPS, MISSIONS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, ALL_BOSSES, SLOTS, FUSIONS, MAX_LEVEL, powerOf, fuseStep, skillName, CLASS_BONUS_TEXT, GROWTH_TEXT, CHARGE_LEVELS, statText } from './data.js?v=28b10a1';
-import { ATLAS, ATLAS_SIZE } from './atlas.js?v=28b10a1';
-import { ATLAS_URL } from './render.js?v=28b10a1';
-import { skillOf } from './skill.js?v=28b10a1';
-import { esc } from '../../common/util.js?v=28b10a1';
+import { HEROES, MAPS, MISSIONS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, ALL_BOSSES, SLOTS, FUSIONS, MAX_LEVEL, powerOf, fuseStep, skillName, CLASS_BONUS_TEXT, GROWTH_TEXT, CHARGE_LEVELS, statText } from './data.js?v=9320e38';
+import { ATLAS, ATLAS_SIZE } from './atlas.js?v=9320e38';
+import { ATLAS_URL } from './render.js?v=9320e38';
+import { skillOf } from './skill.js?v=9320e38';
+import { esc } from '../../common/util.js?v=9320e38';
 
 export const clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 const picture = (name, size) => {
@@ -163,8 +163,8 @@ export class Hud {
     this.el = el; this.key = '';
     el.innerHTML = `<div class="xp"><i></i><b></b></div>
       <div class="top"><span class="kills"></span><span class="time"></span><button class="round" data-a="pause" aria-label="${menuLabel}">${menuIcon}</button></div>
-      <div class="zone" hidden></div><div class="slots"></div><div class="boss" hidden><b></b><div><i></i></div></div>`;
-    this.q = Object.fromEntries(['.xp i', '.xp b', '.time', '.kills', '.zone', '.slots', '.boss', '.boss b', '.boss i'].map((s) => [s, el.querySelector(s)]));
+      <div class="zone" hidden></div><div class="slots"></div><div class="boss" hidden><b></b><div><u></u><i></i></div></div>`;
+    this.q = Object.fromEntries(['.xp i', '.xp b', '.time', '.kills', '.zone', '.slots', '.boss', '.boss b', '.boss i', '.boss u'].map((s) => [s, el.querySelector(s)]));
   }
   /** xp 0~1, boss = { kind, ratio } 또는 없음, build = { weapons, passives }, 겨루기: zone = 구름·남은 사람 한 줄, ko = 쓰러뜨린 사람 */
   draw({ xp, level, t, kills, boss, build, zone = '', ko }) {
@@ -175,7 +175,7 @@ export class Hud {
     const key = JSON.stringify([build.weapons.map((x) => [x.id, x.evolved, x.level]), build.passives.map((x) => [x.id, x.level])]);
     if (key !== this.key) { this.key = key; q['.slots'].innerHTML = slots(build, 22); }
     q['.boss'].hidden = !boss;
-    if (boss) { q['.boss b'].textContent = ALL_BOSSES.find((b) => b.id === boss.kind)?.name ?? ''; q['.boss i'].style.width = `${boss.ratio * 100}%`; }
+    if (boss) { q['.boss b'].textContent = ALL_BOSSES.find((b) => b.id === boss.kind)?.name ?? ''; q['.boss i'].style.width = q['.boss u'].style.width = `${boss.ratio * 100}%`; } // u = 방금 깎인 만큼 하얗게 남았다가 뒤늦게 줄어든다
   }
 }
 

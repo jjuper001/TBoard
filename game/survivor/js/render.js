@@ -1,18 +1,19 @@
 // 판타지 서바이벌 그리기 (캔버스). world(혼자·판을 여는 사람은 World, 참가한 사람은 Replica)를 읽기만 하고, 생긴 일로 번쩍임·숫자를 만든다
-import { grow, isMine } from './codec.js?v=28b10a1';
-import { ATLAS, ATLAS_VERSION } from './atlas.js?v=28b10a1';
-import { cloudFrom } from './pvp.js?v=28b10a1';
-import { gemSize } from './game.js?v=28b10a1';
-import { BOSS_POWER, BOSS_MOVES, BOSS_WALL, reviveTime, HEROES, ULTS, ULT_COLOR } from './data.js?v=28b10a1';
-import { drawUlt, drawUltHero, route } from './ultfx.js?v=28b10a1';
-import { PFX, PFX_VERSION } from './pfx.js?v=28b10a1';
-import { Gait } from './gait.js?v=28b10a1';
-import { PropArt, LOW_DECO } from './propfx.js?v=28b10a1';
-import { MOVES } from './boss.js?v=28b10a1';
-import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=28b10a1';
-import { boomLife, drawBoom, drawFireball, drawBurning, drawTrap } from './firefx.js?v=28b10a1';
-import { crowdPlan, weakShot, weakZone, weakAura, weakFx } from './crowd.js?v=28b10a1';
-import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=28b10a1';
+import { grow, isMine } from './codec.js?v=9320e38';
+import { ATLAS, ATLAS_VERSION } from './atlas.js?v=9320e38';
+import { cloudFrom } from './pvp.js?v=9320e38';
+import { gemSize } from './game.js?v=9320e38';
+import { BOSS_POWER, BOSS_MOVES, BOSS_WALL, reviveTime, HEROES, ULTS, ULT_COLOR } from './data.js?v=9320e38';
+import { drawUlt, drawUltHero, route } from './ultfx.js?v=9320e38';
+import { PFX, PFX_VERSION } from './pfx.js?v=9320e38';
+import { Gait } from './gait.js?v=9320e38';
+import { PropArt, LOW_DECO } from './propfx.js?v=9320e38';
+import { MOVES } from './boss.js?v=9320e38';
+import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=9320e38';
+import { boomLife, drawBoom, drawFireball, drawBurning, drawTrap } from './firefx.js?v=9320e38';
+import { Hits } from './hitfx.js?v=9320e38';
+import { crowdPlan, weakShot, weakZone, weakAura, weakFx } from './crowd.js?v=9320e38';
+import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=9320e38';
 
 const TAU = Math.PI * 2;
 const PFX_URL = `${new URL('../img/pfx.webp', import.meta.url).href.split('?')[0]}?v=${PFX_VERSION}`;
@@ -60,7 +61,7 @@ export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.c = canvas.getContext('2d', { alpha: false });
-    this.fx = []; this.nums = []; this.shake = 0; this.flash = 0; this.paths = new Map(); this.shown = null; this.wipe = 0;
+    this.fx = []; this.nums = []; this.hits = new Hits(); this.chips = new Map(); this.shake = 0; this.flash = 0; this.paths = new Map(); this.shown = null; this.wipe = 0;
     this.time = 0;
   }
 
@@ -160,7 +161,7 @@ export class Renderer {
     return { w: w / this.zoom, h: h / this.zoom };
   }
 
-  reset() { this.fx = []; this.nums = []; this.shake = 0; this.flash = 0; this.paths = new Map(); this.shown = null; this.wipe = 0; }
+  reset() { this.fx = []; this.nums = []; this.hits = new Hits(); this.chips = new Map(); this.shake = 0; this.flash = 0; this.paths = new Map(); this.shown = null; this.wipe = 0; }
 
   sprite(name, x, y, { scale = 1, rot = 0, flip = false, white = false, alpha = 1, sy = 1 } = {}) {
     const a = ATLAS[name]; const c = this.c; const [ax, ay, w, h] = a;
@@ -191,9 +192,10 @@ export class Renderer {
     const ult = this.fx.some((f) => f.type === 'ult') || events.some((e) => e.type === 'ult'); // 필살기 동안은 피해 숫자가 화면을 가리지 않게
     for (const e of events) {
       if (!isMine(e, me)) continue;
-      if (e.type === 'dmg') { if (this.nums.length < 45 && !ult) this.nums.push({ x: e.x + (Math.random() - 0.5) * 12, y: e.y, n: e.n, age: 0, color: '#fff' }); }
+      if (e.type === 'kill' && !ult) { const big = e.scale > 1.5; const boss = e.scale > 2; this.hits.burst(e.x, e.y, boss ? 34 : big ? 14 : this.busy || this.plan?.load > 0.5 ? 2 : 5, boss ? ['#ffd257', '#ffffff', '#ff5a3c'] : big ? ['#ffd257', '#ffffff'] : ['#ffffff', '#ffd9a0', '#c9b8ff'], boss ? 2 : big ? 1.4 : 1); if (big) this.hits.lines(e.x, e.y, boss ? 0.42 : 0.2); }
+      if (e.type === 'dmg') { if (!ult) this.hits.hit(e, this.plan?.load, this.busy); if (this.nums.length < 45 && !ult) this.nums.push({ x: e.x + (Math.random() - 0.5) * 12, y: e.y, n: e.n, age: 0, color: '#fff' }); }
       else if (e.type === 'heal') this.nums.push({ self: true, x: 0, y: -24, n: `+${e.n}`, age: 0, color: '#6dff8a' });
-      else if (e.type === 'hurt') { this.shake = 0.18; }
+      else if (e.type === 'hurt') { this.shake = 0.18; if (e.from !== 'cloud') this.hits.split = 0.15; }
       else if (e.type === 'gem') { if (this.fx.length < 160) this.addPick('gem', { size: e.size, life: 0.22 + e.size * 0.12 }); }
       else if (e.type === 'pick') this.addPick(e.kind);
       else if (e.type === 'ult') { const { name, sec } = ULTS[e.cls]; this.fx.push({ ...e, age: 0, life: sec * 1.06, seed: Math.random() * 100, self: e.pl === me }); if (e.pl === me) this.nums.push({ self: true, x: 0, y: -64, n: name, age: 0, life: 1.4, size: 26, color: '#fff0a0' }); }
@@ -277,7 +279,8 @@ export class Renderer {
       const lift = (e.air ?? 0) * 150; if (e.boss) { c.fillStyle = `rgba(0,0,0,${0.34 - (e.air ?? 0) * 0.14})`; c.beginPath(); c.ellipse(e.x, e.y + e.r * 0.9, e.r * (1.1 - (e.air ?? 0) * 0.4), e.r * 0.42, 0, 0, TAU); c.fill(); }
       const y = e.y - lift - (still ? 0 : Math.abs(Math.sin(wob)) * (fly ? 4 : 2.5)) - (e.scale - 1) * 8;
       if (e.elite) { c.fillStyle = 'rgba(255,205,70,.28)'; c.beginPath(); c.ellipse(e.x, e.y + 6 * e.scale + 7, 17 * e.scale, 7 * e.scale, 0, 0, TAU); c.fill(); }
-      if (e.boss) e.at = { y, o }; this.sprite(e.kind, e.x, y, o); if (e.flash > 0) this.sprite(e.kind, e.x, y, { ...o, white: true, alpha: e.boss ? 0.22 : 0.45 }); // 맞은 표시는 모습이 보일 만큼만
+      const m = this.hits.move(e, p.x); const x = e.x + (m?.x ?? 0); if (m) o.rot += m.rot; // 맞으면 뒤로 휘청
+      if (e.boss) e.at = { x, y, o }; if (m?.split) this.split(e.kind, x, y, o, m.split * 5); this.sprite(e.kind, x, y, o); if (m?.white) this.sprite(e.kind, x, y, { ...o, white: true, alpha: m.white * (e.boss ? 0.5 : 1) }); // 하얗게는 아주 잠깐, 그 뒤로는 모습이 보일 만큼만
       if (e.freeze > 0 || e.slow > 0) { c.fillStyle = e.freeze > 0 ? 'rgba(150,220,255,.3)' : 'rgba(120,190,255,.14)'; c.beginPath(); c.ellipse(e.x, e.y, e.r * 1.1, e.r * 1.25, 0, 0, TAU); c.fill(); }
     }
 
@@ -290,8 +293,8 @@ export class Renderer {
     if (high((f) => f.type !== 'ult' && !weakFx(plan, f))) this.soften(world, left, top, () => this.drawFx(world, false, false), plan.see);
     if (high((f) => f.type === 'ult')) this.soften(world, left, top, () => this.drawFx(world, false, false, true)); // 필살기는 늘 진하게
     for (const it of world.items) if (seen(it) && !it.boss) { const y = it.y + Math.sin(this.time * 4 + it.x) * 2; if (it.kind === 'chest') { c.strokeStyle = ITEM_RIM; c.lineWidth = 1.6; c.strokeRect(it.x - 14, y - 11, 28, 22); } else this.rim(it.kind, it.x, y, { scale: 0.85 }, ITEM_RIM); }
-    for (const e of list) if (e.boss) { this.sprite(e.kind, e.x, e.at.y, { ...e.at.o, alpha: 0.45 }); this.rim(e.kind, e.x, e.at.y, e.at.o, BOSS_RIM); }
-    this.propArt.drawBits(c, fxDt);
+    for (const e of list) if (e.boss) { this.sprite(e.kind, e.at.x, e.at.y, { ...e.at.o, alpha: 0.45 }); this.rim(e.kind, e.at.x, e.at.y, e.at.o, BOSS_RIM); }
+    this.hits.step(fxDt); this.hits.draw(c); this.propArt.drawBits(c, fxDt);
     if (world.zone) this.drawCloud(world.zone, left, top, vw, vh);
     this.drawNums(p, fxDt);
     for (const o of people) this.hero(world, o);
@@ -304,6 +307,7 @@ export class Renderer {
     if (world.mission) this.drawGoals(world.mission, left, top, vw, vh);
     if (this.wipe) { const k = this.wipe / WIPE; c.fillStyle = `rgba(240,248,255,${k > 0.55 ? (1 - k) / 0.45 : k / 0.55})`; c.fillRect(0, 0, w, h); }
     if (world.zone) this.drawCloudMark(world); else if (!world.pvp) this.drawFar(world, left, top);
+    this.hits.drawLines(c, w, h, (f) => ({ x: Math.max(0, Math.min(w, (f.x - left) * zoom)), y: Math.max(0, Math.min(h, (f.y - top) * zoom)) }));
     if (this.shake) { c.fillStyle = `rgba(210,20,30,${this.shake})`; c.fillRect(0, 0, w, h); }
   }
 
@@ -341,6 +345,15 @@ export class Renderer {
     for (const b of world.shots) if (TRAPS.has(b.sprite) && weakShot(plan, b) === faint) drawTrap(c, b.x, b.y, 22 * b.scale + 8, this.time);
   }
 
+  /** 색 갈라짐: 주황과 민트로 물든 그림을 양옆으로. far = 벌어진 거리 */
+  split(name, x, y, o, far) {
+    if (!ATLAS[name] || far < 0.4) return; const [ax, ay, w, h] = ATLAS[name]; const { c } = this;
+    for (const [color, s] of [['#ff7a3c', -1], ['#4dffc3', 1]]) {
+      const key = name + color; let im = (this.rims ??= new Map()).get(key);
+      if (!im) { im = make(w, h); const g = im.getContext('2d'); g.drawImage(this.white, ax, ay, w, h, 0, 0, w, h); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, w, h); this.rims.set(key, im); }
+      c.save(); c.globalAlpha = 0.75; c.translate(x + s * far, y); if (o.rot) c.rotate(o.rot); c.scale(o.flip ? -o.scale : o.scale, o.scale * (o.sy ?? 1)); c.drawImage(im, -w / 2, -h / 2); c.restore();
+    }
+  }
   /** 그림의 테두리만 그린다. 처음 쓸 때 만들어 둔다 */
   rim(name, x, y, { scale = 1, rot = 0, flip = false, sy = 1 }, color) {
     if (!ATLAS[name]) return; const [ax, ay, w, h] = ATLAS[name]; const key = name + color; let o = (this.rims ??= new Map()).get(key);
@@ -416,15 +429,23 @@ export class Renderer {
       if (act?.kind === 'dash') for (let i = 4; i > 0; i--) this.sprite(`${p.hero}1`, p.x - act.dx * i * 15, p.y - act.dy * i * 15, { flip: p.face > 0, white: true, alpha: 0.42 - i * 0.08, scale: 1.08 });
       if (act?.kind === 'dash') { c.strokeStyle = 'rgba(150,215,255,.9)'; c.lineWidth = 2.5; c.beginPath(); c.arc(p.x, p.y, 22, 0, TAU); c.stroke(); }
       if (p.guard > 0) { c.fillStyle = 'rgba(255,225,120,.2)'; c.strokeStyle = `rgba(255,225,120,${0.55 + Math.sin(this.time * 12) * 0.3})`; c.lineWidth = 3; c.beginPath(); c.arc(p.x, p.y, 27, 0, TAU); c.fill(); c.stroke(); }
+      if (mine && this.hits.split) this.split(`${p.hero}0`, p.x, p.y - high, { scale: 1.08, flip: p.face > 0 }, (this.hits.split / 0.15) * 6);
       const blink = (p.hurt > 0 || p.flash > 0) && Math.floor(this.time * 18) % 2 === 0;
       if (high || blink) this.sprite(`${p.hero}0`, p.x, p.y - high, { flip: p.face > 0, white: blink, rot: high ? (act.t / act.dur) * TAU * (act.dx < 0 ? -1 : 1) : 0, scale: 1.08 + high * 0.005 });
       else this.gait.draw(c, p, p.y, this.time, 1.08);
       const w = 30; const r = Math.max(0, Math.min(1, p.hp / p.maxHp));
       c.fillStyle = '#16080a'; c.fillRect(p.x - w / 2 - 1, p.y + 19, w + 2, 5);
+      const chip = this.chip(p, r); if (chip > r) { c.fillStyle = '#fff'; c.fillRect(p.x - w / 2 + w * r, p.y + 20, w * (chip - r), 3); } // 방금 깎인 만큼 하얗게 남았다가 줄어든다
       c.fillStyle = r > 0.35 ? '#e2343f' : '#ff7b2e'; c.fillRect(p.x - w / 2, p.y + 20, w * r, 3);
       if (p.shield >= 1) { const k = Math.min(1, p.shield / 25); c.fillStyle = '#7ad8ff'; c.fillRect(p.x - w / 2, p.y + 17, w * Math.min(1, p.shield / p.maxHp), 2); c.fillStyle = `rgba(120,210,255,${0.08 + k * 0.1})`; c.strokeStyle = `rgba(150,225,255,${0.25 + k * 0.3})`; c.lineWidth = 1.4; c.beginPath(); c.ellipse(p.x, p.y, 17, 20, 0, 0, TAU); c.fill(); c.stroke(); }
     }
     if (!mine && !p.down) this.label(world.pvp ? `⚔ ${p.name}` : p.choosing ? `${p.name} · 고르는 중` : p.name, p.x, p.y - 21, world.pvp ? '#ffb3b3' : '#fff');
+  }
+
+  /** 체력 막대에 하얗게 남은 끝 (0.15초 머물다 줄어든다) */
+  chip(p, r) {
+    const o = this.chips.get(p.index) ?? { v: r, r, at: 0 }; this.chips.set(p.index, o); if (r < o.r - 0.004) o.at = this.time; o.r = r; const dt = Math.min(0.1, this.time - (o.t ?? this.time)); o.t = this.time;
+    if (r >= o.v) o.v = r; else if (this.time - o.at > 0.15) o.v = Math.max(r, o.v - dt * Math.max(0.35, (o.v - r) * 5)); return o.v;
   }
 
   label(text, x, y, color) {

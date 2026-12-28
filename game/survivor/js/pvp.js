@@ -2,9 +2,10 @@
 // 같이 하기와 다른 점만 여기에 있다 (몬스터·무기·레벨 업은 game.js 그대로). 숫자는 data.js의 PVP
 // - 경험치·레벨·몬스터·상자는 사람마다 따로. 고르는 동안에도 움직이고 맞는다
 // - 상대의 자리는 규칙에서부터 숨긴다: 화면 안에 들어온 상대만 보이고(sees), 자동 공격도 보이는 상대만 노린다
-import { World, STEP } from './game.js?v=28b10a1';
-import { PVP, ENEMIES, WAVES, xpFor, crowdFor, packFor, gapFor, party } from './data.js?v=28b10a1';
-import { dodges } from './skill.js?v=28b10a1';
+import { hitLook } from './hitfx.js?v=9320e38';
+import { World, STEP } from './game.js?v=9320e38';
+import { PVP, ENEMIES, WAVES, xpFor, crowdFor, packFor, gapFor, party } from './data.js?v=9320e38';
+import { dodges } from './skill.js?v=9320e38';
 
 const GROUND = new Set(['whip', 'aura', 'poison', 'hammer', 'trail', 'skill']); // 점프로 넘을 수 있는 무기
 const TAU = Math.PI * 2;
@@ -108,7 +109,7 @@ export class Arena extends World {
     if (n < 0.2) return;
     pl.budget -= n; pl.hp -= this.soak(pl, n); w.dealt += n; by.sum.dmg += n; pl.by = by; pl.byAt = this.t;
     if (pl.flash <= 0) { pl.flash = 0.25; this.emit('hurt', { pl: pl.index, n, from: 'player' }); }
-    this.emit('dmg', { x: pl.x, y: pl.y - 12, n: Math.max(1, Math.round(n)) });
+    this.emit('dmg', { x: pl.x, y: pl.y - 12, n: Math.max(1, Math.round(n)), r: 12, look: hitLook(w.id) });
     if (pl.hp <= 0) this.fall(pl, 'player');
   }
 

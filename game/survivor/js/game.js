@@ -9,17 +9,18 @@
 import {
   BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, bossesAt, BOSS_MORE, bossRest, REVIVE, reviveTime, MAX_LEVEL, SLOTS,
   MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText, CLASS_BONUS, isMyClass, TOUR, WALK, FUSIONS, FUSE_BOOST, fusionsOf, GROWTH, SHIELD, BOTS, HARD, chargesAt,
-} from './data.js?v=28b10a1';
-import { use, advance, canUse, dodges, skillOf } from './skill.js?v=28b10a1';
-import { footing, openLand } from './terrain.js?v=28b10a1';
-import { runMission } from './mission.js?v=28b10a1';
-import { ultimate } from './ultimate.js?v=28b10a1';
-import { runFx } from './skillfx.js?v=28b10a1';
-import { bossTurn, grown, runMarks, runWall } from './boss.js?v=28b10a1';
-import { detour } from './path.js?v=28b10a1';
-import { brain } from './bot.js?v=28b10a1';
-import { Props, chop, drink } from './props.js?v=28b10a1';
-import { runWeapon, moveShots, runZones } from './weapons.js?v=28b10a1';
+} from './data.js?v=9320e38';
+import { use, advance, canUse, dodges, skillOf } from './skill.js?v=9320e38';
+import { footing, openLand } from './terrain.js?v=9320e38';
+import { runMission } from './mission.js?v=9320e38';
+import { ultimate } from './ultimate.js?v=9320e38';
+import { runFx } from './skillfx.js?v=9320e38';
+import { bossTurn, grown, runMarks, runWall } from './boss.js?v=9320e38';
+import { detour } from './path.js?v=9320e38';
+import { brain } from './bot.js?v=9320e38';
+import { hitLook } from './hitfx.js?v=9320e38';
+import { Props, chop, drink } from './props.js?v=9320e38';
+import { runWeapon, moveShots, runZones } from './weapons.js?v=9320e38';
 
 export const STEP = 1 / 60;
 export const PLAYER_SPEED = WALK;
@@ -532,7 +533,7 @@ export class World {
     const real = Math.min(n, e.hp); if (w) w.dealt += real; (w?.owner ?? this.p).sum.dmg += real;
     e.hp -= n;
     e.flash = 0.09;
-    this.emit('dmg', { x: e.x, y: e.y - e.r, n: Math.round(n) });
+    this.emit('dmg', { x: e.x, y: e.y - e.r, n: Math.round(n), r: e.r, look: hitLook(w?.id) });
     if (knock && !e.fixed && !e.rush) {
       const l = Math.hypot(fx, fy) || 1; const k = knock * (e.boss ? 0.05 : e.elite ? 0.3 : 1) * 2.2;
       e.kx = (fx / l) * k; e.ky = (fy / l) * k;
