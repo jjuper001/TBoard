@@ -5,6 +5,8 @@ export const VIEWS = {
   back: { name: '등 뒤에서', icon: '🏃', pitch: 0.47, far: 250, up: 28, fov: 0.95 },
   first: { name: '일인칭', icon: '👁️', pitch: 0.06, far: 0.1, up: 31, fov: 1.2 },
 };
+/** 캐릭터의 도트 한 칸이 화면의 몇 점인가. dot = 풍경의 도트 크기 */
+export const figureDot = (view, dot) => Math.max(2, Math.round(dot * { top: 1, back: 1.5, first: 2 }[view]));
 export const ORDER = Object.keys(VIEWS);
 export const nextView = (v) => ORDER[(ORDER.indexOf(v) + 1) % ORDER.length];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

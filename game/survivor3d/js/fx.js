@@ -1,6 +1,6 @@
 // 이펙트: 게임에서 생긴 일 → pixelfx에서 뽑은 그림(fxsheet.js)을 언제·어디에·얼마나 크게 놓을지. DOM·WebGL 없음
 // 화면을 가리지 않게: 한꺼번에 놓는 수(MOST)와 같은 것끼리의 거리·시간을 제한하고, 약해진 기술(crowd.js)은 옅게
-import { FX } from './fxsheet.js?v=e9d50f6';
+import { FX } from './fxsheet.js?v=00b5914';
 export const MOST = 46;
 /** 이름 → [보이는 초, 한꺼번에 많아야, 진하기] */
 export const SHOW = {

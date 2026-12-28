@@ -1,9 +1,10 @@
 // 캐릭터를 장난감 블록 인형으로 만든다: 둥근 원통 머리, 어깨가 좁은 몸통, 둥근 팔과 주먹, 네모난 다리. 옷 무늬와 무기는 원래 도트 그림(32×32)에서 옮긴다. DOM·WebGL 없음
 // 조각: 0 몸·머리 · 1 무기 든 팔(그림의 왼쪽) · 2 반대 팔·방패 · 3·4 다리 · 5 망토 · 6 무기 든 쪽 소매(손과 같이 흔들리지만 일인칭에서는 무기를 가려 안 그린다). 조각마다 따로 흔든다
-import { HEROES } from '../../survivor/js/data.js?v=e9d50f6';
+import { HEROES } from '../../survivor/js/data.js?v=00b5914';
 export const PART = { body: 0, hand: 1, off: 2, legA: 3, legB: 4, cape: 5, sleeve: 6 };
 export const PIVOT = [0, 20, 20, 11, 11, 21, 20]; // 조각마다 흔들리는 축의 높이 (발바닥이 0)
 export const STRIDE = 40; // 두 걸음에 가는 거리
+const HEAD_SIZE = 2 / 3; // 머리 크기 (사용자 요청 2026-12-28 "머리 크기 2/3 로 줄여줘")
 const N = 32; const HIP = 21; const NECK = 21; // 다리가 시작하는 줄, 목의 높이
 const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
 /** 뒤에서 본 머리 색과 망토 색 (make-atlas.py의 차림에 맞춘 것. 망토가 없으면 null) */
@@ -86,7 +87,8 @@ export function build(pixels, id) {
   thing(1, (x, y) => (y > 9 && y < 22 ? x < 7 : x < 11 && y < 30) && !(y > 9 && isSkin(col(x, y))) && !(y < 10 && x > 9) && !(y > 21 && x > 7), 1.2, held);
   const cut = SHIELD[id]; if (cut) thing(2, (x, y) => x >= cut[0] && y >= cut[1] && y < cut[2] && !isSkin(col(x, y)) && (id !== 'elio' || (col(x, y)[1] > 0.3 && col(x, y)[2] > 0.7)), 3, () => 1); else thing(2, (x, y) => x > 23 && y > 5 && y < 21 && !isSkin(col(x, y)), 1.2, () => 1.5);
   // 머리
-  const y0 = NECK; let top = 9; const round = roll(0, 0, (y) => (y < y0 + 1 && y >= y0 ? 0.9 + (y - y0) * 0.1 : y > y0 + top ? 1 - Math.min(0.4, ((y - y0 - top) / 2.4) ** 2 * 0.4) : 1)); bend = round; // 머리는 원통. top 위로는 둥글게 오므린다
+  const y0 = NECK; let top = 9; const round = roll(0, 0, (y) => (y < y0 + 1 && y >= y0 ? 0.9 + (y - y0) * 0.1 : y > y0 + top ? 1 - Math.min(0.4, ((y - y0 - top) / 2.4) ** 2 * 0.4) : 1)); bend = { at: (x, y, z) => { const w = round.at(x, y, z); const r = HEAD_SIZE + (1 - HEAD_SIZE) * Math.max(0, Math.min(1, (y0 - y) / 1.2)); return [w[0] * r, y0 + (y - y0) * HEAD_SIZE, w[2] * r]; }, n: round.n }; // 머리에 붙는 것도 모두 HEAD_SIZE배. 목 아래로 내려온 머리카락·수염은 어깨 밖으로 나오게 둘레를 줄이지 않는다
+  // 머리는 원통. top 위로는 둥글게 오므린다
   box(0, -2.6, 2.6, y0 - 0.6, y0, -2.6, 2.6, mul(skin, 0.85)); box(0, -4.4, 4.4, y0, y0 + 9, -4.4, 4.4, skin); const eye = hex(look.eye ?? '#1a1016'); const hairy = look.on.find(([k]) => ['hair', 'long', 'beard', 'nape'].includes(k)); const brow = mul(hex(hairy?.[1] ?? '#5a3a24'), 0.6); const F = (x0, x1, a, e, c, out = 0.15) => box(0, x0, x1, y0 + a, y0 + e, 4.4, 4.4 + out, c); const mood = gear.mood; const helm = look.on.some(([k]) => k === 'helm');
   if (!helm) {
     for (const s of [-1, 1]) { const at = (a, b) => (s > 0 ? [a, b] : [-b, -a]); if (look.eye) F(...at(1.1, 3.1), 3.9, 5.4, eye, 0.2); else { F(...at(1.1, 3.2), 3.5, 5.7, [0.97, 0.96, 0.94], 0.1); F(...at(1.2, 2.5), 3.5, 5.6, eye, 0.18); F(...at(1.3, 1.8), 4.9, 5.4, [1, 1, 1], 0.24); F(...at(2.7, 4), 2.3, 3.1, [Math.min(1, skin[0] * 1.02), skin[1] * 0.78, skin[2] * 0.74], 0.08); }
@@ -128,6 +130,6 @@ export function swings(id, { walk = 0, amp = 0, hit = 0, time = 0 } = {}) {
   return [0, hit * 1.7 + s * 0.32 + breath, -s * 0.5 - breath, -leg, leg, 0.04 + amp * 0.12 + breath, hit * 1.7 + s * 0.32 + breath];
 }
 /** 걸을 때 몸 전체: 디딜 때마다 톡톡 튀고(up) 디딘 발 쪽으로 기우뚱(roll) */
-export const waddle = (walk, amp) => ({ up: Math.abs(Math.cos(walk)) * 1.6 * amp, roll: Math.cos(walk) * 0.07 * amp });
+export const waddle = (walk, amp) => ({ up: Math.abs(Math.cos(walk)) * 1.2 * amp, roll: Math.cos(walk) * 0.03 * amp });
 /** 위에서 볼 때 서는 방향: 위로 가면 뒷모습, 아래와 옆은 앞모습(옆은 비스듬히). a = 가는 쪽(0 = 위), up = 지금 뒷모습인지 */
 export function topTurn(a, up) { const r = Math.atan2(Math.sin(a), Math.cos(a)); const away = Math.abs(r) < (up ? 1.3 : 1.05); return { up: away, yaw: away ? r * 0.7 : Math.sign(r || 1) * (Math.PI - Math.min(0.75, (Math.PI - Math.abs(r)) * 0.7)) }; }

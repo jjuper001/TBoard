@@ -1,22 +1,22 @@
 // 판타지 서바이벌 3D 그리기. 규칙(World)은 원래 게임 그대로이고 여기서는 읽기만 한다
 // ① 풍경(하늘·언덕·나무·연기)을 작은 화면에 그려 도트처럼 키우고 ② 그 위에 캐릭터(상자 입체)와 몬스터(그림)를 깊이를 맞춰 얹고 ③ 글자·숫자는 맨 위 2D 화면에
 // 바닥에 깔리는 것(그림자·보스 공격 자리·베기·독…)은 원래 게임의 그리기로 512점짜리 한 장에 그려 언덕에 입힌다
-import { Renderer, ATLAS_URL } from '../../survivor/js/render.js?v=e9d50f6';
-import { ATLAS } from '../../survivor/js/atlas.js?v=e9d50f6';
-import { grow, isMine } from '../../survivor/js/codec.js?v=e9d50f6';
-import { BOSS_MOVES, BOSS_POWER, BOSS_WALL } from '../../survivor/js/data.js?v=e9d50f6';
-import { MOVES } from '../../survivor/js/boss.js?v=e9d50f6';
-import { gemSize } from '../../survivor/js/game.js?v=e9d50f6';
-import { crowdPlan, weakShot, weakZone, weakFx } from '../../survivor/js/crowd.js?v=e9d50f6';
-import { HITS } from '../../survivor/js/hitfx.js?v=e9d50f6';
-import { hash } from '../../survivor/js/terrain.js?v=e9d50f6';
-import { Camera, height } from './camera.js?v=e9d50f6';
-import { SHADERS, RAMP, rampPixels, program, batch, sphere, grid } from './gl.js?v=e9d50f6';
-import { Boxes, frame, crate, chest } from './model.js?v=e9d50f6';
-import { build, slab, swings, waddle, topTurn, PIVOT, STRIDE } from './figure.js?v=e9d50f6';
-import { Effects, HIT_ART, cut, middle } from './fx.js?v=e9d50f6';
-import { FX_SIZE, FX_VERSION } from './fxsheet.js?v=e9d50f6';
-import { sunset } from './sunset.js?v=e9d50f6';
+import { Renderer, ATLAS_URL } from '../../survivor/js/render.js?v=00b5914';
+import { ATLAS } from '../../survivor/js/atlas.js?v=00b5914';
+import { grow, isMine } from '../../survivor/js/codec.js?v=00b5914';
+import { BOSS_MOVES, BOSS_POWER, BOSS_WALL } from '../../survivor/js/data.js?v=00b5914';
+import { MOVES } from '../../survivor/js/boss.js?v=00b5914';
+import { gemSize } from '../../survivor/js/game.js?v=00b5914';
+import { crowdPlan, weakShot, weakZone, weakFx } from '../../survivor/js/crowd.js?v=00b5914';
+import { HITS } from '../../survivor/js/hitfx.js?v=00b5914';
+import { hash } from '../../survivor/js/terrain.js?v=00b5914';
+import { Camera, height, figureDot } from './camera.js?v=00b5914';
+import { SHADERS, RAMP, rampPixels, program, batch, sphere, grid } from './gl.js?v=00b5914';
+import { Boxes, frame, crate, chest } from './model.js?v=00b5914';
+import { build, slab, swings, waddle, topTurn, PIVOT, STRIDE } from './figure.js?v=00b5914';
+import { Effects, HIT_ART, cut, middle } from './fx.js?v=00b5914';
+import { FX_SIZE, FX_VERSION } from './fxsheet.js?v=00b5914';
+import { sunset } from './sunset.js?v=00b5914';
 
 const TAU = Math.PI * 2; const GROUND = 512; const SPAN = 1024; const SEE = 1300;
 const FX_URL = `${new URL('../img/fx.webp', import.meta.url).href.split('?')[0]}?v=${FX_VERSION}`;
@@ -56,9 +56,9 @@ export class Renderer3D {
     this.w = w; this.h = h; this.dpr = Math.min(2, window.devicePixelRatio || 1); this.zoom = Math.max(Math.min(w, h) / 380, Math.max(w, h) / 860); this.camera.span = { w: w / this.zoom, h: h / this.zoom };
     this.dot = Math.max(2, Math.round(Math.max(w, h) / 480)); this.canvas.width = w; this.canvas.height = h; this.over.width = Math.round(w * this.dpr); this.over.height = Math.round(h * this.dpr);
     const { gl } = this; if (gl) {
-      const W = Math.ceil(w / this.dot); const H = Math.ceil(h / this.dot); if (this.low) { gl.deleteFramebuffer(this.low.fb); gl.deleteTexture(this.low.color); gl.deleteTexture(this.low.depth); }
-      const color = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, color); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, W, H); this.near(); const depth = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depth); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, W, H); this.near();
-      const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0); this.low = { fb, color, depth, W, H };
+      const W = Math.ceil(w / this.dot); const H = Math.ceil(h / this.dot); if (this.low) { gl.deleteFramebuffer(this.low.fb); gl.deleteTexture(this.low.color); gl.deleteTexture(this.low.depth); gl.deleteFramebuffer(this.sharp.fb); gl.deleteTexture(this.sharp.color); gl.deleteTexture(this.sharp.depth); }
+      const frameOf = (W, H) => { const color = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, color); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, W, H); this.near(); const depth = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, depth); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, W, H); this.near();
+      const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0); return { fb, color, depth, W, H }; }; this.low = frameOf(W, H); this.sharp = frameOf(w, h); // sharp = 캐릭터만 따로 그리는 곳
     }
     return { ...this.camera.span };
   }
@@ -187,7 +187,9 @@ export class Renderer3D {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h); gl.depthFunc(gl.ALWAYS); u = use(this.p.copy); tex(0, low.color, u.A); tex(1, low.depth, u.B); gl.uniform1f(u.S, this.dot); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LEQUAL);
     const bias = top ? 70 : 8; u = use(this.p.sprite); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, bias); gl.uniform3fv(u.R, cam.right); gl.uniform3fv(u.U, cam.upv); gl.uniform2f(u.S, this.sheet.width, this.sheet.height); tex(0, this.atlas, u.A); this.quads.draw();
     u = use(this.p.box); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, top ? 150 : 6); gl.bindVertexArray(this.boxVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.boxBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(boxes), gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, boxes.length / 10);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.sharp.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     u = use(this.p.figure); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, top ? 150 : cam.view === 'back' ? 34 : 6); gl.uniform3fv(u.D, cam.dir); for (const { id, f: { o, x, y, z }, s, pivot, white, only } of this.people) { const g = this.figure(id); gl.uniformMatrix4fv(u.F, false, [...x, 0, ...y, 0, ...z, 0, ...o, 1]); gl.uniform2fv(u['S[0]'], s.flatMap((a, i) => [a, pivot ?? PIVOT[i]])); gl.uniform1f(u.W, white); gl.uniform1i(u.K, only); gl.bindVertexArray(g.vao); gl.drawArrays(gl.TRIANGLES, 0, g.count); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); u = use(this.p.pixel); tex(0, this.sharp.color, u.A); tex(1, this.sharp.depth, u.B); gl.uniform1f(u.D, figureDot(cam.view, this.dot)); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0); // 도트 칸으로 모아 화면에
     if (this.fxTex) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); u = use(this.p.fx); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, top ? 170 : 42); gl.uniform3fv(u.R, cam.right); gl.uniform3fv(u.U, cam.upv); gl.uniform2fv(u.S, FX_SIZE); tex(0, this.fxTex, u.A); this.shine.draw(); gl.depthMask(true); gl.disable(gl.BLEND); } gl.bindVertexArray(null);
   }
 
@@ -199,7 +201,7 @@ export class Renderer3D {
     let many = 0; for (const n of art.nums) if (typeof n.n === 'number' && !n.self) many++; let skip = many - 16; // 숫자는 새것 16개까지만
     for (const n of art.nums) { n.age += dt; if (typeof n.n === 'number' && !n.self && skip-- > 0) continue; const k = n.age / (n.life ?? 0.55); if (k >= 1) continue; const q = n.self ? { x: w / 2, y: h * 0.5 + n.y } : at(n.x, n.y, 24); if (!q) continue; const num = typeof n.n === 'number'; const size = num ? Math.min(20, 9 + Math.log10(n.n + 1) * 2.6) * Math.max(0.75, Math.min(1.3, q.k ?? 1)) : n.size ?? 13; text(n.n, q.x, q.y - 16 * k, size, n.color, (k > 0.6 ? (1 - k) / 0.4 : 1) * (num ? 0.8 : 1)); } art.nums = art.nums.filter((n) => n.age < (n.life ?? 0.55));
     const said = new Set(); for (const m of world.marks ?? []) { if (said.has(m.name)) continue; said.add(m.name); const { color, word = color } = BOSS_POWER[m.p]; const far = m.s === 1 || m.s === 2 ? Math.min(150, m.r * 0.6) : 0; const q = at(m.x + (far ? Math.cos(m.a) * far : 0), m.y + (far ? Math.sin(m.a) * far : -m.r * 0.6), 30); if (q) text(BOSS_MOVES[MOVES[m.name]], Math.max(60, Math.min(w - 60, q.x)), Math.max(180, Math.min(h - 150, q.y)), 17, `rgb(${word})`); }
-    for (const o of world.players) { const q = !o.gone && !(o === p && cam.view === 'first') && at(o.x, o.y, top ? 0 : 50); if (!q) continue; const r = Math.max(0, Math.min(1, o.hp / o.maxHp)); const y = q.y + (top ? 22 : 0); this.bar(c, q.x, y, 34, r, o); } if (cam.view === 'first') this.bar(c, w / 2, h - 168, 150, Math.max(0, p.hp / p.maxHp), p);
+    for (const o of world.players) { const q = !o.gone && !(o === p && cam.view === 'first') && at(o.x, o.y, top ? 0 : 46); if (!q) continue; const r = Math.max(0, Math.min(1, o.hp / o.maxHp)); const y = q.y + (top ? 22 : 0); this.bar(c, q.x, y, 34, r, o); } if (cam.view === 'first') this.bar(c, w / 2, h - 168, 150, Math.max(0, p.hp / p.maxHp), p);
     if (cam.turning) { // 안 보이는 쪽에서 다가오는 것: 화면 가장자리가 붉어진다
       const near = { l: 0, r: 0, b: 0 }; for (const e of world.enemies) { const d = Math.hypot(e.x - p.x, e.y - p.y) - e.r; if (d > 150) continue; const a = cam.bearing(e.x, e.y, p); const k = 1 - d / 150; if (Math.abs(a) > 2.3) near.b = Math.max(near.b, k); else if (Math.abs(a) > 0.55) near[a < 0 ? 'l' : 'r'] = Math.max(near[a < 0 ? 'l' : 'r'], k); }
       for (const [s, k] of Object.entries(near)) if (k > 0.05) { const g = s === 'l' ? c.createLinearGradient(0, 0, 60, 0) : s === 'r' ? c.createLinearGradient(w, 0, w - 60, 0) : c.createLinearGradient(0, h, 0, h - 90); g.addColorStop(0, `rgba(255,50,60,${k * 0.42})`); g.addColorStop(1, 'rgba(255,50,60,0)'); c.fillStyle = g; c.fillRect(0, s === 'b' ? h - 90 : 0, w, h); }
