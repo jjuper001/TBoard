@@ -3,29 +3,29 @@
 //   '#이름'   방: # 뒤 글자가 방 이름. 같은 이름으로 들어온 사람끼리 모이고, 아무도 없으면 그 이름으로 방이 새로 생김
 //            입장 → 대기실(게임·난이도 고르기, 초대 링크) → 게임
 // 방 상태는 채널 tgame-room:<코드>, 게임은 판마다 채널 tgame-<게임>:<코드>:<판 번호> (room.js의 gameChannel)
-import { RoomMeta, GAMES, COUNTS, gameChannel, VOTE_MS, majority } from './room.js?v=9320e38';
-import { mountPickle } from '../../pickle/js/room-view.js?v=9320e38';
-import { openPickleGuide } from '../../pickle/js/guide.js?v=9320e38';
-import { BOT_LEVELS, ENDS, MAX_SEATS as PICKLE_SEATS } from '../../pickle/js/pickle.js?v=9320e38';
-import { mountDraw, MAX_DRAWERS } from '../../draw/js/room-view.js?v=9320e38';
-import { CATS, TURNS, SECS, cleanWords, MY_WORDS_MAX } from '../../draw/js/words.js?v=9320e38';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=9320e38';
-import { makeRoomCode, isRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=9320e38';
-import { createSession } from '../../common/session.js?v=9320e38';
-import { resolveIdentity, identityBar, memberMark, hostMark } from '../../common/identity.js?v=9320e38';
-import { isAdmin } from '../../common/auth.js?v=9320e38';
-import { getClient } from '../../common/supabase.js?v=9320e38';
-import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=9320e38';
-import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=9320e38';
-import { reportResult } from './results.js?v=9320e38';
-import { mountSudoku } from '../../sudoku/js/coop-view.js?v=9320e38';
-import { mountLadder } from '../../ladder/js/room-view.js?v=9320e38';
-import { mountQueens } from '../../queens/js/coop-view.js?v=9320e38';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=9320e38';
-import { mountDash } from '../../dash/js/room-view.js?v=9320e38';
-import { mountSurvivor } from '../../survivor/js/room-view.js?v=9320e38';
-import { mountZip } from '../../zip/js/race-view.js?v=9320e38';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=9320e38';
+import { RoomMeta, GAMES, COUNTS, gameChannel, VOTE_MS, majority } from './room.js?v=285da19';
+import { mountPickle } from '../../pickle/js/room-view.js?v=285da19';
+import { openPickleGuide } from '../../pickle/js/guide.js?v=285da19';
+import { BOT_LEVELS, ENDS, MAX_SEATS as PICKLE_SEATS } from '../../pickle/js/pickle.js?v=285da19';
+import { mountDraw, MAX_DRAWERS } from '../../draw/js/room-view.js?v=285da19';
+import { CATS, TURNS, SECS, cleanWords, MY_WORDS_MAX } from '../../draw/js/words.js?v=285da19';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=285da19';
+import { makeRoomCode, isRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=285da19';
+import { createSession } from '../../common/session.js?v=285da19';
+import { resolveIdentity, identityBar, memberMark, hostMark } from '../../common/identity.js?v=285da19';
+import { isAdmin } from '../../common/auth.js?v=285da19';
+import { getClient } from '../../common/supabase.js?v=285da19';
+import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=285da19';
+import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=285da19';
+import { reportResult } from './results.js?v=285da19';
+import { mountSudoku } from '../../sudoku/js/coop-view.js?v=285da19';
+import { mountLadder } from '../../ladder/js/room-view.js?v=285da19';
+import { mountQueens } from '../../queens/js/coop-view.js?v=285da19';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=285da19';
+import { mountDash } from '../../dash/js/room-view.js?v=285da19';
+import { mountSurvivor } from '../../survivor/js/room-view.js?v=285da19';
+import { mountZip } from '../../zip/js/race-view.js?v=285da19';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=285da19';
 
 const app = document.getElementById('app');
 const CHOICE_KEY = 'tgame-room-choice';   // 마지막으로 고른 게임·난이도 (localStorage)

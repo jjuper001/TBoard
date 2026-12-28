@@ -1,14 +1,14 @@
 // 판타지 서바이벌 3D (시험판): 규칙·창·소리는 판타지 서바이벌 것을 그대로 쓰고, 그리기와 시점만 다르다. 지금은 풀숲 한 곳
-import { World, STEP } from '../../survivor/js/game.js?v=9320e38';
-import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from '../../survivor/js/data.js?v=9320e38';
-import { Renderer3D } from './render.js?v=9320e38';
-import { VIEWS, nextView } from './camera.js?v=9320e38';
-import { STAGE, clock, icon, slots, makeToast, SAY, heroGrid, openHero, statList, dealtList, sums, sumKey, Hud, Controls } from '../../survivor/js/ui.js?v=9320e38';
-import { makePanels, makeSoundButtons } from '../../survivor/js/panels.js?v=9320e38';
-import { guideButton, openGuide } from '../../survivor/js/guide.js?v=9320e38';
-import { randomLand } from '../../survivor/js/terrain.js?v=9320e38';
-import * as store from './store.js?v=9320e38';
-import * as sound from '../../survivor/js/sound.js?v=9320e38';
+import { World, STEP } from '../../survivor/js/game.js?v=285da19';
+import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from '../../survivor/js/data.js?v=285da19';
+import { Renderer3D } from './render.js?v=285da19';
+import { VIEWS, nextView } from './camera.js?v=285da19';
+import { STAGE, clock, icon, slots, makeToast, SAY, heroGrid, openHero, statList, dealtList, sums, sumKey, Hud, Controls } from '../../survivor/js/ui.js?v=285da19';
+import { makePanels, makeSoundButtons } from '../../survivor/js/panels.js?v=285da19';
+import { guideButton, openGuide } from '../../survivor/js/guide.js?v=285da19';
+import { randomLand } from '../../survivor/js/terrain.js?v=285da19';
+import * as store from './store.js?v=285da19';
+import * as sound from '../../survivor/js/sound.js?v=285da19';
 
 const root = document.getElementById('sv');
 root.innerHTML = STAGE; root.querySelector('.view').insertAdjacentHTML('afterend', '<canvas class="over"></canvas>'); root.insertAdjacentHTML('beforeend', '<button class="eye" data-a="view"></button>');
@@ -55,7 +55,7 @@ function drawTitle() {
       <li>기술이 많아지면 이펙트가 옅어지고 약한 기술은 안 보여요. 안 보여도 피해는 그대로예요</li>
       <li>보스가 기술을 쓰기 전에 바닥에 표시가 차올라요. <b>검은 구름이 낀 검붉은 바닥은 맞으면 한 방에 쓰러져요</b>. 뒤로 갈수록 넓고 빨라져요. 더블 클릭 기술로 피하세요. 다 차기 전에 벗어나세요</li></ul>
     </details>
-    <p class="credit">그림: Dungeon Crawl Stone Soup 타일 (CC0) · 이펙트 일부: pixelfx (MIT)</p>
+    <p class="credit">그림: Dungeon Crawl Stone Soup 타일 (CC0) · 이펙트: pixelfx (MIT)</p>
   </div>`;
 }
 

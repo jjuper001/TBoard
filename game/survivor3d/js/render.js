@@ -1,28 +1,36 @@
 // 판타지 서바이벌 3D 그리기. 규칙(World)은 원래 게임 그대로이고 여기서는 읽기만 한다
 // ① 풍경(하늘·언덕·나무·연기)을 작은 화면에 그려 도트처럼 키우고 ② 그 위에 캐릭터(상자 입체)와 몬스터(그림)를 깊이를 맞춰 얹고 ③ 글자·숫자는 맨 위 2D 화면에
 // 바닥에 깔리는 것(그림자·보스 공격 자리·베기·독…)은 원래 게임의 그리기로 512점짜리 한 장에 그려 언덕에 입힌다
-import { Renderer, ATLAS_URL } from '../../survivor/js/render.js?v=9320e38';
-import { ATLAS } from '../../survivor/js/atlas.js?v=9320e38';
-import { grow, isMine } from '../../survivor/js/codec.js?v=9320e38';
-import { BOSS_MOVES, BOSS_POWER, BOSS_WALL } from '../../survivor/js/data.js?v=9320e38';
-import { MOVES } from '../../survivor/js/boss.js?v=9320e38';
-import { gemSize } from '../../survivor/js/game.js?v=9320e38';
-import { crowdPlan, weakShot, weakFx } from '../../survivor/js/crowd.js?v=9320e38';
-import { hash } from '../../survivor/js/terrain.js?v=9320e38';
-import { Camera, height } from './camera.js?v=9320e38';
-import { SHADERS, RAMP, rampPixels, program, batch, sphere, grid } from './gl.js?v=9320e38';
-import { Boxes, frame, hero, hand, crate, chest, ray, lookOf } from './model.js?v=9320e38';
-import { sunset } from './sunset.js?v=9320e38';
+import { Renderer, ATLAS_URL } from '../../survivor/js/render.js?v=285da19';
+import { ATLAS } from '../../survivor/js/atlas.js?v=285da19';
+import { grow, isMine } from '../../survivor/js/codec.js?v=285da19';
+import { BOSS_MOVES, BOSS_POWER, BOSS_WALL } from '../../survivor/js/data.js?v=285da19';
+import { MOVES } from '../../survivor/js/boss.js?v=285da19';
+import { gemSize } from '../../survivor/js/game.js?v=285da19';
+import { crowdPlan, weakShot, weakZone, weakFx } from '../../survivor/js/crowd.js?v=285da19';
+import { HITS } from '../../survivor/js/hitfx.js?v=285da19';
+import { hash } from '../../survivor/js/terrain.js?v=285da19';
+import { Camera, height } from './camera.js?v=285da19';
+import { SHADERS, RAMP, rampPixels, program, batch, sphere, grid } from './gl.js?v=285da19';
+import { Boxes, frame, crate, chest } from './model.js?v=285da19';
+import { build, swings, PIVOT } from './figure.js?v=285da19';
+import { Effects, HIT_ART, cut, middle } from './fx.js?v=285da19';
+import { FX_SIZE, FX_VERSION } from './fxsheet.js?v=285da19';
+import { sunset } from './sunset.js?v=285da19';
 
 const TAU = Math.PI * 2; const GROUND = 512; const SPAN = 1024; const SEE = 1300;
+const FX_URL = `${new URL('../img/fx.webp', import.meta.url).href.split('?')[0]}?v=${FX_VERSION}`;
 const make = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-const FALL = new Set(['missile', 'chase', 'cage']); const LEFT_ART = new Set(['s_arrow', 's_spear']); const FIRE = new Set(['s_flame', 's_flame2']);
-const SOLID = new Set(['boom', 'bolt', 'kill', 'dark', 'blink']); // 바닥이 아니라 입체로 그리는 것
+const FALL = new Set(['missile', 'chase', 'cage']); const LEFT_ART = new Set(['s_arrow', 's_spear']); 
+/** 날아가는 마법 → [pixelfx 그림, 크기]. 나머지 무기는 원래 그림 */
+const FLYING = { s_flame: ['fireball', 0.6], s_flame2: ['fireball', 0.8], s_ice: ['lance', 0.5], s_dart: ['dart', 0.75], s_poison: ['venom', 0.6], s_spirit: ['soul', 0.5], s_spirit2: ['soul', 0.65] };
+const SOLID = new Set(['boom', 'bolt', 'kill', 'dark', 'blink', 'slash', 'beam', 'puff']); // 바닥이 아니라 세워서 그리는 것 (고리와 필살기는 바닥에도 자리를 보여 준다)
 const FLY = new Set(['bat', 'firebat', 'ghost', 'eye', 'flyskull', 'wraith']); const TREES = ['red', 'orange', 'yellow', 'orange', 'red', 'green'];
+const TILT = 0.95; // 위에서 볼 때 캐릭터를 눕히는 각도
 const part = (n, b) => ((n >>> b) % 1000) / 1000;
 
 export class Renderer3D {
-  constructor(canvas, over, view) { this.canvas = canvas; this.over = over; this.camera = new Camera(view); this.art = new Renderer(make(GROUND, GROUND)); this.flat = make(GROUND, GROUND); this.time = 0; this.reset(); } // flat = 바닥에 깔리는 한 장(비치는 곳이 있어야 해서 따로 둔다)
+  constructor(canvas, over, view) { this.canvas = canvas; this.over = over; this.camera = new Camera(view); this.art = new Renderer(make(GROUND, GROUND)); this.flat = make(GROUND, GROUND); this.effects = new Effects(); this.time = 0; this.reset(); } // flat = 바닥에 깔리는 한 장(비치는 곳이 있어야 해서 따로 둔다)
 
   async load() {
     const gl = this.gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('no-webgl2');
@@ -30,14 +38,15 @@ export class Renderer3D {
     await this.art.load(); const img = this.art.img; const lit = sunset(img, ATLAS); this.art.img = lit; this.art.shown = 'forest';
     // 그림 한 장: 원래 그림 + 보석
     this.sheet = make(img.width, img.height + 32); const g = this.sheet.getContext('2d'); g.drawImage(lit, 0, 0); this.where = { ...ATLAS }; this.art.gem.forEach((im, i) => { g.drawImage(im, i * 32, img.height); this.where[`gem${i}`] = [i * 32, img.height, im.width, im.height]; });
-    this.pixels = make(img.width, img.height).getContext('2d', { willReadFrequently: true }); this.pixels.drawImage(img, 0, 0); this.looks = {}; this.build();
+    this.pixels = make(img.width, img.height).getContext('2d', { willReadFrequently: true }); this.pixels.drawImage(img, 0, 0); this.build();
+    const art = new Image(); art.src = FX_URL; art.decode().then(() => { this.fxArt = art; this.fxTex = this.texture(art); }, () => {}); // 이펙트 그림은 게임을 막지 않고 뒤에서 받는다
   }
   build() {
-    const { gl } = this; this.p = Object.fromEntries(Object.entries(SHADERS).map(([k, s]) => [k, program(gl, s)])); this.empty = gl.createVertexArray();
-    this.land = batch(gl, grid()); this.blobs = batch(gl, { ...sphere(), inst: 2 }); this.trees = batch(gl, { ...sphere(), inst: 2 }); this.quads = batch(gl, { base: new Float32Array([-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5]), dim: 2, inst: 3 });
+    const { gl } = this; this.figures = {}; this.p = Object.fromEntries(Object.entries(SHADERS).map(([k, s]) => [k, program(gl, s)])); this.empty = gl.createVertexArray();
+    this.land = batch(gl, grid()); this.blobs = batch(gl, { ...sphere(), inst: 2 }); this.trees = batch(gl, { ...sphere(), inst: 2 }); this.quads = batch(gl, { base: new Float32Array([-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5]), dim: 2, inst: 3 }); this.shine = batch(gl, { base: new Float32Array([-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5]), dim: 2, inst: 4 });
     this.boxVao = gl.createVertexArray(); this.boxBuf = gl.createBuffer(); gl.bindVertexArray(this.boxVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.boxBuf); for (const [i, n, at] of [[0, 3, 0], [1, 3, 12], [2, 4, 24]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, at); } gl.bindVertexArray(null);
-    const tex = (src, w, h) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); if (src instanceof Uint8Array) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, src); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); this.near(); return t; };
-    this.atlas = tex(this.sheet); const r = rampPixels(); this.ramps = tex(r.d, r.w, r.h); this.groundTex = tex(this.flat); this.low = null; this.key = ''; if (this.w) this.resize(this.w, this.h);
+    const tex = this.texture = (src, w, h) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); if (src instanceof Uint8Array) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, src); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); this.near(); return t; };
+    this.atlas = tex(this.sheet); const r = rampPixels(); this.ramps = tex(r.d, r.w, r.h); this.groundTex = tex(this.flat); this.fxTex = this.fxArt ? tex(this.fxArt) : null; this.low = null; this.key = ''; if (this.w) this.resize(this.w, this.h);
   }
   near() { const { gl } = this; for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
 
@@ -52,9 +61,17 @@ export class Renderer3D {
     }
     return { ...this.camera.span };
   }
-  reset() { this.art.reset(); this.art.shown = 'forest'; this.art.img ??= null; this.seen = new Map(); this.trails = new Map(); this.falls = []; this.swing = 0; this.turns = new Map(); this.key = ''; this.camera.cur = null; }
-  take(events, me = 0) { this.art.take(events, me); for (const e of events) if (isMine(e, me) && (e.type === 'slash' || e.type === 'dmg') && this.swing <= 0) this.swing = 0.32; }
-  look(id) { return (this.looks[id] ??= lookOf(this.pixels.getImageData(...ATLAS[`${id}0`].slice(0, 2), 32, 32).data)); }
+  reset() { this.art.reset(); this.art.shown = 'forest'; this.art.img ??= null; this.seen = new Map(); this.trails = new Map(); this.next = new Map(); this.effects?.clear(); this.swing = 0; this.turns = new Map(); this.key = ''; this.camera.cur = null; }
+  take(events, me = 0) {
+    const { art, effects } = this; const ult = art.fx.some((f) => f.type === 'ult'); const old = new Set(art.hits.list); art.take(events, me); const { plan } = art; const o = { me, players: this.players ?? [], right: this.camera.right };
+    for (const e of events) { if (!isMine(e, me)) continue; if ((e.type === 'slash' || e.type === 'dmg') && this.swing <= 0) this.swing = 0.32; if (e.type === 'dmg' || (ult && e.type === 'kill' && e.scale <= 2)) continue; const weak = plan && ['slash', 'boom', 'bolt', 'wave', 'beam'].includes(e.type) && weakFx(plan, e); if (weak && !plan.dim) continue; effects.take(e, { ...o, see: weak ? plan.dim : 1 }); }
+    for (const h of art.hits.list) if (!old.has(h)) { const [name, size] = HIT_ART[Math.max(0, HITS.findIndex(([, c, d]) => c === h.color && d === h.second))]; effects.play(name, h.x, h.y, { up: 15, scale: size * Math.min(1.7, h.size / 24), flip: h.a > 1.5 }); } // 맞은 자리
+  }
+  /** 캐릭터의 입체. 처음 쓸 때 한 번 만든다 */
+  figure(id) {
+    if (this.figures[id]) return this.figures[id]; const { gl } = this; const f = build(this.pixels.getImageData(...ATLAS[`${id}0`].slice(0, 2), 32, 32).data, id); const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, f.data, gl.STATIC_DRAW);
+    for (const [i, n, at] of [[0, 3, 0], [1, 3, 12], [2, 4, 24]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, at); } gl.bindVertexArray(null); return (this.figures[id] = { vao, count: f.count, hand: f.hand });
+  }
 
   /** 나무·덤불·장벽: 자리가 바뀌거나 부서졌을 때만 다시 모은다 */
   scenery(world, p) {
@@ -90,7 +107,7 @@ export class Renderer3D {
     this.time += dt; if (dt) this.lag = (this.lag ?? 0) * 0.96 + dt * 0.04; this.art.busy = this.lag > 0.03; const { gl, camera: cam, art } = this; if (!gl || this.lost || !this.low) return; const p = world.me; const top = cam.view === 'top'; cam.step(Math.max(dt, fxDt), p, stick, this.w / this.h); this.swing = Math.max(0, this.swing - dt); art.shake = Math.max(0, art.shake - fxDt);
     this.scenery(world, p); this.ground(world, fxDt); const ball = []; const pic = []; const near = new Boxes(); const cp = Math.cos(cam.cur.pitch); const first = cam.view === 'first'; const time = this.time;
     const lobe = (x, y, up, r, ramp, seed = 0, fade = 0, flat = 1) => ball.push(x, height(x, y) + up, y, r, RAMP[ramp], seed, fade, flat);
-    const mine = cam.view === 'back' ? cam.project(p.x, p.y, 16)?.w - 14 : 0; const clear = (x, y, up) => { if (top) return 1; const q = cam.project(x, y, up)?.w ?? 0; return q < mine ? 0.42 * Math.max(0, Math.min(1, (q - 45) / 70)) : Math.max(0, (q - 14) / 34); }; // 카메라와 나 사이에 낀 것은 비쳐 보이게
+    const mine = cam.view === 'back' ? cam.project(p.x, p.y, 16)?.w - 6 : 0; const clear = (x, y, up) => { if (top) return 1; const q = cam.project(x, y, up)?.w ?? 0; return q < mine ? (Math.abs((x - p.x) * cam.right[0] + (y - p.y) * cam.right[2]) < 60 ? 0.12 : 0.3) * Math.max(0, Math.min(1, (q - 45) / 70)) : Math.max(0, (q - 14) / 34); }; // 카메라와 나 사이에 낀 것은 비쳐 보이게
     const put = (name, x, y, up, scale, { rot = 0, flip = false, white = 0, alpha = 1, sy = 1 } = {}) => { const a = this.where[name]; if (a) pic.push(x, height(x, y) + up, y, rot, a[0], a[1], a[2], a[3], a[2] * scale * (flip ? -1 : 1), a[3] * scale * sy, white, alpha * clear(x, y, up)); };
     // 몬스터: 처음 나타날 때는 점이 모이듯이
     const now = new Map();
@@ -100,41 +117,57 @@ export class Renderer3D {
       if (e.freeze > 0 && e.id % 3 === 0) lobe(e.x, e.y, 6, e.r * 0.7, 'smoke', e.id, 0.5);
     } this.seen = now;
     for (const g of world.gems) if (Math.abs(g.x - p.x) < 620 && Math.abs(g.y - p.y) < 620) put(`gem${gemSize(g.v)}`, g.x, g.y, 7 + Math.sin(time * 3 + g.x) * 1.5, 0.95);
-    for (const it of world.items) { const o = [it.x, height(it.x, it.y) + Math.sin(time * 4 + it.x) * 1.5, it.y]; if (it.boss || it.kind === 'chest') { chest(near, o, top ? 0 : time * 0.6, it.boss); if (it.boss) ray(near, [o[0], o[1] + 26, o[2]], [o[0], o[1] + 260, o[2]], 2 + Math.sin(time * 6), [1, 0.85, 0.45]); } else put(it.kind, it.x, it.y, 5 + 13 * cp, 0.9); }
+    for (const it of world.items) { const o = [it.x, height(it.x, it.y) + Math.sin(time * 4 + it.x) * 1.5, it.y]; if (it.boss || it.kind === 'chest') { chest(near, o, top ? 0 : time * 0.6, it.boss); } else put(it.kind, it.x, it.y, 5 + 13 * cp, 0.9); }
     for (const o of this.solid.crates) if (Math.hypot(o.x - p.x, o.y - p.y) < 900) crate(near, [o.x, height(o.x, o.y), o.y], (o.look % 5) * 0.12); for (const o of this.solid.art) put(o.name, o.x, o.y, 4 + 15 * o.size * cp, o.size);
     // 날아가는 무기: 화면에서 가는 쪽으로 돌려 그린다
-    const trails = new Map(); const plan = art.plan;
+    const plan = art.plan;
     for (const b of world.shots) {
       if (plan.load && weakShot(plan, b) && !plan.dim) continue; if (b.sprite.startsWith('mine')) { lobe(b.x, b.y, 3, 6 * b.scale, 'fire', b.id, 0.3 + 0.3 * Math.sin(time * 8), 0.5); continue; }
-      if (FIRE.has(b.sprite)) { const t = this.trails.get(b.id) ?? []; trails.set(b.id, t); const l = t.at(-1); t.forEach((q, i) => lobe(q.x, q.y, 14 + (t.length - i), 3 + i * 0.7, 'smoke', i, 0.65 * (1 - i / t.length))); if (!l || Math.hypot(l.x - b.x, l.y - b.y) > 7) { t.push({ x: b.x, y: b.y }); if (t.length > 7) t.shift(); } lobe(b.x, b.y, 15, b.sprite === 's_flame' ? 7 : 10, 'fire', b.id); continue; }
+      if (FLYING[b.sprite] && this.fxTex) continue; // glow에서 그린다
       const q = b.rot + (LEFT_ART.has(b.sprite) ? Math.PI : 0); const rot = top ? -q : Math.atan2(Math.cos(q) * cam.dir[0] + Math.sin(q) * cam.dir[2], Math.cos(q) * cam.right[0] + Math.sin(q) * cam.right[2]); put(b.sprite, b.x, b.y, 15, b.scale * grow(b), { rot, alpha: plan.load && weakShot(plan, b) ? plan.dim : 1 });
-    } this.trails = trails;
-    for (const b of world.bullets) { lobe(b.x, b.y, 15, 8 + Math.sin(time * 14), 'foe', 1); lobe(b.x, b.y, 15, 11, 'dark', 2, 0.6); }
-    this.solids(world, art.fx, lobe, near, plan); this.marks(world, lobe);
-    // 사람
-    for (const o of world.players) {
-      if (o.gone) continue; const t = this.turns.get(o.index) ?? { yaw: 0, amp: 0 }; this.turns.set(o.index, t); const want = Math.atan2(o.dx, -o.dy); t.yaw += Math.atan2(Math.sin(want - t.yaw), Math.cos(want - t.yaw)) * Math.min(1, dt * 14); t.amp += ((o.moving ? 1 : 0) - t.amp) * Math.min(1, dt * 12); if (o === p && first) continue;
-      const high = o.act?.kind === 'jump' ? Math.sin(Math.min(1, o.act.t / o.act.dur) * Math.PI) * 46 : 0; const size = top ? 1.05 : 1; const f = frame([o.x, height(o.x, o.y) + high, o.y], t.yaw, size); if (high) { const q = (o.act.t / o.act.dur) * TAU; const [y, z] = [f.y, f.z]; f.y = y.map((v, i) => v * Math.cos(q) + z[i] * Math.sin(q)); f.z = z.map((v, i) => v * Math.cos(q) - y[i] * Math.sin(q)); f.o[1] += 18; f.o = f.o.map((v, i) => v - f.y[i] * 18); }
-      const blink = (o.hurt > 0 || o.flash > 0) && Math.floor(time * 18) % 2 === 0; hero(near, f, o.hero, this.look(o.hero), { walk: (o.walked / 46) * TAU, amp: t.amp, hit: o === p ? Math.sin((this.swing / 0.32) * Math.PI) : 0, white: blink ? 1 : 0 });
     }
-    if (first && !p.down) { const [x, y, z] = [cam.right, cam.upv, cam.dir]; const bob = Math.sin((p.walked / 46) * TAU * 2) * 0.6; hand(near, { o: cam.eye.map((v, i) => v + x[i] * 12 + y[i] * (-15 + bob) + z[i] * 36), x, y, z }, p.hero, this.look(p.hero), Math.sin((this.swing / 0.32) * Math.PI)); }
+    for (const b of world.bullets) { lobe(b.x, b.y, 15, 8 + Math.sin(time * 14), 'foe', 1); lobe(b.x, b.y, 15, 11, 'dark', 2, 0.6); }
+    this.players = world.players; this.glow(world, plan, fxDt); this.marks(world, lobe);
+    // 사람
+    const people = []; for (const o of world.players) {
+      if (o.gone) continue; const t = this.turns.get(o.index) ?? { yaw: 0, amp: 0, turn: 1 }; this.turns.set(o.index, t); const want = Math.atan2(o.dx, -o.dy); t.yaw += Math.atan2(Math.sin(want - t.yaw), Math.cos(want - t.yaw)) * Math.min(1, dt * 14); t.amp += ((o.moving ? 1 : 0) - t.amp) * Math.min(1, dt * 12); t.turn += ((o.face < 0 ? -1 : 1) - t.turn) * Math.min(1, dt * 14); if (o === p && first) continue;
+      const high = o.act?.kind === 'jump' ? Math.sin(Math.min(1, o.act.t / o.act.dur) * Math.PI) * 46 : 0; const f = frame([o.x, height(o.x, o.y) + high + (o.moving ? Math.abs(Math.cos((o.walked / 46) * TAU)) * 1.3 : 0), o.y], top ? Math.PI - t.turn * 0.6 : t.yaw, 1.08);
+      if (top) { const s = Math.sin(TILT); const c = Math.cos(TILT); for (const n of ['x', 'y', 'z']) f[n] = [f[n][0], f[n][1] * c + f[n][2] * s, f[n][2] * c - f[n][1] * s]; f.o[2] += 12; } // 위에서 볼 때는 원래 그림처럼 앞모습이 보이게 눕힌다
+      const roll = high ? (o.act.t / o.act.dur) * TAU : o.down ? -Math.PI / 2 : 0; if (roll) { const [y, z] = [f.y, f.z]; const mid = f.o.map((v, i) => v + y[i] * 16); f.y = y.map((v, i) => v * Math.cos(roll) + z[i] * Math.sin(roll)); f.z = z.map((v, i) => v * Math.cos(roll) - y[i] * Math.sin(roll)); f.o = mid.map((v, i) => v - f.y[i] * 16 - (o.down && i === 1 ? 12 : 0)); }
+      const blink = (o.hurt > 0 || o.flash > 0) && Math.floor(time * 18) % 2 === 0; people.push({ id: o.hero, f, s: swings(o.hero, { walk: (o.walked / 46) * TAU, amp: t.amp, hit: o === p ? Math.sin((this.swing / 0.32) * Math.PI) : 0, time }), white: blink ? 1 : 0, only: -1 });
+    }
+    if (first && !p.down) { const [x, y, z] = [cam.right, cam.upv, cam.dir]; const bob = Math.sin((p.walked / 46) * TAU * 2) * 0.6; const hit = Math.sin((this.swing / 0.32) * Math.PI); const [hx, hy] = this.figure(p.hero).hand; const lean = 0.2; const X = x.map((v, i) => v * Math.cos(lean) + y[i] * Math.sin(lean)); const Y = y.map((v, i) => v * Math.cos(lean) - x[i] * Math.sin(lean)); const o = cam.eye.map((v, i) => v + x[i] * (Math.min(13, 17 / cam.f[0]) - hit * 6) + y[i] * (-9.5 + bob + hit * 3) + z[i] * 32 - X[i] * hx - Y[i] * hy); people.push({ id: p.hero, f: { o, x: X, y: Y, z }, s: [0, 0.35 + hit * 1.2, 0, 0, 0, 0], pivot: hy, white: 0, only: 1 }); }
+    this.people = people;
     this.blobs.put(ball); this.quads.put(pic); this.paint(near.list, top, p); this.top2d(world, fxDt, top);
   }
 
-  /** 터짐·번개·쓰러짐: 입체로 */
-  solids(world, fx, lobe, b, plan) {
-    for (const f of fx) {
-      if (!SOLID.has(f.type) || (plan.load && !plan.dim && weakFx(plan, f))) continue; const k = Math.min(1, f.age / f.life); const s = f.seed ?? f.x;
-      if (f.type === 'boom') { const x = f.self ? world.me.x : f.x; const y = f.self ? world.me.y : f.y; const r = Math.min(f.r, 130); if (k < 0.45) lobe(x, y, r * 0.3, r * (0.35 + k * 0.6), 'fire', s % 50, Math.max(0, k * 2 - 0.4)); for (let i = 0, n = r > 70 ? 7 : 4; i < n; i++) { const a = (i / n) * TAU + s; const d = r * (0.3 + 0.55 * Math.sqrt(k)); lobe(x + Math.cos(a) * d, y + Math.sin(a) * d, r * 0.18 + k * r * 0.45 * (1 + (i % 3) * 0.3), r * (0.2 + 0.14 * k), k < 0.22 ? 'fire' : 'smoke', s % 40 + i, Math.max(0, k * 1.35 - 0.38)); } }
-      else if (f.type === 'bolt') { const h = height(f.x, f.y); let q = [f.x + 26, h + 300, f.y - 10]; for (let i = 1; i <= 7; i++) { const e = i === 7 ? [f.x, h, f.y] : [f.x + 26 * (1 - i / 7) + Math.sin(s + i * 2.7 + Math.floor(k * 4)) * 15, h + 300 * (1 - i / 7), f.y + Math.cos(s + i * 1.9) * 12]; ray(b, q, e, 2.6 * (1 - k), i % 2 ? [1, 1, 1] : [0.72, 0.9, 1]); q = e; } for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + s; lobe(f.x + Math.cos(a) * f.r * k, f.y + Math.sin(a) * f.r * k, 6, 7 * (1 - k * 0.5), 'smoke', i, k); } }
-      else if (f.type === 'kill') { for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + f.x; lobe(f.x + Math.cos(a) * 14 * k, f.y + Math.sin(a) * 14 * k, 9 + 14 * k, 7 * f.scale * (1 - k * 0.6), 'smoke', i, 0.2 + k * 0.7); } }
-      else for (let i = 0, n = f.type === 'dark' ? 12 : 6; i < n; i++) { const a = (i / n) * TAU + k * 3; const r = f.type === 'dark' ? 20 + 80 * k : 26 * (f.arrive ? k : 1 - k); lobe(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r, 14 + (i % 4) * 9 + k * 26, (f.type === 'dark' ? 17 : 6) * (1 - k * 0.5), i % 3 ? 'magic' : 'dark', i, k * 0.9); }
-    }
+  /** pixelfx의 그림들: 한 번 나오는 것(effects)과 이어지는 것(독·불·방패·날아가는 마법…)을 모아 먼 것부터 */
+  glow(world, plan, dt) {
+    const { effects, camera: cam, time, art } = this; const top = cam.view === 'top'; const { me: p } = world; const list = []; effects.step(dt); const front = !top && cam.view === 'back' ? (cam.project(p.x, p.y, 16)?.w ?? 0) + 24 : 0;
+    const put = (name, k, x, y, up, scale, { flip = false, alpha = 1, axis, long, mine = false } = {}) => { // mine = 나를 감싸는 것이라 옅게 하지 않는다
+      if (Math.abs(x - p.x) > 700 || Math.abs(y - p.y) > 700) return; const w = top ? 1 : cam.project(x, y, up + 10)?.w ?? 0; if (w <= 0) return; const [cx, cy] = middle(name); const [rx, ry, rw, rh] = cut(name, k); const s = flip ? -1 : 1; const h = height(x, y) + up; let at; let see = alpha; if (!top) see *= Math.min(1, Math.max(0, (w - 40) / 90)) * (w < front && Math.abs((x - p.x) * cam.right[0] + (y - p.y) * cam.right[2]) < 90 && !mine ? 0.38 : 1); if (see < 0.03) return;
+      if (axis) { const l = long ?? scale; at = [x + axis[0] * cx * l, h + axis[1] * cx * l, y + axis[2] * cx * l]; list.push({ w, d: [...at, 0, rx, ry, rw, rh, rw * l, rh * scale, see, 0, ...axis, 1] }); return; }
+      at = [0, 1, 2].map((i) => [x, h, y][i] + cam.right[i] * cx * s * scale + cam.upv[i] * cy * scale); list.push({ w, d: [...at, 0, rx, ry, rw, rh, rw * scale * s, rh * scale, see, 0, 0, 0, 0, 0] });
+    };
+    for (const o of effects.list) { if (o.age < 0) continue; const who = o.follow === undefined ? null : world.players[o.follow]; const k = o.age / o.life; if (o.follow === p.index && cam.view === 'first' && o.name !== 'spin') continue; put(o.name, k, who?.x ?? o.x, who?.y ?? o.y, o.up, o.scale, { flip: o.flip, alpha: o.alpha * Math.min(1, (1 - k) * 4) * (plan.see ?? 1), axis: o.axis, mine: o.follow === p.index || ['slash', 'cleave', 'cast'].includes(o.name) }); }
+    // 광선
+    for (const f of art.fx) if (f.type === 'beam' && !(plan.load && !plan.dim && weakFx(plan, f))) { const a = [Math.cos(f.a), 0, Math.sin(f.a)]; put('beam', time, f.x - a[0] * f.len * 0.5, f.y - a[2] * f.len * 0.5, 15, Math.max(0.35, f.wide / 26), { axis: a, long: f.len / 205, alpha: Math.min(1, (1 - f.age / f.life) * 2) }); }
+    // 바닥의 독과 불 (가까운 것부터)
+    const zones = world.zones.filter((z) => !(plan.load && weakZone(plan, z) && !plan.dim)).map((z) => ({ z, d: Math.hypot(z.x - p.x, z.y - p.y) })).sort((a, b) => a.d - b.d).slice(0, art.busy ? 10 : 22); for (const { z } of zones) { const alpha = Math.min(1, z.life * 2.5); if (z.look === 1) for (const i of z.r > 26 && !art.busy ? [0, 1] : [0]) put('flame', time + z.id * 0.37 + i, z.x + (i ? z.r * 0.45 : -z.r * 0.2), z.y + (i ? -z.r * 0.3 : z.r * 0.2), 0, Math.max(0.5, z.r / 38), { alpha }); else put('puddle', time + z.id * 0.31, z.x, z.y, 1, (z.r * 2) / 92, { alpha: alpha * 0.9 }); }
+    for (const o of world.players) if (o.aura && !o.down && !o.gone && !(o === p && cam.view === 'first')) put('shield', time, o.x, o.y, -4, 0.95 + (o.aura.evolved ? 0.2 : 0), { alpha: 0.5 });
+    // 날아가는 마법
+    for (const b of world.shots) { const kind = FLYING[b.sprite]; if (!kind) continue; const weak = plan.load && weakShot(plan, b); if (weak && !plan.dim) continue; const [name, size] = kind; const alpha = (weak ? plan.dim : 1); if (name === 'soul') { put(name, time + b.id, b.x, b.y, 8, size * b.scale, { alpha }); continue; } const last = this.trails.get(b.id); const v = Math.hypot(b.vx ?? 0, b.vy ?? 0); const a = v > 1 ? [b.vx / v, 0, b.vy / v] : last && (b.x !== last.x || b.y !== last.y) ? ((d) => [(b.x - last.x) / d, 0, (b.y - last.y) / d])(Math.hypot(b.x - last.x, b.y - last.y)) : last?.a ?? [1, 0, 0]; this.next.set(b.id, { x: b.x, y: b.y, a }); put(name, time + b.id * 0.13, b.x, b.y, 15, size * b.scale, { axis: a, alpha }); }
+    this.trails = this.next; this.next = new Map();
+    for (const b of world.bullets) put('void', time + b.x * 0.01, b.x, b.y, 15, 0.4);
+    for (const m of world.marks ?? []) { const k = Math.min(1, m.t / m.dur); if (FALL.has(MOVES[m.name]) && k > 0.45) { const up = ((1 - k) / 0.55) * 330; put('fireball', time, m.x + up * 0.25, m.y, up + 8, 1.1 + m.p * 0.25, { axis: [-0.24, -0.97, 0] }); } else if (m.p === 3 && m.s === 0) for (let i = 0; i < 4; i++) { const a = i * 1.6 + 0.5; put('hands', ((time * 0.6 + i * 0.27) % 1), m.x + Math.cos(a) * m.r * 0.55, m.y + Math.sin(a) * m.r * 0.55, 0, 1); } }
+    if (world.wall) { const q = world.wall; const n = art.busy ? 16 : 26; const on = q.on ? 1 : Math.min(1, q.t / BOSS_WALL.ready); for (let i = 0; i < n * on; i++) { const a = (i / n) * TAU - TAU / 4; put('shadow', time + i * 0.23, q.x + Math.cos(a) * q.r, q.y + Math.sin(a) * q.r, 0, 0.95, { alpha: q.on ? 0.95 : 0.6 }); } }
+    for (const it of world.items) if (it.boss) put('loot', time, it.x, it.y, 0, 1.4);
+    for (const f of art.fx) if (f.type === 'ult' && f.cls === 'warrior') { const o = world.players[f.pl]; if (o && !(o === p && cam.view === 'first')) put('tornado', time * 2, o.x, o.y, 0, 1.15, { alpha: 0.5, mine: true }); }
+    list.sort((a, b) => b.w - a.w); this.shine.put(list.flatMap((o) => o.d));
   }
-  /** 하늘에서 떨어지는 보스의 공격, 장벽 */
+  /** 한 번에 쓰러지는 자리의 구름 */
   marks(world, lobe) {
-    for (const m of world.marks ?? []) { const k = Math.min(1, m.t / m.dur); if (FALL.has(MOVES[m.name]) && k > 0.45) { const up = ((1 - k) / 0.55) * 330; lobe(m.x, m.y, up + 10, 13 + m.p * 3, 'fire', 3); for (let i = 1; i < 5; i++) lobe(m.x + i * 3, m.y, up + 10 + i * 17, 12 - i * 1.6, 'smoke', i, i * 0.17); } else if (m.p === 3 && m.s === 0) for (let i = 0; i < 9; i++) { const a = i * 2.4 + this.time * 0.3; const d = m.r * Math.sqrt((i + 0.5) / 9); lobe(m.x + Math.cos(a) * d, m.y + Math.sin(a) * d, 5, 17, 'dark', i, 0.45, 0.5); } }
-    if (world.wall) { const w = world.wall; const q = w.on ? 1 : Math.min(1, w.t / BOSS_WALL.ready); for (let i = 0; i < 40 * q; i++) { const a = (i / 40) * TAU - TAU / 4; lobe(w.x + Math.cos(a) * w.r, w.y + Math.sin(a) * w.r, 14 + Math.sin(this.time * 4 + i) * 4, 13, 'magic', i % 7, w.on ? 0.25 : 0.55, 1.9); } }
+    for (const m of world.marks ?? []) if (m.p === 3 && m.s === 0) for (let i = 0; i < 6; i++) { const a = i * 2.4 + this.time * 0.3; const d = m.r * Math.sqrt((i + 0.5) / 6); lobe(m.x + Math.cos(a) * d, m.y + Math.sin(a) * d, 5, 17, 'dark', i, 0.5, 0.5); } // 맞으면 쓰러지는 자리의 검은 구름
   }
 
   paint(boxes, top, p) {
@@ -146,16 +179,18 @@ export class Renderer3D {
     u = use(this.p.blob); tex(0, this.ramps, u.P); const me = cam.project(p.x, p.y, 16); const behind = cam.view === 'back' && me; gl.uniform4f(u.H, me ? (me.x * 0.5 + 0.5) * low.W : 0, me ? (me.y * 0.5 + 0.5) * low.H : 0, behind ? low.H * 0.15 : 0, me ? me.w - 6 : 0); this.trees.draw(); if (behind) gl.uniform4f(u.H, (me.x * 0.5 + 0.5) * low.W, (me.y * 0.5 + 0.5) * low.H, low.H * 0.12, me.w + 60); this.blobs.draw(); // 터지는 연기도 나를 가리지 않게
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h); gl.depthFunc(gl.ALWAYS); u = use(this.p.copy); tex(0, low.color, u.A); tex(1, low.depth, u.B); gl.uniform1f(u.S, this.dot); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LEQUAL);
     const bias = top ? 70 : 8; u = use(this.p.sprite); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, bias); gl.uniform3fv(u.R, cam.right); gl.uniform3fv(u.U, cam.upv); gl.uniform2f(u.S, this.sheet.width, this.sheet.height); tex(0, this.atlas, u.A); this.quads.draw();
-    u = use(this.p.box); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, top ? 150 : 6); gl.bindVertexArray(this.boxVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.boxBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(boxes), gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, boxes.length / 10); gl.bindVertexArray(null);
+    u = use(this.p.box); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, top ? 150 : 6); gl.bindVertexArray(this.boxVao); gl.bindBuffer(gl.ARRAY_BUFFER, this.boxBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(boxes), gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, boxes.length / 10);
+    u = use(this.p.figure); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, top ? 150 : cam.view === 'back' ? 34 : 6); gl.uniform3fv(u.D, cam.dir); for (const { id, f: { o, x, y, z }, s, pivot, white, only } of this.people) { const g = this.figure(id); gl.uniformMatrix4fv(u.F, false, [...x, 0, ...y, 0, ...z, 0, ...o, 1]); gl.uniform2fv(u['S[0]'], s.flatMap((a, i) => [a, pivot ?? PIVOT[i]])); gl.uniform1f(u.W, white); gl.uniform1i(u.K, only); gl.bindVertexArray(g.vao); gl.drawArrays(gl.TRIANGLES, 0, g.count); }
+    if (this.fxTex) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); u = use(this.p.fx); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, top ? 170 : 42); gl.uniform3fv(u.R, cam.right); gl.uniform3fv(u.U, cam.upv); gl.uniform2fv(u.S, FX_SIZE); tex(0, this.fxTex, u.A); this.shine.draw(); gl.depthMask(true); gl.disable(gl.BLEND); } gl.bindVertexArray(null);
   }
 
   /** 맨 위 2D 화면: 숫자·맞은 자국·기술 이름·체력·뒤쪽 경고·보스 방향 */
   top2d(world, dt, top) {
     const c = this.over.getContext('2d'); const { w, h, dpr, art, camera: cam } = this; const p = world.me; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h); c.textAlign = 'center'; c.lineJoin = 'round';
     const at = (x, y, up = 0) => { const q = cam.project(x, y, up); return q && { x: (q.x * 0.5 + 0.5) * w, y: (0.5 - q.y * 0.5) * h, k: (cam.f[1] * h * 0.5) / q.w }; }; const text = (s, x, y, size, color, alpha = 1) => { c.globalAlpha = alpha; c.font = `800 ${size}px system-ui, sans-serif`; c.lineWidth = Math.max(2.6, size / 5); c.strokeStyle = 'rgba(16,8,30,.88)'; c.strokeText(s, x, y); c.fillStyle = color; c.fillText(s, x, y); c.globalAlpha = 1; };
-    // 맞은 자국 (원래 게임의 그림을 자리마다 하나씩)
-    const { hits } = art; hits.step(dt); const all = hits.list; const bits = hits.bits; hits.bits = []; for (const o of all) { const q = at(o.x, o.y, 14); if (!q) continue; const k = Math.min(top ? 1.35 : 0.85, q.k); c.setTransform(dpr * k, 0, 0, dpr * k, (q.x - o.x * k) * dpr, (q.y - o.y * k) * dpr); hits.list = [o]; hits.draw(c); } hits.list = []; hits.bits = bits; const mid = at(p.x, p.y, 14); if (top && mid) { c.setTransform(dpr * mid.k, 0, 0, dpr * mid.k, (mid.x - p.x * mid.k) * dpr, (mid.y - p.y * mid.k) * dpr); hits.draw(c); } hits.list = all; c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    for (const n of art.nums) { n.age += dt; const k = n.age / (n.life ?? 0.55); if (k >= 1) continue; const q = n.self ? { x: w / 2, y: h * 0.5 + n.y } : at(n.x, n.y, 24); if (!q) continue; const num = typeof n.n === 'number'; const size = num ? Math.min(20, 9 + Math.log10(n.n + 1) * 2.6) * Math.max(0.75, Math.min(1.3, q.k ?? 1)) : n.size ?? 13; text(n.n, q.x, q.y - 16 * k, size, n.color, (k > 0.6 ? (1 - k) / 0.4 : 1) * (num ? 0.8 : 1)); } art.nums = art.nums.filter((n) => n.age < (n.life ?? 0.55));
+    const { hits } = art; hits.step(dt); const mid = at(p.x, p.y, 14); if (top && mid) { const all = hits.list; hits.list = []; c.setTransform(dpr * mid.k, 0, 0, dpr * mid.k, (mid.x - p.x * mid.k) * dpr, (mid.y - p.y * mid.k) * dpr); hits.draw(c); hits.list = all; c.setTransform(dpr, 0, 0, dpr, 0, 0); } // 튀는 조각만. 맞은 자국은 effects에서
+    let many = 0; for (const n of art.nums) if (typeof n.n === 'number' && !n.self) many++; let skip = many - 16; // 숫자는 새것 16개까지만
+    for (const n of art.nums) { n.age += dt; if (typeof n.n === 'number' && !n.self && skip-- > 0) continue; const k = n.age / (n.life ?? 0.55); if (k >= 1) continue; const q = n.self ? { x: w / 2, y: h * 0.5 + n.y } : at(n.x, n.y, 24); if (!q) continue; const num = typeof n.n === 'number'; const size = num ? Math.min(20, 9 + Math.log10(n.n + 1) * 2.6) * Math.max(0.75, Math.min(1.3, q.k ?? 1)) : n.size ?? 13; text(n.n, q.x, q.y - 16 * k, size, n.color, (k > 0.6 ? (1 - k) / 0.4 : 1) * (num ? 0.8 : 1)); } art.nums = art.nums.filter((n) => n.age < (n.life ?? 0.55));
     const said = new Set(); for (const m of world.marks ?? []) { if (said.has(m.name)) continue; said.add(m.name); const { color, word = color } = BOSS_POWER[m.p]; const far = m.s === 1 || m.s === 2 ? Math.min(150, m.r * 0.6) : 0; const q = at(m.x + (far ? Math.cos(m.a) * far : 0), m.y + (far ? Math.sin(m.a) * far : -m.r * 0.6), 30); if (q) text(BOSS_MOVES[MOVES[m.name]], Math.max(60, Math.min(w - 60, q.x)), Math.max(180, Math.min(h - 150, q.y)), 17, `rgb(${word})`); }
     for (const o of world.players) { const q = !o.gone && !(o === p && cam.view === 'first') && at(o.x, o.y, top ? 0 : 50); if (!q) continue; const r = Math.max(0, Math.min(1, o.hp / o.maxHp)); const y = q.y + (top ? 22 : 0); this.bar(c, q.x, y, 34, r, o); } if (cam.view === 'first') this.bar(c, w / 2, h - 168, 150, Math.max(0, p.hp / p.maxHp), p);
     if (cam.turning) { // 안 보이는 쪽에서 다가오는 것: 화면 가장자리가 붉어진다

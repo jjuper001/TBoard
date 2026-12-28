@@ -5,23 +5,23 @@
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (party.js)
 // - 싸움은 판을 여는 사람(host) 기기에서만 돌고, 1초에 15번 각자 화면만큼 잘라 직접 연결(net.js)로 보낸다. 받은 사람은 replica.js로 이어 그린다
 // - 자기 캐릭터는 각자 기기에서 바로 움직이고 자리만 알려 준다. 맞음·경험치·선택지는 host가 정한다
-import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=9320e38';
-import { Arena } from './pvp.js?v=9320e38';
-import { Party, seatsMax, seatsMin, seating } from './party.js?v=9320e38';
-import { HEROES, MAPS, PVP, BOTS, CHARGE_LEVELS, SKILL_COOLDOWN, CLASS_BONUS_TEXT, REVIVE } from './data.js?v=9320e38';
-import { Replica } from './replica.js?v=9320e38';
-import { encode, decode, isMine, audible } from './codec.js?v=9320e38';
-import { openLinks } from './net.js?v=9320e38';
-import { stateText, whyText, netPanel, takenHTML } from './net-view.js?v=9320e38';
-import { Renderer } from './render.js?v=9320e38';
-import { STAGE, clock, icon, slots, makeToast, heroGrid, openHero, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, sumKey, Hud, Controls } from './ui.js?v=9320e38';
-import { makePanels, makeSoundButtons } from './panels.js?v=9320e38';
-import { guideButton, openGuide, closeGuide } from './guide.js?v=9320e38';
-import * as store from './storage.js?v=9320e38';
-import * as sound from './sound.js?v=9320e38';
-import { esc } from '../../common/util.js?v=9320e38';
-import { createSession } from '../../common/session.js?v=9320e38';
-import { createFinisher, survivorResult } from '../../play/js/results.js?v=9320e38';
+import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=285da19';
+import { Arena } from './pvp.js?v=285da19';
+import { Party, seatsMax, seatsMin, seating } from './party.js?v=285da19';
+import { HEROES, MAPS, PVP, BOTS, CHARGE_LEVELS, SKILL_COOLDOWN, CLASS_BONUS_TEXT, REVIVE } from './data.js?v=285da19';
+import { Replica } from './replica.js?v=285da19';
+import { encode, decode, isMine, audible } from './codec.js?v=285da19';
+import { openLinks } from './net.js?v=285da19';
+import { stateText, whyText, netPanel, takenHTML } from './net-view.js?v=285da19';
+import { Renderer } from './render.js?v=285da19';
+import { STAGE, clock, icon, slots, makeToast, heroGrid, openHero, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, sumKey, Hud, Controls } from './ui.js?v=285da19';
+import { makePanels, makeSoundButtons } from './panels.js?v=285da19';
+import { guideButton, openGuide, closeGuide } from './guide.js?v=285da19';
+import * as store from './storage.js?v=285da19';
+import * as sound from './sound.js?v=285da19';
+import { esc } from '../../common/util.js?v=285da19';
+import { createSession } from '../../common/session.js?v=285da19';
+import { createFinisher, survivorResult } from '../../play/js/results.js?v=285da19';
 
 const SEND = 1 / 15;         // 상태 보내기 간격 (보석은 세 번에 한 번)
 const REPORT = 1 / 20;       // 내 자리 알리기 간격
