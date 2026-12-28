@@ -1,6 +1,6 @@
 // 같이 하기 방 안의 판타지 서바이벌 3D: 준비·싸움·결과·기기끼리 잇기는 판타지 서바이벌 것(survivor/js/room-view.js)을 그대로 쓰고, 무대(그리기·시점)와 이름만 바꾼다
-import { mountSurvivor } from '../../survivor/js/room-view.js?v=0a48b17c';
-import { makeStage } from './stage.js?v=0a48b17c';
+import { mountSurvivor } from '../../survivor/js/room-view.js?v=85c81603';
+import { makeStage } from './stage.js?v=85c81603';
 
 export const KIT = {
   title: '🏔️ 판타지 서바이벌 3D', tag: '3D',

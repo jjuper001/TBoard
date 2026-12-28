@@ -1,13 +1,13 @@
 // 판타지 서바이벌 3D 혼자 하기: 규칙·창·소리는 판타지 서바이벌 것을 그대로 쓰고, 그리기와 시점(stage.js)만 다르다. 같이 하기는 방 안에서(room.js)
-import { World, STEP } from '../../survivor/js/game.js?v=0a48b17c';
-import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from '../../survivor/js/data.js?v=0a48b17c';
-import { makeStage } from './stage.js?v=0a48b17c';
-import { STAGE, clock, icon, slots, makeToast, SAY, heroGrid, openHero, statList, dealtList, tourText, sums, sumKey, Hud, Controls } from '../../survivor/js/ui.js?v=0a48b17c';
-import { makePanels, makeSoundButtons } from '../../survivor/js/panels.js?v=0a48b17c';
-import { guideButton, openGuide } from '../../survivor/js/guide.js?v=0a48b17c';
-import { randomLand } from '../../survivor/js/terrain.js?v=0a48b17c';
-import * as store from './store.js?v=0a48b17c';
-import * as sound from '../../survivor/js/sound.js?v=0a48b17c';
+import { World, STEP } from '../../survivor/js/game.js?v=85c81603';
+import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from '../../survivor/js/data.js?v=85c81603';
+import { makeStage } from './stage.js?v=85c81603';
+import { STAGE, clock, icon, slots, makeToast, SAY, heroGrid, openHero, statList, dealtList, tourText, sums, sumKey, Hud, Controls } from '../../survivor/js/ui.js?v=85c81603';
+import { makePanels, makeSoundButtons } from '../../survivor/js/panels.js?v=85c81603';
+import { guideButton, openGuide } from '../../survivor/js/guide.js?v=85c81603';
+import { randomLand } from '../../survivor/js/terrain.js?v=85c81603';
+import * as store from './store.js?v=85c81603';
+import * as sound from '../../survivor/js/sound.js?v=85c81603';
 
 const root = document.getElementById('sv');
 root.innerHTML = STAGE;
