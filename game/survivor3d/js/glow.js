@@ -1,11 +1,11 @@
 // 이어지는 이펙트: 독·불·방패·날아가는 마법·보스의 둘레와 기술 준비·특별 스테이지·횃불·돌아다니는 동물. 한 번 나오는 것(fx.js의 Effects)과 함께 먼 것부터 늘어놓는다. DOM·WebGL 없음
 // 하나 = 숫자 16개: 자리 3 · 몇째 장 · 그림 자리 4 · 너비·높이·진하기·0 · 뻗은 쪽 3 · 그것을 쓰는가
-import { grow } from '../../survivor/js/codec.js?v=85c81603';
-import { BOSS_WALL } from '../../survivor/js/data.js?v=85c81603';
-import { MOVES } from '../../survivor/js/boss.js?v=85c81603';
-import { weakShot, weakZone, weakFx } from '../../survivor/js/crowd.js?v=85c81603';
-import { cut, middle, looping, sheetOf, styleOf, STYLE } from './fx.js?v=85c81603';
-import { height } from './camera.js?v=85c81603';
+import { grow } from '../../survivor/js/codec.js?v=ad8ddc6f';
+import { BOSS_WALL } from '../../survivor/js/data.js?v=ad8ddc6f';
+import { MOVES } from '../../survivor/js/boss.js?v=ad8ddc6f';
+import { weakShot, weakZone, weakFx } from '../../survivor/js/crowd.js?v=ad8ddc6f';
+import { cut, middle, looping, sheetOf, styleOf, STYLE } from './fx.js?v=ad8ddc6f';
+import { height } from './camera.js?v=ad8ddc6f';
 
 const TAU = Math.PI * 2; const FALL = new Set(['missile', 'chase', 'cage']);
 /** 날아가는 마법 → [pixelfx 그림, 크기, 카메라를 보고 서는가]. 무기는 arms.js */
@@ -36,6 +36,7 @@ export function collect(r, world, plan, seen, dt) {
   const zones = near(world.zones.filter((z) => !(plan.load && weakZone(plan, z) && !plan.dim)), (z) => z.x, (z) => z.y, 700, busy ? 10 : 22); for (const { o: z } of zones) { const alpha = Math.min(1, z.life * 2.5); if (z.look === 1) for (const i of z.r > 26 && !busy ? [0, 1] : [0]) put('flame', time + z.id * 0.37 + i, z.x + (i ? z.r * 0.45 : -z.r * 0.2), z.y + (i ? -z.r * 0.3 : z.r * 0.2), 0, Math.max(0.5, z.r / 38), { alpha }); else put('puddle', time + z.id * 0.31, z.x, z.y, 1, (z.r * 2) / 92, { alpha: alpha * 0.9 }); }
   for (const o of seen) {
     if (o.down) { put('blessing', time + o.index, o.x, o.y, 0, 0.6, { alpha: 0.5 + (o.revive > 0 ? 0.4 : 0), mine: true }); continue; } if (o === p && first) continue;
+    { const q = r.parry.get(o.index); if (q?.cls === 'mage') { const a = Math.min(1, q.t / 0.08) * Math.min(1, (0.7 - q.t) / 0.2); put('rune', time, o.x, o.y, 1, 1.1, { alpha: a, mine: true }); put('shield', time * 2, o.x, o.y, -5, 0.95, { alpha: a, mine: true }); } } // 마법사의 반격 장벽
     if (o.aura) { put('shield', time, o.x, o.y, -4, 0.95 + (o.aura.evolved ? 0.2 : 0), { alpha: 0.45 }); if (o.aura.evolved) put('halo', time, o.x, o.y, 6, 0.9, { mine: true }); }
     if (o.guard > 0) { put('sun', time, o.x, o.y, 18, 0.9, { alpha: 0.5 }); put('halo', time, o.x, o.y, 6, 1, { mine: true }); } if (o.choosing) put('rune', time, o.x, o.y, 0, 0.5, { alpha: 0.6 });
   }

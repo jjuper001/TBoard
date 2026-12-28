@@ -1,4 +1,4 @@
-// 노을 비행단의 조작: 손가락(끌면 조종, 두 번 누르면 구르기)·마우스(움직이면 조종, 누르면 구르기, 누르고 있으면 가속, 오른쪽 단추면 미사일)·키보드
+// 1945 FF의 조작: 손가락(끌면 조종, 두 번 누르면 구르기)·마우스(움직이면 조종, 누르면 구르기, 누르고 있으면 가속, 오른쪽 단추면 미사일)·키보드
 export class Control {
   constructor(box, { active, roll, fire, view, pause }) {
     this.keys = new Set(); this.finger = null; this.mouse = null; this.hold = false; this.boost = false; this.last = 0; const at = () => performance.now(); const R = 62; box.addEventListener('contextmenu', (e) => e.preventDefault());

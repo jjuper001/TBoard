@@ -6,23 +6,23 @@
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (party.js)
 // - 싸움은 판을 여는 사람(host) 기기에서만 돌고, 1초에 15번 각자 화면만큼 잘라 직접 연결(net.js)로 보낸다. 받은 사람은 replica.js로 이어 그린다
 // - 자기 캐릭터는 각자 기기에서 바로 움직이고 자리만 알려 준다. 맞음·경험치·선택지는 host가 정한다
-import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=85c81603';
-import { Arena } from './pvp.js?v=85c81603';
-import { Party, seatsMax, seatsMin, seating } from './party.js?v=85c81603';
-import { HEROES, MAPS, PVP, BOTS, CHARGE_LEVELS, SKILL_COOLDOWN, CLASS_BONUS_TEXT, REVIVE } from './data.js?v=85c81603';
-import { Replica } from './replica.js?v=85c81603';
-import { encode, decode, isMine, audible } from './codec.js?v=85c81603';
-import { openLinks } from './net.js?v=85c81603';
-import { stateText, whyText, netPanel, takenHTML } from './net-view.js?v=85c81603';
-import { Renderer } from './render.js?v=85c81603';
-import { STAGE, clock, icon, slots, makeToast, heroGrid, openHero, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, sumKey, Hud, Controls } from './ui.js?v=85c81603';
-import { makePanels, makeSoundButtons } from './panels.js?v=85c81603';
-import { guideButton, openGuide, closeGuide } from './guide.js?v=85c81603';
-import * as store from './storage.js?v=85c81603';
-import * as sound from './sound.js?v=85c81603';
-import { esc } from '../../common/util.js?v=85c81603';
-import { createSession } from '../../common/session.js?v=85c81603';
-import { createFinisher, survivorResult } from '../../play/js/results.js?v=85c81603';
+import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=ad8ddc6f';
+import { Arena } from './pvp.js?v=ad8ddc6f';
+import { Party, seatsMax, seatsMin, seating } from './party.js?v=ad8ddc6f';
+import { HEROES, MAPS, PVP, BOTS, CHARGE_LEVELS, SKILL_COOLDOWN, CLASS_BONUS_TEXT, REVIVE } from './data.js?v=ad8ddc6f';
+import { Replica } from './replica.js?v=ad8ddc6f';
+import { encode, decode, isMine, audible } from './codec.js?v=ad8ddc6f';
+import { openLinks } from './net.js?v=ad8ddc6f';
+import { stateText, whyText, netPanel, takenHTML } from './net-view.js?v=ad8ddc6f';
+import { Renderer } from './render.js?v=ad8ddc6f';
+import { STAGE, clock, icon, slots, makeToast, heroGrid, openHero, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, sumKey, Hud, Controls } from './ui.js?v=ad8ddc6f';
+import { makePanels, makeSoundButtons } from './panels.js?v=ad8ddc6f';
+import { guideButton, openGuide, closeGuide } from './guide.js?v=ad8ddc6f';
+import * as store from './storage.js?v=ad8ddc6f';
+import * as sound from './sound.js?v=ad8ddc6f';
+import { esc } from '../../common/util.js?v=ad8ddc6f';
+import { createSession } from '../../common/session.js?v=ad8ddc6f';
+import { createFinisher, survivorResult } from '../../play/js/results.js?v=ad8ddc6f';
 
 const SEND = 1 / 15;         // 상태 보내기 간격 (보석은 세 번에 한 번)
 const REPORT = 1 / 20;       // 내 자리 알리기 간격
@@ -193,7 +193,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
     const screen = $('.screen'); const hudEl = $('.hud'); hudEl.hidden = false; $('.touch').hidden = false;
     const toast = makeToast($('.toast')); const hud = new Hud(hudEl, '메뉴', '☰'); const theater = kit?.stage(stage, { person: () => world?.players[index], controls: () => controls }); const renderer = theater?.renderer ?? new Renderer($('.view'));
     let view = renderer.resize(innerWidth, innerHeight); let alive = true; let ready = false;
-    const world = hosting ? new (pvp ? Arena : World)(roster, { view, map }) : new Replica(roster, index, pvp, map);
+    const world = hosting ? new (pvp ? Arena : World)(roster, { view, map }) : new Replica(roster, index, pvp, map); world.countering = !!kit?.counter;
     let build = hosting ? world.players[0] : null;   // 내 무기·선택지
     let shown = ''; let menu = false;
     const controls = new Controls($('.touch'), { active: () => alive && (pvp || !shown) && !menu, onTouch: sound.unlock, onDouble: () => useSkill() });
@@ -252,7 +252,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
         const o = guests.find((x) => x.pl.id === id); if (!o) return;
         o.heard = performance.now(); o.silent = 0; if (o.pl.gone) { o.pl.gone = false; o.told = ''; }
         if (m.type === 'at' && Array.isArray(m.p)) { const [x, y, dx, dy, moving, walked, w, h, vx, vy] = m.p; if (pvp || o.pl.phase === 'play') { world.place(o.pl, { x, y, dx, dy, moving, walked, view: { w, h } }); o.at = { x, y, dx, dy, moving, walked, vx, vy, time: performance.now() }; } }
-        else if (m.type === 'skill') world.useSkill(o.pl, { dx: m.dx, dy: m.dy });
+        else if (m.type === 'skill') world.useSkill(o.pl, { dx: m.dx, dy: m.dy }, !!m.counter);
         else if (m.key === buildOf(o.pl).key) world.as(o.pl, () => { if (m.type === 'pick') world.choose(m.i); else if (m.type === 'reroll') world.reroll(); else if (m.type === 'close') world.closeChest(); });
       } else if (id === roster[0].id) {
         heardHost = performance.now();

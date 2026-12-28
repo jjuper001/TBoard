@@ -1,28 +1,30 @@
 // 판타지 서바이벌 3D 그리기. 규칙(World)은 원래 게임 그대로이고 여기서는 읽기만 한다
 // ① 풍경(하늘·언덕·나무·연기)을 작은 화면에 그려 도트처럼 키우고 ② 그 위에 캐릭터(상자 입체)와 몬스터(그림)를 깊이를 맞춰 얹고 ③ 글자·숫자는 맨 위 2D 화면에
 // 바닥에 깔리는 것(그림자·보스 공격 자리·필살기의 어둠·마법진·구름…)은 원래 게임의 그리기로 512점짜리 한 장에 그려 언덕에 입힌다
-import { Renderer, ATLAS_URL } from '../../survivor/js/render.js?v=85c81603';
-import { ATLAS } from '../../survivor/js/atlas.js?v=85c81603';
-import { grow, isMine } from '../../survivor/js/codec.js?v=85c81603';
-import { gemSize } from '../../survivor/js/game.js?v=85c81603';
-import { crowdPlan, weakShot, weakFx } from '../../survivor/js/crowd.js?v=85c81603';
-import { HITS } from '../../survivor/js/hitfx.js?v=85c81603';
-import { isMix, regionAt } from '../../survivor/js/terrain.js?v=85c81603';
-import { Camera, height, setHills, figureDot } from './camera.js?v=85c81603';
-import { SHADERS, RAMP, rampPixels, program, batch, sphere, grid } from './gl.js?v=85c81603';
-import { Boxes, frame, chest } from './model.js?v=85c81603';
-import { LOOK3D, Field, SIZE, mood, blend } from './region.js?v=85c81603';
-import { gather } from './scenery.js?v=85c81603';
-import { collect, FLYING } from './glow.js?v=85c81603';
-import { overlay } from './hud3d.js?v=85c81603';
-import { build, slab, swings, waddle, topTurn, PIVOT, STRIDE } from './figure.js?v=85c81603';
-import { relief, nearest, facing, pose } from './beast.js?v=85c81603';
-import { ARMS, forge, hold } from './arms.js?v=85c81603';
-import { Effects, HIT_ART, styleOf } from './fx.js?v=85c81603';
-import { FX_SIZES, FX_VERSION } from './fxsheet.js?v=85c81603';
-import { sunset } from './sunset.js?v=85c81603';
+import { Renderer, ATLAS_URL } from '../../survivor/js/render.js?v=ad8ddc6f';
+import { ATLAS } from '../../survivor/js/atlas.js?v=ad8ddc6f';
+import { grow, isMine } from '../../survivor/js/codec.js?v=ad8ddc6f';
+import { gemSize } from '../../survivor/js/game.js?v=ad8ddc6f';
+import { threat } from '../../survivor/js/counter.js?v=ad8ddc6f';
+import { canUse } from '../../survivor/js/skill.js?v=ad8ddc6f';
+import { crowdPlan, weakShot, weakFx } from '../../survivor/js/crowd.js?v=ad8ddc6f';
+import { HITS } from '../../survivor/js/hitfx.js?v=ad8ddc6f';
+import { isMix, regionAt } from '../../survivor/js/terrain.js?v=ad8ddc6f';
+import { Camera, VIEWS, height, setHills, figureDot } from './camera.js?v=ad8ddc6f';
+import { SHADERS, RAMP, rampPixels, program, batch, sphere, grid } from './gl.js?v=ad8ddc6f';
+import { Boxes, frame, chest } from './model.js?v=ad8ddc6f';
+import { LOOK3D, Field, SIZE, mood, blend } from './region.js?v=ad8ddc6f';
+import { gather } from './scenery.js?v=ad8ddc6f';
+import { collect, FLYING } from './glow.js?v=ad8ddc6f';
+import { overlay } from './hud3d.js?v=ad8ddc6f';
+import { build, slab, swings, waddle, topTurn, PIVOT, STRIDE } from './figure.js?v=ad8ddc6f';
+import { relief, nearest, facing, pose } from './beast.js?v=ad8ddc6f';
+import { ARMS, forge, hold } from './arms.js?v=ad8ddc6f';
+import { Effects, HIT_ART, styleOf } from './fx.js?v=ad8ddc6f';
+import { FX_SIZES, FX_VERSION } from './fxsheet.js?v=ad8ddc6f';
+import { sunset } from './sunset.js?v=ad8ddc6f';
 
-const TAU = Math.PI * 2; const GROUND = 512; const SPAN = 1024; const WIPE = 1.3; // 지역이 바뀌는 장면(초)
+const TAU = Math.PI * 2; const GROUND = 512; const SPAN = 1024; const WIPE = 1.3; const PARRY = 0.7; // 지역이 바뀌는 장면(초)
 const FX_URLS = ['../img/fx.webp', '../img/fx2.webp'].map((u) => `${new URL(u, import.meta.url).href.split('?')[0]}?v=${FX_VERSION}`);
 const make = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const SOLID = new Set(['boom', 'bolt', 'kill', 'dark', 'blink', 'slash', 'beam', 'puff']); // 바닥이 아니라 세워서 그리는 것 (고리와 필살기는 바닥에도 자리를 보여 준다)
@@ -30,6 +32,8 @@ const FLY = new Set(['bat', 'firebat', 'ghost', 'eye', 'flyskull', 'wraith']);
 const TILT = 0.95; // 위에서 볼 때 캐릭터를 눕히는 각도
 const lay = (f) => { const s = Math.sin(TILT); const c = Math.cos(TILT); for (const n of ['x', 'y', 'z']) f[n] = [f[n][0], f[n][1] * c + f[n][2] * s, f[n][2] * c - f[n][1] * s]; return f; };
 
+/** 기술을 고르는 동안 안 맞는가 (혼자 하기는 세상이 멈춘다). 겨루기는 고르는 동안에도 맞으므로 아니다 */
+export const picking = (world, o) => o.choosing || (o.phase ?? 'play') !== 'play' || (o === world.me && !!world.busy); const chosen = (world, o) => !world.pvp && !o.down && picking(world, o);
 export class Renderer3D {
   constructor(canvas, over, view) { this.canvas = canvas; this.over = over; this.camera = new Camera(view); this.art = new Renderer(make(GROUND, GROUND)); this.flat = make(GROUND, GROUND); this.effects = new Effects(); this.field = new Field(); this.time = 0; this.reset(); } // flat = 바닥에 깔리는 한 장(비치는 곳이 있어야 해서 따로 둔다)
 
@@ -62,11 +66,11 @@ export class Renderer3D {
     }
     const { w: a, h: b } = this.camera.span; return { w: Math.max(a, 600), h: Math.max(b, 760) }; // 돌아보면 옆으로도 멀리 보이므로 넉넉히
   }
-  reset() { this.art.reset(); this.art.shown = 'forest'; this.art.img ??= null; this.seen = new Map(); this.trails = new Map(); this.next = new Map(); this.effects?.clear(); this.swing = 0; this.turns = new Map(); this.key = ''; this.camera.cur = null; this.shown = null; this.wipe = 0; this.mood = null; this.bossId = null; }
+  reset() { this.art.reset(); this.art.shown = 'forest'; this.art.img ??= null; this.seen = new Map(); this.trails = new Map(); this.next = new Map(); this.effects?.clear(); this.swing = 0; this.parry = new Map(); this.turns = new Map(); this.key = ''; this.camera.cur = null; this.shown = null; this.wipe = 0; this.mood = null; this.bossId = null; }
   /** me = 화면의 주인공 번호 */
   take(events, me = 0) {
     const { art, effects } = this; const ult = art.fx.some((f) => f.type === 'ult'); const old = new Set(art.hits.list); art.take(events, me); if (art.propArt) art.propArt.bits = []; const { plan } = art; const o = { me, players: this.masked ?? [], right: this.camera.right, boss: this.boss ? styleOf(this.boss.kind) : null, evolved: new Set((this.weapons ?? []).filter((w) => w.evolved).map((w) => w.id)) };
-    for (const e of events) { if (!isMine(e, me)) continue; if ((e.type === 'slash' || e.type === 'dmg') && this.swing <= 0) this.swing = 0.32; if (e.type === 'dmg' || (ult && e.type === 'kill' && e.scale <= 2)) continue; const weak = plan && ['slash', 'boom', 'bolt', 'wave', 'beam'].includes(e.type) && weakFx(plan, e); if (weak && !plan.dim) continue; effects.take(e, { ...o, see: weak ? plan.dim : 1 }); }
+    for (const e of events) { if (!isMine(e, me)) continue; if ((e.type === 'slash' || e.type === 'dmg') && this.swing <= 0) this.swing = 0.32; if (e.type === 'dmg' || (ult && e.type === 'kill' && e.scale <= 2)) continue; const weak = plan && ['slash', 'boom', 'bolt', 'wave', 'beam'].includes(e.type) && weakFx(plan, e); if (weak && !plan.dim) continue; effects.take(e, { ...o, see: weak ? plan.dim : 1 }); if (e.type === 'counter') { this.parry.set(e.pl, { t: 0, cls: e.cls, a: Math.atan2(e.dx, -e.dy) }) } }
     for (const h of art.hits.list) if (!old.has(h)) { const [name, size, more, moreSize] = HIT_ART[Math.max(0, HITS.findIndex(([, c, d]) => c === h.color && d === h.second))]; const other = more && Math.random() < 0.3; effects.play(other ? more : name, h.x, h.y, { up: other && (more === 'claw' || more === 'cross') ? 2 : 15, scale: (other ? moreSize : size) * Math.min(1.7, h.size / 24), flip: h.a > 1.5 }); } // 맞은 자리
   }
   /** 지금 서 있는 지역 (겨루기) */
@@ -112,14 +116,14 @@ export class Renderer3D {
     a.fx = flat; for (const faint of plan.load && plan.dim ? [true, false] : [false]) a.soften(world, left, top, () => { a.drawGround(bare, faint); a.drawFx(world, true, faint); a.drawFx(world, false, faint); }, plan.see * (faint ? plan.dim : 1), 0.8);
     if (flat.some((f) => f.type === 'ult')) a.soften(world, left, top, () => a.drawFx(world, false, false, true)); a.fx = all;
     if (world.mission) a.drawMission(world.mission); if (world.zone) a.drawCloud(world.zone, left, top, SPAN, SPAN); if (world.wall) a.drawWall(world.wall); if (world.marks?.length) a.drawMarks(world.marks);
-    for (const o of seen) { c.strokeStyle = world.coop || world.pvp ? o.color ?? '#fff' : 'rgba(255,240,170,.9)'; c.lineWidth = o === p ? 3.4 : 2.4; c.beginPath(); c.arc(o.x, o.y, 17, 0, TAU); c.stroke(); } // 발밑의 밝은 고리 (같이 하기는 사람마다 자기 색)
+    for (const o of seen) { c.strokeStyle = world.coop || world.pvp ? o.color ?? '#fff' : 'rgba(255,240,170,.9)'; c.lineWidth = o === p ? 3.4 : 2.4; c.beginPath(); c.arc(o.x, o.y, 17, 0, TAU); c.stroke(); if (o === p && this.edge) { c.strokeStyle = Math.floor(this.time * 16) % 2 ? '#ffffff' : '#ffd23c'; c.lineWidth = 6; c.beginPath(); c.arc(o.x, o.y, 23, 0, TAU); c.stroke(); } } // 발밑의 밝은 고리 (같이 하기는 사람마다 자기 색)
     for (const o of world.enemies) if (o.elite) { c.fillStyle = 'rgba(255,205,70,.5)'; c.beginPath(); c.arc(o.x, o.y, 17 * o.scale, 0, TAU); c.fill(); }
   }
 
   draw(world, dt, fxDt = dt, stick = { x: 0, y: 0 }) {
     this.time += dt; if (dt) this.lag = (this.lag ?? 0) * 0.96 + dt * 0.04; this.art.busy = this.lag > 0.03; const { gl, camera: cam, art } = this; if (!gl || this.lost || !this.low) return; const p = world.me; const top = cam.view === 'top'; this.place(world, fxDt || dt); const land = this.shown === world.map ? world : Object.create(world, { map: { value: this.shown } }); const seen = world.players.filter((o) => !o.gone && (o === p || !(world.pvp && (o.down || world.hides(o))))); this.masked = world.players.map((o) => (seen.includes(o) ? o : null)); // 겨루기에서 안 보이는 상대는 자리가 새지 않게
     const boss = world.enemies.find((e) => e.boss) ?? null; if (boss) { if (this.bossId !== boss.id && dt) { this.bossId = boss.id; this.effects.arrive(boss); } this.boss = boss; }
-    cam.step(Math.max(dt, fxDt), p, stick, this.w / this.h); this.swing = Math.max(0, this.swing - dt); art.shake = Math.max(0, art.shake - fxDt);
+    cam.step(Math.max(dt, fxDt), p, stick, this.w / this.h); this.swing = Math.max(0, this.swing - dt); for (const [i, o] of this.parry) if ((o.t += dt) > PARRY) this.parry.delete(i); this.edge = !!world.countering && !p.down && canUse(p) && threat(world, p); art.shake = Math.max(0, art.shake - fxDt);
     this.scenery(land, p); this.ground(land, fxDt, seen); const ball = []; const pic = []; const near = new Boxes(); const cp = Math.cos(cam.cur.pitch); const first = cam.view === 'first'; const time = this.time;
     const lobe = (x, y, up, r, ramp, seed = 0, fade = 0, flat = 1) => ball.push(x, height(x, y) + up, y, r, RAMP[ramp], seed, fade, flat);
     const mine = cam.view === 'back' ? cam.project(p.x, p.y, 16)?.w - 6 : 0; const clear = (x, y, up) => { if (top) return 1; const q = cam.project(x, y, up)?.w ?? 0; return q < mine ? (Math.abs((x - p.x) * cam.right[0] + (y - p.y) * cam.right[2]) < 60 ? 0.12 : 0.3) * Math.max(0, Math.min(1, (q - 45) / 70)) : Math.max(0, (q - 14) / 34); }; // 카메라와 나 사이에 낀 것은 비쳐 보이게
@@ -147,11 +151,14 @@ export class Renderer3D {
     this.shine.put(collect(this, world, plan, seen, fxDt)); this.marks(world, lobe);
     // 사람
     const people = []; for (const o of seen) {
-      const t = this.turns.get(o.index) ?? { yaw: 0, amp: 0 }; this.turns.set(o.index, t); let want = Math.atan2(o.dx, -o.dy); if (top) { const v = topTurn(want, t.up); t.up = v.up; want = v.yaw; } t.yaw += Math.atan2(Math.sin(want - t.yaw), Math.cos(want - t.yaw)) * Math.min(1, dt * 14); t.amp += ((o.moving ? 1 : 0) - t.amp) * Math.min(1, dt * 12); if (o === p && first) continue;
+      const t = this.turns.get(o.index) ?? { yaw: 0, amp: 0 }; this.turns.set(o.index, t); const parry = this.parry.get(o.index); let want = parry ? parry.a : Math.atan2(o.dx, -o.dy); if (top) { const v = topTurn(want, t.up); t.up = v.up; want = v.yaw; } t.yaw += Math.atan2(Math.sin(want - t.yaw), Math.cos(want - t.yaw)) * Math.min(1, dt * 14); t.amp += ((o.moving ? 1 : 0) - t.amp) * Math.min(1, dt * 12); if (o === p && first) continue;
       const high = o.act?.kind === 'jump' ? Math.sin(Math.min(1, o.act.t / o.act.dur) * Math.PI) * 46 : 0; const walk = (o.walked / STRIDE) * TAU; const step = waddle(walk, t.amp); const f = frame([o.x, height(o.x, o.y) + high + step.up, o.y], t.yaw, 1.08); { const [x, y] = [f.x, f.y]; const c = Math.cos(step.roll); const s = Math.sin(step.roll); f.x = x.map((v, i) => v * c + y[i] * s); f.y = y.map((v, i) => v * c - x[i] * s); }
       if (top) { lay(f); f.o[2] += 12; } // 위에서 볼 때는 온몸이 보이게 눕힌다
       const roll = high ? (o.act.t / o.act.dur) * TAU : o.down ? -Math.PI / 2 : 0; if (roll) { const [y, z] = [f.y, f.z]; const mid = f.o.map((v, i) => v + y[i] * 16); f.y = y.map((v, i) => v * Math.cos(roll) + z[i] * Math.sin(roll)); f.z = z.map((v, i) => v * Math.cos(roll) - y[i] * Math.sin(roll)); f.o = mid.map((v, i) => v - f.y[i] * 16 - (o.down && i === 1 ? 12 : 0)); }
-      const blink = (o.hurt > 0 || o.flash > 0) && Math.floor(time * 18) % 2 === 0; people.push({ id: o.hero, f, s: swings(o.hero, { walk, amp: t.amp, hit: o === p ? Math.sin((this.swing / 0.32) * Math.PI) : 0, time }), white: blink ? 1 : 0, only: -1 });
+      const blink = (o.hurt > 0 || o.flash > 0) && Math.floor(time * 18) % 2 === 0; people.push({ id: o.hero, f, s: swings(o.hero, { walk, amp: t.amp, hit: parry ? (parry.cls === 'rogue' ? Math.abs(Math.sin((parry.t / PARRY) * TAU)) : 0.75) : o === p ? Math.sin((this.swing / 0.32) * Math.PI) : 0, time }), white: blink ? 1 : 0, only: -1, glow: chosen(world, o) });
+      // 반격 (사용자가 고른 모습 2026-12-28 "이버전이 좋은거 같아"): 전사는 방패를 들고 도적은 단검을 휘두른다. 마법사의 장벽은 glow.js. 주인공만 한 크기로 두고 더 키우지 않는다
+      if (parry?.cls === 'warrior') { const k = Math.min(1, parry.t / 0.12) * Math.min(1, (PARRY - parry.t) / 0.15); const d = 15 + 5 * k; const x = o.x + Math.sin(parry.a) * d; const y = o.y - Math.cos(parry.a) * d; people.push({ id: 'aura', f: (top ? lay : (v) => v)(frame([x, height(x, y) + 17, y], top ? t.yaw : parry.a, 1.25 * k + 0.05)), s: [0, 0, 0, 0, 0, 0, 0], white: parry.t < 0.1 ? 1 : 0, only: -1 }); }
+      if (parry?.cls === 'rogue') { const k = Math.min(1, parry.t / 0.32); const a = parry.a - Math.PI / 2 + 1.5 - 3 * k * (2 - k); const d = 15; people.push({ id: `@${ARMS.s_knife[0]}`, f: hold([o.x + Math.cos(a) * d, height(o.x, o.y) + 17, o.y + Math.sin(a) * d], cam, 'fly', a, 2.1), s: [0, 0, 0, 0, 0, 0, 0], white: parry.t < 0.08 ? 1 : 0, only: -1 }); }
     }
     // 몸 둘레를 떠서 도는 방패와 책
     const float = (id, x, y, o, scale, k) => people.push({ id, f: (top ? lay : (f) => f)(frame([x, height(x, y) + 19 + Math.sin(time * 3 + k * 2) * 2.5, y], top ? Math.PI - Math.max(-0.7, Math.min(0.7, (x - o.x) / 90)) : Math.atan2(x - o.x, -(y - o.y)), scale)), s: [0, 0, 0, 0, 0, 0, 0], white: 0, only: -1 });
@@ -184,8 +191,8 @@ export class Renderer3D {
     u = use(this.p.box); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, top ? 150 : 6); gl.uniform1f(u.FA, 0); this.load3(this.moving, boxes, gl.DYNAMIC_DRAW); gl.bindVertexArray(this.moving.vao); gl.drawArrays(gl.TRIANGLES, 0, this.moving.count);
     if (this.thin.size) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); u = use(this.p.sprite); tex(0, this.atlas, u.A); this.thin.draw(); gl.depthMask(true); gl.disable(gl.BLEND); } // 나를 가려 비쳐 보여야 하는 것과 막 나타난 것
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sharp.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    u = use(this.p.figure); gl.uniform1f(u.P, 0); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, top ? 150 : cam.view === 'back' ? 34 : 6); gl.uniform3fv(u.D, cam.dir); for (const { id, f: { o, x, y, z }, s, pivot, white, only } of this.people) { const g = this.figure(id); gl.uniformMatrix4fv(u.F, false, [...x, 0, ...y, 0, ...z, 0, ...o, 1]); gl.uniform2fv(u['S[0]'], s.flatMap((a, i) => [a, pivot ?? PIVOT[i]])); gl.uniform1f(u.W, white); gl.uniform1i(u.K, only); gl.bindVertexArray(g.vao); gl.drawArrays(gl.TRIANGLES, 0, g.count); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); u = use(this.p.pixel); tex(0, this.sharp.color, u.A); tex(1, this.sharp.depth, u.B); gl.uniform1f(u.D, figureDot(cam.view, this.dot)); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0); // 도트 칸으로 모아 화면에
+    u = use(this.p.figure); gl.uniform1f(u.P, 0); gl.uniform1f(u.L, 1); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, top ? 150 : cam.view === 'back' ? 34 : 6); gl.uniform3fv(u.D, cam.dir); for (const { id, f: { o, x, y, z }, s, pivot, white, only, glow } of this.people) { const g = this.figure(id); gl.uniformMatrix4fv(u.F, false, [...x, 0, ...y, 0, ...z, 0, ...o, 1]); gl.uniform2fv(u['S[0]'], s.flatMap((a, i) => [a, pivot ?? PIVOT[i]])); gl.uniform1f(u.W, white); gl.uniform1f(u.G, glow ? 1 : 0); gl.uniform1i(u.K, only); gl.bindVertexArray(g.vao); gl.drawArrays(gl.TRIANGLES, 0, g.count); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); u = use(this.p.pixel); tex(0, this.sharp.color, u.A); tex(1, this.sharp.depth, u.B); gl.uniform1f(u.D, figureDot(cam.view, top ? cam.topFar(this.w / this.h, VIEWS.top.fov) : VIEWS.back.far, this.h)); gl.uniform1f(u.T, this.time); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); gl.activeTexture(gl.TEXTURE0); // 도트 칸으로 모아 화면에
     if (this.fxTex[0]) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); u = use(this.p.fx); gl.uniform2fv(u.Z, Z); gl.uniform1f(u.V, top ? 170 : 42); gl.uniform3fv(u.R, cam.right); gl.uniform3fv(u.U, cam.upv); gl.uniform2fv(u.S, FX_SIZES[0]); gl.uniform2fv(u.S2, FX_SIZES[1]); tex(0, this.fxTex[0], u.A); tex(1, this.fxTex[1] ?? this.blank, u.B); this.shine.draw(); gl.depthMask(true); gl.disable(gl.BLEND); } gl.bindVertexArray(null);
   }
 

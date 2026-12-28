@@ -1,13 +1,13 @@
 // 판타지 서바이벌 3D 혼자 하기: 규칙·창·소리는 판타지 서바이벌 것을 그대로 쓰고, 그리기와 시점(stage.js)만 다르다. 같이 하기는 방 안에서(room.js)
-import { World, STEP } from '../../survivor/js/game.js?v=85c81603';
-import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from '../../survivor/js/data.js?v=85c81603';
-import { makeStage } from './stage.js?v=85c81603';
-import { STAGE, clock, icon, slots, makeToast, SAY, heroGrid, openHero, statList, dealtList, tourText, sums, sumKey, Hud, Controls } from '../../survivor/js/ui.js?v=85c81603';
-import { makePanels, makeSoundButtons } from '../../survivor/js/panels.js?v=85c81603';
-import { guideButton, openGuide } from '../../survivor/js/guide.js?v=85c81603';
-import { randomLand } from '../../survivor/js/terrain.js?v=85c81603';
-import * as store from './store.js?v=85c81603';
-import * as sound from '../../survivor/js/sound.js?v=85c81603';
+import { World, STEP } from '../../survivor/js/game.js?v=ad8ddc6f';
+import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from '../../survivor/js/data.js?v=ad8ddc6f';
+import { makeStage } from './stage.js?v=ad8ddc6f';
+import { STAGE, clock, icon, slots, makeToast, SAY, heroGrid, openHero, statList, dealtList, tourText, sums, sumKey, Hud, Controls } from '../../survivor/js/ui.js?v=ad8ddc6f';
+import { makePanels, makeSoundButtons } from '../../survivor/js/panels.js?v=ad8ddc6f';
+import { guideButton, openGuide } from '../../survivor/js/guide.js?v=ad8ddc6f';
+import { randomLand } from '../../survivor/js/terrain.js?v=ad8ddc6f';
+import * as store from './store.js?v=ad8ddc6f';
+import * as sound from '../../survivor/js/sound.js?v=ad8ddc6f';
 
 const root = document.getElementById('sv');
 root.innerHTML = STAGE;
@@ -43,6 +43,7 @@ function drawTitle() {
       <li>화면 아무 곳이나 누른 채 끌면 움직여요 (컴퓨터는 방향키나 WASD)</li>
       <li>등 뒤·일인칭에서는 위로 밀면 앞으로 가고, 옆으로 밀면 그쪽으로 돌아요. 달리면서 다른 손가락으로 끌면(컴퓨터는 마우스 오른쪽 단추, Q·E) 둘러볼 수 있어요. 안 보이는 쪽에서 괴물이 다가오면 화면 가장자리가 붉어져요</li>
       <li><b>더블 클릭</b>(두 번 빠르게 누르기, 컴퓨터는 스페이스도)하면 달리던 방향으로 그 캐릭터의 기술을 써요. 조이스틱 테두리의 초록 게이지가 다 차면 다시 쓸 수 있어요 (30초)</li>
+      <li><b>반격</b>: 보스의 공격이 닿기 직전(내 발밑의 고리가 번쩍일 때) 더블 클릭하면 횟수가 줄지 않고 되받아쳐요. 전사는 방패, 도적은 무기, 마법사는 마법 장벽으로 막아요. 너무 일찍 누르면 보통 기술이 나가요</li>
       <li>공격은 저절로 나가요. 보석을 주워 레벨을 올리고 무기나 아이템을 하나 고르세요</li>
       <li>무기는 전사·도적·마법사 계열이 있어요. 내 직업과 같은 계열이면 더 세요 (${CLASS_BONUS_TEXT})</li>
       <li>중간에 열리는 <b>특별 스테이지</b>를 깨면 다음 지역으로 넘어가요. 하늘색 화살표가 목표를 가리켜요</li>
@@ -62,7 +63,7 @@ function drawTitle() {
 function start() {
   store.save({ hero });
   renderer.reset();
-  world = new World(hero, { view, map: randomLand('tour') }); // 일곱 지역을 섞은 순서로
+  world = new World(hero, { view, map: randomLand('tour') }); world.countering = true; // 일곱 지역을 섞은 순서로
   camera.yaw = 0; world.p.dx = 0; world.p.dy = -1;
   sound.setHeat(0); sound.playMusic(world.map);
   paused = false; panels.close();

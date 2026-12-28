@@ -5,8 +5,8 @@ export const VIEWS = {
   back: { name: '등 뒤에서', icon: '🏃', pitch: 0.47, far: 250, up: 28, fov: 0.95 },
   first: { name: '일인칭', icon: '👁️', pitch: 0.06, far: 0.1, up: 31, fov: 1.2 },
 };
-/** 캐릭터의 도트 한 칸이 화면의 몇 점인가. dot = 풍경의 도트 크기 */
-export const figureDot = (view, dot) => Math.max(2, Math.round(dot * { top: 1, back: 1.5, first: 2 }[view]));
+/** 캐릭터의 도트 한 칸이 화면의 몇 점인가: 몬스터 그림의 한 점과 같은 크기로 (사용자 의견 2026-12-28 "몬스터 보다 해상도가 떨어지는거 같아"). far = 카메라까지, h = 화면 높이 */
+export const figureDot = (view, far, h) => (view === 'first' ? Math.max(3, Math.round(h / 200)) : Math.max(1, Math.round(h / 2 / Math.tan(VIEWS[view].fov / 2) / far)));
 export const ORDER = Object.keys(VIEWS);
 export const nextView = (v) => ORDER[(ORDER.indexOf(v) + 1) % ORDER.length];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

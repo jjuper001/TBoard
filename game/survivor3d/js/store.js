@@ -1,14 +1,14 @@
 // 판타지 서바이벌 3D 기록·설정 (localStorage). 저장할 수 없는 환경에서도 게임은 계속된다
-// 형식: { best: { leon: { time, kills, level, win } }, hero: 'leon', sound: true, music: true, view: 'top' | 'back' | 'first' }
+// 형식: { best: { leon: { time, kills, level, win } }, hero: 'leon', sound: true, music: true, cam: 'top' | 'back' | 'first' } (cam = 고른 시점. 예전 이름 view는 처음 시점이 위에서로 바뀌며 안 쓴다, 사용자 요청 2026-12-28)
 
 const KEY = 'tgame-survivor3d';
 
 export function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY));
-    if (d && typeof d === 'object') return { best: d.best ?? {}, hero: d.hero ?? 'leon', sound: d.sound !== false, music: d.music !== false, view: d.view ?? 'back' };
+    if (d && typeof d === 'object') return { best: d.best ?? {}, hero: d.hero ?? 'leon', sound: d.sound !== false, music: d.music !== false, view: d.cam ?? 'top' };
   } catch {}
-  return { best: {}, hero: 'leon', sound: true, music: true, view: 'back' };
+  return { best: {}, hero: 'leon', sound: true, music: true, view: 'top' };
 }
 
 export function save(patch) {

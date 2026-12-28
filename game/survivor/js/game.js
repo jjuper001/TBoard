@@ -6,21 +6,22 @@
 // - 혼자 하기: 레벨 업·상자를 고르는 동안 세상이 멈춘다 (world.phase)
 // - 겨루기(pvp.js의 Arena)는 이 규칙 위에 구름·사람끼리 공격을 더한다. 여기서는 몇 군데(targets·scale·pace·near의 owner 등)만 바꿀 수 있게 열어 둔다
 // - 같이 하기: 세상은 멈추지 않고 고르는 사람만 보호받는다 (사람마다 p.phase). 쓰러지면 친구가 옆에 서서 일으키고, 모두 쓰러지면 끝
+import { COUNTER, threat, counter } from './counter.js?v=ad8ddc6f';
 import {
   BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, bossesAt, BOSS_MORE, bossRest, REVIVE, reviveTime, MAX_LEVEL, SLOTS,
   MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText, CLASS_BONUS, isMyClass, TOUR, WALK, FUSIONS, FUSE_BOOST, fusionsOf, GROWTH, SHIELD, BOTS, HARD, chargesAt,
-} from './data.js?v=85c81603';
-import { use, advance, canUse, dodges, skillOf } from './skill.js?v=85c81603';
-import { footing, openLand } from './terrain.js?v=85c81603';
-import { runMission } from './mission.js?v=85c81603';
-import { ultimate } from './ultimate.js?v=85c81603';
-import { runFx } from './skillfx.js?v=85c81603';
-import { bossTurn, grown, runMarks, runWall } from './boss.js?v=85c81603';
-import { detour } from './path.js?v=85c81603';
-import { brain } from './bot.js?v=85c81603';
-import { hitLook } from './hitfx.js?v=85c81603';
-import { Props, chop, drink } from './props.js?v=85c81603';
-import { runWeapon, moveShots, runZones } from './weapons.js?v=85c81603';
+} from './data.js?v=ad8ddc6f';
+import { use, advance, canUse, dodges, skillOf } from './skill.js?v=ad8ddc6f';
+import { footing, openLand } from './terrain.js?v=ad8ddc6f';
+import { runMission } from './mission.js?v=ad8ddc6f';
+import { ultimate } from './ultimate.js?v=ad8ddc6f';
+import { runFx } from './skillfx.js?v=ad8ddc6f';
+import { bossTurn, grown, runMarks, runWall } from './boss.js?v=ad8ddc6f';
+import { detour } from './path.js?v=ad8ddc6f';
+import { brain } from './bot.js?v=ad8ddc6f';
+import { hitLook } from './hitfx.js?v=ad8ddc6f';
+import { Props, chop, drink } from './props.js?v=ad8ddc6f';
+import { runWeapon, moveShots, runZones } from './weapons.js?v=ad8ddc6f';
 
 export const STEP = 1 / 60;
 export const PLAYER_SPEED = WALK;
@@ -238,9 +239,14 @@ export class World {
   }
 
   /** 직업 스킬. dir = 달리던 방향(없으면 바라보던 쪽). 다른 기기 사람은 시계 차이를 조금 봐준다 */
-  useSkill(pl = this.players[0], dir = pl) {
+  useSkill(pl = this.players[0], dir = pl, back = null) { // back = 다른 기기 사람이 반격으로 썼는가
     const own = pl === this.players[0] || pl.bot !== null;
     if (this.phase !== 'play' || this.safe(pl) || !canUse(pl, own ? 0 : 1) || ![dir.dx, dir.dy].every(Number.isFinite)) return false;
+    if (this.countering && (back ?? pl === this.players[0])) {
+      const late = back && this.t - (pl.struck ?? -9) < COUNTER.slack; // 소식이 늦어 방금 맞은 것은 돌려준다
+      if (late || threat(this, pl, back ? COUNTER.slack : 0)) { if (late) pl.hp = Math.min(pl.maxHp, pl.hp + (pl.lost ?? 0)); pl.lost = 0; pl.struck = -9; counter(this, pl); return true; }
+      if (back) return false;
+    }
     const [from, ...rest] = use(pl, dir.dx, dir.dy, own, this.wall); for (const { type, ...e } of [from, ...rest]) this.emit(type, e);
     this.as(pl, () => runFx(this, skillOf(pl.hero), from));
     return true;
@@ -506,8 +512,8 @@ export class World {
     const skill = from === 'boss'; // 보스 기술은 방금 졸병에게 맞았어도 맞는다 (일부러 맞아 피하지 못하게)
     if ((skill ? this.t - (p.struck ?? -9) < 0.5 : p.hurt > 0) || p.down || this.phase !== 'play' || this.safe(p) || dodges(p, from === 'bullet')) return;
     const n = Math.max(1, dmg - this.stats.armor * 1.5);
-    p.hp -= this.soak(p, n);
-    p.hurt = HURT_GAP; if (skill) p.struck = this.t;
+    const loss = this.soak(p, n); p.hp -= loss;
+    p.hurt = HURT_GAP; if (skill) { p.struck = this.t; p.lost = loss; }
     this.emit('hurt', { pl: p.index, n, from });
     if (p.hp > 0) return;
     p.hp = 0;

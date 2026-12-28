@@ -1,14 +1,14 @@
 // 3D 무대: 그리는 화면·시점 단추·둘러보기. 혼자 하기(app.js)와 같이 하기 방(room.js → survivor/js/room-view.js)이 같이 쓴다
-import { Renderer3D } from './render.js?v=85c81603';
-import { VIEWS, nextView } from './camera.js?v=85c81603';
-import * as store from './store.js?v=85c81603';
+import { Renderer3D } from './render.js?v=ad8ddc6f';
+import { VIEWS, nextView } from './camera.js?v=ad8ddc6f';
+import * as store from './store.js?v=ad8ddc6f';
 
 /** box = 무대(STAGE가 들어 있는 곳), person() = 내 캐릭터(없으면 아직), controls() = 조이스틱 */
 export function makeStage(box, { person, controls }) {
   const $ = (s) => box.querySelector(s); $('.view').insertAdjacentHTML('afterend', '<canvas class="over"></canvas>'); box.insertAdjacentHTML('beforeend', '<button class="eye" data-a="view"></button>');
   const eye = $('.eye'); const touch = $('.touch'); const renderer = new Renderer3D($('.view'), $('.over'), store.load().view); const { camera } = renderer;
   const label = () => { const v = VIEWS[camera.view]; eye.innerHTML = `<i>${v.icon}</i>${v.name}`; eye.setAttribute('aria-label', `시점 바꾸기 (지금 ${v.name})`); };
-  const turn = () => { if (!person()) return; camera.set(nextView(camera.view)); label(); store.save({ view: camera.view }); };
+  const turn = () => { if (!person()) return; camera.set(nextView(camera.view)); label(); store.save({ cam: camera.view }); };
   // 둘러보기: 달리는 손가락 말고 다른 손가락, 마우스 오른쪽 단추, Q·E
   const held = new Set(); let drag = null; const off = new AbortController(); const on = (el, type, fn) => el.addEventListener(type, fn, { signal: off.signal });
   on(eye, 'click', turn); on(window, 'keydown', (e) => { held.add(e.code); if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA)$/.test(e.target?.tagName) && !e.target?.isContentEditable) turn(); }); on(window, 'keyup', (e) => held.delete(e.code)); on(window, 'blur', () => held.clear());

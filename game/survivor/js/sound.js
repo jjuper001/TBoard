@@ -1,5 +1,5 @@
 // 판타지 서바이벌 소리: 소리 파일 없이 브라우저가 바로 만든다 (Web Audio). 효과음은 여기, 배경음악은 music.js
-import { Music } from './music.js?v=85c81603';
+import { Music } from './music.js?v=ad8ddc6f';
 
 const MUSIC_VOL = 0.34;
 let ctx = null; let on = true; let out = null;
@@ -106,6 +106,7 @@ const SOUNDS = {
   heal: [0.2, () => chord([523, 784], 0.07, 0.15, 'sine')],
   levelup: [0.3, () => chord([523, 659, 784, 1047], 0.07)],
   boss: [1, () => chord([110, 104, 98], 0.22, 0.4, 'sawtooth', 0.22)],
+  counter: [0.2, () => { tone('triangle', 2090, 1980, 0.5, 0.34, 0.08); tone('triangle', 3140, 2960, 0.36, 0.2, 0.08); tone('square', 1240, 1180, 0.1, 0.12, 0.08); noise(0.09, 0.6, 5200, 0.08); tone('sine', 170, 60, 0.22, 0.4, 0.08); }],
   dash: [0.2, () => { noise(0.22, 0.3, 2600); tone('sawtooth', 150, 420, 0.18, 0.1); }],
   jump: [0.2, () => tone('sine', 260, 720, 0.22, 0.2)],
   blink: [0.2, () => chord([880, 1320, 1760], 0.035, 0.16, 'sine', 0.14)],

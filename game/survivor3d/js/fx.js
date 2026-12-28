@@ -1,6 +1,6 @@
 // 이펙트: 게임에서 생긴 일 → pixelfx에서 뽑은 그림(fxsheet.js)을 언제·어디에·얼마나 크게 놓을지. DOM·WebGL 없음. 이어지는 것(독·불·날아가는 마법·보스 둘레…)은 glow.js
 // 화면을 가리지 않게: 한꺼번에 놓는 수(MOST)와 같은 것끼리의 거리·시간을 제한하고, 약해진 기술(crowd.js)은 옅게
-import { FX } from './fxsheet.js?v=85c81603';
+import { FX } from './fxsheet.js?v=ad8ddc6f';
 export const MOST = 78; const BUSY = 34;
 /** 이름 → [보이는 초, 한꺼번에 많아야, 진하기] */
 export const SHOW = {
@@ -67,6 +67,8 @@ export class Effects {
       case 'down': { const o = p ?? e; return o.x === undefined ? null : this.play('soulrise', o.x, o.y, { scale: 0.8 }); } case 'revive': return this.play('revive', e.x, e.y, { scale: 0.9 });
       case 'clear': { const o = players[me] ?? { x: 0, y: 0 }; this.play('portal', o.x + 46, o.y, { scale: 0.9, alpha: 0.9 }); this.play('confetti', 0, 0, { follow: me, wait: 0.4 }); return this.party(o); } case 'win': return this.party(players[me] ?? { x: 0, y: 0 });
       case 'fail': return this.play('smoke', 0, 0, { follow: me, scale: 0.6 }); case 'cloud': return this.play('dark', 0, 0, { follow: me, scale: 0.8, alpha: 0.6 });
+      case 'counter': { const to = (d, up = 14) => [e.x + e.dx * d, e.y + e.dy * d, { up }]; const go = (name, d, more) => { const [x, y, o] = to(d); return this.play(name, x, y, { ...o, ...more }); }; go('crit', 78, { scale: 1.5, wait: 0.16 }); // 반격: 맞부딪힌 빛은 보스 쪽에. 방패·무기·장벽이 보이게 나를 덮지 않는다
+        if (e.cls === 'warrior') { go('hammer', 78, { up: 0, scale: 0.8, wait: 0.18 }); return go('spark', 34, { scale: 1.1, wait: 0.05 }); } if (e.cls === 'rogue') { go('claw', 70, { scale: 1.2, wait: 0.2, flip: flipTo(e.dx, e.dy) }); return go('cross', 50, { scale: 1.1, wait: 0.08 }); } go('plasma', 82, { scale: 0.6, wait: 0.12 }); return go('mana', 52, { scale: 0.9, wait: 0.05 }); }
       case 'ult': return this.ult(e, p ?? e); default: return null;
     }
   }

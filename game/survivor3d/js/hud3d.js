@@ -1,9 +1,10 @@
 // 맨 위 2D 화면: 피해 숫자·기술 이름·체력·친구 이름과 살리기·화면 밖 화살표(보스·친구·목표·구름)·떠다니는 눈과 잎·지역이 바뀌는 빛
-import { BOSS_MOVES, BOSS_POWER, reviveTime } from '../../survivor/js/data.js?v=85c81603';
-import { MOVES } from '../../survivor/js/boss.js?v=85c81603';
-import { cloudFrom } from '../../survivor/js/pvp.js?v=85c81603';
-import { LOOK3D } from './region.js?v=85c81603';
-import { height } from './camera.js?v=85c81603';
+import { BOSS_MOVES, BOSS_POWER, reviveTime } from '../../survivor/js/data.js?v=ad8ddc6f';
+import { MOVES } from '../../survivor/js/boss.js?v=ad8ddc6f';
+import { cloudFrom } from '../../survivor/js/pvp.js?v=ad8ddc6f';
+import { LOOK3D } from './region.js?v=ad8ddc6f';
+import { height } from './camera.js?v=ad8ddc6f';
+import { picking } from './render.js?v=ad8ddc6f';
 
 const TAU = Math.PI * 2; const INK = 'rgba(16,8,30,.88)';
 /** 떠다니는 것: [x·y·높이 흐름, 크기, 흔들림] */
@@ -20,9 +21,10 @@ export function overlay(r, world, seen, dt, top) {
   for (const n of art.nums) { n.age += dt; if (typeof n.n === 'number' && !n.self && skip-- > 0) continue; const k = n.age / (n.life ?? 0.55); if (k >= 1) continue; const q = n.self ? { x: w / 2, y: h * 0.5 + n.y } : at(n.x, n.y, 24); if (!q) continue; const num = typeof n.n === 'number'; const size = num ? Math.min(20, 9 + Math.log10(n.n + 1) * 2.6) * Math.max(0.75, Math.min(1.3, q.k ?? 1)) : n.size ?? 13; text(n.n, q.x, q.y - 16 * k, size, n.color, (k > 0.6 ? (1 - k) / 0.4 : 1) * (num ? 0.8 : 1)); } art.nums = art.nums.filter((n) => n.age < (n.life ?? 0.55));
   const said = new Set(); for (const m of world.marks ?? []) { if (said.has(m.name)) continue; said.add(m.name); const { color, word = color } = BOSS_POWER[m.p]; const far = m.s === 1 || m.s === 2 ? Math.min(150, m.r * 0.6) : 0; const q = at(m.x + (far ? Math.cos(m.a) * far : 0), m.y + (far ? Math.sin(m.a) * far : -m.r * 0.6), 30); const move = MOVES[m.name]; if (q) text(m.s === 3 && move !== 'star' ? `${BOSS_MOVES[move]} · 안쪽은 안전` : BOSS_MOVES[move], Math.max(60, Math.min(w - 60, q.x)), Math.max(180, Math.min(h - 150, q.y)), 17, `rgb(${word})`); }
   for (const o of seen) {
-    if (o === p && cam.view === 'first') continue; const q = at(o.x, o.y, top ? 0 : 46); if (!q) continue; const y = q.y + (top ? 22 : 0); const mine = o === p;
+    if (o === p && cam.view === 'first') continue; const q = at(o.x, o.y, top ? 0 : 46); if (!q) continue; const y = q.y + (top ? 22 : !o.down && picking(world, o) ? -Math.max(0, 16 * sand(q.k) - 8 * q.k) : 0); const mine = o === p;
+    if (!o.down && picking(world, o)) { const v = top ? at(o.x, o.y - 23, 0) : at(o.x, o.y, 37); if (v) hourglass(c, v.x, v.y - 7 * sand(v.k), sand(v.k), time); }
     if (o.down) { const need = reviveTime(o.revives); c.lineWidth = 6; c.strokeStyle = INK; c.beginPath(); c.arc(q.x, y, 20, 0, TAU); c.stroke(); c.lineWidth = 4; c.strokeStyle = '#7fe08a'; c.beginPath(); c.arc(q.x, y, 20, -TAU / 4, -TAU / 4 + (o.revive / need) * TAU); c.stroke(); text(`${Math.ceil(need - o.revive)}`, q.x, y + 5, 14, '#b8ffc0'); text(mine ? '친구가 옆에 서면 일어나요' : `${o.name} · 옆에 서서 일으켜 주세요`, q.x, y - 28, 13, '#ffd0d0'); if (o.revives) text(`부활 ${o.revives}회`, q.x, y + 36, 11, '#b8ffc0'); continue; }
-    r.bar(c, q.x, y, 34, Math.max(0, Math.min(1, o.hp / o.maxHp)), o); if (!mine) text(world.pvp ? `⚔ ${o.name}` : o.choosing ? `${o.name} · 고르는 중` : o.name, q.x, y - (top ? -20 : 7), 12, world.pvp ? '#ffb3b3' : o.color ?? '#fff');
+    r.bar(c, q.x, y, 34, Math.max(0, Math.min(1, o.hp / o.maxHp)), o); if (!mine) text(world.pvp ? `⚔ ${o.name}` : o.name, q.x, y - (top ? -20 : 7), 12, world.pvp ? '#ffb3b3' : o.color ?? '#fff');
   }
   if (cam.view === 'first' && !p.down) r.bar(c, w / 2, 112, 150, Math.max(0, p.hp / p.maxHp), p); if (cam.view === 'first' && p.down) text('친구가 옆에 서면 일어나요', w / 2, h * 0.42, 18, '#ffd0d0');
   if (cam.turning) { // 안 보이는 쪽에서 다가오는 것: 화면 가장자리가 붉어진다
@@ -32,6 +34,15 @@ export function overlay(r, world, seen, dt, top) {
   arrows(r, c, world, p, at, text, time);
   hits.drawLines(c, w, h, (f) => at(f.x, f.y, 10) ?? { x: w / 2, y: h }); if (art.shake) { c.fillStyle = `rgba(210,20,30,${art.shake})`; c.fillRect(0, 0, w, h); }
   if (r.wipe > 0) { c.fillStyle = `rgba(255,250,235,${Math.min(1, r.wipe < 0.7 ? r.wipe / 0.7 : (1.3 - r.wipe) / 0.4)})`; c.fillRect(0, 0, w, h); } // 지역이 바뀌는 빛
+}
+
+/** 모래시계의 도트 한 칸: 머리만 하게 (머리 높이 약 11을 14칸으로) */
+const sand = (k) => Math.max(0.8, (k * 11) / 14);
+/** 기술을 고르는 동안 머리 위의 작은 모래시계 (사용자 요청 2026-12-28). 1.6초마다 모래가 다 떨어지고 뒤집힌다. u = 도트 한 칸 */
+function hourglass(c, x, y, u, time) {
+  const k = (time % 2) / 1.6; const turn = k > 1 ? ((k - 1) / 0.25) * Math.PI : 0; const run = Math.min(1, k); c.save(); c.globalAlpha = 0.85; c.translate(x, y); c.rotate(turn); const b = (i, j, w, h, color) => { c.fillStyle = color; c.fillRect(i * u, j * u, w * u, h * u); };
+  b(-5, -8, 10, 4, INK); b(-5, 4, 10, 4, INK); [4, 3, 2, 1.6, 1.6, 2, 3, 4].forEach((w, i) => b(-w - 0.8, i - 4, w * 2 + 1.6, 1.1, INK)); b(-4, -7, 8, 2, '#c98a3c'); b(-4, 5, 8, 2, '#c98a3c'); b(-4, -7, 8, 0.8, '#ffd98a'); const glass = [3, 3, 2, 1, 0.5, 0.5, 1, 2, 3, 3]; glass.forEach((w, i) => b(-w, i - 5, w * 2, 1, '#cfe8f4')); const upper = Math.round((1 - run) * 4); const lower = Math.round(run * 4);
+  for (let i = 0; i < upper; i++) { const w = glass[3 - i]; b(-w, -2 - i, w * 2, 1, '#ffc23c'); } for (let i = 0; i < lower; i++) { const w = glass[9 - i]; b(-w, 4 - i, w * 2, 1, '#ffc23c'); } if (run < 1) b(-0.5, -1, 1, 5, '#ffc23c'); c.restore();
 }
 
 /** 화면 밖에 있는 것의 방향. 보스는 방향만, 친구는 얼굴·이름·거리, 목표와 구름은 하늘색·보라색 */

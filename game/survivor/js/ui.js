@@ -1,9 +1,9 @@
 // 판타지 서바이벌 화면 부품: 혼자 하기(app.js)와 같이 하기(room-view.js)가 같이 쓴다
-import { HEROES, MAPS, MISSIONS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, ALL_BOSSES, SLOTS, FUSIONS, MAX_LEVEL, powerOf, fuseStep, skillName, CLASS_BONUS_TEXT, GROWTH_TEXT, CHARGE_LEVELS, statText } from './data.js?v=85c81603';
-import { ATLAS, ATLAS_SIZE } from './atlas.js?v=85c81603';
-import { ATLAS_URL } from './render.js?v=85c81603';
-import { skillOf } from './skill.js?v=85c81603';
-import { esc } from '../../common/util.js?v=85c81603';
+import { HEROES, MAPS, MISSIONS, CLASSES, SKILL_COOLDOWN, WEAPONS, PASSIVES, ALL_BOSSES, SLOTS, FUSIONS, MAX_LEVEL, powerOf, fuseStep, skillName, CLASS_BONUS_TEXT, GROWTH_TEXT, CHARGE_LEVELS, statText } from './data.js?v=ad8ddc6f';
+import { ATLAS, ATLAS_SIZE } from './atlas.js?v=ad8ddc6f';
+import { ATLAS_URL } from './render.js?v=ad8ddc6f';
+import { skillOf } from './skill.js?v=ad8ddc6f';
+import { esc } from '../../common/util.js?v=ad8ddc6f';
 
 export const clock = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 const picture = (name, size) => {

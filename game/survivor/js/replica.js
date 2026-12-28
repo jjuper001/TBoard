@@ -1,10 +1,11 @@
 // 같이 하기에서 참가한 사람의 세상: 받은 상태 두 개 사이를 이어 부드럽게 보여 주고, 내 캐릭터는 기다리지 않고 바로 움직인다
 // (DOM·네트워크 없음. render.js가 World와 똑같이 읽는다)
-import { Props } from './props.js?v=85c81603';
-import { PLAYER_SPEED, startAt } from './game.js?v=85c81603';
-import { hold } from './wall.js?v=85c81603';
-import { footing, openLand } from './terrain.js?v=85c81603';
-import { use, advance, canUse, skillOf } from './skill.js?v=85c81603';
+import { Props } from './props.js?v=ad8ddc6f';
+import { PLAYER_SPEED, startAt } from './game.js?v=ad8ddc6f';
+import { hold } from './wall.js?v=ad8ddc6f';
+import { footing, openLand } from './terrain.js?v=ad8ddc6f';
+import { COUNTER, threat, counterEvent } from './counter.js?v=ad8ddc6f';
+import { use, advance, canUse, skillOf } from './skill.js?v=ad8ddc6f';
 
 const DELAY = 0.12;     // 이만큼 지난 모습을 그린다 (늦게 온 상태를 기다릴 여유). 서버를 거치면 소식이 뜸해 더 길게 (wait)
 const mix = (a, b, k) => a + (b - a) * k;
@@ -39,7 +40,7 @@ export class Replica {
   useSkill() {
     const me = this.players[this.index];
     if (this.eye !== this.index || this.busy || this.time === null || !canUse(me)) return null;
-    const dir = { dx: me.dx, dy: me.dy }; this.events.push(...use(me, me.dx, me.dy, true, this.wall)); return dir;
+    const dir = { dx: me.dx, dy: me.dy }; if (this.countering && threat(this, me)) { me.guard = COUNTER.guard; this.events.push(counterEvent(this, me)); return { ...dir, counter: true }; } this.events.push(...use(me, me.dx, me.dy, true, this.wall)); return dir;
   }
   /** 받은 일. 내 스킬은 이미 보여 줬고, 남의 스킬은 그 사람의 몸짓으로 */
   take(events, eye) {
@@ -50,6 +51,7 @@ export class Replica {
         const p = this.players[e.pl]; if (p) p.guard = skillOf(p.hero).guard ?? 0;
         if (p && (e.kind === 'dash' || e.kind === 'jump')) { const { time, dist } = skillOf(p.hero); p.act = { kind: e.kind, t: 0, dur: time, dist, dx: e.dx, dy: e.dy }; }
       }
+      if (e.type === 'counter' && e.pl === this.index) continue; // 내 반격은 이미 보여 줬다
       this.events.push(e);
     }
   }
