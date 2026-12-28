@@ -1,27 +1,24 @@
-// 판타지 서바이벌 3D (시험판): 규칙·창·소리는 판타지 서바이벌 것을 그대로 쓰고, 그리기와 시점만 다르다. 지금은 풀숲 한 곳
-import { World, STEP } from '../../survivor/js/game.js?v=6e14160';
-import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from '../../survivor/js/data.js?v=6e14160';
-import { Renderer3D } from './render.js?v=6e14160';
-import { VIEWS, nextView } from './camera.js?v=6e14160';
-import { STAGE, clock, icon, slots, makeToast, SAY, heroGrid, openHero, statList, dealtList, sums, sumKey, Hud, Controls } from '../../survivor/js/ui.js?v=6e14160';
-import { makePanels, makeSoundButtons } from '../../survivor/js/panels.js?v=6e14160';
-import { guideButton, openGuide } from '../../survivor/js/guide.js?v=6e14160';
-import { randomLand } from '../../survivor/js/terrain.js?v=6e14160';
-import * as store from './store.js?v=6e14160';
-import * as sound from '../../survivor/js/sound.js?v=6e14160';
+// 판타지 서바이벌 3D 혼자 하기: 규칙·창·소리는 판타지 서바이벌 것을 그대로 쓰고, 그리기와 시점(stage.js)만 다르다. 같이 하기는 방 안에서(room.js)
+import { World, STEP } from '../../survivor/js/game.js?v=0a48b17c';
+import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from '../../survivor/js/data.js?v=0a48b17c';
+import { makeStage } from './stage.js?v=0a48b17c';
+import { STAGE, clock, icon, slots, makeToast, SAY, heroGrid, openHero, statList, dealtList, tourText, sums, sumKey, Hud, Controls } from '../../survivor/js/ui.js?v=0a48b17c';
+import { makePanels, makeSoundButtons } from '../../survivor/js/panels.js?v=0a48b17c';
+import { guideButton, openGuide } from '../../survivor/js/guide.js?v=0a48b17c';
+import { randomLand } from '../../survivor/js/terrain.js?v=0a48b17c';
+import * as store from './store.js?v=0a48b17c';
+import * as sound from '../../survivor/js/sound.js?v=0a48b17c';
 
 const root = document.getElementById('sv');
-root.innerHTML = STAGE; root.querySelector('.view').insertAdjacentHTML('afterend', '<canvas class="over"></canvas>'); root.insertAdjacentHTML('beforeend', '<button class="eye" data-a="view"></button>');
+root.innerHTML = STAGE;
 const $ = (s) => root.querySelector(s);
 const screen = $('.screen'); const hudEl = $('.hud'); const touch = $('.touch');
 const toast = makeToast($('.toast'));
-const saved = store.load(); const renderer = new Renderer3D($('.view'), $('.over'), saved.view); const camera = renderer.camera; const eye = $('.eye');
-const drawEye = () => { const v = VIEWS[camera.view]; eye.innerHTML = `<i>${v.icon}</i>${v.name}`; eye.setAttribute('aria-label', `시점 바꾸기 (지금 ${v.name})`); };
-function turnView() { camera.set(nextView(camera.view)); drawEye(); store.save({ view: camera.view }); }
+const saved = store.load(); const theater = makeStage(root, { person: () => world?.p, controls: () => controls }); const { renderer, camera } = theater;
 let hero = HEROES[saved.hero] ? saved.hero : 'leon';
 const sounds = makeSoundButtons();
 let world = null; let hud = null; let paused = false; let view = { w: 400, h: 700 };
-const controls = new Controls(touch, { active: () => world?.phase === 'play' && !paused, onTouch: sound.unlock, onDouble: () => { aim(); world?.useSkill(); } });
+const controls = new Controls(touch, { active: () => world?.phase === 'play' && !paused, onTouch: sound.unlock, onDouble: () => { theater.aim(); world?.useSkill(); } });
 const panels = makePanels({ screen, toast, controls, renderer });
 
 
@@ -36,17 +33,19 @@ function drawTitle() {
   screen.innerHTML = `
   <div class="menu">
     <header><a class="round" href="../" aria-label="게임 목록으로">‹</a><h1>판타지 서바이벌 3D</h1><span class="sounds">${sounds.html()}</span></header>
-    <p class="test">🧪 <b>시험판</b>이에요. 풀숲 한 곳에서 혼자 하기만 돼요. 오른쪽 위 단추(컴퓨터는 V)로 시점을 바꿔 보세요: 🦅 위에서 → 🏃 등 뒤에서 → 👁️ 일인칭</p>
+    <p class="test">일곱 지역을 지나며 버티는 입체 판이에요. 오른쪽 위 단추(컴퓨터는 V)로 시점을 바꿔 보세요: 🦅 위에서 → 🏃 등 뒤에서 → 👁️ 일인칭</p>
     <p class="lead">15분 동안 몰려오는 괴물을 버티고 밤의 군주를 쓰러뜨리세요</p>
     ${guideButton()}
     ${heroGrid(hero, best, `<p class="best">${b ? `최고 기록 ${b.win ? '👑 승리 ' : ''}${clock(b.time)} · 레벨 ${b.level} · ${b.kills.toLocaleString()}마리` : '아직 기록이 없어요'}</p>`)}
     <button class="cta" data-a="start">시작하기</button>
+    <a class="ghost" href="../play/">🤝 친구와 같이 하기 (함께 버티기 · 겨루기)</a>
     <details><summary>하는 법</summary><ul>
       <li>화면 아무 곳이나 누른 채 끌면 움직여요 (컴퓨터는 방향키나 WASD)</li>
       <li>등 뒤·일인칭에서는 위로 밀면 앞으로 가고, 옆으로 밀면 그쪽으로 돌아요. 달리면서 다른 손가락으로 끌면(컴퓨터는 마우스 오른쪽 단추, Q·E) 둘러볼 수 있어요. 안 보이는 쪽에서 괴물이 다가오면 화면 가장자리가 붉어져요</li>
       <li><b>더블 클릭</b>(두 번 빠르게 누르기, 컴퓨터는 스페이스도)하면 달리던 방향으로 그 캐릭터의 기술을 써요. 조이스틱 테두리의 초록 게이지가 다 차면 다시 쓸 수 있어요 (30초)</li>
       <li>공격은 저절로 나가요. 보석을 주워 레벨을 올리고 무기나 아이템을 하나 고르세요</li>
       <li>무기는 전사·도적·마법사 계열이 있어요. 내 직업과 같은 계열이면 더 세요 (${CLASS_BONUS_TEXT})</li>
+      <li>중간에 열리는 <b>특별 스테이지</b>를 깨면 다음 지역으로 넘어가요. 하늘색 화살표가 목표를 가리켜요</li>
       <li>무기 ${SLOTS}개, 아이템 ${SLOTS}개까지 들 수 있어요</li>
       <li>무기를 레벨 ${MAX_LEVEL}까지 키우고 짝이 되는 아이템을 들고 상자를 열면 무기가 진화해요. 짝 아이템은 무기에 합쳐져 효과만 남고, 빈 칸에는 새 무기나 아이템을 더 넣을 수 있어요</li>
       <li><b>합체</b>: 서로 어울리는 무기 둘을 모두 레벨 ${MAX_LEVEL}까지 키우고 상자를 열면 하나로 합쳐져 더 세지고 칸이 하나 비어요. 고르는 창의 🔗가 합쳐지는 무기예요</li>
@@ -63,8 +62,8 @@ function drawTitle() {
 function start() {
   store.save({ hero });
   renderer.reset();
-  world = new World(hero, { view, map: randomLand('tour') }); world.map = 'forest'; world.order = ['forest']; // 풀숲 한 곳만
-  camera.yaw = 0; world.p.dx = 0; world.p.dy = -1; drawEye();
+  world = new World(hero, { view, map: randomLand('tour') }); // 일곱 지역을 섞은 순서로
+  camera.yaw = 0; world.p.dx = 0; world.p.dy = -1;
   sound.setHeat(0); sound.playMusic(world.map);
   paused = false; panels.close();
   hudEl.hidden = false; touch.hidden = false; root.classList.add('playing');
@@ -76,7 +75,7 @@ function start() {
 function drawHud() {
   const w = world; const boss = w.enemies.find((e) => e.boss && !e.dead);
   sound.setHeat(Math.min(1, w.t / 420)); sound.playMusic(boss ? 'boss' : w.map);
-  hud.draw({ xp: w.xp / w.xpNeed, level: w.level, t: w.t, kills: w.kills, boss: boss && { kind: boss.kind, ratio: boss.hp / boss.maxHp }, build: w, zone: '' }); controls.gauge(w.p.cool, w.p.charges);
+  hud.draw({ xp: w.xp / w.xpNeed, level: w.level, t: w.t, kills: w.kills, boss: boss && { kind: boss.kind, ratio: boss.hp / boss.maxHp }, build: w, zone: tourText(world) }); controls.gauge(w.p.cool, w.p.charges);
 }
 
 const showChoice = () => panels.choice(world.p, world.level - world.pendingLevels + 1);
@@ -104,7 +103,7 @@ function showResult() {
 }
 
 const tap = (e) => panels.settled(e?.detail === 0 ? 120 : 350); // 키보드는 조금 빨리
-eye.addEventListener('click', () => { if (world) turnView(); }); screen.addEventListener('click', act); hudEl.addEventListener('click', act);
+screen.addEventListener('click', act); hudEl.addEventListener('click', act);
 function act(ev) {
   const b = ev.target.closest('button'); if (!b) return;
   sound.unlock(); // 휴대폰은 누른 다음부터 소리를 낼 수 있다
@@ -137,19 +136,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 addEventListener('keydown', (e) => {
   if (!world || e.ctrlKey || e.metaKey || e.altKey) return;
   if (/^(Digit|Numpad)[1-4]$/.test(e.code) && world.phase === 'levelup') { if (tap({ detail: 0 })) pick(Number(e.code.slice(-1)) - 1); }
-  else if (e.code === 'KeyV' && !e.repeat) turnView();
   else if (e.code === 'Escape' || e.code === 'KeyP') { if (paused) resume(); else pause(); }
   else if ((e.code === 'Enter' || e.code === 'Space') && world.phase === 'chest') { e.preventDefault(); if (tap({ detail: 0 })) { world.closeChest(); showChoice(); } }
 });
-
-// ───── 둘러보기: 달리는 손가락 말고 다른 손가락, 마우스 오른쪽 단추, Q·E ─────
-const held = new Set(); addEventListener('keydown', (e) => held.add(e.code)); addEventListener('keyup', (e) => held.delete(e.code)); addEventListener('blur', () => held.clear());
-let drag = null;
-touch.addEventListener('pointerdown', (e) => { if (e.button === 2 || controls.finger?.id !== e.pointerId) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; if (e.button === 2 && controls.finger?.id === e.pointerId) controls.drop(); } });
-touch.addEventListener('pointermove', (e) => { if (drag?.id !== e.pointerId) return; camera.look((e.clientX - drag.x) * 0.007, (e.clientY - drag.y) * 0.004); drag.x = e.clientX; drag.y = e.clientY; });
-for (const t of ['pointerup', 'pointercancel']) touch.addEventListener(t, (e) => { if (drag?.id === e.pointerId) drag = null; });
-/** 멈춰 선 채 기술을 쓰면 바라보는 쪽으로 */
-function aim() { const p = world?.p; if (!p || !camera.turning || p.moving) return; const d = camera.steer({ x: 0, y: -1 }); p.dx = d.x; p.dy = d.y; }
 
 // ───── 돌리기 ─────
 function resize() { view = renderer.resize(innerWidth, innerHeight); if (world) world.view = view; }
@@ -162,7 +151,7 @@ function frame(now) {
   const live = world.phase === 'play' && !paused;
   if (live) {
     rest = Math.min(rest + dt, STEP * 4); // 느린 기기에서는 건너뛰지 않고 느려진다
-    while (rest >= STEP && world.phase === 'play') { world.update(camera.steer(controls.read())); rest -= STEP; }
+    while (rest >= STEP && world.phase === 'play') { world.update(theater.steer(controls.read())); rest -= STEP; }
     const events = world.events; world.events = [];
     renderer.take(events);
     for (const e of events) {
@@ -174,7 +163,7 @@ function frame(now) {
     else if (world.phase === 'over' || world.phase === 'win') showResult();
   }
   panels.tick();
-  renderer.weapons = world.weapons; if (live && camera.turning) camera.look((held.has('KeyE') - held.has('KeyQ')) * dt * 2.2, 0); renderer.draw(world, live ? dt : 0, live || world.phase === 'chest' ? dt : 0, live ? controls.read() : { x: 0, y: 0 });
+  renderer.weapons = world.weapons; theater.draw(world, live ? dt : 0, live || world.phase === 'chest' ? dt : 0, live);
 }
 
 resize();

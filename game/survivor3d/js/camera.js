@@ -12,9 +12,11 @@ export const nextView = (v) => ORDER[(ORDER.indexOf(v) + 1) % ORDER.length];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const mix = (a, b, k) => a + (b - a) * k;
 
-/** 완만한 언덕. 보이는 것만이고 규칙은 평평한 땅 그대로. 그림자 계산과 땅 모양이 같은 식을 쓴다 */
+/** 완만한 언덕. 보이는 것만이고 규칙은 평평한 땅 그대로. 그림자 계산과 땅 모양이 같은 식을 쓴다. hills = 지역마다의 높낮이(region.js) */
+let hills = 1;
+export const setHills = (k) => { hills = k; };
 export function height(x, y) {
-  return 13 * Math.sin(x / 173 + 1.3) * Math.cos(y / 211) + 8 * Math.sin((x + y) / 97) + 4 * Math.sin(x / 53 - y / 71 + 2);
+  return hills * (13 * Math.sin(x / 173 + 1.3) * Math.cos(y / 211) + 8 * Math.sin((x + y) / 97) + 4 * Math.sin(x / 53 - y / 71 + 2));
 }
 
 export class Camera {
