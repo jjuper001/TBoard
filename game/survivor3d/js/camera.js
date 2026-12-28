@@ -2,7 +2,7 @@
 // 자리: 게임의 (x, y)가 바닥의 (x, z), 높이가 y. yaw = 바라보는 쪽(0이면 게임의 위쪽, 화면 위 = -z)
 export const VIEWS = {
   top: { name: '위에서', icon: '🦅', pitch: 1.22, far: 0, up: 8, fov: 0.62 },   // far 0 = 화면에 보이는 넓이로 정한다
-  back: { name: '등 뒤에서', icon: '🏃', pitch: 0.36, far: 165, up: 30, fov: 0.95 },
+  back: { name: '등 뒤에서', icon: '🏃', pitch: 0.47, far: 250, up: 28, fov: 0.95 },
   first: { name: '일인칭', icon: '👁️', pitch: 0.06, far: 0.1, up: 31, fov: 1.2 },
 };
 export const ORDER = Object.keys(VIEWS);

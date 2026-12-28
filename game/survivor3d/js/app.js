@@ -1,14 +1,14 @@
 // 판타지 서바이벌 3D (시험판): 규칙·창·소리는 판타지 서바이벌 것을 그대로 쓰고, 그리기와 시점만 다르다. 지금은 풀숲 한 곳
-import { World, STEP } from '../../survivor/js/game.js?v=285da19';
-import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from '../../survivor/js/data.js?v=285da19';
-import { Renderer3D } from './render.js?v=285da19';
-import { VIEWS, nextView } from './camera.js?v=285da19';
-import { STAGE, clock, icon, slots, makeToast, SAY, heroGrid, openHero, statList, dealtList, sums, sumKey, Hud, Controls } from '../../survivor/js/ui.js?v=285da19';
-import { makePanels, makeSoundButtons } from '../../survivor/js/panels.js?v=285da19';
-import { guideButton, openGuide } from '../../survivor/js/guide.js?v=285da19';
-import { randomLand } from '../../survivor/js/terrain.js?v=285da19';
-import * as store from './store.js?v=285da19';
-import * as sound from '../../survivor/js/sound.js?v=285da19';
+import { World, STEP } from '../../survivor/js/game.js?v=e9d50f6';
+import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from '../../survivor/js/data.js?v=e9d50f6';
+import { Renderer3D } from './render.js?v=e9d50f6';
+import { VIEWS, nextView } from './camera.js?v=e9d50f6';
+import { STAGE, clock, icon, slots, makeToast, SAY, heroGrid, openHero, statList, dealtList, sums, sumKey, Hud, Controls } from '../../survivor/js/ui.js?v=e9d50f6';
+import { makePanels, makeSoundButtons } from '../../survivor/js/panels.js?v=e9d50f6';
+import { guideButton, openGuide } from '../../survivor/js/guide.js?v=e9d50f6';
+import { randomLand } from '../../survivor/js/terrain.js?v=e9d50f6';
+import * as store from './store.js?v=e9d50f6';
+import * as sound from '../../survivor/js/sound.js?v=e9d50f6';
 
 const root = document.getElementById('sv');
 root.innerHTML = STAGE; root.querySelector('.view').insertAdjacentHTML('afterend', '<canvas class="over"></canvas>'); root.insertAdjacentHTML('beforeend', '<button class="eye" data-a="view"></button>');
