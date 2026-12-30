@@ -1,19 +1,19 @@
 // 판타지 서바이벌 그리기 (캔버스). world(혼자·판을 여는 사람은 World, 참가한 사람은 Replica)를 읽기만 하고, 생긴 일로 번쩍임·숫자를 만든다
-import { grow, isMine } from './codec.js?v=ad8ddc6f';
-import { ATLAS, ATLAS_VERSION } from './atlas.js?v=ad8ddc6f';
-import { cloudFrom } from './pvp.js?v=ad8ddc6f';
-import { gemSize } from './game.js?v=ad8ddc6f';
-import { BOSS_POWER, BOSS_MOVES, BOSS_WALL, reviveTime, HEROES, ULTS, ULT_COLOR } from './data.js?v=ad8ddc6f';
-import { drawUlt, drawUltHero, route } from './ultfx.js?v=ad8ddc6f';
-import { PFX, PFX_VERSION } from './pfx.js?v=ad8ddc6f';
-import { Gait } from './gait.js?v=ad8ddc6f';
-import { PropArt, LOW_DECO } from './propfx.js?v=ad8ddc6f';
-import { MOVES } from './boss.js?v=ad8ddc6f';
-import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=ad8ddc6f';
-import { boomLife, drawBoom, drawFireball, drawBurning, drawTrap } from './firefx.js?v=ad8ddc6f';
-import { Hits } from './hitfx.js?v=ad8ddc6f';
-import { crowdPlan, weakShot, weakZone, weakAura, weakFx } from './crowd.js?v=ad8ddc6f';
-import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=ad8ddc6f';
+import { grow, isMine } from './codec.js?v=b6a97c13';
+import { ATLAS, ATLAS_VERSION } from './atlas.js?v=b6a97c13';
+import { cloudFrom } from './pvp.js?v=b6a97c13';
+import { gemSize } from './game.js?v=b6a97c13';
+import { BOSS_POWER, BOSS_MOVES, BOSS_WALL, reviveTime, HEROES, ULTS, ULT_COLOR } from './data.js?v=b6a97c13';
+import { drawUlt, drawUltHero, route } from './ultfx.js?v=b6a97c13';
+import { PFX, PFX_VERSION } from './pfx.js?v=b6a97c13';
+import { Gait } from './gait.js?v=b6a97c13';
+import { PropArt, LOW_DECO } from './propfx.js?v=b6a97c13';
+import { MOVES } from './boss.js?v=b6a97c13';
+import { PICK_FX, drawPick, drawTreasure, drawTreasureGlow } from './pickfx.js?v=b6a97c13';
+import { boomLife, drawBoom, drawFireball, drawBurning, drawTrap } from './firefx.js?v=b6a97c13';
+import { Hits } from './hitfx.js?v=b6a97c13';
+import { crowdPlan, weakShot, weakZone, weakAura, weakFx } from './crowd.js?v=b6a97c13';
+import { hash, patches, edgeAt, onPatch, under, isMix, mixAt, regionAt, REGIONS } from './terrain.js?v=b6a97c13';
 
 const TAU = Math.PI * 2;
 const PFX_URL = `${new URL('../img/pfx.webp', import.meta.url).href.split('?')[0]}?v=${PFX_VERSION}`;

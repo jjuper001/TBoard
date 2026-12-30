@@ -1,7 +1,7 @@
 // 1945 FF의 셰이더 (WebGL2, 라이브러리 없음). 땅과 바다는 점마다 빛을 쏘아 높이 지도(land.js)에 닿는 곳을 찾는다
 // 색과 분위기를 바꾸려면 아래 PALETTE만 고치면 된다 (docs/design/skies/base.md)
-import { TILE, TOP, TREE, CANOPY, CANOPY_TILE } from './land.js?v=ad8ddc6f';
-import { program, batch } from '../../survivor3d/js/gl.js?v=ad8ddc6f';
+import { TILE, TOP, TREE, CANOPY, CANOPY_TILE } from './land.js?v=b6a97c13';
+import { program, batch } from '../../survivor3d/js/gl.js?v=b6a97c13';
 export { program, batch };
 
 /** 화면의 색 전부. 줄마다 어두운 쪽 → 밝은 쪽 */
@@ -18,6 +18,8 @@ export const RAMPS = { fire: ['#8e2b34', '#d2483f', '#ee7c30', '#fbb244', '#ffe0
 export const RAMP = Object.fromEntries(Object.keys(RAMPS).map((k, i) => [k, i]));
 /** 한꺼번에 땅을 타고 퍼지는 충격파의 수 */
 export const WAVES = 4;
+/** 소용돌이와, 물 위로 솟은 바위(둘레에 거품)의 수. strike의 바다 판이 쓴다 */
+export const SWIRLS = 3; export const REEFS = 64;
 
 const f = (n) => Number(n).toFixed(3);
 const vec = (s) => `vec3(${[1, 3, 5].map((i) => f(parseInt(s.slice(i, i + 2), 16) / 255)).join(',')})`;
@@ -42,7 +44,7 @@ const FULL = `${HEAD} out vec2 v; void main(){ v = vec2((gl_VertexID<<1)&2, gl_V
 const FACE = `uniform mat4 M; uniform vec3 E, R, U, D; uniform vec2 Z;`;
 const DEPTH = `float deep(vec3 p){ float z = max(.5, dot(p - E, D)); return clamp((Z.x - Z.y/z)*.5 + .5, 0., .9999); }`;
 
-const WORLD = `${HEAD} in vec2 v; uniform vec3 E, R, U, D; uniform vec2 F, Z; uniform float T; uniform sampler2D L, C, N; uniform vec4 Q[${WAVES}], W[${WAVES}], B; uniform vec2 BD; out vec4 o;
+const WORLD = `${HEAD} in vec2 v; uniform vec3 E, R, U, D; uniform vec2 F, Z; uniform float T; uniform sampler2D L, C, N; uniform vec4 Q[${WAVES}], W[${WAVES}], B; uniform vec2 BD; uniform vec4 V[${SWIRLS}], G[${REEFS}]; out vec4 o;
 ${Object.entries(PALETTE).filter(([k]) => k !== 'air').map(([k, l]) => table(k.toUpperCase(), l)).join('\n')}
 // ── 땅의 높이 ──
 vec4 land(vec2 p){ return textureLod(L, p/${f(TILE)}, 0.); }
@@ -106,6 +108,10 @@ void main(){
     float dab = noise(vec2(w.x/46., w.y/13.) + T*.06); dab = dab*.6 + noise(vec2(w.x/17., w.y/5.) + T*.09)*.4; c = mix(c, SEA[max(0,i-1)], smoothstep(.55,.72,dab)*.38); c *= 1. - smoothstep(.42,.28,dab)*.14;
     if (t < FAR && g.r > -16.) { float slope = length(vec2(land(p+vec2(9.,0)).r - land(p-vec2(9.,0)).r, land(p+vec2(0,9.)).r - land(p-vec2(0,9.)).r))/18.; float shore = -g.r/clamp(slope, .05, .35) + (noise(w/8.+T*.35)-.5)*1.4, thin = max(.55, t*.0018); // 바닷가에서 떨어진 거리로 가는 거품 줄 둘
       if (shore < thin) c = mix(c, vec3(.92,.98,.94), .85); else if (abs(shore - 15. - sin(T*.8 + w.x*.012)*3.) < thin*.7 && noise(w/15.) > .45) c = mix(c, vec3(.80,.96,.92), .75); }
+    // 소용돌이: 가운데로 감기는 흰 물살. V = [x, z, 반지름, 세기]
+    for (int i = 0; i < ${SWIRLS}; i++) { if (V[i].z <= 0.) continue; vec2 a = p - V[i].xy; float r = length(a)/V[i].z; if (r > 1.) continue; float an = atan(a.y, a.x), l = log(max(r, .03)), arm = an*3. + l*5.2 + T*1.5, n = noise(vec2(an*2.5 + l*4. + T*.5, r*9.)); float e = (1.-r)*V[i].w; c = mix(c, r < .13 ? SEA[4] : SEA[r < .45 ? 3 : 2], min(1., e*1.6)*.55); float s = abs(fract(arm/6.28318 + n*.10) - .5)*2.; if (s < .16 + .10*(1.-r) && n > .22 && e > .10) c = s < .08 + .05*(1.-r) ? mix(SEA[0], vec3(.93,.99,1.), .75) : SEA[0]; else if (abs(fract(arm/6.28318*2. + n*.2) - .5) < .07 && e > .16) c = mix(c, SEA[0], .5); }
+    // 바위 둘레의 얕은 물과 거품. G = [x, z, 반지름, 무늬]
+    if (G[0].z > 0.) { float m = 1e6; for (int i = 0; i < ${REEFS}; i++) { if (G[i].z <= 0.) break; m = min(m, length(p - G[i].xy) - G[i].z); } if (m < 46.) { m += (noise(p/11. + T*.25) - .5)*9. + (noise(p/4.) - .5)*3.; float k = exp(-max(m, 0.)/15.); c = mix(c, mix(SEA[1], SEA[0], smoothstep(.45,.95,k)), smoothstep(.10,.75,k)*.85); float w = 1.1 + .9*noise(p/7. + T*.4); if (abs(m - 1.5) < w) c = vec3(.94,.99,1.); else if (abs(m - 10. - sin(T*.9 + p.x*.05)*2.) < .8 && noise(p/9. + 3.) > .42) c = vec3(.80,.96,.97); } }
     // 빛 조각은 화면의 가로 점으로: 가까이는 드문드문 흰 줄, 해 아래는 가득 반짝인다
     // 흰 물결 조각: 자리는 바다에, 모양은 늘 화면의 가로 줄
     float big = q*26.; vec2 cell = floor(p/big), spot = (cell + .5 + (vec2(hash(ivec2(cell)), hash(ivec2(cell)+77)) - .5)*.5)*big; vec3 to = vec3(spot.x, 0., spot.y) - E; vec2 at = (vec2(dot(to,R), dot(to,U))/dot(to,D)/F - v)/vec2(dFdx(v.x), dFdy(v.y)); float w0 = hash(ivec2(cell)+31); if (deep > 6. && far < .85 && w0 > .55 && abs(at.y) < .5 && abs(at.x) < 1.5 + w0*3.5 && sin(T*1.5 + w0*40.) > -.2) c = vec3(.92,.97,1.);
@@ -121,12 +127,15 @@ void main(){
     for (int i = 0; i < ${WAVES}; i++) { if (Q[i].w <= 0.) continue; vec2 a = foot - Q[i].xz; float r = length(a), an = atan(a.y,a.x), R = Q[i].w*(1. + (noise(vec2(an*3.,float(i)))-.5)*.03 + (noise(vec2(an*16.,float(i)+5.))-.5)*.018), w = max(W[i].x, dist*.008); for (int k = 0; k < 2; k++) { float x = (r - R*(k == 0 ? 1. : .80))/(w*(k == 0 ? 1. : .45)); if (abs(x) < 1. && b + .5 < W[i].y) c = abs(x) < .55 ? vec3(1.,.957,.87) : vec3(.945,.79,.565); } } }
   o = vec4(c, 1.); float z = dist*dot(d, D); gl_FragDepth = clamp((Z.x - Z.y/z)*.5 + .5, 0., .99998); }`;
 
+/** 판마다 다른 색: PALETTE의 줄을 look의 것으로 바꾼 셰이더 */
+export function shadersFor(look = {}) { const swap = Object.entries(look).map(([k, l]) => { if (l.length !== PALETTE[k]?.length) throw new Error(`색 ${k}의 수가 다르다`); return [table(k.toUpperCase(), PALETTE[k]), table(k.toUpperCase(), l)]; }); const fix = (s) => swap.reduce((t, [a, b]) => t.replace(a, b), s); return Object.fromEntries(Object.entries(SHADERS).map(([k, l]) => [k, l.map(fix)])); }
 export const SHADERS = {
   world: [FULL, WORLD],
+  // 색 k: 보통은 빨강·초록·파랑, 빨강이 -1이면 색 그림 T의 자리(초록·파랑 = 가로·세로), 2를 더한 색은 빛나는 면
   // 비행기·배: 세 단계의 납작한 빛 + 기체를 따라 흐르는 붓질. 투명도 0.5는 테두리를 두를 것이라는 표시(finish)
   mesh: [`${HEAD} layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 c; uniform mat4 M, W; out vec3 q, m, k, a; void main(){ vec4 w = W*vec4(p, 1.); q = w.xyz; m = mat3(W)*n; k = c; a = p; gl_Position = M*w; }`,
-    `${HEAD} in vec3 q, m, k, a; uniform vec3 E; uniform float H, S; out vec4 o; void main(){ vec3 d = q - E; float t = length(d); vec3 n = normalize(m); vec3 u = a*S; if (abs(u.x) < 3.7) u = vec3(u.z*.75 + u.x*.9, u.y*.6, u.x*1.1 + u.z*.10); bool paint = k.r > .9 && k.b < .4; float brush = paint ? .52 : noise(vec2(u.x*.34 + u.y*.5, u.z*1.15 + u.x*.30))*.62 + noise(vec2(u.x*.7 - u.y, u.z*2.0 + u.x*.6))*.38;
-      float l = dot(n, SUN)*.34 + n.y*.24 + .205 + (brush-.5)*1.25; if (paint) l += .16; if (abs(k.g-.604) < .004) l = 9.; vec3 c = l < .36 ? k*vec3(.41,.45,.55) : l < .56 ? k*vec3(.63,.66,.73) : min(vec3(1.), k*vec3(1.06,1.04,1.0)+.02); o = vec4(mix(haze(c, t*.6, d), vec3(1.), H), .5); }`],
+    `${HEAD} in vec3 q, m, k, a; uniform vec3 E; uniform float H, S, J; uniform sampler2D T; out vec4 o; void main(){ vec3 d = q - E; bool art = k.r < -.5, lit = k.r > 1.5; vec3 K = art ? pow(texture(T, k.gb).rgb, vec3(.64)) : lit ? k - 2. : k; float t = length(d); vec3 n = normalize(m); vec3 u = a*S; if (abs(u.x) < 3.7) u = vec3(u.z*.75 + u.x*.9, u.y*.6, u.x*1.1 + u.z*.10); bool paint = !art && !lit && k.r > .9 && k.b < .4; float brush = art || S == 0. ? .56 : paint ? .52 : noise(vec2(u.x*.34 + u.y*.5, u.z*1.15 + u.x*.30))*.62 + noise(vec2(u.x*.7 - u.y, u.z*2.0 + u.x*.6))*.38;
+      float l = dot(n, SUN)*.34 + n.y*.24 + .205 + J + (brush-.5)*1.25; if (paint) l += .16; if (lit || abs(k.g-.604) < .004) l = 9.; vec3 c = l < .36 ? K*vec3(.41,.45,.55) : l < .56 ? K*vec3(.63,.66,.73) : min(vec3(1.), K*vec3(1.06,1.04,1.0)+.02); o = vec4(mix(haze(c, t*.6, d), vec3(1.), H), .5); }`],
   // 연기·불·물보라 덩어리: 둥근 공처럼 빛을 받고 서로 겹쳐 뭉게뭉게 이어진다. b = [색 줄, 무늬, 밝기, 옅어진 만큼]
   blob: [`${HEAD} layout(location=0) in vec2 q; layout(location=1) in vec4 a; layout(location=2) in vec4 b; ${FACE} out vec2 v; flat out vec4 k, s; void main(){ v = q*2.3; k = b; s = a; gl_Position = M*vec4(a.xyz + (R*v.x + U*v.y)*a.w, 1.); }`,
     `${HEAD} in vec2 v; flat in vec4 k, s; ${FACE} ${table('P', Object.values(RAMPS).flat())} out vec4 o; ${DEPTH}
@@ -142,11 +151,15 @@ export const SHADERS = {
   flame: [`${HEAD} layout(location=0) in vec2 q; layout(location=1) in vec4 a; layout(location=2) in vec4 b; uniform mat4 M; uniform vec2 S; flat out vec2 A, B; flat out vec3 k; void main(){ vec4 p = M*vec4(a.xyz,1.), r = M*vec4(b.xyz,1.); if (p.w < 1. || r.w < 1.) { gl_Position = vec4(2.,2.,2.,1.); return; } A = (p.xy/p.w*.5+.5)*S; B = (r.xy/r.w*.5+.5)*S; float w = max(1., a.w*b.w*S.y*.62/p.w); vec2 u = B - A; if (length(u) < w*1.4) { u = (length(u) < .01 ? vec2(0.,-1.) : normalize(u))*w*1.4; B = A + u; } vec2 x = normalize(u), y = vec2(-x.y,x.x); k = vec3(w, p.z/p.w, r.z/r.w); vec2 z = mix(A - x*w*1.2, B + x*2., q.x+.5) + y*q.y*w*2.4; gl_Position = vec4(z/S*2.-1., 0., 1.); }`,
     `${HEAD} flat in vec2 A, B; flat in vec3 k; out vec4 o; void main(){ vec2 a = gl_FragCoord.xy - A, b = B - A; float t = clamp(dot(a,b)/dot(b,b), 0., 1.), r = k.x*(.78 + .32*sin(min(t*3.4,1.571)))*mix(1., .10, pow(t, 1.6)), d = length(a - b*t)/r; if (d > 1.05 || bayer(gl_FragCoord.xy) < (t-.50)*2.0) discard; float h = d*.85 + t*.75; o = vec4(h < .62 ? vec3(1.,1.,.96) : h < .82 ? vec3(1.,.90,.52) : h < .98 ? vec3(1.,.74,.30) : vec3(.95,.50,.17), 1.); gl_FragDepth = clamp(mix(k.y,k.z,t)*.5+.5 - .00002, 0., 1.); }`],
   // 가는 줄: 날개 끝의 흰 줄, 총알, 불티
+// 총알: 늘 맨 위에. b = 빛깔 (skies에서는 안 쓰고 strike가 쓴다)
+  orb: [`${HEAD} layout(location=0) in vec2 q; layout(location=1) in vec4 a; layout(location=2) in vec4 b; ${FACE} out vec2 v; flat out vec4 k; void main(){ v = q*2.2; k = b; gl_Position = M*vec4(a.xyz + (R*v.x + U*v.y)*a.w, 1.); }`, `${HEAD} in vec2 v; flat in vec4 k; out vec4 o; void main(){ float r = length(v); if (r > 1.) discard; o = vec4(r < .44 ? vec3(1.) : r < .76 ? k.rgb : r < .90 ? k.rgb*.55 : vec3(.10,.05,.16), 1.); }`],
+  // 이펙트 그림 한 장: a = 자리와 도는 각, b = 가운데에서 왼쪽 위까지, c = 너비·높이, d = 그림에서의 자리
+  sprite: [`${HEAD} layout(location=0) in vec2 q; layout(location=1) in vec4 a; layout(location=2) in vec4 b; layout(location=3) in vec4 d; ${FACE} uniform vec2 W; out vec2 v; void main(){ vec2 e = q + .5; vec2 w = b.xy + vec2(e.x*b.z, -e.y*b.w); float s = sin(a.w), c = cos(a.w); w = vec2(w.x*c - w.y*s, w.x*s + w.y*c); v = (d.xy + e*d.zw)/W; gl_Position = M*vec4(a.xyz + R*w.x + U*w.y, 1.); }`, `${HEAD} in vec2 v; uniform sampler2D T; out vec4 o; void main(){ vec4 c = texture(T, v); if (c.a < .45) discard; o = vec4(c.rgb, 1.); }`],
   line: [`${HEAD} layout(location=0) in vec2 q; layout(location=1) in vec4 a; layout(location=2) in vec4 b; layout(location=3) in vec4 c; uniform mat4 M; uniform vec2 S; flat out vec4 k; void main(){ k = c; vec4 p = M*vec4(a.xyz,1.), r = M*vec4(b.xyz,1.); if (p.w < 1. && r.w < 1.) { gl_Position = vec4(2.,2.,2.,1.); return; } if (p.w < 1.) p = mix(r, p, (r.w-1.)/(r.w-p.w)); if (r.w < 1.) r = mix(p, r, (p.w-1.)/(p.w-r.w)); vec2 u = (r.xy/r.w - p.xy/p.w)*S; u = length(u) < 1e-4 ? vec2(1.,0.) : normalize(u); vec4 z = q.x < 0. ? p : r; float w = max(2.3, (q.x < 0. ? a.w : b.w)*S.y*1.6/z.w); gl_Position = z + vec4((vec2(-u.y,u.x)*q.y*w + u*q.x*max(.8, c.w > 1. ? w : .8))/S*2.*z.w*.5, 0., 0.); }`, `${HEAD} flat in vec4 k; out vec4 o; void main(){ o = vec4(k.rgb, 1.); }`],
   // 충격 고리: a = 자리와 반지름, b = 누운 방향과 두께, c = 색과 [1보다 크면 점으로 비치는 고리, 아니면 진하기]
   ring: [`${HEAD} layout(location=0) in vec2 q; layout(location=1) in vec4 a; layout(location=2) in vec4 b; layout(location=3) in vec4 c; uniform mat4 M; out vec2 v; flat out vec4 k; flat out float t; void main(){ vec3 n = normalize(b.xyz); vec3 x = normalize(cross(n, abs(n.y) > .9 ? vec3(1,0,0) : vec3(0,1,0))), y = cross(n, x); v = q*2.2; k = c; t = b.w; gl_Position = M*vec4(a.xyz + (x*v.x + y*v.y)*a.w, 1.); }`,
     `${HEAD} in vec2 v; flat in vec4 k; flat in float t; out vec4 o; void main(){ float r = length(v); float e = atan(v.y,v.x); r += (noise(vec2(e*4., 3.)) - .5)*.022; if (r > 1. || r < 1.-t) discard; float see = k.a; if (see > 1.) { see -= 1.; ivec2 p = ivec2(gl_FragCoord.xy); if (((p.x + p.y) & 1) == 0) discard; } if (bayer(gl_FragCoord.xy) > see*1.1) discard; float x = abs((1.-r)/t*2.-1.); o = vec4(x < .6 ? k.rgb : k.rgb*vec3(.95,.82,.65), 1.); }`],
   // 마무리: 비행기 둘레와 겹친 곳에 검은 테두리를 두르고 크게 늘린다
-  finish: [FULL, `${HEAD} uniform sampler2D A, B; uniform vec2 Z; uniform float S; out vec4 o; float far(ivec2 p){ return Z.y/(Z.x - (texelFetch(B, p, 0).r*2.-1.)); }
-    void main(){ ivec2 p = ivec2(gl_FragCoord.xy/S), m = textureSize(A,0) - 1; vec4 c = texelFetch(A, p, 0); float z = far(p); bool edge = false; for (int i = 0; i < 4; i++) { ivec2 q = clamp(p + ivec2[4](ivec2(1,0),ivec2(-1,0),ivec2(0,1),ivec2(0,-1))[i], ivec2(0), m); if (texelFetch(A, q, 0).a < .75) { float n = far(q); if ((c.a > .75 || n < 230.) && z - n > max(c.a < .75 ? 1.3 : .9, n*.012)) edge = true; } } o = vec4(edge ? vec3(.085,.07,.145) : c.rgb, 1.); }`],
+  finish: [FULL, `${HEAD} uniform sampler2D A, B; uniform vec2 Z; uniform float S, N; out vec4 o; float far(ivec2 p){ return Z.y/(Z.x - (texelFetch(B, p, 0).r*2.-1.)); }
+    void main(){ ivec2 p = ivec2(gl_FragCoord.xy/S), m = textureSize(A,0) - 1; vec4 c = texelFetch(A, p, 0); float z = far(p); bool edge = false; for (int i = 0; i < 4; i++) { ivec2 w = ivec2[4](ivec2(1,0),ivec2(-1,0),ivec2(0,1),ivec2(0,-1))[i], q = clamp(p + w, ivec2(0), m), r = clamp(p - w, ivec2(0), m); if (texelFetch(A, q, 0).a < .75) { float n = far(q); if ((c.a > .75 || n < N) && z - n - (c.a < .75 && texelFetch(A, r, 0).a < .75 ? max(0., far(r) - z)*1.6 : 0.) > max(c.a < .75 ? 1.3 : .9, n*.012)) edge = true; /* 스쳐 보이는 판은 뒤쪽도 같은 기울기로 멀어지므로 그만큼 빼야 윗면이 통째로 까매지지 않는다 */ } } o = vec4(edge ? vec3(.085,.07,.145) : c.rgb, 1.); }`],
 };
