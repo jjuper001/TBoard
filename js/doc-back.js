@@ -32,7 +32,8 @@ export function docEntryPlan(state, prev, listHash, wasBehindList, wasReplaced =
   if (prev === null || /^#\/(login|signup)\b/.test(prev)) return { insert: true, behindIsList: true, inserted: true };
   const [path, query = ''] = prev.split('?');
   const samePlace = path === listHash;
-  const fromDoc = samePlace && new URLSearchParams(query).has('file'); // 바꿔치기가 아니면 앞 기록은 그 문서다
+  const q = new URLSearchParams(query);
+  const fromDoc = samePlace && (q.has('file') || q.has('read')); // 바꿔치기가 아니면 앞 기록은 그 문서다
   return { insert: false, behindIsList: samePlace && (!fromDoc || (wasReplaced && wasBehindList)), inserted: false };
 }
 
@@ -81,7 +82,7 @@ export function takeDocScroll(hash = location.hash) {
     const saved = JSON.parse(sessionStorage.getItem(SCROLL_KEY) ?? 'null');
     if (!saved) return 0;
     if (saved.hash === hash) { sessionStorage.removeItem(SCROLL_KEY); return Number(saved.y) || 0; }
-    if (!/[?&]file=/.test(hash)) sessionStorage.removeItem(SCROLL_KEY);
+    if (!/[?&](file|read)=/.test(hash)) sessionStorage.removeItem(SCROLL_KEY);
   } catch { /* 무시 */ }
   return 0;
 }

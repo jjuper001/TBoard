@@ -20,12 +20,21 @@ import {
   docSiteHref, isSafeSegment, listDocs, markdownToHtml, readDocText, docsRawPrefix, docExt,
   cachedDocDates, docDeletePath, docDeleteIndex, docDatesNote, fetchDocDates, formatDocDate, formatDocDateFull, sortDocs,
 } from './docs-board.js';
+import { openReader, readerSrcdoc, unlockSpeech } from './read-view.js';
 import { arrangeDocBack, goDocList, opensInSameWindow, rememberDocScroll, replaceDoc } from './doc-back.js';
 
 let sanitizer = null;
 const docsSanitizer = () => (sanitizer ??= createDocsSanitizer(createDOMPurify));
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fileHref = (slug, name) => `#/board/${encodeURIComponent(slug)}?file=${encodeURIComponent(name)}`;
+const readHref = (slug, name) => `#/board/${encodeURIComponent(slug)}?read=${encodeURIComponent(name)}`;
+// 읽어 주기: HTML·마크다운·글(txt). 표·설정 파일(csv·json·yml·log)은 읽지 않는다
+export const canRead = (name) => ['html', 'htm', 'md', 'markdown', 'txt', 'text'].includes(docExt(name));
+// 목록 카드의 작은 "읽기" 단추. 카드를 누르는 동작(문서 열기)은 그대로
+export function docReadLink(slug, name) {
+  if (!canRead(name) || !isSafeSegment(name)) return '';
+  return `<button class="doc-read" type="button" data-read="${esc(readHref(slug, name))}" aria-label="${esc(docTitle(name))} 읽어 주기">🔊 읽기</button>`;
+}
 let pdfUrl = null; // 지난 PDF 보기의 Blob 주소 (다음 화면에서 풀어 준다)
 let listSeq = 0; // 목록 그리기 차례 (늦게 도착한 수정일이 새 화면을 덮지 않게)
 
@@ -81,6 +90,8 @@ function docMoveActions(mv, checked, docPath, name) {
 export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn = globalThis.fetch, force = false, api = null, writeHref = null, postRow = null, afterRows = null, checked = null }) {
   closeDocFullscreen({ fromRoute: true });
   if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
+  const read = params.get('read');
+  if (read) return renderDocRead({ view, board, name: read, fetchFn });
   const file = params.get('file');
   if (file) return renderDocFile({ view, board, name: file, isCurrent, fetchFn });
   const again = (opts = {}) => renderDocsBoard({ view, board, params, isCurrent, fetchFn, api, writeHref, postRow, afterRows, checked, ...opts });
@@ -136,6 +147,7 @@ export async function renderDocsBoard({ view, board, params, isCurrent, fetchFn 
         </div>
         <div class="post-card-meta">${date ? `<span class="meta-date" title="${esc(formatDocDateFull(date))} 처음 올림">${esc(formatDocDate(date))}</span>` : ''}<span class="meta-author">${esc(kind.label)}</span><span class="meta-size">${esc(formatSize(f.size))}</span><span class="meta-name">${esc(f.name)}</span></div>
       </div>
+      ${docReadLink(board.slug, f.name)}
       ${actions}
     </li>`;
     };
@@ -260,6 +272,8 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
   }
   const kind = docKind(name);
   const info = DOC_KINDS[kind];
+  const readButton = canRead(name) ? '<button class="btn btn-small doc-read-open" type="button" id="doc-read">🔊 읽기</button>' : '';
+  const bindRead = () => view.querySelector('#doc-read')?.addEventListener('click', () => { unlockSpeech(); location.hash = readHref(board.slug, name); });
   const raw = docsRawUrl(path, name);
   // 파일 경로(Docs/폴더/파일) 글자는 주소처럼 보여 빼고 종류만 남긴다. 미리 볼 수 없는 형식·HTML에는 전체 화면 단추가 없다
   // HTML 문서는 화면 안에서 보지 않는다(작업 로그 43장): 예전 링크로 들어온 경우 새 창 열기 링크만 보여 준다
@@ -268,7 +282,7 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
     try { href = docSiteHref(path, name); } catch { /* 위 isSafeSegment가 걸러서 오지 않음 */ }
     document.title = `${docTitle(name)} - ${board.name} - J-Board`;
     view.innerHTML = `
-    <div class="doc-toolbar">${back}</div>
+    <div class="doc-toolbar">${back}${readButton}</div>
     <article class="post doc-view" data-kind="html">
       <header class="post-header">
         <h1 class="post-title"><span class="doc-kind" aria-hidden="true">${info.icon}</span>${esc(docTitle(name))}</h1>
@@ -277,12 +291,14 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
       <div class="doc-body" id="doc-body"><a class="btn doc-open-new" id="doc-open-new" href="${esc(href)}"${htmlTarget()}>${opensInSameWindow() ? '문서 열기' : '새 창에서 열기'}</a></div>
     </article>`;
     bindBack();
+    bindRead();
     return board.slug;
   }
   const fsButton = kind === 'other' ? ''
     : `<button class="btn btn-small doc-fs-open" type="button" id="doc-fs-open" aria-label="문서 전체 화면으로 보기">⛶ 전체 화면</button>`;
   const top = `
     <div class="doc-toolbar">${back}
+      ${readButton}
       ${fsButton}
     </div>
     <article class="post doc-view" data-kind="${esc(kind)}">
@@ -295,6 +311,7 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
     </article>`;
   view.innerHTML = top;
   bindBack();
+  bindRead();
   const article = view.querySelector('.doc-view');
   view.querySelector('#doc-fs-open')?.addEventListener('click', (e) => openDocFullscreen(article, e.currentTarget));
   view.querySelector('#doc-fs-close').addEventListener('click', () => closeDocFullscreen());
@@ -345,6 +362,38 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
   } catch (err) {
     fail(err);
   }
+  return board.slug;
+}
+
+// 읽어 주기 화면 (#/board/<주소>?read=<파일>): HTML은 이 사이트의 원래 문서를, 마크다운·글은 보기 화면과 같은 방식으로 바꿔 띄운다
+function renderDocRead({ view, board, name, fetchFn }) {
+  const listHash = `#/board/${encodeURIComponent(board.slug)}`;
+  arrangeDocBack(listHash, () => false);
+  // 앞 방문 기록(목록·보기 화면)으로. 방문 기록을 못 쓰는 경우만 목록 주소로
+  const close = () => { if (history.state?.docEntry) history.back(); else location.hash = listHash; };
+  document.title = `${docTitle(name)} 읽기 - ${board.name} - J-Board`;
+  openReader({
+    host: view, title: docTitle(name), docKey: `${board.slug}/${name}`, onClose: close,
+    load: async () => {
+      const path = cleanDocsPath(board.docsPath ?? '');
+      if (!isSafeSegment(name) || !canRead(name)) throw new DocsError('읽어 줄 수 없는 파일이에요.', { kind: 'badname' });
+      const kind = docKind(name);
+      if (kind === 'html') {
+        const src = new URL(docSiteHref(path, name), document.baseURI).href;
+        let res;
+        try { res = await fetchFn(src); } catch { throw new DocsError('파일을 받지 못했어요. 인터넷 연결을 확인해 주세요.', { kind: 'network' }); }
+        if (!res.ok) throw new DocsError(res.status === 404 ? '이 사이트에는 아직 그 문서가 없어요.' : `파일을 받지 못했어요 (응답 ${res.status}).`, { kind: 'http', status: res.status });
+        return { src };
+      }
+      const text = await readDocText(path, name, { fetch: fetchFn });
+      if (text.length > DOC_KINDS[kind].maxBytes) throw new DocsError('파일이 커서 읽어 줄 수 없어요.');
+      if (kind === 'markdown') {
+        const html = markdownToHtml(text, { rawBase: docsRawUrl(path), rawPrefix: docsRawPrefix(), linkFor: (file) => fileHref(board.slug, file) });
+        return { srcdoc: readerSrcdoc(docsSanitizer().sanitize(html)) };
+      }
+      return { srcdoc: readerSrcdoc(text.split(/\n\s*\n/).map((p) => `<p style="white-space:pre-wrap">${esc(p)}</p>`).join('')) };
+    },
+  });
   return board.slug;
 }
 

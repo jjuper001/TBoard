@@ -5,8 +5,9 @@ import {
   DEFAULT_POST_TYPE, postTypeInfo, writablePostTypes, defaultPostType, POST_SUB_TYPES, PAGE_MAX, CHAT_BOARD, isCollectionBoard, collectionsOn, arcadeTitle,
   POST_SORTS, DEFAULT_POST_SORT, LIST_STYLES, DEFAULT_LIST_STYLE, FEED_PAGE_SIZE, BOARD_TYPES, DEFAULT_BOARD_TYPE, FIXED_NORMAL_BOARDS, boardTypeInfo, boardTypeOf, aggregateBoards, aggregateCalendars, aggregateDocsBoards, mergeAggregatePage,
 } from './api.js';
-import { renderDocsBoard, openDocsPicker, closeDocFullscreen, docLink } from './docs-view.js';
-import { takeDocScroll } from './doc-back.js';
+import { renderDocsBoard, openDocsPicker, closeDocFullscreen, docLink, docReadLink } from './docs-view.js';
+import { takeDocScroll, rememberDocScroll } from './doc-back.js';
+import { closeReader, unlockSpeech } from './read-view.js';
 import { docsFullPath, cleanDocsPath, listDocs, cachedDocDates, fetchDocDates, DOC_KINDS, docExt, docTitle } from './docs-board.js';
 import { SUPABASE_URL, SUPABASE_KEY, DOCS_CHAT_ID, NAVER_MAP_CLIENT_ID, TSUMMON_URL, LAB_GAMES, PROD_HOST } from './config.js';
 import { renderRich } from './rich-view.js';
@@ -870,8 +871,17 @@ function docRow({ board, path, file, date }, { showBoard = true } = {}) {
           ${date ? `<span class="meta-date">${formatListDate(date)}</span>` : ''}
         </div>
       </div>
+      ${docReadLink(board.slug, file.name)}
     </li>`;
 }
+// 문서 목록의 "읽기" (문서 게시판·종합): 누른 그 순간에 음성을 열어 두고, 돌아올 위치를 기억한다
+document.addEventListener('click', (e) => {
+  const button = e.target.closest?.('button.doc-read');
+  if (!button) return;
+  unlockSpeech();
+  rememberDocScroll();
+  location.hash = button.dataset.read;
+});
 
 // ── 폴더 게시판 (게시판 종류 "폴더", R0012): 글 대신 하위 게시판 카드 목록 ───
 // 하위 게시판은 이 사람이 볼 수 있는 것만 (BOARDS = 서버가 준 게시판). 글쓰기 단추 없음
@@ -3465,6 +3475,7 @@ async function render() {
 
   // 문서 전체 화면이 열린 채 다른 화면으로 가면 닫는다 (앱 틀이 가려진 채 남지 않게)
   closeDocFullscreen({ fromRoute: true });
+  closeReader(); // 읽어 주던 화면을 떠나면 소리를 멈춘다
   // 채팅 화면을 떠나거나 다시 그릴 때는 실시간 연결을 먼저 끊는다
   if (chatCleanup) {
     chatCleanup();
