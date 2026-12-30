@@ -2,30 +2,30 @@
 // - 총알·적·보스는 움직이는 법이 정해져 있어서, 소식이 1초에 몇 번뿐이어도 같은 규칙으로 이어 그리면 부드럽다
 // - 내 비행기는 내 기기에서 바로 움직이고, 내가 맞았는지도 내 화면으로 본다(늦은 소식 때문에 억울하게 맞지 않게) → out에 담아 여는 사람에게 알린다
 // - 우리 총알은 모든 기기가 저마다 그린다. 피해는 여는 사람 기기의 것만 친다
-import { ME, FOES, SCROLL, DODGE, SPECIAL } from './data.js?v=6f6a9b96';
-import { Stage, clamp } from './rules.js?v=6f6a9b96';
-import { BOSSES } from './boss.js?v=6f6a9b96';
+import { ME, GRAZE, FOES, DODGE, BOMB } from './data.js?v=c8ab79b4';
+import { Stage, clamp } from './rules.js?v=c8ab79b4';
+import { BOSSES } from './boss.js?v=c8ab79b4';
 
-const STEP = 1 / 60; const KINDS = Object.keys(FOES); const PATHS = ['dive', 'side', 'hover', 'ground']; const MODES = ['fly', 'boss', 'dodge', 'win']; const COLORS = ['red', 'blue', 'amber']; const ITEMS = ['power', 'bomb'];
+const STEP = 1 / 60; const KINDS = Object.keys(FOES); const PATHS = ['dive', 'side', 'hover', 'ground']; const MODES = ['fly', 'boss', 'dodge', 'win']; const COLORS = ['red', 'blue', 'amber']; const ITEMS = ['power', 'bomb', 'evade'];
 const r1 = (n) => Math.round((n ?? 0) * 10) / 10; const r2 = (n) => Math.round((n ?? 0) * 100) / 100; const r3 = (n) => Math.round((n ?? 0) * 1000) / 1000;
 /** 보내지 않는 일: 저마다의 화면에서 만드는 것 */
-const OWN = new Set(['hit', 'hit3', 'gun', 'foegun', 'fade', 'boom3', 'through']);
+const OWN = new Set(['hit', 'hit3', 'gun', 'foegun', 'fade', 'boom3', 'through', 'graze']);
 export const worth = (e) => !OWN.has(e.type) && !e.ours;
 
 /** 놓치면 안 되는 일: 빠짐없이 가는 길로 보낸다 (나머지는 상태와 함께) */
-export const vital = (e) => ['warn', 'fight', 'three', 'back', 'down', 'rescue', 'bomb', 'special', 'break', 'pick', 'clear'].includes(e.type);
+export const vital = (e) => ['loop', 'drop', 'evade', 'glint', 'fire', 'warn', 'fight', 'three', 'back', 'down', 'rescue', 'bomb', 'break', 'pick', 'clear', 'extend', 'sortie'].includes(e.type);
 
 /** 상태를 글자로 (모두에게 같은 부분). 자리의 빠르기는 앞에 부른 때와 견준다 */
 export function snap(s) {
   const speed = (p) => { const o = p.told; const n = { t: s.t, u: p.u, v: p.v, x: p.x, y: p.y }; p.told = n; const dt = o ? s.t - o.t : 0; return dt > 0.01 && dt < 0.6 ? ['u', 'v', 'x', 'y'].map((k) => Math.round(clamp((n[k] - o[k]) / dt, -400, 400))) : [0, 0, 0, 0]; };
   const b = s.boss; const r = s.round;
   return JSON.stringify({
-    t: r3(s.t), c: [r2(s.cam.x), r2(s.cam.z)], m: MODES.indexOf(s.mode), k: r3(s.k3), s: s.score, o: s.over ? 1 : 0, d: s.done ? 1 : 0, l: r2(s.left), n: s.bonus ?? null,
-    p: s.players.map((p) => [r1(p.u), r1(p.v), r1(p.x), r1(p.y), ...speed(p), p.lives, p.bombs, p.power, r3(p.charge), r2(p.safe), p.down || p.away ? 1 : 0, Math.round(p.points), p.chute ? [r1(p.chute.u), r1(p.chute.v), r2(p.chute.t)] : 0]),
-    f: s.foes.map((f) => [f.id, KINDS.indexOf(f.kind), PATHS.indexOf(f.path), r1(f.u), r1(f.v), r3(f.t), r2(f.yaw), ...(f.path === 'dive' ? [r1(f.u0)] : f.path === 'side' ? [f.s, r2(f.delay)] : f.path === 'hover' ? [r1(f.u0), r1(f.goal), f.stay] : [f.cross ?? 0, r1(f.gx), r1(f.gz)])]),
+    t: r3(s.t), c: [r2(s.cam.x), r2(s.cam.z)], m: MODES.indexOf(s.mode), y: r2(s.intro), k: r3(s.k3), s: s.score, o: s.over ? 1 : 0, d: s.done ? 1 : 0, l: r2(s.left), n: s.bonus ?? null, x: [s.combo, r2(Math.max(0, s.comboLeft))],
+    p: s.players.map((p) => [r1(p.u), r1(p.v), r1(p.x), r1(p.y), ...speed(p), p.lives, p.bombs, p.power, r2(p.cd), r2(p.safe), p.down || p.away ? 1 : 0, Math.round(p.points), p.chute ? [r1(p.chute.u), r1(p.chute.v), r2(p.chute.t)] : 0, p.nimble]),
+    f: s.foes.map((f) => [f.id, KINDS.indexOf(f.kind), PATHS.indexOf(f.path), r1(f.u), r1(f.v), r3(f.t), r2(f.yaw), ...(f.path === 'dive' ? [r1(f.u0), f.sway, f.speed] : f.path === 'side' ? [f.s, r2(f.delay)] : f.path === 'hover' ? [r1(f.u0), r1(f.goal), f.stay] : [f.cross ?? 0, r1(f.gx), r1(f.gz)])]),
     b: b && [r3(b.t), r2(b.u), r2(b.v), Math.round(b.hp), r2(b.stun), b.gate, b.entered ? 1 : 0, b.dead ? 1 : 0, r3(b.bank), r2(b.deep), b.parts.map((p) => (p.dead ? 1 : 0)).join('')],
-    q: s.missiles.map((m) => [m.id, r1(m.u), r1(m.v), r2(m.a), r2(m.life), r2(m.chase), m.who ?? 0]), i: s.items.map((o) => [o.id, ITEMS.indexOf(o.kind), r1(o.u), r1(o.v)]), w: s.spouts.map((o) => [o.id, r1(o.u), r1(o.v), r2(o.t)]),
-    h: s.threats.map((m) => [m.id, m.kind === 'wall' ? 1 : 0, r1(m.x), r1(m.y), m.all, r3(m.t), m.r, r2(m.from)]), r: r && [r.how, r.side ?? '', r3(r.t), r.time, r.far],
+    q: s.missiles.map((m) => [m.id, r1(m.u), r1(m.v), r2(m.a), r2(m.life), Math.round(m.speed), m.who, m.lost ? 1 : 0, r2(m.k)]), g: s.glints.map((g) => [r1(g.o.u), r1(g.o.v), r2(g.t)]), z: s.heavy.map((o) => [o.id, r1(o.u0), r1(o.v0), r1(o.u), r1(o.v), r3(o.t)]), i: s.items.map((o) => [o.id, ITEMS.indexOf(o.kind), r1(o.u), r1(o.v)]), w: s.spouts.map((o) => [o.id, r1(o.u), r1(o.v), r2(o.t)]),
+    h: s.threats.map((m) => [m.id, m.kind === 'wall' ? 1 : 0, r1(m.x), r1(m.y), r2(m.all), r3(m.t), m.r, r2(m.from)]), r: r && [r.how, r.side ?? '', r3(r.t), r.time, r.far],
   });
 }
 const text = new TextEncoder(); const plain = new TextDecoder();
@@ -44,28 +44,30 @@ export function decode(buf) {
 export class Mirror extends Stage {
   constructor(o) { super(o); this.mirror = true; this.id = 1e6; this.clock = null; this.quiet = false; this.out = []; for (const p of this.players) p.remote = p.i !== this.index; }
   /** 이 화면에서 만드는 일만 (나머지는 여는 사람이 보내 준다) */
-  emit(type, o = {}) { if (!this.quiet && (OWN.has(type) || o.ours || type === 'hurt')) this.events.push({ type, ...o }); }
+  emit(type, o = {}) { if (!this.quiet && (OWN.has(type) || o.ours || ['hurt', 'loop', 'evade'].includes(type))) this.events.push({ type, ...o }); }
   get judged() { return this.quiet ? [] : super.judged; }
-  harm(f) { f.flash = 0.08; } gain() {} add() {} clear() {} rescue() {} spawn() {}
+  harm(f) { f.flash = 0.08; } helpers() {} near(p) { p.cd = Math.max(0, p.cd - GRAZE.cut); this.out.push({ type: 'graze' }); this.emit('graze', { u: p.u, v: p.v, pl: p.i }); } add() {} clear() {} rescue() {} spawn() {}
   hurt(p = this.p) { if (p.down || p.safe > 0 || this.over || this.done || this.mode === 'win') return false; p.safe = ME.safe; p.hurt = 0.5; this.out.push({ type: 'hurt' }); this.emit('hurt', { u: p.u, v: p.v, pl: p.i }); if (!this.three) this.bullets = this.bullets.filter((b) => Math.hypot(b.u - p.u, b.v - p.v) > 70); return true; }
-  bomb(p = this.p) { if (p.bombs < 1 || p.safe > ME.safe) return; p.bombs--; p.safe = Math.max(p.safe, 1.6); this.wipe(); this.out.push({ type: 'bomb' }); }
-  special(p = this.p) { if (p.charge < 1) return; p.charge = 0; this.out.push({ type: 'special' }); }
+  bomb(p = this.p) { if (p.bombs < 1 || p.loop !== null || p.safe > ME.safe) return; p.bombs--; p.loop = 0; p.safe = Math.max(p.safe, BOMB.loop + 0.9); this.out.push({ type: 'bomb' }); this.emit('loop', { u: p.u, v: p.v, pl: p.i }); }
+  evade(p = this.p) { if (!super.evade(p)) return false; this.out.push({ type: 'evade', side: p.side }); return true; }
+  barrage(dt, r) { if (!this.quiet) super.barrage(dt, r); }
+  locks(dt) { for (const g of this.glints) g.t += dt; }
   collect(dt) { for (const o of this.items) o.v -= 26 * dt; }
 
   step(dt, input = {}) {
-    if (this.clock === null) return; this.clock += dt; for (const p of this.players) { p.safe = Math.max(0, p.safe - dt); p.hurt = Math.max(0, p.hurt - dt); }
+    if (this.clock === null) return; this.clock += dt; if (this.intro > 0) { this.intro = Math.max(0, this.intro - dt); this.flow(dt); return; } this.ticks(dt); if (input.evade && !this.p.down) this.evade();
     if (!this.over) for (const p of this.alive) if (p.remote) this.glide(dt, p); else this.pilot(dt, input, p);
-    this.world(dt); if (this.three || this.k3 > 0) return; if (!this.over && !this.done) { for (const p of this.alive) this.guns(dt, p); if (!this.p.down) { if (input.bomb) this.bomb(); if (input.special) this.special(); } } this.flyShots(dt);
+    this.world(dt); if (this.three || this.k3 > 0) return; this.loops(dt); if (!this.over && !this.done) { for (const p of this.alive) this.guns(dt, p); if (!this.p.down) { if (input.bomb) this.bomb(); } } this.flyShots(dt);
   }
   /** 비행기와 우리 총알을 뺀 나머지를 한 걸음 */
   world(dt) {
-    this.t += dt; this.cam.z -= SCROLL * dt; this.left -= dt; this.k3 = clamp(this.k3 + (this.three ? dt : -dt) / DODGE.turn, 0, 1); if (this.three) { this.dodge(dt); return; } if (this.k3 > 0) { this.boss?.idle(dt); return; }
-    for (const f of this.foes) this.think(f, dt); this.boss?.step(dt); this.flyFoes(dt); this.collect(dt); this.foes = this.foes.filter((f) => !f.dead); for (const p of this.players) if (p.chute) p.chute.t += dt;
+    this.t += dt; this.flow(dt); this.left -= dt; this.comboLeft -= dt; this.k3 = clamp(this.k3 + (this.three ? dt : -dt) / DODGE.turn, 0, 1); if (this.three) { this.dodge(dt); return; } if (this.k3 > 0) { this.boss?.idle(dt); return; }
+    for (const f of this.foes) this.think(f, dt); this.boss?.step(dt); this.locks(dt); this.flyFoes(dt); this.collect(dt); this.foes = this.foes.filter((f) => !f.dead); for (const p of this.players) if (p.chute) p.chute.t += dt;
   }
   strafe(dt, r) { if (!this.quiet) super.strafe(dt, r); }
   /** 보스는 움직임만: 쏘기와 체력은 받은 대로 */
   rival() {
-    const b = new BOSSES[this.plan.foe](this); b.hit = (p) => { if (p && !p.body && !p.dead) p.flash = 0.07; else b.flash = 0.06; }; b.hurtPart = (p) => { p.flash = 0.07; }; b.three = () => {}; b.die = () => {}; b.fall = 0;
+    const b = new BOSSES[this.plan.foe](this); b.hit = (p) => { if (p && !p.body && !p.dead) p.flash = 0.07; else b.flash = 0.06; }; b.chip = () => { b.flash = 0.05; }; b.hurtPart = (p) => { p.flash = 0.07; }; b.three = () => {}; b.die = () => {}; b.fall = 0;
     b.fire = () => { for (const t of b.parts) if (!t.dead && ['turret', 'main', 'gun'].includes(t.kind)) { const p = this.alive.sort((x, y) => Math.hypot(x.u - t.u, x.v - t.v) - Math.hypot(y.u - t.u, y.v - t.v))[0]; if (p) t.yaw = Math.atan2(p.u - t.u, p.v - t.v) - Math.PI; } }; return b;
   }
 
@@ -73,22 +75,22 @@ export class Mirror extends Stage {
   apply(s) {
     const first = this.clock === null; this.happen(s.events); if (!first && s.t < this.heardT) return; this.heardT = s.t; // 늦게 온 것은 버린다
     if (first || s.t > this.clock || s.t < this.clock - 0.6) this.clock = s.t; else if (s.t < this.clock - 0.02) this.clock -= 0.003;
-    const mode = MODES[s.m] ?? 'fly'; const turned = mode === 'dodge' && this.mode !== 'dodge'; if (turned || (mode !== 'dodge' && this.mode === 'dodge')) { this.shots = []; this.rockets = []; this.beams = []; }
-    Object.assign(this, { t: s.t, mode, k3: s.k, score: s.s, over: !!s.o, done: !!s.d, left: s.l, bonus: s.n }); this.cam = { x: s.c[0], z: s.c[1] };
+    const mode = MODES[s.m] ?? 'fly'; const turned = mode === 'dodge' && this.mode !== 'dodge'; if (turned || (mode !== 'dodge' && this.mode === 'dodge')) { this.shots = []; this.rockets = []; this.beams = []; for (const p of this.players) p.loop = null; }
+    Object.assign(this, { t: s.t, mode, k3: s.k, score: s.s, over: !!s.o, done: !!s.d, left: s.l, bonus: s.n, intro: s.y, combo: s.x[0], comboLeft: s.x[1] }); this.cam = { x: s.c[0], z: s.c[1] };
     s.p.forEach((a, i) => {
-      const p = this.players[i]; if (!p) return; const [u, v, x, y, du, dv, dx, dy, lives, bombs, power, charge, safe, down, points, chute] = a; const back = p.down && !down && !!p.chute; /* 구조된 때만. 잠깐 끊겼다 돌아온 것이면 있던 자리 그대로 */ Object.assign(p, { lives, bombs, power, charge, down: !!down, points, chute: chute ? { u: chute[0], v: chute[1], t: chute[2] } : null });
-      if (p.remote) { p.safe = safe; p.to = { u, v, x, y, du, dv, dx, dy, age: 0 }; if (first || back || turned) Object.assign(p, { u, v, x, y }); } else { p.safe = Math.max(p.safe, safe); if (first || back) Object.assign(p, { u, v }); if (turned || first) Object.assign(p, { x, y }); }
+      const p = this.players[i]; if (!p) return; const [u, v, x, y, du, dv, dx, dy, lives, bombs, power, cd, safe, down, points, chute, nimble] = a; const back = p.down && !down && !!p.chute; /* 구조된 때만. 잠깐 끊겼다 돌아온 것이면 있던 자리 그대로 */ Object.assign(p, { lives, bombs, power, nimble, down: !!down, points, chute: chute ? { u: chute[0], v: chute[1], t: chute[2] } : null });
+      if (p.remote || first) p.cd = cd; if (p.remote) { p.safe = safe; p.to = { u, v, x, y, du, dv, dx, dy, age: 0 }; if (first || back || turned) Object.assign(p, { u, v, x, y }); } else { p.safe = Math.max(p.safe, safe); if (first || back) Object.assign(p, { u, v }); if (turned || first) Object.assign(p, { x, y }); }
     });
-    const old = new Map(this.foes.map((f) => [f.id, f])); this.foes = s.f.flatMap(([id, k, path, u, v, t, yaw, a, b, c]) => { const kind = KINDS[k]; if (!kind || !PATHS[path]) return []; const f = { id, kind, path: PATHS[path], r: FOES[kind].r, u, v, t, yaw, bank: old.get(id)?.bank ?? 0, pitch: 0, flash: old.get(id)?.flash ?? 0 }; Object.assign(f, f.path === 'dive' ? { u0: a, sway: 12, speed: 88 } : f.path === 'side' ? { s: a, delay: b } : f.path === 'hover' ? { u0: a, goal: b, stay: c } : { cross: a, gx: b, gz: c }); if (f.path === 'ground') this.onGround(f); return [f]; });
+    const old = new Map(this.foes.map((f) => [f.id, f])); this.foes = s.f.flatMap(([id, k, path, u, v, t, yaw, a, b, c]) => { const kind = KINDS[k]; if (!kind || !PATHS[path]) return []; const f = { id, kind, path: PATHS[path], r: FOES[kind].r, u, v, t, yaw, bank: old.get(id)?.bank ?? 0, pitch: 0, flash: old.get(id)?.flash ?? 0 }; Object.assign(f, f.path === 'dive' ? { u0: a, sway: b, speed: c } : f.path === 'side' ? { s: a, delay: b } : f.path === 'hover' ? { u0: a, goal: b, stay: c } : { cross: a, gx: b, gz: c }); if (f.path === 'ground') this.onGround(f); return [f]; });
     if (s.b) { const b = this.boss ??= this.rival(); const [t, u, v, hp, stun, gate, entered, dead, bank, deep, parts] = s.b; Object.assign(b, { t, u, v, hp, stun, gate, entered: !!entered, dead: !!dead, bank, deep }); b.parts.forEach((p, i) => { p.dead = parts[i] === '1'; }); b.seat(); } else this.boss = null;
-    this.bullets = s.bullets; this.missiles = s.q.map(([id, u, v, a, life, chase, who]) => ({ id, u, v, a, life, chase, who, hp: 8 })); this.items = s.i.map(([id, k, u, v]) => ({ id, kind: ITEMS[k] ?? 'power', u, v })); this.spouts = s.w.map(([id, u, v, t]) => ({ id, u, v, t, r: 14 }));
+    this.bullets = s.bullets; this.missiles = s.q.map(([id, u, v, a, life, speed, who, lost, k]) => ({ id, u, v, a, life, speed, who, k, lost: !!lost || (who === this.index && this.p.roll !== null) })); this.glints = s.g.map(([u, v, t]) => ({ o: { u, v }, t })); this.heavy = s.z.map(([id, u0, v0, u, v, t]) => ({ id, u0, v0, u, v, t: t + this.clock - s.t })); this.items = s.i.map(([id, k, u, v]) => ({ id, kind: ITEMS[k] ?? 'power', u, v })); this.spouts = s.w.map(([id, u, v, t]) => ({ id, u, v, t, r: 14 }));
     const was = new Map(this.threats.map((m) => [m.id, m])); this.threats = s.h.map(([id, wall, x, y, all, t, r, from]) => ({ id, kind: wall ? 'wall' : 'missile', x, y, all, t, r, from, d: 0, last: was.get(id)?.last }));
     if (s.r) { const [how, side, t, time, far] = s.r; this.round = { gun: this.round?.gun ?? 0, how, side: side || undefined, t, time, far, hits: 0, count: 0, wait: 9 }; }
-    this.quiet = true; for (let n = Math.min(36, Math.round((this.clock - s.t) / STEP)); n > 0; n--) this.world(STEP); this.quiet = false;
+    if (this.intro > 0) this.clock = s.t; this.quiet = true; for (let n = Math.min(36, Math.round((this.clock - s.t) / STEP)); n > 0; n--) this.world(STEP); this.quiet = false;
   }
   /** 여는 사람 기기에서 생긴 일 */
   happen(list) {
-    if (!Array.isArray(list)) return; for (const e of list) { if (typeof e?.type !== 'string' || (e.type === 'hurt' && e.pl === this.index)) continue; if (e.type === 'three' || e.type === 'back') this.deep = e.type === 'three'; else if (e.type === 'boom' && this.deep) continue; /* 3D로 바뀐 뒤에 늦게 온 위쪽 폭발은 카메라 앞을 가린다 */ this.events.push(e); const p = this.players[e.pl]; if (e.type === 'special' && p) for (let i = 0; i < SPECIAL.count; i++) this.rocket(0, (i % 2 ? 1 : -1) * (0.3 + i * 0.16), p); }
+    if (!Array.isArray(list)) return; for (const e of list) { if (typeof e?.type !== 'string' || (['hurt', 'loop', 'evade'].includes(e.type) && e.pl === this.index)) continue; if (e.type === 'three' || e.type === 'back') this.deep = e.type === 'three'; else if (e.type === 'boom' && this.deep) continue; /* 3D로 바뀐 뒤에 늦게 온 위쪽 폭발은 카메라 앞을 가린다 */ this.events.push(e); const p = this.players[e.pl]; if (e.type === 'loop' && p) p.loop = 0; if (e.type === 'drop' && p) this.volley(p, 0); if (e.type === 'evade' && p) Object.assign(p, { roll: 0, side: e.side < 0 ? -1 : 1 }); }
   }
   /** 여는 사람에게 알릴 내 자리 */
   report(dt) { const { p } = this; const o = this.sentAt; this.sentAt = { u: p.u, v: p.v, x: p.x, y: p.y }; return ['u', 'v', 'x', 'y'].map((k) => r1(p[k])).concat(['u', 'v', 'x', 'y'].map((k) => (o && dt > 0 && dt < 1 ? Math.round(clamp((p[k] - o[k]) / dt, -400, 400)) : 0))); }
@@ -97,5 +99,5 @@ export class Mirror extends Stage {
 /** 여는 사람 쪽: 참가한 사람의 소식을 판에 넣는다 */
 export function hearGuest(s, p, m) {
   if (m.type === 'at' && Array.isArray(m.p) && m.p.length === 8 && m.p.every(Number.isFinite)) { if (p.down) return; const [u, v, x, y, du, dv, dx, dy] = m.p; p.to = { u, v, x, y, du, dv, dx, dy, age: 0 }; } // 자리는 glide에서 화면 안으로 맞춘다
-  else if (m.type === 'hurt') { if (p.safe < 0.6) { p.safe = 0; s.hurt(p); } } else if ((m.type === 'bomb' || m.type === 'special') && !p.down && !s.three && s.k3 === 0 && !s.over && !s.done && s.mode !== 'win') s[m.type](p);
+  else if (m.type === 'hurt') { if (p.safe < 0.6) { p.safe = 0; s.hurt(p); } } else if (m.type === 'graze') { if (!p.down && !(p.graze > s.t)) { p.graze = s.t + 0.1; s.near(p); } } else if (m.type === 'evade') { if (p.cd < 0.8) p.cd = 0; s.evade(p, m.side < 0 ? -1 : 1); } else if (m.type === 'bomb' && !p.down && !s.three && s.k3 === 0 && !s.over && !s.done && s.mode !== 'win') s.bomb(p);
 }

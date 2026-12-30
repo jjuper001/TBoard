@@ -1,5 +1,5 @@
 // 보스: 무기를 하나씩 부술 수 있다. DOM 없음. 자리와 숫자는 data.js. 새 보스는 Boss를 이어받아 fire(무엇을 쏘나)와 three(체력 줄마다 어떤 3D)만 정한다
-import { IRONWING, DRAGON, SPOUT, CREW } from './data.js?v=6f6a9b96';
+import { IRONWING, DRAGON, SPOUT, CREW } from './data.js?v=c8ab79b4';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)); const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 class Boss {
   constructor(stage, data) {
@@ -19,7 +19,7 @@ class Boss {
   idle(dt) { this.tick(dt); this.sway(dt); this.seat(); }
   step(dt) {
     const s = this.stage; if (this.dead) { this.t += dt; this.sink(dt); this.fall -= dt; if (this.fall <= 0) { this.fall = 0.17; const a = s.rnd() * 2 - 1; const [w, h] = this.wreckage; s.emit('boom', { u: this.u + a * w, v: this.v + (s.rnd() * 2 - 1) * h, size: 0.6 + s.rnd() * 0.8 }); } this.seat(); return; }
-    if (!this.entered) { this.v = ease(this.v, this.home - 4, 0.9, dt); this.t += dt; this.seat(); if (this.v <= this.home || this.t > 5.5) { this.entered = true; this.t = 0; s.emit('fight'); } return; }
+    if (!this.entered) { this.v = ease(this.v, this.home - 4, 1.7, dt); this.t += dt; this.seat(); if (this.v <= this.home || this.t > 3.4) { this.entered = true; this.t = 0; s.emit('fight'); } return; }
     this.tick(dt); this.sway(dt); this.v = ease(this.v, this.home, 2, dt); this.seat(); if (this.stun > 0 || s.over) return; this.fire(dt);
   }
   /** 총알 하나가 닿았나. 살아 있는 부품 위를 지나면 부품에, 아니면 몸통에 */
@@ -30,26 +30,27 @@ class Boss {
   }
   /** 맞은 부품(없으면 몸통). 부품이 받은 피해는 몸통에도 간다 */
   hit(p, n, by) {
-    if (this.dead || !this.entered) return; const s = this.stage; if (this.stun > 0) n *= 2; if (p?.body) p = null; s.gain(n, by);
+    if (this.dead || !this.entered) return; const s = this.stage; if (this.stun > 0) n *= 2; if (p?.body) p = null;
     if (p && !p.dead) this.hurtPart(p, n, by); else this.flash = 0.06;
     const gate = this.data.gates[this.gate]; this.hp -= n; if (gate && this.hp <= this.maxHp * gate) { this.hp = this.maxHp * gate; if (s.over) return; this.three(this.gate++); return; } if (this.hp <= 0) this.die();
   }
+  /** 3D로 피하는 동안 맞은 것: 무기와 몸통이 깎이지만 다음 체력 줄에서 멈춘다 */
+  chip(n, by) { if (this.dead) return; const l = this.parts.filter((p) => !p.dead && !p.shut); if (l.length) this.hurtPart(l[Math.floor(this.stage.rnd() * l.length)], n, by); const gate = this.data.gates[this.gate]; this.hp = Math.max(gate ? this.maxHp * gate + 1 : 1, this.hp - n); this.flash = 0.05; }
   hurtPart(p, n, by) { const s = this.stage; p.hp -= n; p.flash = 0.07; if (p.hp > 0) return; p.dead = true; s.add(p.score, by); s.emit('break', { id: p.id, kind: p.kind, u: p.u, v: p.v, score: p.score, all: this.parts.every((q) => q.dead) }); s.emit('boom', { u: p.u, v: p.v, size: p.big ? 0.9 : 0.6 }); }
   blast(n, by) { if (this.dead || !this.entered) return; const l = this.parts.filter((p) => !p.dead && !p.shut); for (const p of l) if (this.stage.mode === 'boss') this.hit(p, (n * 2) / l.length, by); if (!l.length) this.hit(null, n, by); }
   die() { this.hp = 0; this.dead = true; this.fall = 0; const s = this.stage; s.mode = 'win'; s.left = 4.2; s.score += this.data.score; s.wipe(); s.emit('kill', { u: this.u, v: this.v, score: this.data.score, kind: 'boss' }); }
 }
 export class Ironwing extends Boss {
-  constructor(stage) { super(stage, IRONWING); this.hatches = 2.5; this.pair = 0; this.wreckage = [70, 35]; }
+  constructor(stage) { super(stage, IRONWING); this.wreckage = [70, 35]; }
   sway(dt) { const l = this.alive('engine'); const e = l.length / 4; const u = this.u; this.u = Math.sin(this.t * (0.32 + e * 0.26)) * 17; const lean = l.reduce((n, p) => n + Math.sign(p.du), 0); this.bank = ease(this.bank, clamp((this.u - u) / (dt || 1) / 40, -1, 1) * -0.16 - lean * 0.05, 2, dt); }
   sink(dt) { this.v -= 7 * dt; this.bank += dt * 0.05; }
   three(i) { this.stage.threeD(i ? 'wall' : 'missile'); }
   fire(dt) {
-    const s = this.stage; const fast = dt * (1 + this.gate * 0.22) * s.scale(CREW.pace); const blind = this.alive('canopy').length ? 0 : 0.35; const miss = () => (s.rnd() - 0.5) * blind; // 조종석이 부서지면 조준이 흐트러진다
+    const s = this.stage; const fast = dt * (0.94 + this.gate * 0.2) * s.scale(CREW.pace); const blind = this.alive('canopy').length ? 0 : 0.35; const miss = () => (s.rnd() - 0.5) * blind; // 조종석이 부서지면 조준이 흐트러진다
     for (const t of this.parts) {
       if (t.dead) continue; const p = s.target(t); if (t.kind === 'turret') { t.yaw = Math.atan2(p.u - t.u, p.v - t.v) - Math.PI; t.wait -= fast; if (t.wait <= 0) { t.left = (t.left ?? 3) - 1; s.aim(t, 86, miss()); if (t.left > 0) t.wait = 0.16; else { t.left = 3; t.wait = 3 + s.rnd() * 0.9; t.who = null; } } }
       else if (t.kind === 'main') { t.yaw = Math.atan2(p.u - t.u, p.v - t.v) - Math.PI; t.wait -= fast; if (t.wait <= 0) { t.wait = 3.4; t.n = (t.n ?? 0) + 1; s.ring(t, 18 + this.gate * 3, 58, 'blue', t.n * 0.17); } }
     }
-    this.hatches -= fast; const h = this.alive('hatch'); if (this.hatches <= 0 && h.length) { this.hatches = 5.4; for (let i = 0; i < Math.min(h.length, 2 + this.gate + Math.floor(s.players.length / 3)); i++) { const q = h[(this.pair++) % h.length]; s.seek(q); } s.emit('launch', { u: this.u, v: this.v }); }
     // 포탑이 모두 부서지면 기수의 총이 나선다
     this.nose -= fast; if (this.nose <= 0) { const bare = !this.alive('turret').length && !this.alive('main').length; this.nose = bare ? 1.25 : 4.6; const q = { u: this.u, v: this.v - 50 }; const n = bare ? 3 : 2; for (let i = -n; i <= n; i++) s.aim(q, 74, i * 0.2 + miss(), 'amber'); }
   }
@@ -61,7 +62,7 @@ export class Dragon extends Boss {
   sink(dt) { this.v -= 4 * dt; this.bank += dt * 0.09; this.deep = (this.deep ?? 0) + dt * 5; }
   three(i) { this.stage.threeD('strafe', i ? 'R' : 'L'); }
   fire(dt) {
-    const s = this.stage; const fast = dt * (1 + this.gate * 0.2) * s.scale(CREW.pace); const main = this.alive('main'); for (const t of main) { const p = s.target(t); t.yaw = Math.atan2(p.u - t.u, p.v - t.v) - Math.PI; }
+    const s = this.stage; const fast = dt * (1 + this.gate * 0.25) * s.scale(CREW.pace); const main = this.alive('main'); for (const t of main) { const p = s.target(t); t.yaw = Math.atan2(p.u - t.u, p.v - t.v) - Math.PI; }
     this.salvo -= fast; if (this.salvo <= 0 && main.length) { const t = main[(this.turnOf++) % main.length]; this.salvo = 1.15 + (4 - main.length) * 0.35; const n = 1 + Math.min(1, this.gate); for (let i = -n; i <= n; i++) s.aim(t, 68, i * 0.17, 'amber', 4.4); t.who = null; }
     for (const t of this.alive('gun')) { const p = s.target(t); t.yaw = Math.atan2(p.u - t.u, p.v - t.v) - Math.PI; t.wait -= fast; if (t.wait <= 0) { t.left = (t.left ?? 4) - 1; s.aim(t, 92); if (t.left > 0) t.wait = 0.13; else { t.left = 4; t.wait = 4.2 + s.rnd() * 1.2; t.who = null; } } }
     // 물기둥: 살아 있는 발사구만큼. 지휘탑이 살아 있으면 가는 쪽을 미리 노린다

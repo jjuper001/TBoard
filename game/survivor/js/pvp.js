@@ -2,10 +2,10 @@
 // 같이 하기와 다른 점만 여기에 있다 (몬스터·무기·레벨 업은 game.js 그대로). 숫자는 data.js의 PVP
 // - 경험치·레벨·몬스터·상자는 사람마다 따로. 고르는 동안에도 움직이고 맞는다
 // - 상대의 자리는 규칙에서부터 숨긴다: 화면 안에 들어온 상대만 보이고(sees), 자동 공격도 보이는 상대만 노린다
-import { hitLook } from './hitfx.js?v=6f6a9b96';
-import { World, STEP } from './game.js?v=6f6a9b96';
-import { PVP, ENEMIES, WAVES, xpFor, crowdFor, packFor, gapFor, party } from './data.js?v=6f6a9b96';
-import { dodges } from './skill.js?v=6f6a9b96';
+import { hitLook } from './hitfx.js?v=c8ab79b4';
+import { World, STEP } from './game.js?v=c8ab79b4';
+import { PVP, ENEMIES, WAVES, xpFor, crowdFor, packFor, gapFor, party } from './data.js?v=c8ab79b4';
+import { dodges } from './skill.js?v=c8ab79b4';
 
 const GROUND = new Set(['whip', 'aura', 'poison', 'hammer', 'trail', 'skill']); // 점프로 넘을 수 있는 무기
 const TAU = Math.PI * 2;

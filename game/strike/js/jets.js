@@ -1,5 +1,5 @@
 // 새 비행기 슈팅 게임의 비행기 다섯과 적. 요즘 비행기의 큰 특징 하나씩만 남기고 우리 식으로 지은 모양. 앞은 -z
-import { Mesh } from '../../skies/js/models.js?v=6f6a9b96';
+import { Mesh } from '../../skies/js/models.js?v=c8ab79b4';
 const STEEL = '#6a6478'; const DARK = '#2a2440'; const pod = (m, x, y, z, k, nose = '#ef4a2c') => { m.hull([[z - 5 * k, 0.05, 0.05, y, nose], [z - 3.8 * k, 0.4, 0.4, y, nose], [z + 3 * k, 0.4, 0.4, y, ['#f6f0ea', '#b8b0c0']], [z + 3.4 * k, 0.2, 0.2, y, DARK]], { x, sides: 6 }); };
 const engine = (m, x, r, z, y = 0) => m.hull([[z - 6, r * 0.9, r * 0.95, y, '#c8c4d0'], [z - 1.6, r, r, y, '#a8a4b4'], [z - 0.8, r * 1.04, r * 1.04, y, STEEL], [z, r * 0.82, r * 0.82, y, DARK, '#ff9a3c']], { x, sides: 10 });
 const glassOn = (m, z, l, w, h, y, glass) => m.hull([[z - l, 0.15, 0.15, y, glass], [z - l * 0.55, w * 0.85, h * 0.8, y + 0.2, glass], [z, w, h, y + 0.35, glass], [z + l * 0.6, w * 0.8, h * 0.7, y + 0.25, glass], [z + l, 0.2, 0.2, y, '#d8d4de']], { sides: 8 });

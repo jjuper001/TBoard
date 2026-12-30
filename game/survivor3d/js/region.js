@@ -1,5 +1,5 @@
 // 지역 일곱 곳의 색과, 땅의 지도(어디가 물·늪·얼음이고 겨루기에서 어디가 어느 지역인지). DOM·WebGL 없음 (사용자 요청 2026-12-28 "나머지 스테이지랑 보스, 멀티 까지 다 만들어줘")
-import { REGIONS, isMix, mixAt, patches, edgeAt } from '../../survivor/js/terrain.js?v=6f6a9b96';
+import { REGIONS, isMix, mixAt, patches, edgeAt } from '../../survivor/js/terrain.js?v=c8ab79b4';
 export { REGIONS };
 /**
  * sky = 지평선에서 위로 7단계 · air = [줄구름, 짙은 구름, 밝은 구름, 해 위, 해 아래, 해 둘레, 먼 산 밝음, 먼 산 어두움, 가까운 숲 밝음·중간·어두움]

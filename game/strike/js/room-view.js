@@ -3,17 +3,17 @@
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (squad.js)
 // - 판은 여는 사람(host) 기기에서 돌고 1초에 15번 상태를 보낸다(막히면 서버를 거쳐 몇 번). 받은 사람은 mirror.js로 이어 돌린다
 // - 자기 비행기와 맞았는지는 각자 기기에서 바로 (mirror.js)
-import { Stage } from './rules.js?v=6f6a9b96';
-import { Squad, MAX_SQUAD } from './squad.js?v=6f6a9b96';
-import { Mirror, encode, decode, snap, worth, vital, hearGuest } from './mirror.js?v=6f6a9b96';
-import { STAGES, CREW } from './data.js?v=6f6a9b96';
-import { makeView, landOf, isOpen, soundClick, sounds, sound, NAME, TEST } from './play.js?v=6f6a9b96';
-import { drive } from './bot.js?v=6f6a9b96';
-import { openLinks } from '../../survivor/js/net.js?v=6f6a9b96';
-import { stateText, whyText, netPanel, takenHTML } from '../../survivor/js/net-view.js?v=6f6a9b96';
-import { esc } from '../../common/util.js?v=6f6a9b96';
-import { createSession } from '../../common/session.js?v=6f6a9b96';
-import { createFinisher, strikeResult } from '../../play/js/results.js?v=6f6a9b96';
+import { Stage } from './rules.js?v=c8ab79b4';
+import { Squad, MAX_SQUAD } from './squad.js?v=c8ab79b4';
+import { Mirror, encode, decode, snap, worth, vital, hearGuest } from './mirror.js?v=c8ab79b4';
+import { STAGES, CREW, INTRO } from './data.js?v=c8ab79b4';
+import { makeView, landOf, isOpen, soundClick, sounds, sound, NAME, TEST } from './play.js?v=c8ab79b4';
+import { drive } from './bot.js?v=c8ab79b4';
+import { openLinks } from '../../survivor/js/net.js?v=c8ab79b4';
+import { stateText, whyText, netPanel, takenHTML } from '../../survivor/js/net-view.js?v=c8ab79b4';
+import { esc } from '../../common/util.js?v=c8ab79b4';
+import { createSession } from '../../common/session.js?v=c8ab79b4';
+import { createFinisher, strikeResult } from '../../play/js/results.js?v=c8ab79b4';
 
 const STEP = 1 / 60; const SEND = 1 / 15; const REPORT = 1 / 20;
 const LINK_MS = 15000;  // 준비 화면에서 친구와 이어지기를 기다리는 시간
@@ -56,7 +56,7 @@ export function mountStrike(root, { channel, me, creating = false, leader = null
       ${!inSeat ? `<p class="lead">${MAX_SQUAD}명까지 같이 할 수 있어요. 자리가 나면 들어갈 수 있어요</p>` : `<button class="${ready ? 'ghost' : 'cta ready'}" data-a="ready">${ready ? '준비 취소' : '준비 완료'}</button>${go}`}
       ${(amHost() ? seats.filter((id) => id !== me.id) : [host]).filter((id) => links.state(id) === 'fail').slice(0, 2).map((id) => `<p class="alert">${whyText(links.why(id), esc(g.players[id]?.name ?? '친구'), amHost())}</p>`).join('')}
       ${mine && seats.length > 1 ? `<button class="ghost small" data-a="lead">👑 판 여는 사람 바꾸기 (지금 ${esc(g.players[host]?.name ?? '')})</button>` : ''}
-      <ul class="tips"><li>화면을 누른 채 끌면 비행기가 그만큼 움직이고, 총은 저절로 나가요. 컴퓨터는 마우스·방향키, 스페이스 = 필살, X = 폭탄</li><li><b>P</b>와 <b>B</b>는 누가 먹어도 모두 함께 받아요</li><li>목숨을 다 쓴 친구는 <b>낙하산</b>으로 떠 있어요. 가서 닿으면 돌아와요. 모두 떨어지면 끝나요</li><li>사람이 많을수록 적이 많이 나오고 보스가 튼튼해져요. 총의 세기는 그대로예요</li><li>👑 표시된 사람의 기기에서 게임이 돌아요. 그 사람이 나가거나 새로고침하면 판이 끝나요</li></ul>`;
+      <ul class="tips"><li>화면을 누른 채 끌면 비행기가 그만큼 움직이고, 총은 저절로 나가요. 컴퓨터는 마우스·방향키, 스페이스 = 회피 기동, X = 필살기</li><li><b>P</b>·<b>B</b>·<b>E</b>는 누가 먹어도 모두 함께 받아요</li><li>목숨을 다 쓴 친구는 <b>낙하산</b>으로 떠 있어요. 가서 닿으면 돌아와요. 모두 떨어지면 끝나요</li><li>사람이 많을수록 적이 많이 나오고 보스가 튼튼해져요. 총의 세기는 그대로예요</li><li>👑 표시된 사람의 기기에서 게임이 돌아요. 그 사람이 나가거나 새로고침하면 판이 끝나요</li></ul>`;
   }
   function overHTML(g) {
     const r = g.result; const rows = [...r.rows].sort((a, b) => b.points - a.points); const title = { win: `${r.stage}판을 깼어요!`, over: '모두 격추됐어요', lost: '판이 끊겼어요' }[r.why]; const time = `${Math.floor(r.time / 60)}:${String(r.time % 60).padStart(2, '0')}`;
@@ -70,12 +70,12 @@ export function mountStrike(root, { channel, me, creating = false, leader = null
 
   // ───── 싸움 ─────
   function begin(g) {
-    const crew = g.crew(); const index = g.seats.indexOf(me.id); const hosting = index === 0; const plan = STAGES.find((s) => s.id === g.stage); const more = { land: null, seed: g.seed, H: CREW.H, plan, crew: crew.length, index };
+    const crew = g.crew(); const index = g.seats.indexOf(me.id); const hosting = index === 0; const plan = STAGES.find((s) => s.id === g.stage); const more = { land: null, seed: g.seed, H: CREW.H, plan, crew: crew.length, index, intro: INTRO.time };
     let stage = null; let alive = true; let menu = false; let auto = false; let before = 0; let rest = 0; let sendIn = 0; let reportIn = 0; let ended = 0; let heard = performance.now(); let asked = false; let waiting = null; let lock = null;
     box.hidden = false; const early = []; run = { onMessage: (id, m) => { if (hosting || m?.type === 'broken') early.push([id, m]); }, stop: () => { alive = false; box.hidden = true; } };
     setTimeout(() => { // 땅과 색을 만드는 동안 화면이 멈추므로 안내를 먼저 보여 준다
       if (!alive) return; try { view ??= (() => { const v = makeView(box, { stage: () => stage, active: () => alive && !!stage && !menu && !stage.over && !stage.done && !stage.p.down, onMenu: () => (menu ? shut() : openMenu()), least: CREW.H, menu: '☰', menuName: '메뉴' }); v.open(); return v; })(); } catch (e) { console.error(e); box.innerHTML = '<div class="shade"><div class="panel"><p>이 기기에서는 화면을 준비하지 못했어요. 다른 브라우저로 열어 주세요</p><button data-a="leave">대기실로</button></div></div>'; box.querySelector('[data-a="leave"]').addEventListener('click', () => onLeave()); return; }
-      more.land = landOf(plan); stage = hosting ? new Stage(more) : new Mirror(more); if (plan.id > 1) for (const p of stage.players) p.power = 2; const { scene } = view; view.begin(plan, crew);
+      more.land = landOf(plan); stage = hosting ? new Stage(more) : new Mirror(more); if (plan.id > 1) for (const p of stage.players) p.power = 2; const { scene } = view; view.begin(plan, crew, true);
       const guests = hosting ? stage.players.slice(1).map((p) => ({ p, id: crew[p.i].id, heard: performance.now(), events: [] })) : []; for (const o of guests) o.p.remote = true;
       const { screen } = view; const listen = new AbortController(); const on = (t, type, f) => t.addEventListener(type, f, { signal: listen.signal });
       function openMenuNow() { menu = true; screen.innerHTML = `<div class="shade"><div class="panel"><h2>메뉴</h2><p>같이 하는 중이라 게임은 멈추지 않아요</p><button class="cta" data-a="resume">이어서 하기</button><div class="row">${sounds()}<button data-a="leave">대기실로</button></div></div></div>`; }
@@ -93,16 +93,16 @@ export function mountStrike(root, { channel, me, creating = false, leader = null
         if (!alive) return; requestAnimationFrame(frame); const dt = Math.min(0.1, (now - before) / 1000); before = now; const slow = stage.mode === 'win' && stage.left > 3.2 ? 0.35 : 1; let first = input();
         if (hosting) {
           for (const o of guests) { const gone = now - o.heard > AWAY_MS; if (o.p.away && !gone) { o.p.safe = Math.max(o.p.safe, 2); } o.p.away = gone; }
-          rest = Math.min(rest + dt * slow, STEP * 6); while (rest >= STEP) { rest -= STEP; stage.step(STEP, first); first = { ...first, du: 0, dv: 0, bomb: false, special: false }; } if (first.du || first.dv || first.bomb || first.special) view.keep(first);
+          rest = Math.min(rest + dt * slow, STEP * 6); while (rest >= STEP) { rest -= STEP; stage.step(STEP, first); first = { ...first, du: 0, dv: 0, bomb: false, evade: false }; } if (first.du || first.dv || first.bomb || first.evade) view.keep(first);
           const news = stage.events.filter(worth); const sure = news.filter(vital); for (const o of guests) { if (sure.length) links.sure(o.id, { type: 'ev', list: sure }); o.events.push(...news.filter((e) => !vital(e))); if (o.events.length > 80) o.events.splice(0, o.events.length - 80); }
           sendIn -= dt; if (sendIn <= 0) { sendIn = Math.max(sendIn + SEND, 0); const to = guests.filter((o) => links.ready(o.id)); if (to.length) { const body = snap(stage); for (const o of to) { links.fast(o.id, encode(stage, body, o.events)); o.events = []; } } }
           if ((stage.done || stage.over) && !ended) ended = now; if (ended && now - ended > (stage.done ? 900 : 1900)) { ended = now; end(stage.done ? 'win' : 'over'); }
         } else {
-          rest = Math.min(rest + dt * slow, STEP * 6); while (rest >= STEP) { rest -= STEP; stage.step(STEP, first); first = { ...first, du: 0, dv: 0, bomb: false, special: false }; } if (first.du || first.dv || first.bomb || first.special) view.keep(first); const host = crew[0].id;
+          rest = Math.min(rest + dt * slow, STEP * 6); while (rest >= STEP) { rest -= STEP; stage.step(STEP, first); first = { ...first, du: 0, dv: 0, bomb: false, evade: false }; } if (first.du || first.dv || first.bomb || first.evade) view.keep(first); const host = crew[0].id;
           for (const o of stage.out.splice(0)) links.sure(host, o); reportIn += dt; if (reportIn >= (stage.p.down ? 1 : REPORT) && stage.clock !== null && links.ready(host)) { links.fast(host, JSON.stringify(stage.p.down ? { type: 'here' } : { type: 'at', p: stage.report(reportIn) })); reportIn = 0; }
           const quiet = now - heard; wait(stage.clock === null ? '친구 화면을 불러오는 중…' : quiet > 1500 && !stage.done && !stage.over ? `${crew[0].name} 님을 기다리는 중…` : null); if (quiet > LOST_MS || (quiet > 4000 && !session.online(host))) { if (!asked) { asked = true; end('lost'); setTimeout(() => { asked = false; }, 3000); } }
         }
-        scene.s = stage; const ev = stage.events; stage.events = []; scene.take(ev); view.hear(ev); if (stage.mode === 'fly') sound.playMusic(plan.music, Math.min(1, stage.t / 60)); view.board(dt); if (hosting || stage.clock !== null) scene.draw(stage, dt * slow); view.ink(dt);
+        scene.s = stage; const ev = stage.events; stage.events = []; scene.take(ev); view.hear(ev); if (stage.mode === 'fly') sound.playMusic(plan.music, Math.min(1, 0.45 + stage.t / 60)); view.board(dt); if (hosting || stage.clock !== null) scene.draw(stage, dt * slow); view.ink(dt);
       }
       run.onMessage = onMessage; heard = performance.now(); for (const m of early) onMessage(...m); before = performance.now(); requestAnimationFrame(frame);
       run.stop = () => { alive = false; listen.abort(); lock?.release?.().catch?.(() => {}); shut(); wait(null); view.hud.hidden = true; box.hidden = true; sound.playMusic(null); };
