@@ -1,5 +1,5 @@
 // 1945 FF 소리: 소리 파일 없이 브라우저가 바로 만든다. 배경음악은 판타지 서바이벌의 연주기와 곡을 빌린다
-import { Music } from '../../survivor/js/music.js?v=b6a97c13';
+import { Music } from '../../survivor/js/music.js?v=8bcdac46';
 let ctx = null; let out = null; let music = null; let musicOut = null; let engine = null; let on = true; let musicOn = true; let track = null; let buf = null; const last = {};
 export function unlock() { try { if (!ctx) { ctx = new (window.AudioContext ?? window.webkitAudioContext)(); const limit = ctx.createDynamicsCompressor(); limit.connect(ctx.destination); out = ctx.createGain(); out.gain.value = 0.34; out.connect(limit); musicOut = ctx.createGain(); musicOut.gain.value = 0.26; musicOut.connect(limit); music = new Music(ctx, musicOut); buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300; const g = ctx.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(limit); s.start(); engine = { f, g }; } if (ctx.state !== 'running' && !document.hidden) ctx.resume(); tune(); } catch {} }
 function tune() { if (music) music.play(musicOn ? track : null); }

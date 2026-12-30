@@ -1,10 +1,14 @@
 // 주인공 비행기 "샛별": 각진 스텔스 몸통, 꺾인 큰 날개, 벌어진 꼬리 둘, 꽃잎 분사구, 청록 불빛 줄. 우리가 지은 모양. 앞은 -z
-import { Mesh } from '../../skies/js/models.js?v=b6a97c13';
+import { Mesh } from '../../skies/js/models.js?v=8bcdac46';
 const BODY = '#f3f4fa'; const SOFT = '#cfd3e2'; const LINE = '#8a90aa'; const DARK = '#39405f'; const INK = '#1a1c30'; const UNDER = '#9aa1bc'; const TEAL = '#12b8a8'; const GOLD = '#ffb93a'; const RED = '#ff5340'; const LIT = '#5cffe9'; const HOT = '#ffb050';
 /** 빛나는 색은 셰이더가 그늘을 안 입히게 2를 더한다 */
 const glow = (data, ...hex) => { const set = hex.map((s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255)); for (let i = 6; i < data.length; i += 9) if (set.some((c) => c.every((v, k) => Math.abs(v - data[i + k]) < 1e-3))) for (let k = 0; k < 3; k++) data[i + k] += 2; return data; };
+const rgb = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255); const blend = (a, b, k) => `#${rgb(a).map((v, i) => Math.round((v + (rgb(b)[i] - v) * k) * 255).toString(16).padStart(2, '0')).join('')}`; const light = (c) => blend(c, '#ffffff', 0.55);
+/** 색을 바꿔 칠한다. pairs = [[전, 뒤]…] */
+const paint = (data, pairs) => { const l = pairs.map(([a, b]) => [rgb(a), rgb(b)]); for (let i = 6; i < data.length; i += 9) for (const [a, b] of l) if (a.every((v, k) => Math.abs(v - data[i + k]) < 1e-3)) { for (let k = 0; k < 3; k++) data[i + k] = b[k]; break; } };
 const UP = [0, 1, 0];
-export function starfighter() {
+/** accent = 여럿이 할 때 띠와 불빛의 색(#rrggbb). 없으면 청록 */
+export function starfighter(accent = null) {
   const m = new Mesh(); const plate = (l, t, c, u = c) => m.plate(l, t, UP, c, u);
   // 몸통: 납작하고 모서리가 선 단면. [z, 반너비, 위 높이, 아래 높이]
   const cuts = [[-21, 0.12, 0.08, 0.08], [-18.6, 0.75, 0.42, 0.34], [-14.5, 1.55, 0.95, 0.62], [-10, 2.2, 1.5, 0.85], [-5, 2.75, 1.85, 1.05], [1, 3.3, 1.75, 1.2], [7, 3.5, 1.45, 1.1], [12, 3.1, 1.05, 0.8]]; const ring = ([z, w, h, d]) => [[-w, 0, z], [-w * 0.55, h * 0.72, z], [-w * 0.2, h, z], [w * 0.2, h, z], [w * 0.55, h * 0.72, z], [w, 0, z], [w * 0.5, -d, z], [-w * 0.5, -d, z]];
@@ -36,6 +40,6 @@ export function starfighter() {
     m.hull([[9.6, 1.5, 1.4, 0.1, SOFT], [11.8, 1.62, 1.5, 0.1, DARK], [12.6, 1.7, 1.6, 0.1, DARK], [15.4, 1.28, 1.2, 0.1, LINE, HOT]], { x: s * 2.05, sides: 12 }); m.hull([[15.3, 0.95, 0.9, 0.1, HOT], [15.6, 0.7, 0.66, 0.1, '#fff0b0', '#fff0b0']], { x: s * 2.05, sides: 12 }); for (let i = 0; i < 12; i += 1) { const a = (i / 12) * Math.PI * 2; m.box([s * 2.05 + Math.cos(a) * 1.55, 0.1 + Math.sin(a) * 1.45, 13.7], [0.1, 0.1, 1.4], INK, INK); }
     m.box([s * 16.2, 0.55, 9.8], [0.16, 0.14, 0.4], s > 0 ? LIT : HOT); m.box([s * 2.9, 0.62, -12.4], [0.05, 0.3, 0.9], LIT); // 불빛
   });
-  return glow(m.data, LIT, HOT, '#fff0b0');
+  const data = m.data; if (accent) paint(data, [[TEAL, accent], [LIT, light(accent)], [SOFT, blend(SOFT, accent, 0.45)], [LINE, blend(LINE, accent, 0.6)]]); return glow(data, accent ? light(accent) : LIT, HOT, '#fff0b0');
 }
 export const STAR_JETS = [[-2.05, 15.4], [2.05, 15.4]];

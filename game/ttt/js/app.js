@@ -1,5 +1,5 @@
 // 화면 그리기와 클릭 처리
-import { SIZES, DEFAULT_WIN, emptyBoard, other, winner, bestMove, centerCell } from './game.js?v=b6a97c13';
+import { SIZES, DEFAULT_WIN, emptyBoard, other, winner, bestMove, centerCell } from './game.js?v=8bcdac46';
 
 const boardEl = document.getElementById('board');
 const statusEl = document.getElementById('status');

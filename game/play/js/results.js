@@ -6,9 +6,9 @@
 // - 임시 방(오락실 게시판에 방 글이 없는 방 = 게임 화면 아래 채팅이 숨는 방)인지는 서버가 판단해 적지 않는다 (null을 돌려줌)
 // - 같은 판을 여러 번 보내도(판정 담당이 바뀜·다시 그림) 서버가 열쇠(key)로 한 줄로 합친다. 나중에 온 등수로 바꾼다
 // - 오류(함수 없음 PGRST202 = R0015 적용 전, 연결 실패 등)는 조용히 넘어간다 → R0015 전에도 같이 하기는 그대로
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=b6a97c13';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=b6a97c13';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=b6a97c13';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=8bcdac46';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=8bcdac46';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=8bcdac46';
 
 export const RESULT_RPC = 'tgame_result_post';
 export const MAX_RANKS = 20;   // 서버 검사와 같다
@@ -173,4 +173,13 @@ export function createFinisher(send, amHost) {
 export function dashResult(race, channel) {
   if (race?.phase !== 'over') return null; const list = race.ranking(); const n = (v) => v.toLocaleString('ko-KR');
   return pack('dash', channel, `${race.round}:${race.at}`, `${list.length}명`, rankRows(list, { score: (p) => `${n(p.distance)}m${p.out ? ' (나감)' : ` · ${n(p.score)}점`}`, same: (a, b) => a.rank === b.rank }));
+}
+
+/**
+ * 🛩️ 새 비행기 슈팅(Squad): 함께 하는 판이라 승패는 설명 칸에, 등수는 저마다 올린 점수 순. 연결이 끊겨 끝난 판은 안 남긴다
+ * (게임 이름 strike는 DB 요청 R0046으로 서버가 받는다. 적용 전에는 서버가 거절하고 게임은 그대로)
+ */
+export function strikeResult(squad, channel) {
+  const r = squad?.phase === 'over' ? squad.result : null; if (!r || r.why === 'lost') return null; const n = (v) => v.toLocaleString('ko-KR'); const list = [...r.rows].sort((a, b) => b.points - a.points); const time = `${Math.floor(r.time / 60)}:${String(r.time % 60).padStart(2, '0')}`;
+  return pack('strike', channel, `${squad.round}:${r.at}`, `${r.stage}판 · ${r.rows.length}명 · ${time} · ${r.why === 'win' ? '승리' : '모두 격추'}`, rankRows(list, { score: (p) => `${n(p.points)}점`, same: (a, b) => a.points === b.points }));
 }

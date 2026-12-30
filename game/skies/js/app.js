@@ -1,13 +1,13 @@
 // ✈️ 1945 FF: 혼자 하기 화면. 규칙 sim.js · 땅 land.js · 그리기 render.js · 글자 화면 hud.js · 조작 control.js
-import { makeLand } from './land.js?v=b6a97c13';
-import { Sky, MISSILE } from './sim.js?v=b6a97c13';
-import { Renderer } from './render.js?v=b6a97c13';
-import { Hud, rollLeft } from './hud.js?v=b6a97c13';
-import { Control } from './control.js?v=b6a97c13';
-import { VIEWS, nextView } from './camera.js?v=b6a97c13';
-import { Demo } from './demo.js?v=b6a97c13';
-import * as store from './store.js?v=b6a97c13';
-import * as sound from './sound.js?v=b6a97c13';
+import { makeLand } from './land.js?v=8bcdac46';
+import { Sky, MISSILE } from './sim.js?v=8bcdac46';
+import { Renderer } from './render.js?v=8bcdac46';
+import { Hud, rollLeft } from './hud.js?v=8bcdac46';
+import { Control } from './control.js?v=8bcdac46';
+import { VIEWS, nextView } from './camera.js?v=8bcdac46';
+import { Demo } from './demo.js?v=8bcdac46';
+import * as store from './store.js?v=8bcdac46';
+import * as sound from './sound.js?v=8bcdac46';
 
 const root = document.getElementById('skies'); root.innerHTML = '<canvas class="view"></canvas><canvas class="over"></canvas><div class="touch"></div><div class="stick" hidden><i></i></div><div class="keys" hidden><button data-a="view"></button><button data-a="pause" aria-label="멈춤">⏸</button><button data-a="boost">🔥<small>가속</small></button><button data-a="roll">🌀<small>구르기</small></button><button data-a="fire">🚀<small></small></button></div><div class="screen"></div>';
 const $ = (s) => root.querySelector(s); const screen = $('.screen'); const keys = $('.keys'); const stick = $('.stick'); const saved = store.load(); const renderer = new Renderer($('.view'), saved.view); const hud = new Hud($('.over')); const STEP = 1 / 60; let land = null; let sky = null; let paused = false; let playing = false; let ended = 0; let rest = 0; let before = 0; let demo = null; sound.setSound(saved.sound); sound.setMusic(saved.music);

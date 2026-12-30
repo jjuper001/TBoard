@@ -1,9 +1,9 @@
 // 1945 FF 그리기: 작은 화면에 땅·바다·비행기·폭발을 모두 그린 뒤 크게 늘려 도트처럼 보이게 한다. 규칙(sim.js)은 읽기만 한다
-import { shadersFor, RAMP, WAVES, SWIRLS, REEFS, program, batch } from './gl.js?v=b6a97c13';
-import { MODELS } from './models.js?v=b6a97c13';
-import { Camera, basis } from './camera.js?v=b6a97c13';
-import { CANOPY, makeCanopy } from './land.js?v=b6a97c13';
-import { ROLL } from './sim.js?v=b6a97c13';
+import { shadersFor, RAMP, WAVES, SWIRLS, REEFS, program, batch } from './gl.js?v=8bcdac46';
+import { MODELS } from './models.js?v=8bcdac46';
+import { Camera, basis } from './camera.js?v=8bcdac46';
+import { CANOPY, makeCanopy } from './land.js?v=8bcdac46';
+import { ROLL } from './sim.js?v=8bcdac46';
 
 const QUAD = { base: new Float32Array([-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5]), dim: 2 };
 /** 작은 화면의 긴 쪽이 몇 칸인가. 느린 기기에서는 다음 것으로 내려간다 */
@@ -12,6 +12,7 @@ const TOP_SIZE = 1.45;
 export const DOTS = [640, 460, 340];
 export class Renderer {
   constructor(canvas, view) { this.canvas = canvas; this.camera = new Camera(view); this.time = 0; this.reset(); }
+  dispose() { this.lost = true; this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); this.gl = null; }
   reset() { this.puffs = []; this.rings = []; this.blasts = []; this.waves = []; this.bits = []; this.wings = [[], []]; this.tails = new Map(); this.later = []; this.flash = 0; this.camera.yaw = null; this.camera.pitch = undefined; this.camera.from = null; this.camera.blend = 1; }
   load(land) {
     const gl = this.gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('no-webgl2'); this.land = land;
@@ -30,7 +31,7 @@ export class Renderer {
   /** 다른 판으로: 땅과 색(look = PALETTE에서 바꿀 줄)을 갈아 끼운다 */
   restyle(land, look) { const { gl } = this; this.land = land; this.look = look; this.ground(land); const old = this.p; this.p = Object.fromEntries(Object.entries(shadersFor(look)).map(([k, s]) => [k, program(gl, s)])); for (const { p } of Object.values(old)) gl.deleteProgram(p); for (const [pic, o] of this.pics ?? []) this.pics.set(pic, { ...o, gl: this.p }); }
   /** 색 그림을 입힌 모형을 나중에 더하기. m = { name, data, pic(색 그림), brush } */
-  add(m) { (this.more ??= []).push(m); this.make(m); }
+  add(m) { this.more = [...(this.more ?? []).filter((o) => o.name !== m.name), m]; this.make(m); }
   make({ name, data, pic, brush }) { const { gl } = this; const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 36, i * 12); } gl.bindVertexArray(null); this.models[name] = { vao, count: data.length / 9, brush, tex: pic && this.paint(pic) }; }
   /** 그림 → 텍스처. 같은 그림은 한 번만 */
   paint(pic, soft = true) { const { gl } = this; const kept = (this.pics ??= new Map()).get(pic); if (kept?.gl === this.p) return kept.tex; const tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pic); if (soft) gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, soft ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, soft ? gl.LINEAR : gl.NEAREST); gl.activeTexture(gl.TEXTURE0); this.pics.set(pic, { gl: this.p, tex }); return tex; }
@@ -86,7 +87,7 @@ export class Renderer {
     // 연기와 불 덩어리는 부풀었다가 점점이 옅어진다
     const list = []; for (const o of this.puffs) { if (o.age < 0) continue; const k = o.age / o.life; const r = o.r * (0.55 + (o.grow - 0.55) * Math.min(1, k * 1.7)); const near = Math.hypot(o.x - c.e[0], o.y - c.e[1], o.z - c.e[2]); if (near < 24) continue; const thin = this.clean ? 1 - Math.max(0, k - 0.4) / 0.6 : 1; list.push(o.x, o.y, o.z, Math.min(r, near * 0.3) * thin, o.ramp, o.seed, o.ramp === RAMP.fire ? 0.6 - k * 2.6 : 0.2, this.clean ? 0 : Math.max(0, k - 0.5) * 2); } // clean = 점으로 흩어지지 않고 작아지며 사라진다
     for (const t of this.tails.values()) t.list.forEach((q, i) => { const k = q[3] / (this.wisp ?? 2.4); const far = Math.hypot(q[0] - c.e[0], q[1] - c.e[1], q[2] - c.e[2]); const n = q[4]; if (far > 26 && (n % 2 || far < 900)) list.push(q[0] + Math.sin(n * 2.4) * k * 5, q[1] + Math.cos(n * 1.7) * k * 5 + k * 4, q[2], Math.min(far * 0.07, (t.mine ? 1.7 : 2) + (1 - (1 - k) ** 2) * (3.8 + 2.4 * Math.sin(n * 5.1))) * (this.clean ? 1 - k : 1), RAMP[t.mine ? 'smoke' : 'dark'], n * 3.1, 0.25, this.clean ? 0 : Math.max(0, k - 0.3) * 1.45); });
-    const jets = []; const flame = (o, b, long, side, back) => { const at = (d) => [0, 1, 2].map((i) => [o.x, o.y, o.z][i] - b.f[i] * d + b.r[i] * side); jets.push(...at(back), 1.6, ...at(back + long * (0.92 + Math.random() * 0.16)), 1); }; if (!seat && !p.gone && this.me && !sky.over) for (const [s, back, k = 1] of p.jets ?? [[-2.45, 13.7], [2.45, 13.7]]) flame(p, this.me, (p.boosting ? 16 : 9) * k, s, back); for (const f of sky.foes) if (f.kind === 'fighter' || f.kind === 'ace') { const b = basis(f.yaw, f.pitch, f.bank); for (const s of [-2.3, 2.3]) flame(f, b, 7, s, 10.8); }
+    const jets = []; const flame = (o, b, long, side, back) => { const at = (d) => [0, 1, 2].map((i) => [o.x, o.y, o.z][i] - b.f[i] * d + b.r[i] * side); jets.push(...at(back), 1.6, ...at(back + long * (0.92 + Math.random() * 0.16)), 1); }; if (!seat && !p.gone && this.me && !sky.over) for (const [s, back, k = 1] of p.jets ?? [[-2.45, 13.7], [2.45, 13.7]]) flame(p, this.me, (p.boosting ? 16 : 9) * k, s, back); for (const o of sky.extra ?? []) for (const [s, back, k = 1] of o.flames ?? []) flame(o, o.b, 9 * k, s, back); for (const f of sky.foes) if (f.kind === 'fighter' || f.kind === 'ace') { const b = basis(f.yaw, f.pitch, f.bank); for (const s of [-2.3, 2.3]) flame(f, b, 7, s, 10.8); }
     for (const m of sky.missiles) { const l = Math.hypot(...m.d); jets.push(m.x - (m.d[0] / l) * 5, m.y - (m.d[1] / l) * 5, m.z - (m.d[2] / l) * 5, 0.8, m.x - (m.d[0] / l) * 11, m.y - (m.d[1] / l) * 11, m.z - (m.d[2] / l) * 11, 1); }
     for (const s of sky.bullets) list.push(s.x, s.y, s.z, 2.4 * s.size, RAMP.glow, 1, 0.1, 0); this.blobs.put(list); use('blob'); this.blobs.draw(); if (jets.length) { this.jets.put(jets); u = use('flame'); gl.uniform2f(u.S, low.W, low.H); this.jets.draw(); }
     const fires = []; for (const o of this.blasts) if (o.age > 0) fires.push(o.x, o.y, o.z, o.r, o.age / o.life, o.seed, 0, 0); if (fires.length) { this.fires.put(fires); use('blast'); this.fires.draw(); }

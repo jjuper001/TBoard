@@ -9,6 +9,9 @@ export const ME = { r: 2.3, speed: 175, lives: 3, bombs: 2, safe: 2.6, power: 4 
 export const JETS = {
   star: { name: '샛별', kind: '균형형', every: 0.1, damage: 4, speed: 430, shots: [[[-3.4, 0], [3.4, 0]], [[-5, 0], [0, 0], [5, 0]], [[-6.5, -0.05], [-2.8, 0], [2.8, 0], [6.5, 0.05]], [[-8, -0.1], [-4.5, 0], [0, 0], [4.5, 0], [8, 0.1]]], rockets: [0, 0, 2, 4], rest: 1.1 },
 };
+/** 여럿이 할 때(4명까지). 우리 총은 그대로 두고(쫄은 늘 시원하게 잡힌다) 쫄의 수·큰 적과 보스의 체력·쏘는 빠르기를 사람 수에 맞춰 올린다. 숫자는 한 사람이 늘 때마다 더하는 비율
+ *  H = 모두 같은 넓이에서 싸우게 정해 둔 높이, save = 낙하산이 펴질 때까지 (떨어질 때마다 more초씩 길어짐) */
+export const CREW = { max: 4, H: 200, flock: 1.5, foes: { fighter: 0.75, ace: 0.8, ship: 0.7, tank: 0.35, boat: 0.35 }, boss: 0.85, pace: 0.28, save: 3, more: 5, reach: 15 };
 export const ROCKET = { damage: 15, speed: 250, turn: 5.5, life: 2.6 };
 export const SPECIAL = { need: 4200, count: 16, damage: 60 }; // 준 피해가 need만큼 쌓이면 필살기 한 번
 export const BOMB = { damage: 220, boss: 420 };

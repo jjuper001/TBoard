@@ -1,6 +1,6 @@
 // 바다 판의 풍경: 바위·절벽·유적·석상을 길 양옆에 늘어놓고 소용돌이와 구름을 띄운다. 규칙에는 영향이 없다. DOM 없음
 // 모형은 GLB(파일이 있으면 scene.js가 갈아 끼움)이고, 없으면 여기서 만든 간단한 것. 크기 1 = 32.6칸, 물에 닿는 높이가 0
-import { Mesh } from '../../skies/js/models.js?v=b6a97c13';
+import { Mesh } from '../../skies/js/models.js?v=8bcdac46';
 const ROCK = ['#8f8ba8', '#6c6788', '#55506f']; const TOPC = ['#6fae4e', '#4f8f43', '#8cc45c']; const STONE = ['#b4b0be', '#8c879c']; const SAND = '#ecd8ac';
 const rand = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 /** 모난 바위 기둥 하나. top = 꼭대기 색 */
