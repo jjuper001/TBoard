@@ -1,13 +1,13 @@
 // 규칙(rules.js)을 1945 FF의 그리기(skies/js/render.js)에 맞춰 옮긴다: 화면 자리 → 세상 자리, 보스 부품, 이펙트, 3D로 바뀌는 카메라. 규칙은 읽기만 한다
-import { Camera, basis } from '../../skies/js/camera.js?v=8bcdac46';
-import { RAMP } from '../../skies/js/gl.js?v=8bcdac46';
-import { FX } from '../../survivor3d/js/fxsheet.js?v=8bcdac46';
-import { ALT, EYE, FIELD, FOES, IRONWING, DRAGON, DODGE, STRAFE, SPOUT } from './data.js?v=8bcdac46';
-import { PROPS, cloudMesh, scenery } from './sea.js?v=8bcdac46';
-import { ironwing, raider, tank } from './jets.js?v=8bcdac46';
-import { starfighter, STAR_JETS } from './star.js?v=8bcdac46';
+import { Camera, basis } from '../../skies/js/camera.js?v=6f6a9b96';
+import { RAMP } from '../../skies/js/gl.js?v=6f6a9b96';
+import { FX } from '../../survivor3d/js/fxsheet.js?v=6f6a9b96';
+import { ALT, EYE, FIELD, FOES, IRONWING, DRAGON, DODGE, STRAFE, SPOUT } from './data.js?v=6f6a9b96';
+import { PROPS, cloudMesh, scenery } from './sea.js?v=6f6a9b96';
+import { ironwing, raider, tank } from './jets.js?v=6f6a9b96';
+import { starfighter, STAR_JETS } from './star.js?v=6f6a9b96';
 export const light = (hex, k) => `#${[1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(v + (255 - v) * k).toString(16).padStart(2, '0'); }).join('')}`;
-const mix = (a, b, k) => a + (b - a) * k; const smooth = (k) => k * k * (3 - 2 * k); const COLOR = { red: [1, 0.32, 0.42], blue: [0.3, 0.72, 1], amber: [1, 0.7, 0.22] }; const BACK = 150; // 3D에서 카메라와 나 사이
+const mix = (a, b, k) => a + (b - a) * k; const smooth = (k) => k * k * (3 - 2 * k); const COLOR = { red: [1, 0.32, 0.42], blue: [0.3, 0.72, 1], amber: [1, 0.7, 0.22] }; const SMALL = 0.72; const NEAR = 1; /* 우리 비행기의 크기: 위에서 볼 때 · 3D에서 (사용자 요청 2026-12-30 "1/2 로", 전에는 1.45) */ const BACK = 150; // 3D에서 카메라와 나 사이
 /** 위에서 보다가 나의 뒤로 내려가는 카메라 */
 export class StrikeCamera extends Camera {
   constructor() { super('top'); this.k = 0; this.least = 150; }
@@ -71,7 +71,7 @@ export class Scene {
   draw(s, dt) {
     this.s = s; const { r } = this; this.time += dt; const cam = r.camera; const p = s.p; const k = this.k(); const q = this.me(); cam.k = s.k3; cam.at = { x: s.cam.x, z: s.cam.z, px: p.x, py: p.y, base: this.base }; cam.view = s.k3 < 0.5 ? 'top' : 'back'; cam.blend = 1; if (dt > 0) r.trail = s.k3 > 0.9 ? Math.max(2, Math.round(0.2 / dt)) : 0; // 날개 뒤 흰 줄은 0.2초어치만(장면 수로 정하면 느린 기기에서 화면 끝까지 뻗는다)
    
-    const blink = p.safe > 0 && !s.over && s.t % 0.16 < 0.06 && s.k3 === 0; const me = { x: q[0], y: q[1], z: q[2], yaw: 0, pitch: p.pitch, bank: p.bank, roll: 0, rollDir: 1, speed: 115, hp: 100, hurt: p.hurt > 0.35 ? 0.3 : 0, gone: s.over || p.down || blink, jet: this.jet(p.i), size: 1.45, fill: 0.3 * k, jets: STAR_JETS.map(([x, z]) => [x * 1.45, z * 1.45, 1.4]), shooting: false, boosting: s.k3 > 0.5 };
+    const blink = p.safe > 0 && !s.over && s.t % 0.16 < 0.06 && s.k3 === 0; const me = { x: q[0], y: q[1], z: q[2], yaw: 0, pitch: p.pitch, bank: p.bank, roll: 0, rollDir: 1, speed: 115, hp: 100, hurt: p.hurt > 0.35 ? 0.3 : 0, gone: s.over || p.down || blink, jet: this.jet(p.i), size: mix(SMALL, NEAR, k), fill: 0.3 * k, jets: STAR_JETS.map(([x, z]) => [x * mix(SMALL, NEAR, k), z * mix(SMALL, NEAR, k), mix(0.75, 1, k)]), shooting: false, boosting: s.k3 > 0.5 };
     const sky = { p: me, foes: [], missiles: [], items: [], bullets: [], shots: [], extra: [], orbs: [], lines: [], marks: [], sprites: [], over: s.over, land: s.land }; if (s.plan.scenery) this.sea(sky, s, k);
     if (s.players.length > 1) this.friends(sky, s, k); for (const f of s.foes) { if (f.delay > 0) continue; const g = f.path === 'ground'; const w = this.world(f.u, f.v, g ? f.y + (f.kind === 'ship' || f.kind === 'boat' ? 0 : 1) : ALT); sky.extra.push({ model: f.kind === 'boat' ? 'ship' : f.kind, x: w[0], y: w[1], z: w[2], yaw: f.yaw, bank: f.bank, scale: FOES[f.kind].size, white: f.flash > 0 ? 0.45 : 0 }); }
     for (const o of s.items) { const w = this.world(o.u, o.v); sky.extra.push({ model: `item-${o.kind}`, x: w[0], y: w[1], z: w[2], yaw: Math.sin(this.time * 2 + o.id) * 0.35, scale: 1 + Math.sin(this.time * 6) * 0.05 }); }
@@ -88,7 +88,7 @@ export class Scene {
     this.tint = this.colors.map((c) => [1, 3, 5].map((i) => (parseInt(c.slice(i, i + 2), 16) / 255) * 0.85));
     for (const p of s.players) {
       const c = p.chute; if (c && c.t >= 0 && k < 0.5) { const w = this.world(c.u, c.v); sky.extra.push({ model: `chute${p.i}`, x: w[0], y: w[1] + 4, z: w[2], yaw: Math.sin(this.time * 1.3) * 0.5, scale: 1.05 + Math.sin(this.time * 3) * 0.05, fill: 0.1 }); }
-      if (p === s.p || p.down || s.over || (p.safe > 0 && s.t % 0.16 < 0.06 && s.k3 === 0)) continue; const q = this.me(p); sky.extra.push({ model: this.jet(p.i), x: q[0], y: q[1] - 1, z: q[2] - k * 14, b: basis(0, p.pitch, p.bank), scale: mix(1.45, 1.1, k), fill: 0.3 * k, white: p.hurt > 0.25 ? 0.4 : 0, flames: STAR_JETS.map(([x, z]) => [x * mix(1.45, 1.1, k), z * mix(1.45, 1.1, k), 1.1]) });
+      if (p === s.p || p.down || s.over || (p.safe > 0 && s.t % 0.16 < 0.06 && s.k3 === 0)) continue; const q = this.me(p); sky.extra.push({ model: this.jet(p.i), x: q[0], y: q[1] - 1, z: q[2] - k * 14, b: basis(0, p.pitch, p.bank), scale: mix(SMALL, 0.85, k), fill: 0.3 * k, white: p.hurt > 0.25 ? 0.4 : 0, flames: STAR_JETS.map(([x, z]) => [x * mix(SMALL, 0.85, k), z * mix(SMALL, 0.85, k), 0.75]) });
     }
   }
   /** 철익: 멀쩡한 부품과 부서진 짝을 골라 그린다 */

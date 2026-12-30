@@ -1,14 +1,14 @@
 // 새 비행기 슈팅 게임의 화면 부품: 조작·글자·소리·모형 받기. 혼자(app.js)와 같이(room-view.js)가 같이 쓴다
-import { makeLand } from '../../skies/js/land.js?v=8bcdac46';
-import { Renderer } from '../../skies/js/render.js?v=8bcdac46';
-import * as sound from '../../skies/js/sound.js?v=8bcdac46';
-import { FX_SIZES } from '../../survivor3d/js/fxsheet.js?v=8bcdac46';
-import { esc, isTypingTarget } from '../../common/util.js?v=8bcdac46';
-import { Scene, light } from './scene.js?v=8bcdac46';
-import { readGlb, picture } from './glb.js?v=8bcdac46';
-import { STAGE1, IRONWING, SIZE, DODGE, FIELD, ME } from './data.js?v=8bcdac46';
-import { dragonship } from './dragonship.js?v=8bcdac46';
-import * as store from './store.js?v=8bcdac46';
+import { makeLand } from '../../skies/js/land.js?v=6f6a9b96';
+import { Renderer } from '../../skies/js/render.js?v=6f6a9b96';
+import * as sound from '../../skies/js/sound.js?v=6f6a9b96';
+import { FX_SIZES } from '../../survivor3d/js/fxsheet.js?v=6f6a9b96';
+import { esc, isTypingTarget } from '../../common/util.js?v=6f6a9b96';
+import { Scene, light } from './scene.js?v=6f6a9b96';
+import { readGlb, picture } from './glb.js?v=6f6a9b96';
+import { STAGE1, IRONWING, SIZE, DODGE, FIELD, ME } from './data.js?v=6f6a9b96';
+import { dragonship } from './dragonship.js?v=6f6a9b96';
+import * as store from './store.js?v=6f6a9b96';
 
 export const NAME = '새 비행기 슈팅';
 export const TEST = new URLSearchParams(location.search).has('local'); export const isOpen = (p) => TEST || p.ready !== false;
@@ -65,7 +65,7 @@ function ink(dt, playing = true) {
 /** 친구 비행기의 이름표와 낙하산의 남은 시간. 3D에서는 앞을 가리지 않게 작게 */
 function tags(st, w, h, k) {
   const put = (t, x, y, color, size = 12) => { pen.font = `800 ${size}px system-ui, sans-serif`; pen.lineWidth = 4; pen.strokeStyle = '#1c1430'; pen.strokeText(t, x, y); pen.fillStyle = color; pen.fillText(t, x, y); };
-  for (const p of st.players) { const n = names[p.i]; if (!n || st.k3 > 0.05) continue; const c = p.chute; if (c) { if (p === st.p || c.t < 0) { put(`${p === st.p ? '나' : n.name} ${c.t < 0 ? Math.ceil(-c.t) : '구해 주세요!'}`, w / 2 + c.u * k, h / 2 - c.v * k - (c.t < 0 ? 0 : 22), '#ffe07a', 13); } else put(`${n.name} · 닿아서 구하기`, w / 2 + c.u * k, h / 2 - c.v * k - 22, '#ffe07a', 13); } else if (!p.down && p !== st.p) put(n.name, w / 2 + p.u * k, h / 2 - p.v * k + 33 * k, light(n.color, 0.5)); }
+  for (const p of st.players) { const n = names[p.i]; if (!n || st.k3 > 0.05) continue; const c = p.chute; if (c) { if (p === st.p || c.t < 0) { put(`${p === st.p ? '나' : n.name} ${c.t < 0 ? Math.ceil(-c.t) : '구해 주세요!'}`, w / 2 + c.u * k, h / 2 - c.v * k - (c.t < 0 ? 0 : 22), '#ffe07a', 13); } else put(`${n.name} · 닿아서 구하기`, w / 2 + c.u * k, h / 2 - c.v * k - 22, '#ffe07a', 13); } else if (!p.down && p !== st.p) put(n.name, w / 2 + p.u * k, h / 2 - p.v * k + 21 * k, light(n.color, 0.5)); }
 }
 
 /** 이펙트 그림과 보스 모형은 뒤에서 받는다. 못 받으면 이펙트 그림 없이, 보스는 간단한 모형으로 */

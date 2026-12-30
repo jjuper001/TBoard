@@ -3,17 +3,17 @@
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (squad.js)
 // - 판은 여는 사람(host) 기기에서 돌고 1초에 15번 상태를 보낸다(막히면 서버를 거쳐 몇 번). 받은 사람은 mirror.js로 이어 돌린다
 // - 자기 비행기와 맞았는지는 각자 기기에서 바로 (mirror.js)
-import { Stage } from './rules.js?v=8bcdac46';
-import { Squad, MAX_SQUAD } from './squad.js?v=8bcdac46';
-import { Mirror, encode, decode, snap, worth, vital, hearGuest } from './mirror.js?v=8bcdac46';
-import { STAGES, CREW } from './data.js?v=8bcdac46';
-import { makeView, landOf, isOpen, soundClick, sounds, sound, NAME, TEST } from './play.js?v=8bcdac46';
-import { drive } from './bot.js?v=8bcdac46';
-import { openLinks } from '../../survivor/js/net.js?v=8bcdac46';
-import { stateText, whyText, netPanel, takenHTML } from '../../survivor/js/net-view.js?v=8bcdac46';
-import { esc } from '../../common/util.js?v=8bcdac46';
-import { createSession } from '../../common/session.js?v=8bcdac46';
-import { createFinisher, strikeResult } from '../../play/js/results.js?v=8bcdac46';
+import { Stage } from './rules.js?v=6f6a9b96';
+import { Squad, MAX_SQUAD } from './squad.js?v=6f6a9b96';
+import { Mirror, encode, decode, snap, worth, vital, hearGuest } from './mirror.js?v=6f6a9b96';
+import { STAGES, CREW } from './data.js?v=6f6a9b96';
+import { makeView, landOf, isOpen, soundClick, sounds, sound, NAME, TEST } from './play.js?v=6f6a9b96';
+import { drive } from './bot.js?v=6f6a9b96';
+import { openLinks } from '../../survivor/js/net.js?v=6f6a9b96';
+import { stateText, whyText, netPanel, takenHTML } from '../../survivor/js/net-view.js?v=6f6a9b96';
+import { esc } from '../../common/util.js?v=6f6a9b96';
+import { createSession } from '../../common/session.js?v=6f6a9b96';
+import { createFinisher, strikeResult } from '../../play/js/results.js?v=6f6a9b96';
 
 const STEP = 1 / 60; const SEND = 1 / 15; const REPORT = 1 / 20;
 const LINK_MS = 15000;  // 준비 화면에서 친구와 이어지기를 기다리는 시간

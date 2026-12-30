@@ -1,5 +1,5 @@
 // 기술이 많아지면 이펙트를 옅게, 약한 기술은 안 보이게 (사용자 요청 2026-12-26). 보이는 것만 바꾸고 피해는 그대로. DOM 없음
-import { FUSIONS } from './data.js?v=8bcdac46';
+import { FUSIONS } from './data.js?v=6f6a9b96';
 
 /**
  * start = 무기 힘의 합이 이만큼 될 때까지는 그대로, full = 이만큼 더 커지면 가장 옅게. strong = 끝까지 보이는 센 무기의 수,

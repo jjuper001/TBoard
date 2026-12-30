@@ -1,28 +1,28 @@
 // 판타지 서바이벌 3D 그리기. 규칙(World)은 원래 게임 그대로이고 여기서는 읽기만 한다
 // ① 풍경(하늘·언덕·나무·연기)을 작은 화면에 그려 도트처럼 키우고 ② 그 위에 캐릭터(상자 입체)와 몬스터(그림)를 깊이를 맞춰 얹고 ③ 글자·숫자는 맨 위 2D 화면에
 // 바닥에 깔리는 것(그림자·보스 공격 자리·필살기의 어둠·마법진·구름…)은 원래 게임의 그리기로 512점짜리 한 장에 그려 언덕에 입힌다
-import { Renderer, ATLAS_URL } from '../../survivor/js/render.js?v=8bcdac46';
-import { ATLAS } from '../../survivor/js/atlas.js?v=8bcdac46';
-import { grow, isMine } from '../../survivor/js/codec.js?v=8bcdac46';
-import { gemSize } from '../../survivor/js/game.js?v=8bcdac46';
-import { threat } from '../../survivor/js/counter.js?v=8bcdac46';
-import { canUse } from '../../survivor/js/skill.js?v=8bcdac46';
-import { crowdPlan, weakShot, weakFx } from '../../survivor/js/crowd.js?v=8bcdac46';
-import { HITS } from '../../survivor/js/hitfx.js?v=8bcdac46';
-import { isMix, regionAt } from '../../survivor/js/terrain.js?v=8bcdac46';
-import { Camera, VIEWS, height, setHills, figureDot } from './camera.js?v=8bcdac46';
-import { SHADERS, RAMP, rampPixels, program, batch, sphere, grid } from './gl.js?v=8bcdac46';
-import { Boxes, frame, chest } from './model.js?v=8bcdac46';
-import { LOOK3D, Field, SIZE, mood, blend } from './region.js?v=8bcdac46';
-import { gather } from './scenery.js?v=8bcdac46';
-import { collect, FLYING } from './glow.js?v=8bcdac46';
-import { overlay } from './hud3d.js?v=8bcdac46';
-import { build, slab, swings, waddle, topTurn, PIVOT, STRIDE } from './figure.js?v=8bcdac46';
-import { relief, nearest, facing, pose } from './beast.js?v=8bcdac46';
-import { ARMS, forge, hold } from './arms.js?v=8bcdac46';
-import { Effects, HIT_ART, styleOf } from './fx.js?v=8bcdac46';
-import { FX_SIZES, FX_VERSION } from './fxsheet.js?v=8bcdac46';
-import { sunset } from './sunset.js?v=8bcdac46';
+import { Renderer, ATLAS_URL } from '../../survivor/js/render.js?v=6f6a9b96';
+import { ATLAS } from '../../survivor/js/atlas.js?v=6f6a9b96';
+import { grow, isMine } from '../../survivor/js/codec.js?v=6f6a9b96';
+import { gemSize } from '../../survivor/js/game.js?v=6f6a9b96';
+import { threat } from '../../survivor/js/counter.js?v=6f6a9b96';
+import { canUse } from '../../survivor/js/skill.js?v=6f6a9b96';
+import { crowdPlan, weakShot, weakFx } from '../../survivor/js/crowd.js?v=6f6a9b96';
+import { HITS } from '../../survivor/js/hitfx.js?v=6f6a9b96';
+import { isMix, regionAt } from '../../survivor/js/terrain.js?v=6f6a9b96';
+import { Camera, VIEWS, height, setHills, figureDot } from './camera.js?v=6f6a9b96';
+import { SHADERS, RAMP, rampPixels, program, batch, sphere, grid } from './gl.js?v=6f6a9b96';
+import { Boxes, frame, chest } from './model.js?v=6f6a9b96';
+import { LOOK3D, Field, SIZE, mood, blend } from './region.js?v=6f6a9b96';
+import { gather } from './scenery.js?v=6f6a9b96';
+import { collect, FLYING } from './glow.js?v=6f6a9b96';
+import { overlay } from './hud3d.js?v=6f6a9b96';
+import { build, slab, swings, waddle, topTurn, PIVOT, STRIDE } from './figure.js?v=6f6a9b96';
+import { relief, nearest, facing, pose } from './beast.js?v=6f6a9b96';
+import { ARMS, forge, hold } from './arms.js?v=6f6a9b96';
+import { Effects, HIT_ART, styleOf } from './fx.js?v=6f6a9b96';
+import { FX_SIZES, FX_VERSION } from './fxsheet.js?v=6f6a9b96';
+import { sunset } from './sunset.js?v=6f6a9b96';
 
 const TAU = Math.PI * 2; const GROUND = 512; const SPAN = 1024; const WIPE = 1.3; const PARRY = 0.7; // 지역이 바뀌는 장면(초)
 const FX_URLS = ['../img/fx.webp', '../img/fx2.webp'].map((u) => `${new URL(u, import.meta.url).href.split('?')[0]}?v=${FX_VERSION}`);

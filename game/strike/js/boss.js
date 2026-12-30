@@ -1,5 +1,5 @@
 // 보스: 무기를 하나씩 부술 수 있다. DOM 없음. 자리와 숫자는 data.js. 새 보스는 Boss를 이어받아 fire(무엇을 쏘나)와 three(체력 줄마다 어떤 3D)만 정한다
-import { IRONWING, DRAGON, SPOUT, CREW } from './data.js?v=8bcdac46';
+import { IRONWING, DRAGON, SPOUT, CREW } from './data.js?v=6f6a9b96';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)); const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 class Boss {
   constructor(stage, data) {

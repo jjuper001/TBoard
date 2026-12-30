@@ -1,8 +1,8 @@
 // 새 비행기 슈팅 게임의 규칙: 위에서 보며 싸우다가 보스전 중에 3D로 바뀌어 피한다. DOM·WebGL 없음, 시드가 같으면 같은 판
 // 위에서 볼 때의 자리 u(오른쪽)·v(위)는 화면 기준. 3D에서는 x(오른쪽)·y(위)와 나까지의 거리 d
-import { random } from '../../skies/js/land.js?v=8bcdac46';
-import { CREW, FIELD, SCROLL, ALT, EYE, ME, JETS, ROCKET, SPECIAL, BOMB, FOES, STAGE1, DODGE, STRAFE, SPOUT, SIZE } from './data.js?v=8bcdac46';
-import { BOSSES } from './boss.js?v=8bcdac46';
+import { random } from '../../skies/js/land.js?v=6f6a9b96';
+import { CREW, FIELD, SCROLL, ALT, EYE, ME, JETS, ROCKET, SPECIAL, BOMB, FOES, STAGE1, DODGE, STRAFE, SPOUT, SIZE } from './data.js?v=6f6a9b96';
+import { BOSSES } from './boss.js?v=6f6a9b96';
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)); const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)); const W = FIELD.w;
 
 export class Stage {

@@ -1,6 +1,6 @@
 // 1945 FF의 규칙: 내 비행기·적·총알·미사일·물결. DOM·WebGL 없음. 시드가 같으면 같은 판
 // 자리: x 오른쪽, y 위, z 남쪽(화면 아래). yaw 0 = 북쪽(-z), 오른쪽으로 돌면 +
-import { random } from './land.js?v=8bcdac46';
+import { random } from './land.js?v=6f6a9b96';
 
 export const FLY = { speed: 115, boost: 205, turn: 1.15, climb: 0.85, ceiling: 780, hp: 100, tank: 5, refill: 7 }; // tank = 가속을 이어 쓸 수 있는 초, refill = 다시 차는 초
 export const GUN = { every: 0.09, speed: 720, damage: 7, range: 720, cone: 0.13 };

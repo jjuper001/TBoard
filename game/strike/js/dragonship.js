@@ -1,6 +1,6 @@
 // 해룡의 간단한 모형: TGame_Model의 GLB가 오기 전까지 쓴다. 부품 이름과 자리는 data.js DRAGON과 같다. 앞은 -z, 물에 닿는 높이가 0
-import { Mesh } from '../../skies/js/models.js?v=8bcdac46';
-import { DRAGON, SIZE } from './data.js?v=8bcdac46';
+import { Mesh } from '../../skies/js/models.js?v=6f6a9b96';
+import { DRAGON, SIZE } from './data.js?v=6f6a9b96';
 const HULL = '#6d7f9c'; const SIDE = '#46536f'; const DECK = '#525a72'; const DARK = '#262c44'; const GOLD = '#eab24a'; const GOLD2 = '#b07c2e'; const RED = '#e8503c'; const BURN = '#2c2430'; const ASH = '#4a3c42'; const LIT = '#ffa63c'; const HOT = '#ff7a30';
 const glow = (d, ...hex) => { for (let i = 6; i < d.length; i += 9) for (const h of hex) if ([1, 3, 5].every((k, j) => Math.abs(parseInt(h.slice(k, k + 2), 16) / 255 - d[i + j]) < 1e-3)) { d[i] += 2; d[i + 1] += 2; d[i + 2] += 2; break; } return d; };
 const make = (f) => { const m = new Mesh(); f(m); return glow(m.data, LIT, HOT); };
