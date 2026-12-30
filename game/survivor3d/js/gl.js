@@ -1,5 +1,5 @@
 // WebGL2 준비물: 셰이더(노을빛 도트풍)와 버퍼. 그림풍은 색 몇 개로 나누고 점묘(4×4)로 이어 붙이는 방식. 다른 라이브러리 없음. 지역마다의 색은 region.js
-import { glslTable, CELL, SIZE } from './region.js?v=1880db7a';
+import { glslTable, CELL, SIZE } from './region.js?v=f49a6482';
 export const RAMPS = {
   red: ['#4a1f45', '#83294a', '#bf3b43', '#e8603f', '#ff8f57'], orange: ['#5b2747', '#a03d38', '#db6f2d', '#f59d38', '#ffcb62'], yellow: ['#6a3f45', '#a96c35', '#dba038', '#f5cb52', '#ffe98e'], green: ['#1f3048', '#28484c', '#41694a', '#6f8c49', '#a9b45b'],
   stone: ['#352f55', '#574f74', '#85789a', '#b9a5ac', '#f0d6bd'], fire: ['#d2483f', '#f08a3c', '#ffc85a', '#ffeaa6', '#fffbe9'], smoke: ['#7d6a9c', '#a78fb0', '#d3bcc6', '#f3e4d6', '#fffaf0'], magic: ['#4b1f7d', '#8a3fd0', '#c67bff', '#ecc4ff', '#ffffff'],

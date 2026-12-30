@@ -1,15 +1,16 @@
 // 판마다의 쫄·미사일 모습과 고를 수 있는 비행기의 모습. 모형은 img/mdl의 foes·missiles·jet_*.mdl (TGame_Model이 만든 것). 규칙에는 영향이 없다. DOM 없음
-const base = { raider: ['raider'], fighter: ['fighter'], ace: ['ace'], bomber: ['s7_bomber'], dart: ['s8_stinger'], tank: ['tank'], ship: ['gunboat'], boat: ['s2_speedboat'], mine: ['mine_air'], lock: 'missile_homing', shot: 'missile_homing', drop: null };
+const base = { raider: ['raider'], fighter: ['fighter'], ace: ['ace'], bomber: ['s7_bomber'], dart: ['s8_stinger'], tank: ['tank'], ship: ['gunboat'], boat: ['s2_speedboat'], mine: ['mine_air'], torpedo: ['torpedo'], lock: 'missile_homing', shot: 'missile_homing', drop: null };
 const by = {
-  1: {}, 2: { raider: ['raider', 's6_lancer'], ship: ['s2_submarine', 'gunboat'], mine: ['mine_sea'], lock: 'missile_shark', shot: 'torpedo' }, 3: { raider: ['s6_lancer'], tank: ['s3_heavy_tank', 's3_howitzer', 'tank'], dart: ['s6_lancer'], lock: 'missile_drill', drop: 'missile_ballistic' },
-  4: { raider: ['raider'], tank: ['s4_missile_truck', 's4_flak'], bomber: ['s7_bomber'], lock: 'missile_cruise', drop: 'bomb_ice' }, 5: { raider: ['s5_drone'], tank: ['s5_hover_tank'], dart: ['s6_lancer'], lock: 'missile_plasma', shot: 'missile_plasma', drop: 'bomb_shock' },
-  6: { raider: ['s6_wasp', 's6_lancer'], tank: ['s3_heavy_tank', 's3_howitzer'], lock: 'missile_dragon', shot: 'missile_dragon', drop: 'bomb_cluster' }, 7: { raider: ['s6_wasp'], fighter: ['s7_gunship', 'fighter'], bomber: ['s7_bomber'], lock: 'missile_twin', shot: 'missile_twin', drop: 'bomb_drop' },
-  8: { raider: ['raider', 's8_stinger'], tank: ['s8_walker'], fighter: ['s7_gunship'], lock: 'missile_heavy', drop: 'bomb_fire' }, 9: { raider: ['s6_lancer', 'raider'], ship: ['s9_destroyer', 's9_battleship'], boat: ['s9_missile_boat', 's9_hovercraft'], mine: ['mine_sea'], lock: 'missile_shark', shot: 'torpedo' },
+  1: {}, 2: { ship: ['s2_submarine', 'gunboat'], mine: ['mine_sea'], lock: 'missile_shark', shot: 'torpedo' }, 3: { raider: ['s6_wasp'], tank: ['s3_heavy_tank', 's3_howitzer', 'tank'], lock: 'missile_drill', drop: 'missile_ballistic' },
+  4: { raider: ['raider'], tank: ['s4_missile_truck', 's4_flak'], bomber: ['s7_bomber'], lock: 'missile_cruise', drop: 'bomb_ice' }, 5: { raider: ['s5_drone'], tank: ['s5_hover_tank'], lock: 'missile_plasma', shot: 'missile_plasma', drop: 'bomb_shock' },
+  6: { raider: ['s6_wasp'], tank: ['s3_heavy_tank', 's3_howitzer'], lock: 'missile_dragon', shot: 'missile_dragon', drop: 'bomb_cluster' }, 7: { raider: ['s6_wasp'], fighter: ['s7_gunship', 'fighter'], bomber: ['s7_bomber'], lock: 'missile_twin', shot: 'missile_twin', drop: 'bomb_drop' },
+  8: { raider: ['raider', 's8_stinger'], tank: ['s8_walker'], fighter: ['s7_gunship'], lock: 'missile_heavy', drop: 'bomb_fire' }, 9: { raider: ['raider'], ship: ['s9_destroyer', 's9_battleship'], boat: ['s9_missile_boat', 's9_hovercraft'], mine: ['mine_sea'], lock: 'missile_shark', shot: 'torpedo' },
   10: { raider: ['s10_bat'], bomber: ['s10_bat'], dart: ['s8_stinger'], lock: 'missile_cluster', shot: 'missile_heavy', drop: 'bomb_gravity' }, 11: { raider: ['s11_saucer', 's10_bat'], bomber: ['s11_saucer'], dart: ['s8_stinger'], lock: 'missile_ballistic', shot: 'missile_plasma', drop: 'bomb_timer' },
 };
 export const skinOf = (id) => ({ ...base, ...(by[id] ?? {}) });
 /** 쫄의 크기: 날개나 몸길이의 절반이 이만큼(칸)이 되게. 땅·물의 것은 멀어서 작게 보이므로 크게 */
-export const REACH = { raider: 14.5, fighter: 18, ace: 23, bomber: 32, dart: 13, tank: 17, ship: 40, boat: 20, mine: 9.5 };
+export const REACH = { raider: 14.5, fighter: 18, ace: 23, bomber: 32, dart: 13, tank: 17, ship: 40, boat: 20, mine: 9.5, torpedo: 13 };
+/** 쫄로 쓰지 않는 것: s6_lancer는 청록 날개가 샛별과 헷갈려 뺐다 (사용자 의견 2026-12-31 "플레이용 비행기를 쫄로 쓴거 같은데") */
 /** 저절로 도는 딸린 부품: 이름 끝 → [어느 축, 빠르기] */
 export const spinOf = (n) => (/_rotor|_ring/.test(n) && !n.includes('tail') ? ['y', n.includes('ring') ? 1.6 : 26] : /_prop|_fan/.test(n) ? ['z', 30] : n.includes('tail_rotor') ? ['x', 30] : /_turret|_gun|_launcher/.test(n) ? ['aim', 0] : null);
 export const CRAFT = ['star', 'hawk', 'bear', 'owl', 'swallow', 'phoenix'];

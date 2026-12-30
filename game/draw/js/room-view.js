@@ -6,13 +6,13 @@
 // - 그림 선: 0~1000 좌표, 0.15초마다 모아서 판정 담당에게 → 모두에게 (늦게 온 사람·동기화는 상태의 그림 전체)
 // - 시간: 각자 화면에서 그 단계를 처음 본 때부터 (판정 담당 화면이 tick {elapsed, present}로 시간·모두 맞힘·그리는 사람 나감을 판정)
 // - 차례가 끝나면 각자 화면에서 그 그림을 작은 그림으로 모아 두고, 게임 끝 화면 "그림 받기"로 한 장(PNG)에 모아 내 기기에 저장 (DB 없음, 사용자 결정 그7)
-import { DrawGame, PICK_MS, REVEAL_MS, INK_COLORS, ERASER, WIDTHS, isHit, isNear, maskWord, hintOf, MAX_DRAWERS } from './draw.js?v=1880db7a';
-import { CATS } from './words.js?v=1880db7a';
-import { esc } from '../../common/util.js?v=1880db7a';
-import { createSession } from '../../common/session.js?v=1880db7a';
-import { memberMark } from '../../common/identity.js?v=1880db7a';
-import { syncPlayerChips } from '../../common/rank-list.js?v=1880db7a';
-import { createFinisher, drawResult } from '../../play/js/results.js?v=1880db7a';
+import { DrawGame, PICK_MS, REVEAL_MS, INK_COLORS, ERASER, WIDTHS, isHit, isNear, maskWord, hintOf, MAX_DRAWERS } from './draw.js?v=f49a6482';
+import { CATS } from './words.js?v=f49a6482';
+import { esc } from '../../common/util.js?v=f49a6482';
+import { createSession } from '../../common/session.js?v=f49a6482';
+import { memberMark } from '../../common/identity.js?v=f49a6482';
+import { syncPlayerChips } from '../../common/rank-list.js?v=f49a6482';
+import { createFinisher, drawResult } from '../../play/js/results.js?v=f49a6482';
 
 export { MAX_DRAWERS };
 const BATCH_MS = 150;

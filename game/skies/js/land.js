@@ -1,6 +1,6 @@
 // 1945 FF의 땅: 섬·산·숲을 숫자로 만든다. 한 장(8192)이 이어져 되풀이된다. DOM·WebGL 없음
 // 그리기(gl.js)와 부딪힘(sim.js)이 같은 숫자를 쓴다
-export const SIZE = 1024; export const CELL = 8; export const TILE = SIZE * CELL; export const TOP = 430; export const TREE = 15;
+export const SIZE = 1024; export const CELL = 8; export const TILE = SIZE * CELL; export const TOP = 430; export const TREE = 15; export const COAST = 260; /* 바닷가의 폭 */
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)); const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export function random(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 /** 끝과 끝이 이어지는 부드러운 무작위. n = 한 바퀴에 들어가는 칸 수 */
@@ -24,7 +24,13 @@ export function makeLand(seed = 7, size = SIZE, { high = 1, lift = 0, wood: lush
 }
 export class Land {
   constructor(data, size) { this.data = data; this.size = size; }
-  read(x, z, k = 0) { const { data, size } = this; const c = TILE / size; const u = x / c - 0.5; const v = z / c - 0.5; const i = Math.floor(u); const j = Math.floor(v); const a = u - i; const b = v - j; const w = (n) => ((n % size) + size) % size; const at = (p, q) => data[(w(q) * size + w(p)) * 4 + k]; return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b; }
+  /** shore = 이 줄보다 앞(z가 작은 쪽)은 땅이 가라앉아 넓은 바다가 된다. gl.js의 land와 같은 식 (없으면 null) */
+  shore = null;
+  /** 이 줄보다 앞은 보스와 싸우는 빈 터: 풍경의 큰 것들을 놓지 않는다 (strike의 scenery.js. 없으면 null) */
+  mouth = null;
+  sunk(z) { return this.shore === null ? 0 : smooth(0, 1, (this.shore - z) / COAST) * 150; }
+  read(x, z, k = 0) { const v = this.raw(x, z, k); return k === 0 ? v - this.sunk(z) : k === 1 && this.sunk(z) > 20 ? 0 : v; }
+  raw(x, z, k) { const { data, size } = this; const c = TILE / size; const u = x / c - 0.5; const v = z / c - 0.5; const i = Math.floor(u); const j = Math.floor(v); const a = u - i; const b = v - j; const w = (n) => ((n % size) + size) % size; const at = (p, q) => data[(w(q) * size + w(p)) * 4 + k]; return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b; }
   /** 부딪히는 높이: 바다는 0, 숲은 나무 높이까지 */
   ground(x, z) { return Math.max(0, this.read(x, z)) + this.read(x, z, 1) * TREE; }
   water(x, z) { return this.read(x, z) < -10; }

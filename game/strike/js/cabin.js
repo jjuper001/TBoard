@@ -1,0 +1,17 @@
+// 1인칭 조종석 (옆으로 날아가 약점을 부수는 장면, bosses.js의 swing): 1945 FF의 조종석을 빌려 아래에 낮게 깔고, 가운데에는 조준기만 둔다
+import { Cockpit, Pix } from '../../skies/js/cockpit.js?v=f49a6482';
+const GREEN = '#3df0a4'; const HOT = '#ffd21f';
+class Panel extends Cockpit { glass() {} }
+export class Cabin {
+  constructor() { this.panel = new Panel(); }
+  /** k = 1인칭 0~1: 조종석이 아래에서 올라온다 */
+  draw(pen, st, scene, w, h, k) {
+    const { p } = st; const cam = scene.r.camera; const low = Cockpit.size(w, h).deck * (w < 560 ? 0.34 : 0.42); const quiet = { foes: [], items: [], missiles: [], lock: 0, p: { x: 0, z: 0, y: 40, speed: 150, bank: p.bank * 0.6, pitch: 0, yaw: 0, hp: 100, tank: 0.8, dry: false, missiles: 0, rollRest: p.cd, boosting: false, shooting: true } };
+    pen.save(); pen.translate(-p.bank * 14, low + (1 - k) * h * 0.6 + Math.sin(st.t * 21) * 0.8); this.panel.draw(pen, quiet, cam, st.land, w, h, st.t); pen.restore(); if (k < 0.7 || p.down || st.over || !st.round) return;
+    // 조준기: 살아 있는 약점에 맞으면 노랗게 조여든다
+    const q = cam.project(...scene.out(scene.aim(p.x, p.y))); const x = (q.x * 0.5 + 0.5) * w; const y = (0.5 - q.y * 0.5) * h; const ports = st.round.how === 'crack' ? st.ports() : []; const on = ports.some((o) => !o.p.dead && Math.abs(o.x - p.x) < 12.5 && Math.abs(o.y - p.y) < 12.5); const c = on ? HOT : GREEN; const u = 2; const r = on ? 9 : 12; const g = new Pix(pen);
+    const box = (a, b, m, n, color) => g.box(x + a * u, y + b * u, m * u, n * u, color); for (const [d, color] of [[1, '#10201c'], [0, c]]) { for (const s of [-1, 1]) { box((s < 0 ? -r : r - 4) - d / 2, -0.5 - d / 2, 4 + d, 1 + d, color); box(-0.5 - d / 2, (s < 0 ? -r : r - 4) - d / 2, 1 + d, 4 + d, color); for (const t of [-1, 1]) { box((s < 0 ? -r : r - 3) - d / 2, (t < 0 ? -r : r - 1) - d / 2, 3 + d, 1 + d, color); box((s < 0 ? -r : r - 1) - d / 2, (t < 0 ? -r : r - 3) - d / 2, 1 + d, 3 + d, color); } } box(-0.5 - d / 2, -0.5 - d / 2, 1 + d, 1 + d, color); }
+    // 남은 발사구
+    const left = ports.filter((o) => !o.p.dead).length; pen.textAlign = 'center'; pen.font = '800 15px system-ui, sans-serif'; pen.lineJoin = 'round'; pen.lineWidth = 4; pen.strokeStyle = '#1c1430'; const text = `발사구 ${'●'.repeat(left)}${'○'.repeat(ports.length - left)}`; const top = h - Cockpit.size(w, h).deck + low - 16; pen.strokeText(text, w / 2, top); pen.fillStyle = '#ffe07a'; pen.fillText(text, w / 2, top);
+  }
+}

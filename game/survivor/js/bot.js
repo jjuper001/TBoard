@@ -1,11 +1,11 @@
 // 봇: 빈자리를 채우는 컴퓨터. 판을 여는 기기에서만 돈다. DOM·네트워크 없음. 세기는 data.js의 BOTS
 // 사람과 같은 규칙으로 움직이고(걷는 속도·기술·고르기 모두 같음), 화면에 보이는 안내와 몬스터만 보고 피한다
-import { inside } from './boss.js?v=1880db7a';
-import { hold } from './wall.js?v=1880db7a';
-import { BOTS, BOSS_CHARGE, WALK } from './data.js?v=1880db7a';
-import { canUse, skillOf } from './skill.js?v=1880db7a';
-import { footing } from './terrain.js?v=1880db7a';
-import { detour } from './path.js?v=1880db7a';
+import { inside } from './boss.js?v=f49a6482';
+import { hold } from './wall.js?v=f49a6482';
+import { BOTS, BOSS_CHARGE, WALK } from './data.js?v=f49a6482';
+import { canUse, skillOf } from './skill.js?v=f49a6482';
+import { footing } from './terrain.js?v=f49a6482';
+import { detour } from './path.js?v=f49a6482';
 
 const TAU = Math.PI * 2;
 const DIRS = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i / 16) * TAU), y: Math.sin((i / 16) * TAU) }));

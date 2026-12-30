@@ -1,5 +1,5 @@
 // 새 비행기 슈팅 게임의 숫자들 (2~11판의 땅·편대는 stages.js, 보스는 bosses.js). DOM 없음
-import { LATER } from './stages.js?v=1880db7a';
+import { LATER } from './stages.js?v=f49a6482';
 // 자리는 화면 자리로 센다: u 오른쪽, v 위쪽, 가운데가 0. 너비는 늘 ±FIELD.w, 높이는 화면에 따라(±H)
 export const FIELD = { w: 94, edge: 7 };
 export const SCROLL = 108; // 1초에 앞으로 가는 길이 (62는 느려서 박진감이 없었다. 사용자 의견 2026-12-30)
@@ -16,7 +16,9 @@ export const HELP = { first: 5, every: 8, count: 4 };
 export const INTRO = { time: 3.6, rise: 1.1 };
 export const ALT = 190; // 나는 높이
 export const EYE = 330; // 위에서 볼 때 카메라까지의 높이
-export const ME = { r: 2.3, speed: 175, lives: 3, bombs: 2, safe: 2.6 };
+export const ME = { r: 2.3, speed: 175, lives: 3, bombs: 2, safe: 2 };
+/** 맞으면: gone초 동안 터져 사라지고, 다음 down초 동안 새 비행기가 하늘에서 내려온다. 그동안 총은 멈춘다 (모두 ME.safe초의 무적 안에서. 사용자 요청 2026-12-31) */
+export const RESPAWN = { gone: 0.6, down: 0.75 };
 /** 고를 수 있는 비행기. shots = 세기마다 [옆 자리, 기울기], cool = 회피 쿨타임 배율, r = 맞는 자리, bombs = 처음 필살기, blast = 필살기 피해 배율, quick = 움직이는 빠르기(키보드) */
 const STAR = [[[-3.4, 0], [3.4, 0]], [[-5, 0], [0, 0], [5, 0]], [[-6.5, -0.05], [-2.8, 0], [2.8, 0], [6.5, 0.05]], [[-8, -0.1], [-4.5, 0], [0, 0], [4.5, 0], [8, 0.1]], [[-10, -0.13], [-6, -0.02], [-2, 0], [2, 0], [6, 0.02], [10, 0.13]], [[-12, -0.18], [-8.5, -0.06], [-4.5, 0], [0, 0], [4.5, 0], [8.5, 0.06], [12, 0.18]]];
 const fan = (k, squeeze = 1) => STAR.map((l) => l.map(([x, a]) => [x * squeeze, a * k + (k > 1 ? Math.sign(x) * 0.035 : 0)]));
@@ -30,7 +32,7 @@ export const JETS = {
 };
 /** 여럿이 할 때(4명까지). 우리 총은 그대로 두고(쫄은 늘 시원하게 잡힌다) 쫄의 수·큰 적과 보스의 체력·쏘는 빠르기를 사람 수에 맞춰 올린다. 숫자는 한 사람이 늘 때마다 더하는 비율
  *  H = 모두 같은 넓이에서 싸우게 정해 둔 높이, save = 낙하산이 펴질 때까지 (떨어질 때마다 more초씩 길어짐) */
-export const CREW = { max: 4, H: 200, flock: 0.28, foes: { fighter: 0.75, ace: 0.8, ship: 0.7, tank: 0.35, boat: 0.35, bomber: 0.75, dart: 0.3, mine: 0.3 }, boss: 0.92, pace: 0.4, save: 3, more: 5, reach: 15 };
+export const CREW = { max: 4, H: 200, flock: 0.28, foes: { fighter: 0.75, ace: 0.8, ship: 0.7, tank: 0.35, boat: 0.35, bomber: 0.75, dart: 0.3, mine: 0.3, torpedo: 0.3 }, boss: 0.92, pace: 0.4, save: 3, more: 5, reach: 15 };
 /** 강화의 끝: 뒤로 갈수록 더 세질 수 있다 [어려움이 이만큼부터, 단계] */
 export const GROW = [[0.65, 6], [0.25, 5], [0, 4]];
 export const ROCKET = { damage: 15, speed: 250, turn: 5.5, life: 2.6 };
@@ -53,6 +55,7 @@ export const FOES = {
   boat: { hp: 60, r: 9, score: 300, size: 0.62, ground: 'water' },
   dart: { hp: 26, r: 8, score: 250, size: 1.15 }, // 노려보다가 내리꽂힌다
   bomber: { hp: 150, r: 14, score: 900, size: 1.3 }, // 느리고 큰 총알을 넓게
+  torpedo: { hp: 26, r: 7, score: 150, size: 1 }, // 고래의 어뢰: 바다에서 솟아올라 날아온다
   mine: { hp: 34, r: 9, score: 250, size: 1.2 }, // 떠내려오며 둥글게 쏜다
 };
 /** 1판 단풍 섬: [초, 무엇, 자리…]. V = 세모 편대, side = 옆에서 휘어 들어옴, hover = 앞에 머물며 쏨, cross = 물 위를 가로지름(1이면 오른쪽으로) */
@@ -73,7 +76,7 @@ export const SIZE = 32.6; const both = (n, k, q) => [['L', 1], ['R', -1]].map(([
 /** 부품의 화면 자리. see = 그 높이에 있는 것이 화면에서 보이는 배율(하늘 1, 바다 약 0.65) */
 const place = (list, see = 1) => list.map((p) => ({ ...p, u: p.at[0] * SIZE * see, v: -p.at[2] * SIZE * see }));
 export const IRONWING = {
-  name: '철익', file: 'img/iron_wing.glb', hp: 12500, gates: [2 / 3, 1 / 3], damage: [0.8, 0.5, 0.22], score: 20000, home: 96, enter: 92,
+  name: '철익', file: 'img/iron_wing.glb', hp: 10900, gates: [2 / 3, 1 / 3], damage: [0.8, 0.5, 0.22], score: 20000, home: 96, enter: 92,
   parts: place([{ id: 'Canopy', kind: 'canopy', at: [0, 0.298, 1.08], hp: 560, r: 6.5, score: 1500 }, { id: 'Turret_Main', kind: 'main', at: [0, 0.366, 0.33], hp: 850, r: 8, score: 3000 },
     ...pair([[0.5, 0.106, -0.2], [1.13, 0.094, -0.39], [1.835, 0.078, -0.8]], 'Turret', { kind: 'turret', hp: 400, r: 6.5, score: 1500 }), ...pair([[0.14, 0.343, -0.14], [0.14, 0.343, -0.44], [0.14, 0.334, -0.75]], 'Hatch', { kind: 'hatch', hp: 230, r: 4.8, score: 800 }), ...pair([[0.8, -0.012, 0.135], [1.467, -0.02, -0.295]], 'Engine', { kind: 'engine', hp: 660, r: 6, long: 13, score: 2000 })]),
   /** 부서진 짝의 이름 */
@@ -85,6 +88,10 @@ export const IRONWING = {
 export const DODGE = { turn: 0.9, time: 9, w: 56, h: 40, far: 270, r: 3.2, stun: 3 };
 /** 3D 약점 부수기(crack): time초 동안 숨은 약점을 쏜다. base = 땅·바다의 보스와 싸울 때 나는 높이, w·h = 약점을 이 안에 들어오게 겨눔을 넓힌다 */
 export const STRAFE = { time: 13, base: 62, speed: 430, reach: 12.5, w: 44, h: 28 };
+/** 고래의 어뢰: wait초 뒤(문이 열리면) step초 간격으로 떨어지고, fall초 만에 바다에 들어가 hide초 숨었다가(물거품이 인다) rise초 동안 솟아오른다. 그다음 turn만큼씩 방향을 틀며 날아온다 */
+export const TORPEDO = { wait: 0.75, step: 0.2, fall: 0.75, hide: 0.75, rise: 0.5, turn: 1.1, chase: 1.1, speed: [70, 150] };
+/** 옆으로 날아가 1인칭으로 싸우는 장면(bosses.js의 swing): 옆으로 도는 데 걸리는 시간, 그동안 바다가 흐르는 빠르기 */
+export const SWING = { time: 1.9, pace: -60 };
 /** 가르는 광선(bars): 줄이 뜨고 all초 뒤에 번쩍인다. r = 두께의 절반 */
 export const BARS = { all: 1.25, r: 8, every: 1.05 };
 /** 판이 뒤로 갈수록(grade 0~1): 쏘는 빠르기, 총알 빠르기, 큰 적의 체력, 유도 미사일 간격, 보스를 돕는 떼 */

@@ -1,7 +1,7 @@
 // 1945 FF의 셰이더 (WebGL2, 라이브러리 없음). 땅과 바다는 점마다 빛을 쏘아 높이 지도(land.js)에 닿는 곳을 찾는다
 // 색과 분위기를 바꾸려면 아래 PALETTE만 고치면 된다 (docs/design/skies/base.md)
-import { TILE, TOP, TREE, CANOPY, CANOPY_TILE } from './land.js?v=1880db7a';
-import { program, batch } from '../../survivor3d/js/gl.js?v=1880db7a';
+import { TILE, TOP, TREE, COAST, CANOPY, CANOPY_TILE } from './land.js?v=f49a6482';
+import { program, batch } from '../../survivor3d/js/gl.js?v=f49a6482';
 export { program, batch };
 
 /** 화면의 색 전부. 줄마다 어두운 쪽 → 밝은 쪽 */
@@ -44,10 +44,10 @@ const FULL = `${HEAD} out vec2 v; void main(){ v = vec2((gl_VertexID<<1)&2, gl_V
 const FACE = `uniform mat4 M; uniform vec3 E, R, U, D; uniform vec2 Z;`;
 const DEPTH = `float deep(vec3 p){ float z = max(.5, dot(p - E, D)); return clamp((Z.x - Z.y/z)*.5 + .5, 0., .9999); }`;
 
-const WORLD = `${HEAD} in vec2 v; uniform vec3 E, R, U, D; uniform vec2 F, Z; uniform float T; uniform sampler2D L, C, N; uniform vec4 Q[${WAVES}], W[${WAVES}], B; uniform vec2 BD; uniform vec4 V[${SWIRLS}], G[${REEFS}]; out vec4 o;
+const WORLD = `${HEAD} in vec2 v; uniform vec3 E, R, U, D; uniform vec2 F, Z; uniform float T; uniform sampler2D L, C, N; uniform vec4 Q[${WAVES}], W[${WAVES}], B; uniform vec2 BD; uniform float OS; uniform vec4 V[${SWIRLS}], G[${REEFS}]; out vec4 o;
 ${Object.entries(PALETTE).filter(([k]) => k !== 'air').map(([k, l]) => table(k.toUpperCase(), l)).join('\n')}
 // ── 땅의 높이 ──
-vec4 land(vec2 p){ return textureLod(L, p/${f(TILE)}, 0.); }
+vec4 land(vec2 p){ vec4 a = textureLod(L, p/${f(TILE)}, 0.); a.r -= smoothstep(0., 1., (OS - p.y)/${f(COAST)})*150.; return a; } // OS = 이 줄 앞으로는 바다 (land.js의 shore)
 float roof(vec2 p, float l){ return textureLod(C, p/${f(CANOPY_TILE)}, l).r; }
 ivec2 leafAt(vec2 p){ return ivec2(mod(p/${f(CANOPY_TILE)}, 1.)*${f(CANOPY)}); }
 bool stands(float id, float g){ return g > .06 + fract(id*13.7)*.80; } // 나무마다 정해진 빽빽함보다 높아야 선다
