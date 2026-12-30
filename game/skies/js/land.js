@@ -8,13 +8,13 @@ function lattice(rnd, n) { const g = new Float32Array(n * n).map(() => rnd()); r
 const fbm = (rnd, n, k) => { const list = Array.from({ length: k }, (_, i) => lattice(rnd, n << i)); return (u, v) => { let s = 0; let a = 0.5; let t = 0; for (const f of list) { s += f(u, v) * a; t += a; a *= 0.5; } return s / t; }; };
 
 /** 칸마다 [높이(바다는 0 아래), 숲의 빽빽함 0~1(0.5면 나무 절반만 선다), 나무 빛깔 0~1, 땅의 얼룩 0~1] */
-export function makeLand(seed = 7, size = SIZE, { high = 1, lift = 0, wood: lush = 1 } = {}) {
+export function makeLand(seed = 7, size = SIZE, { high = 1, lift = 0, wood: lush = 1, flat = null } = {}) {
   const rnd = random(seed); const shape = fbm(rnd, 5, 6); const range = fbm(rnd, 9, 5); const wood = fbm(rnd, 14, 4); const hue = fbm(rnd, 11, 3); const spot = fbm(rnd, 40, 3); const grove = fbm(rnd, 52, 2); const data = new Float32Array(size * size * 4);
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
     const u = (i + 0.5) / size; const v = (j + 0.5) / size; const e = (shape(u, v) - 0.515) * 5; let h;
     if (e < 0) h = Math.max(-90, e * 95 - 1); else { const ridge = 1 - Math.abs(range(u, v) * 2 - 1); h = 2 + e * 46 + smooth(0.12, 0.75, e) * ridge ** 5 * 430; h *= 1 + (spot(u, v) - 0.5) * 1.1 * smooth(30, 190, h); }
     if (high !== 1 && h > 24) h = 24 + (h - 24) * high; // 위에서 보는 게임(strike)은 산을 낮게
-    h += lift;
+    h += lift; if (flat) h = flat[0] + Math.max(-70, Math.min(190, h)) * flat[1]; // flat = [높이, 오르내림]: 물이 없는 너른 땅 (strike의 사막·설원·도시)
     // 270부터는 천천히 높아진다: 꼭대기가 잘려 평평해지지 않게
     const k = (j * size + i) * 4; data[k] = h < 270 ? h : 270 + (1 - Math.exp(-(h - 270) / 130)) * (TOP - TREE - 270); data[k + 1] = h < 5 ? 0 : smooth(0.40, 0.60, wood(u, v) * 0.6 + grove(u, v) * 0.4) * smooth(5, 14, h) * (1 - smooth(200, 285, h)) * lush; data[k + 2] = hue(u, v); data[k + 3] = spot(u, v);
   }

@@ -3,17 +3,17 @@
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (squad.js)
 // - 판은 여는 사람(host) 기기에서 돌고 1초에 15번 상태를 보낸다(막히면 서버를 거쳐 몇 번). 받은 사람은 mirror.js로 이어 돌린다
 // - 자기 비행기와 맞았는지는 각자 기기에서 바로 (mirror.js)
-import { Stage } from './rules.js?v=c8ab79b4';
-import { Squad, MAX_SQUAD } from './squad.js?v=c8ab79b4';
-import { Mirror, encode, decode, snap, worth, vital, hearGuest } from './mirror.js?v=c8ab79b4';
-import { STAGES, CREW, INTRO } from './data.js?v=c8ab79b4';
-import { makeView, landOf, isOpen, soundClick, sounds, sound, NAME, TEST } from './play.js?v=c8ab79b4';
-import { drive } from './bot.js?v=c8ab79b4';
-import { openLinks } from '../../survivor/js/net.js?v=c8ab79b4';
-import { stateText, whyText, netPanel, takenHTML } from '../../survivor/js/net-view.js?v=c8ab79b4';
-import { esc } from '../../common/util.js?v=c8ab79b4';
-import { createSession } from '../../common/session.js?v=c8ab79b4';
-import { createFinisher, strikeResult } from '../../play/js/results.js?v=c8ab79b4';
+import { Stage } from './rules.js?v=1880db7a';
+import { Squad, MAX_SQUAD } from './squad.js?v=1880db7a';
+import { Mirror, encode, decode, snap, worth, vital, hearGuest } from './mirror.js?v=1880db7a';
+import { STAGES, CREW, INTRO, AGAIN } from './data.js?v=1880db7a';
+import { makeView, landOf, isOpen, soundClick, sounds, sound, NAME, TEST } from './play.js?v=1880db7a';
+import { drive } from './bot.js?v=1880db7a';
+import { openLinks } from '../../survivor/js/net.js?v=1880db7a';
+import { stateText, whyText, netPanel, takenHTML } from '../../survivor/js/net-view.js?v=1880db7a';
+import { esc } from '../../common/util.js?v=1880db7a';
+import { createSession } from '../../common/session.js?v=1880db7a';
+import { createFinisher, strikeResult } from '../../play/js/results.js?v=1880db7a';
 
 const STEP = 1 / 60; const SEND = 1 / 15; const REPORT = 1 / 20;
 const LINK_MS = 15000;  // 준비 화면에서 친구와 이어지기를 기다리는 시간
@@ -63,7 +63,7 @@ export function mountStrike(root, { channel, me, creating = false, leader = null
     return `<h2>${r.why === 'win' ? '🏆 ' : ''}${title}</h2><p class="lead">${r.why === 'lost' ? '판을 연 사람의 연결이 끊겨 끝났어요' : `모두의 점수 <b>${r.score.toLocaleString()}</b> · ${time}`}</p><ol class="ranks">${rows.map((p) => `<li style="--c:${p.color}"><i aria-hidden="true">✈</i><b>${esc(p.name)}${p.id === me.id ? ' (나)' : ''}</b><span>${p.points.toLocaleString()}점<small>${p.downs ? `격추 ${p.downs}번` : '한 번도 안 떨어짐'}</small></span></li>`).join('')}</ol>${g.players[me.id] ? '<button class="cta" data-a="again">한 판 더</button>' : ''}`;
   }
   lobby.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); const g = session.game; if (!b || !g) return; sound.unlock(); const { a } = b.dataset;
+    const b = e.target.closest('button'); const g = session.game; if (!b || !g) return; sound.unlock(); const { a } = b.dataset; sound.play({ type: 'button' });
     if (b.dataset.stage) session.request({ type: 'stage', stage: Number(b.dataset.stage) }); else if (a === 'ready') session.request({ type: 'ready', on: !g.ready.includes(me.id) }); else if (a === 'lead') { const id = nextLead(); if (id) session.request({ type: 'lead', id }); } else if (a === 'again') session.request({ type: 'again' });
     else if (a === 'go' && amHost()) { opened = g.round; session.request({ type: 'go', seats: [me.id, ...present().slice(0, MAX_SQUAD).filter((id) => id !== me.id && links.linked(id) && g.ready.includes(id))] }); }
   });
@@ -75,11 +75,11 @@ export function mountStrike(root, { channel, me, creating = false, leader = null
     box.hidden = false; const early = []; run = { onMessage: (id, m) => { if (hosting || m?.type === 'broken') early.push([id, m]); }, stop: () => { alive = false; box.hidden = true; } };
     setTimeout(() => { // 땅과 색을 만드는 동안 화면이 멈추므로 안내를 먼저 보여 준다
       if (!alive) return; try { view ??= (() => { const v = makeView(box, { stage: () => stage, active: () => alive && !!stage && !menu && !stage.over && !stage.done && !stage.p.down, onMenu: () => (menu ? shut() : openMenu()), least: CREW.H, menu: '☰', menuName: '메뉴' }); v.open(); return v; })(); } catch (e) { console.error(e); box.innerHTML = '<div class="shade"><div class="panel"><p>이 기기에서는 화면을 준비하지 못했어요. 다른 브라우저로 열어 주세요</p><button data-a="leave">대기실로</button></div></div>'; box.querySelector('[data-a="leave"]').addEventListener('click', () => onLeave()); return; }
-      more.land = landOf(plan); stage = hosting ? new Stage(more) : new Mirror(more); if (plan.id > 1) for (const p of stage.players) p.power = 2; const { scene } = view; view.begin(plan, crew, true);
+      more.land = landOf(plan); stage = hosting ? new Stage(more) : new Mirror(more); if (plan.id > 1) for (const p of stage.players) p.power = plan.id > 7 ? 4 : Math.min(3, plan.id); const { scene } = view; view.begin(plan, crew, true);
       const guests = hosting ? stage.players.slice(1).map((p) => ({ p, id: crew[p.i].id, heard: performance.now(), events: [] })) : []; for (const o of guests) o.p.remote = true;
       const { screen } = view; const listen = new AbortController(); const on = (t, type, f) => t.addEventListener(type, f, { signal: listen.signal });
       function openMenuNow() { menu = true; screen.innerHTML = `<div class="shade"><div class="panel"><h2>메뉴</h2><p>같이 하는 중이라 게임은 멈추지 않아요</p><button class="cta" data-a="resume">이어서 하기</button><div class="row">${sounds()}<button data-a="leave">대기실로</button></div></div></div>`; }
-      openMenu = openMenuNow; shut = () => { menu = false; screen.innerHTML = ''; }; on(box, 'click', (e) => { const a = e.target.closest('button')?.dataset.a; if (!a) return; sound.unlock(); if (soundClick(box, a)) return; if (a === 'pause') openMenu(); else if (a === 'resume') shut(); else if (a === 'leave') { shut(); onLeave(); } });
+      openMenu = openMenuNow; shut = () => { menu = false; screen.innerHTML = ''; }; on(box, 'click', (e) => { const a = e.target.closest('button')?.dataset.a; if (!a) return; sound.unlock(); if (a !== 'bomb' && a !== 'evade') sound.play({ type: 'button' }); if (soundClick(box, a)) return; if (a === 'revive') { view.again(null); if (hosting) stage.revive(); else links.sure(crew[0].id, { type: 'revive' }); } else if (a === 'give') { view.again(null); onLeave(); } else if (a === 'pause') openMenu(); else if (a === 'resume') shut(); else if (a === 'leave') { shut(); onLeave(); } });
       const stay = () => navigator.wakeLock?.request('screen').then((l) => { if (alive) lock = l; else l.release(); }).catch(() => {}); stay(); on(document, 'visibilitychange', () => { if (!document.hidden) stay(); });
       const resultOf = (why) => ({ why, at: Date.now(), stage: plan.id, time: Math.max(0, Math.floor(stage.t)), score: Math.max(0, Math.round(stage.score)), rows: crew.map((p, i) => ({ ...p, points: Math.max(0, Math.round(stage.players[i].points)), downs: stage.players[i].downs })) });
       const end = (why) => session.request({ type: 'over', result: resultOf(why) });
@@ -96,13 +96,13 @@ export function mountStrike(root, { channel, me, creating = false, leader = null
           rest = Math.min(rest + dt * slow, STEP * 6); while (rest >= STEP) { rest -= STEP; stage.step(STEP, first); first = { ...first, du: 0, dv: 0, bomb: false, evade: false }; } if (first.du || first.dv || first.bomb || first.evade) view.keep(first);
           const news = stage.events.filter(worth); const sure = news.filter(vital); for (const o of guests) { if (sure.length) links.sure(o.id, { type: 'ev', list: sure }); o.events.push(...news.filter((e) => !vital(e))); if (o.events.length > 80) o.events.splice(0, o.events.length - 80); }
           sendIn -= dt; if (sendIn <= 0) { sendIn = Math.max(sendIn + SEND, 0); const to = guests.filter((o) => links.ready(o.id)); if (to.length) { const body = snap(stage); for (const o of to) { links.fast(o.id, encode(stage, body, o.events)); o.events = []; } } }
-          if ((stage.done || stage.over) && !ended) ended = now; if (ended && now - ended > (stage.done ? 900 : 1900)) { ended = now; end(stage.done ? 'win' : 'over'); }
+          if (stage.over && !stage.done) { if (stage.count <= 0 && (!ended || now - ended > 1900)) { ended = now; end('over'); } } else if (stage.done && !ended) ended = now; if (stage.done && now - ended > 900) { ended = now; end('win'); }
         } else {
           rest = Math.min(rest + dt * slow, STEP * 6); while (rest >= STEP) { rest -= STEP; stage.step(STEP, first); first = { ...first, du: 0, dv: 0, bomb: false, evade: false }; } if (first.du || first.dv || first.bomb || first.evade) view.keep(first); const host = crew[0].id;
           for (const o of stage.out.splice(0)) links.sure(host, o); reportIn += dt; if (reportIn >= (stage.p.down ? 1 : REPORT) && stage.clock !== null && links.ready(host)) { links.fast(host, JSON.stringify(stage.p.down ? { type: 'here' } : { type: 'at', p: stage.report(reportIn) })); reportIn = 0; }
           const quiet = now - heard; wait(stage.clock === null ? '친구 화면을 불러오는 중…' : quiet > 1500 && !stage.done && !stage.over ? `${crew[0].name} 님을 기다리는 중…` : null); if (quiet > LOST_MS || (quiet > 4000 && !session.online(host))) { if (!asked) { asked = true; end('lost'); setTimeout(() => { asked = false; }, 3000); } }
         }
-        scene.s = stage; const ev = stage.events; stage.events = []; scene.take(ev); view.hear(ev); if (stage.mode === 'fly') sound.playMusic(plan.music, Math.min(1, 0.45 + stage.t / 60)); view.board(dt); if (hosting || stage.clock !== null) scene.draw(stage, dt * slow); view.ink(dt);
+        scene.s = stage; const ev = stage.events; stage.events = []; scene.take(ev); view.hear(ev); if (stage.mode === 'fly') sound.playMusic(plan.music, Math.min(1, 0.45 + stage.t / 60)); if (stage.over && !stage.done && stage.count > 0 && stage.count < AGAIN.from + 0.95) { if (menu) menu = false; view.again(Math.min(AGAIN.from, Math.floor(stage.count)), '대기실로'); } else if (!menu) view.again(null); view.board(dt); if (hosting || stage.clock !== null) scene.draw(stage, dt * slow); view.ink(dt);
       }
       run.onMessage = onMessage; heard = performance.now(); for (const m of early) onMessage(...m); before = performance.now(); requestAnimationFrame(frame);
       run.stop = () => { alive = false; listen.abort(); lock?.release?.().catch?.(() => {}); shut(); wait(null); view.hud.hidden = true; box.hidden = true; sound.playMusic(null); };
