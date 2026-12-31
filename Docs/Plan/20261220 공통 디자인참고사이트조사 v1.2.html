@@ -52,13 +52,24 @@ footer{font-size:13px;color:var(--sub)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;grid-template-columns:minmax(0,1fr);padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--sub);font-size:12px}.stack td:empty{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<style>
+.vh{max-width:1000px;margin:48px auto 0;padding:20px 16px 56px;border:0;border-top:2px solid currentColor;background:none;color:inherit;font:15px/1.6 "Noto Sans KR","Malgun Gothic",system-ui,sans-serif;box-sizing:border-box;word-break:keep-all;overflow-wrap:anywhere}
+.vh h2{font-size:22px;font-weight:800;margin:0 0 10px;padding:0;border:0;color:inherit}
+.vh>p{margin:0 0 12px;max-width:none;color:inherit}
+.vh table{display:table;width:100%;min-width:0;border-collapse:collapse;table-layout:fixed;font-size:14.5px;background:none}
+.vh thead{display:table-header-group}.vh tr{display:table-row;border:0;background:none}
+.vh th,.vh td{display:table-cell;text-align:left;vertical-align:top;padding:9px 12px 9px 0;border:0;border-bottom:1px solid color-mix(in srgb,currentColor 25%,transparent);background:none;color:inherit;font-size:14.5px;white-space:normal;position:static;width:auto}
+.vh td::before{content:none!important}
+.vh th:first-child{width:112px}.vh th:last-child{width:34%}
+@media(max-width:640px){.vh thead{display:none}.vh table,.vh tbody,.vh tr,.vh td{display:block;width:auto}.vh tr{padding:10px 0;border-bottom:1px solid color-mix(in srgb,currentColor 25%,transparent)}.vh td{border:0;padding:2px 0}.vh td:first-child{font-weight:700}.vh td:last-child::before{content:"까닭: "!important;font-weight:700;display:inline;position:static}}
+</style>
 </head>
 <body>
 
 <header class="band">
 <div class="wrap">
-<p class="warn" style="margin-bottom:12px"><b>검수 상태</b>: v1.2(대표 시안 캡처 추가)는 reviewer 2번 반려로 이 판의 한도를 다 써서 통과하지 못했습니다. <b>사용자 결정(2026-12-20 “19장 그대로 올려”)</b>으로 재검수 없이 그림 19장 그대로 공개 개발 서버(Docs/Plan)에 올렸습니다. 사실 오류(차트·목록 캡션, 장수, SEED·Mobbin 약관 표기, Depo 제작자)는 고쳤고, 캡션 19개의 출처 대조(fact-checker)는 하지 못했습니다.</p>
-<p class="meta">TServiceDesigner 조사 · 2026-12-20 · v1.2 · 단순조사 · 대상 J-Board·TPhoto·트레이딩 차트</p>
+<p class="warn" style="margin-bottom:12px"><b>검수 상태</b>: 2026-12-20의 v1.2(대표 시안 캡처 추가)는 reviewer 2번 반려로 이 판의 한도를 다 써서 통과하지 못했습니다. <b>사용자 결정(2026-12-20 “19장 그대로 올려”)</b>으로 재검수 없이 그림 19장 그대로 공개 개발 서버(Docs/Plan)에 올렸습니다. 사실 오류(차트·목록 캡션, 장수, SEED·Mobbin 약관 표기, Depo 제작자)는 고쳤고, 캡션 19개의 출처 대조(fact-checker)는 하지 못했습니다.</p>
+<p class="meta">TServiceDesigner 조사 · 처음 2026-12-20 · 고침 2027-01-01 · 단순조사 · 대상 J-Board·TPhoto·트레이딩 차트</p>
 <h1>디자인 시안을 찾을 곳: 우리에게 맞는 3곳</h1>
 <p class="lead">Claude에게 “이런 느낌으로” 보여 줄 그림은 <span class="key">휴대폰 앱 화면은 Mobbin, 국내 앱 화면 패턴은 WWIT, 웹 화면(게시판·차트)은 SaaSFrame</span>에서 찾는 것이 가장 맞습니다. 셋 다 실제로 출시된 서비스의 화면을 모은 곳이고, 마음에 드는 화면을 <b>브라우저에서 캡처해 Claude 대화에 붙이는 것</b>이 가장 쉽습니다. 처음엔 유료 가입이 필요 없습니다. 디자이너 시안 모음인 Dribbble은 공식 도움말이 “디자이너 허락 없이는 개인 용도로도 쓰지 말라”고 <b>개인 용도까지 콕 집어</b> 막아서 뺐습니다(Awwwards·ui bowl은 “무단 사용 금지”까지만 적어 참고용으로 남김).</p>
 <div class="top3">
@@ -227,7 +238,8 @@ footer{font-size:13px;color:var(--sub)}
 <div class="wrap">
 <h2>5. 사용자가 정할 것</h2>
 <ol>
-<li><b>공개판(개발 서버 Docs/Plan)의 그림 범위</b>: <b>사용자 결정 2026-12-20: (가) 19장 그대로 공개</b>(Dribbble 1장은 이미 뺌). 고를 것: (가) 이대로 19장 둠 (나) 재게시 조건이 “미확인”인 16장도 빼고 Mobbin 3장만 둠 (다) 공개판은 그림 0장, 링크만(아티팩트에만 그림). 빠지게 될 그림 이름: (나) WWIT 토스·차트·목록, SaaSFrame Mercury·대시보드, 구글 플레이 네이버 카페·에브리타임·Google 포토, 앱스토어 당근, ScreensDesign Yahoo Finance, One Page Love Depo, Recent Clipo, Component Gallery 탭, SEED 탭, TDS 탭, Untitled UI 탭. 참고: Mobbin Gallery 캡처에는 데모 사진 속 사람 얼굴과 “sean's photos” 같은 데모 앨범 이름이 보입니다.</li>
+<li><b>공개판(개발 서버 Docs/Plan)의 그림 범위</b>: <b>사용자 결정 2026-12-20: (가) 19장 그대로 공개</b>(Dribbble 1장은 이미 뺌). 그때 여쭌 것: (가) 이대로 19장 둠 (나) 재게시 조건이 “미확인”인 16장도 빼고 Mobbin 3장만 둠 (다) 공개판은 그림 0장, 링크만(아티팩트에만 그림). 빠지게 될 그림 이름: (나) WWIT 토스·차트·목록, SaaSFrame Mercury·대시보드, 구글 플레이 네이버 카페·에브리타임·Google 포토, 앱스토어 당근, ScreensDesign Yahoo Finance, One Page Love Depo, Recent Clipo, Component Gallery 탭, SEED 탭, TDS 탭, Untitled UI 탭. 참고: Mobbin Gallery 캡처에는 데모 사진 속 사람 얼굴과 “sean's photos” 같은 데모 앨범 이름이 보입니다.</li>
+<li><b>그림을 바꾸거나 더할 때 볼 것</b> (v1.1에서 그림을 붙이지 않았던 까닭): ① Mobbin(“re-host” 금지)·Dribbble(복사·배포·공개 금지)·Awwwards(무단 복제 금지)·ui bowl(무단 사용 시 법적 책임)은 그림을 다시 올리는 것을 막습니다. WWIT·Component Gallery·TDS·Untitled UI는 이용 조건 미확인입니다. ② claude.ai 아티팩트는 다른 사이트의 그림을 불러오지 못합니다. ③ Figma Community의 CC BY 4.0 파일과 당근 SEED의 코드(Apache-2.0)는 재사용이 허락될 수 있습니다(SEED 사이트 자체는 “All rights reserved”). Figma 파일은 하나하나 라이선스를 봐야 하고, 이 환경에서는 열리지 않아 사용자 계정으로 확인해야 합니다. 그때 함께 여쭌 다른 길은 링크만 두기와, 색·글자·그림은 베끼지 않고 배치만 상자 그림(와이어프레임)으로 다시 그리기였고, 사용자는 원래 그림을 출처와 함께 넣기로 정했습니다.</li>
 <li><b>유료 가입</b>: 처음엔 필요 없다고 봅니다. 많이 쓰게 되면 Mobbin Pro(1년 $120)를 먼저 검토합니다.</li>
 <li><b>MCP 연결</b>: Mobbin·Refero·ScreensDesign(유료), SaaSFrame(무료 하루 20회)이 Claude 직접 연결을 안내합니다. 설정 변경이라 보안 판단과 함께 정해야 합니다.</li>
 </ol>
@@ -256,6 +268,7 @@ footer{font-size:13px;color:var(--sub)}
 </div>
 </section>
 
-<footer class="band"><div class="wrap">20261220 공통 디자인참고사이트조사 v1.2 · TServiceDesigner</div></footer>
+<footer class="band"><div class="wrap">공통 디자인참고사이트조사 · 처음 2026-12-20 · 고침 2027-01-01 · TServiceDesigner</div></footer>
+<section class="vh" id="doc-history"><h2>변경 이력</h2><p>최신이 위입니다. 지난 파일은 저장소 git 기록에 남아 있습니다.</p><table><thead><tr><th scope="col">날짜</th><th scope="col">바뀐 내용</th><th scope="col">까닭</th></tr></thead><tbody><tr><td>2027-01-01</td><td>앞 버전 두 개(v1.0, v1.1)를 이 문서로 <b>합침</b>. v1.1에만 있던 "그림을 붙이지 않은 까닭"과 다른 길(링크만, 와이어프레임, CC BY 파일)을 5장에 더함. 예외 없이 "올리지 않는다"고 적었던 v1.0·v1.1의 문장은 이 문서만 예외로 둔 1장의 문장으로 대신함</td><td>사용자 결정 2027-01-01: "최종 문서 하나로 합치는게 좋을꺼 같아", "머지하기 힘들면 문서 안쪽이 탭을 만들어서 따로 보관 하더라도 문서는 하나로 관리했으면 좋겠어"</td></tr><tr><td>2026-12-20</td><td>v1.2: 대표 시안 캡처 19장을 문서에 넣음(Dribbble 1장은 링크). 검수를 통과하지 못했지만 그대로 게시</td><td>사용자 "아니 참고 사이트 표시하고 그대로 넣어줘", "19장 그대로 올려"</td></tr><tr><td>2026-12-20</td><td>v1.1: 사이트마다 바로 열리는 시안링크와 대표 시안, 부품 시안을 더함</td><td>사용자 요청</td></tr><tr><td>2026-12-20</td><td>v1.0: 처음 만듦. 사이트 비교표, 서비스별 검색어, 약관</td><td>사용자 요청</td></tr></tbody></table></section>
 </body>
 </html>
