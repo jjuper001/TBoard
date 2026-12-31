@@ -2,7 +2,7 @@
 // 문서를 iframe에 띄우고 바깥에서 읽는 문단을 표시·스크롤한다. 규칙은 js/read-aloud.js
 // 보안: sandbox에는 allow-same-origin만 준다. allow-scripts를 함께 주지 않는다 (문서 속 스크립트가 로그인 정보에 닿지 않게)
 import {
-  READ_RATES, createSpeaker, extractUnits, loadPosition, loadRate, loadVoices, needsScript, pickKoreanVoice, savePosition, saveRate,
+  READ_RATES, createSpeaker, extractUnits, loadPosition, loadRate, loadVoices, needsScript, pickKoreanVoice, readerLink, savePosition, saveRate,
 } from './read-aloud.js';
 import { createFolds, ensureFoldStyle, targetsOf } from './read-folds.js';
 
@@ -49,7 +49,7 @@ pre { white-space: pre-wrap; background: #f4f6f9; padding: 8px; }
 }
 
 // load(): { src, open: { href, same } } 또는 { srcdoc } (실패하면 Error를 던진다)
-export function openReader({ host, title, docKey, load, onClose }) {
+export function openReader({ host, title, docKey, load, onClose, onLink = () => false }) {
   closeReader();
   const synth = synthOf();
   host.innerHTML = `
@@ -63,6 +63,7 @@ export function openReader({ host, title, docKey, load, onClose }) {
         <p class="reader-loading" id="read-loading">문서를 불러오는 중…</p>
         <iframe class="reader-frame" id="read-frame" title="${esc(title)}" sandbox="allow-same-origin"></iframe>
         <button class="btn reader-back" type="button" id="read-follow" hidden>↓ 읽는 곳으로</button>
+        <button class="btn reader-back reader-return" type="button" id="read-return" hidden>↩ 누르기 전 자리로</button>
       </div>
       <div class="reader-bar">
         <button class="btn" type="button" id="read-prev" aria-label="이전 문단" title="이전 문단" disabled>⏮</button>
@@ -83,6 +84,7 @@ export function openReader({ host, title, docKey, load, onClose }) {
   let folds = null;
   let shown = null; // 지금 그려 읽고 있는 문서
   let open = null; // 여기서 못 읽을 때 원래 문서를 여는 주소
+  let returnTo = null; // 문서 안 링크를 누르기 전에 읽던 문단
   let poll = null;
   let recheck = null;
   let follow = true;
@@ -205,10 +207,30 @@ export function openReader({ host, title, docKey, load, onClose }) {
     toc.innerHTML = `<option value="" hidden>목차</option><option value="0">처음부터</option>${heads.map((h) => `<option value="${h.i}">${esc(h.text.slice(0, 40))}</option>`).join('')}`;
     toc.hidden = false;
 
-    // 문단을 누르면 거기서부터. 문서 속 링크는 따라가지 않는다
+    // 문단을 누르면 거기서부터, 링크를 누르면 그곳으로 (문서 안 = 그 자리, 다른 문서 = 읽기 화면, 바깥 = 새 창)
     const first = new Map();
     units.forEach((u, i) => { if (!first.has(u.el)) first.set(u.el, i); });
     const readFrom = (i) => { folds.forget(); setFollow(true); speaker.jump(i); if (!speaker.playing) speaker.play(); };
+    const openLink = (link) => {
+      const docsBase = new URL('Docs/', document.baseURI).href;
+      const to = readerLink(link.getAttribute('href'), doc.URL === 'about:srcdoc' ? document.baseURI : doc.URL, docsBase);
+      if (!to) return;
+      if (to.type === 'anchor') {
+        const spot = doc.getElementById(to.id) ?? doc.getElementsByName(to.id)[0];
+        const i = spot ? unitIn(spot) : -1;
+        if (i < 0) return;
+        const from = speaker.index;
+        readFrom(i);
+        returnTo = from;
+        $('read-return').hidden = false;
+        return;
+      }
+      if (to.type === 'doc' && onLink(to)) return;
+      if (!to.url) return;
+      speaker.pause();
+      window.open(to.url, '_blank', 'noopener,noreferrer');
+      say('새 창에서 열었어요. 바깥 사이트는 읽어 줄 수 없어요. ▶를 누르면 이어 읽어요.');
+    };
     // 그 덩어리의 첫 문단 (없으면 그 뒤의 첫 문단)
     const unitIn = (box) => units.findIndex((u) => box.contains(u.el) || box.compareDocumentPosition(u.el) & 4);
     doc.addEventListener('click', (e) => {
@@ -230,14 +252,7 @@ export function openReader({ host, title, docKey, load, onClose }) {
         if (i >= 0) readFrom(i);
         return;
       }
-      // 문서 속 목차: 접혀 있는 곳을 가리키면 열고 거기서부터
-      const id = link?.getAttribute('href')?.match(/^#(.+)$/)?.[1];
-      let spot = null;
-      try { spot = id ? doc.getElementById(decodeURIComponent(id)) : null; } catch { spot = null; }
-      if (spot && !spot.getClientRects().length) {
-        const i = unitIn(spot);
-        if (i >= 0) { readFrom(i); return; }
-      }
+      if (link) { openLink(link); return; }
       for (let el = e.target; el; el = el.parentElement) {
         if (first.has(el)) { readFrom(first.get(el)); return; }
       }
@@ -269,7 +284,8 @@ export function openReader({ host, title, docKey, load, onClose }) {
     speaker.toggle();
     scrollToMarked();
   });
-  const go = () => { folds?.forget(); setFollow(true); };
+  const go = () => { folds?.forget(); setFollow(true); $('read-return').hidden = true; };
+  $('read-return').addEventListener('click', () => { const i = returnTo; go(); speaker.jump(i); });
   $('read-prev').addEventListener('click', () => { go(); speaker.prev(); });
   $('read-next').addEventListener('click', () => { go(); speaker.next(); });
   $('read-follow').addEventListener('click', () => { go(); folds?.reveal(marked); scrollToMarked(); });

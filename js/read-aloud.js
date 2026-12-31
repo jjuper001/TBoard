@@ -124,6 +124,35 @@ export function needsScript(doc, units) {
   return Boolean(doc.querySelector('script')) && units.length <= 5 && units.reduce((n, u) => n + u.text.length, 0) < 200;
 }
 
+// 읽기 화면에서 누른 링크가 어디인가. docUrl: 그 문서의 주소, docsBase: 이 사이트의 Docs/ 주소
+// anchor = 문서 안, doc = 게시판의 다른 문서(읽기 화면에서 이어 연다), web = 새 창, null = 따라가지 않는다
+export function readerLink(href, docUrl, docsBase) {
+  const raw = String(href ?? '').trim();
+  const decode = (v) => { try { return decodeURIComponent(v); } catch { return null; } };
+  if (!raw || raw === '#') return null;
+  // 마크다운 속 다른 문서 링크는 게시판 주소(#/board/<주소>?file=<파일>)로 바뀌어 있다
+  const app = /^#\/board\/([^?]+)\?(?:file|read)=([^&]+)$/.exec(raw);
+  if (app) {
+    const slug = decode(app[1]);
+    const name = decode(app[2]);
+    return slug && name ? { type: 'doc', slug, name } : null;
+  }
+  if (raw.startsWith('#')) return { type: 'anchor', id: decode(raw.slice(1)) ?? raw.slice(1) };
+  let url;
+  try { url = new URL(raw, docUrl); } catch { return null; }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  const base = new URL(docsBase);
+  if (url.origin === base.origin && url.pathname.startsWith(base.pathname)) {
+    if (url.hash && url.pathname === new URL(docUrl).pathname) return { type: 'anchor', id: decode(url.hash.slice(1)) };
+    const parts = url.pathname.slice(base.pathname.length).split('/').map(decode);
+    if (parts.every(Boolean)) {
+      const name = parts.pop();
+      return { type: 'doc', folder: parts.join('/'), name, url: url.href };
+    }
+  }
+  return { type: 'web', url: url.href };
+}
+
 // 한국어 목소리 고르기: ko-KR 우선, 기기 안 목소리 우선. 없으면 null
 export function pickKoreanVoice(voices) {
   const ko = [...(voices ?? [])].filter((v) => /^ko([-_]|$)/i.test(v.lang ?? ''));
