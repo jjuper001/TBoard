@@ -1,9 +1,9 @@
 // 1945 FF 그리기: 작은 화면에 땅·바다·비행기·폭발을 모두 그린 뒤 크게 늘려 도트처럼 보이게 한다. 규칙(sim.js)은 읽기만 한다
-import { shadersFor, RAMP, WAVES, SWIRLS, REEFS, program, batch } from './gl.js?v=76d7adb6';
-import { MODELS } from './models.js?v=76d7adb6';
-import { Camera, basis } from './camera.js?v=76d7adb6';
-import { CANOPY, makeCanopy } from './land.js?v=76d7adb6';
-import { ROLL } from './sim.js?v=76d7adb6';
+import { shadersFor, RAMP, WAVES, SWIRLS, REEFS, program, batch } from './gl.js?v=ae5fc6fb';
+import { MODELS } from './models.js?v=ae5fc6fb';
+import { Camera, basis } from './camera.js?v=ae5fc6fb';
+import { CANOPY, makeCanopy } from './land.js?v=ae5fc6fb';
+import { ROLL } from './sim.js?v=ae5fc6fb';
 
 const QUAD = { base: new Float32Array([-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5]), dim: 2 };
 /** 작은 화면의 긴 쪽이 몇 칸인가. 느린 기기에서는 다음 것으로 내려간다 */

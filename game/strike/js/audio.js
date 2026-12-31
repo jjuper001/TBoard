@@ -1,5 +1,5 @@
 // 새 비행기 슈팅의 소리: 받은 파일(snd/, CC0)을 틀고, 파일이 없는 소리나 못 받은 소리는 1945 FF의 만든 소리(skies/js/sound.js)로 대신한다
-import * as synth from '../../skies/js/sound.js?v=76d7adb6';
+import * as synth from '../../skies/js/sound.js?v=ae5fc6fb';
 /** 되풀이하는 곡: 이름(판의 music) → 파일과 한 바퀴 길이(초). 앞뒤로 PAD초씩 이어진 소리가 덧붙어 있어 가운데만 돌리면 틈이 없다 */
 export const PAD = 0.3; export const LOOPS = { forest: { file: 'stage', length: 38.4, vol: 0.62 }, boss: { file: 'boss', length: 588000 / 44100, vol: 0.66 } };
 /** 한 번 나는 소리: [파일, 크기, 가장 짧은 틈(초), 더할 것 { times 되풀이, step 되풀이 틈, cut 이만큼만, vary 높낮이 섞기, also 만든 소리도 함께 }] */

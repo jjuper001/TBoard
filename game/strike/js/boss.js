@@ -1,7 +1,7 @@
 // 보스: 무기를 하나씩 부술 수 있다. DOM 없음. 자리와 숫자는 data.js. 1판 철익은 Ironwing, 2~11판은 Giant가 bosses.js의 설계를 돌린다
-import { IRONWING, CREW, STRAFE, DODGE, ALT } from './data.js?v=76d7adb6';
-import { GIANTS, UNIT, seen } from './bosses.js?v=76d7adb6';
-import { bend } from './stages.js?v=76d7adb6';
+import { IRONWING, CREW, STRAFE, DODGE, ALT } from './data.js?v=ae5fc6fb';
+import { GIANTS, UNIT, seen } from './bosses.js?v=ae5fc6fb';
+import { bend } from './stages.js?v=ae5fc6fb';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)); const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 class Boss {
   constructor(stage, data) {

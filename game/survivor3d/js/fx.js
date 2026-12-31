@@ -1,6 +1,6 @@
 // 이펙트: 게임에서 생긴 일 → pixelfx에서 뽑은 그림(fxsheet.js)을 언제·어디에·얼마나 크게 놓을지. DOM·WebGL 없음. 이어지는 것(독·불·날아가는 마법·보스 둘레…)은 glow.js
 // 화면을 가리지 않게: 한꺼번에 놓는 수(MOST)와 같은 것끼리의 거리·시간을 제한하고, 약해진 기술(crowd.js)은 옅게
-import { FX } from './fxsheet.js?v=76d7adb6';
+import { FX } from './fxsheet.js?v=ae5fc6fb';
 export const MOST = 78; const BUSY = 34;
 /** 이름 → [보이는 초, 한꺼번에 많아야, 진하기] */
 export const SHOW = {

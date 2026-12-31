@@ -1,6 +1,6 @@
 // 캐릭터를 장난감 블록 인형으로 만든다: 둥근 원통 머리, 어깨가 좁은 몸통, 둥근 팔과 주먹, 네모난 다리. 옷 무늬와 무기는 원래 도트 그림(32×32)에서 옮긴다. DOM·WebGL 없음
 // 조각: 0 몸·머리 · 1 무기 든 팔(그림의 왼쪽) · 2 반대 팔·방패 · 3·4 다리 · 5 망토 · 6 무기 든 쪽 소매(손과 같이 흔들리지만 일인칭에서는 무기를 가려 안 그린다). 조각마다 따로 흔든다
-import { HEROES } from '../../survivor/js/data.js?v=76d7adb6';
+import { HEROES } from '../../survivor/js/data.js?v=ae5fc6fb';
 export const PART = { body: 0, hand: 1, off: 2, legA: 3, legB: 4, cape: 5, sleeve: 6 };
 export const PIVOT = [0, 20, 20, 11, 11, 21, 20]; // 조각마다 흔들리는 축의 높이 (발바닥이 0)
 export const STRIDE = 40; // 두 걸음에 가는 거리

@@ -1,10 +1,10 @@
 // 판타지 런 혼자 하기 화면: 캐릭터 고르기 → 달리기(멈춤) → 결과
-import { HEROES, STAGES, DEFAULT_HERO } from './data.js?v=76d7adb6';
-import { Run } from './run.js?v=76d7adb6';
-import { makeStage, STAGE_HTML, fmt } from './play.js?v=76d7adb6';
-import { heroGrid, heroInfo, paintFaces, soundButtons, soundClick, HOW } from './ui.js?v=76d7adb6';
-import * as store from './storage.js?v=76d7adb6';
-import * as sound from './sound.js?v=76d7adb6';
+import { HEROES, STAGES, DEFAULT_HERO } from './data.js?v=ae5fc6fb';
+import { Run } from './run.js?v=ae5fc6fb';
+import { makeStage, STAGE_HTML, fmt } from './play.js?v=ae5fc6fb';
+import { heroGrid, heroInfo, paintFaces, soundButtons, soundClick, HOW } from './ui.js?v=ae5fc6fb';
+import * as store from './storage.js?v=ae5fc6fb';
+import * as sound from './sound.js?v=ae5fc6fb';
 
 const root = document.getElementById('dash'); root.innerHTML = `${STAGE_HTML}<div class="screen"></div>`;
 const $ = (s) => root.querySelector(s); const screen = $('.screen'); const stage = makeStage(root, { onOver: over });

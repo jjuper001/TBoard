@@ -1,5 +1,5 @@
 // 새 비행기 슈팅 게임의 숫자들 (2~11판의 땅·편대는 stages.js, 보스는 bosses.js). DOM 없음
-import { LATER } from './stages.js?v=76d7adb6';
+import { LATER } from './stages.js?v=ae5fc6fb';
 // 자리는 화면 자리로 센다: u 오른쪽, v 위쪽, 가운데가 0. 너비는 늘 ±FIELD.w, 높이는 화면에 따라(±H)
 export const FIELD = { w: 94, edge: 7 };
 export const SCROLL = 108; // 1초에 앞으로 가는 길이 (62는 느려서 박진감이 없었다. 사용자 의견 2026-12-30)
@@ -65,6 +65,16 @@ export const FOES = {
   torpedo: { hp: 26, r: 7, score: 150, size: 1 }, // 고래의 어뢰: 바다에서 솟아올라 날아온다
   mine: { hp: 34, r: 9, score: 250, size: 1.2 }, // 떠내려오며 둥글게 쏜다
 };
+/** 쫄이 쏘는 법: 종류마다 하나씩 정해진 모양 (사용자 요청 2026-12-31 "난사하는 경향이 있어 … 패턴을 가지고 공격했으면"). ready초 총구가 반짝인 뒤 쏘고 rest초 쉰다
+ *  shots = 한 번에 나가는 것 [몇 초 뒤, 겨눈 쪽에서 돌린 각], ring = 둥글게 몇 발(쏠 때마다 반 칸씩 돌아감), color·r·speed. 한 번 쏘는 동안은 겨눈 쪽도 빠르기도 그대로라 모양이 흐트러지지 않는다 */
+const burst = (n, gap, turn = 0) => Array.from({ length: n }, (_, i) => [i * gap, turn]); const spread = (n, wide) => Array.from({ length: n }, (_, i) => [0, (i - (n - 1) / 2) * wide]); const sweep = (n, gap, wide, side = 1) => Array.from({ length: n }, (_, i) => [i * gap, side * (i - (n - 1) / 2) * wide]);
+export const VOLLEY = {
+  raider: [{ shots: burst(1, 0), speed: 80, rest: 99 }], fighter: [{ shots: burst(3, 0.13), speed: 96, rest: 2.2 }], gunship: [{ shots: sweep(6, 0.1, 0.17), speed: 84, rest: 2.4 }, { shots: sweep(6, 0.1, 0.17, -1), speed: 84, rest: 2.4 }],
+  tank: [{ shots: burst(1, 0), speed: 58, color: 'amber', r: 5.4, rest: 2.6 }], boat: [{ shots: burst(2, 0.2), speed: 76, color: 'amber', rest: 2.4 }], ship: [{ ring: 8, speed: 58, color: 'amber', rest: 2.6 }], bomber: [{ shots: spread(5, 0.27), speed: 58, color: 'amber', r: 4.8, rest: 2.6 }], mine: [{ ring: 6, speed: 54, rest: 3.2 }],
+  ace: [{ shots: sweep(9, 0.07, 0.13), speed: 92, rest: 1.3 }, { ring: 12, speed: 64, color: 'blue', rest: 1.4 }, { shots: [...spread(3, 0.2), ...spread(3, 0.2).map(([, a]) => [0.22, a])], speed: 98, rest: 1.3 }],
+};
+/** ready = 총구가 반짝이는 시간, most = 한꺼번에 쏘는 쫄의 수(사람이 늘면 하나씩 더), cap = 쫄이 쏠 수 있는 화면의 총알 수 [1판, 마지막 판], every = 편대에서 몇 대마다 한 대가 쏘나 [1판, 마지막 판], step = 편대에서 차례로 쏘는 간격 */
+export const DRILL = { ready: 0.32, most: 2, cap: [34, 62], every: [3, 2], step: 0.22 };
 /** 1판 단풍 섬: [초, 무엇, 자리…]. V = 세모 편대, side = 옆에서 휘어 들어옴, hover = 앞에 머물며 쏨, cross = 물 위를 가로지름(1이면 오른쪽으로) */
 export const STAGE1 = { id: 1, name: '단풍 섬', land: { seed: 7, high: 0.42 }, look: {}, path: 'mix', music: 'forest', boss: 70, foe: 'ironwing', warn: '폭격 요새 철익이 다가와요', waves: [
   // 숨 돌릴 틈은 2초쯤만: 떼(V·side·rush)가 이어지고 그 사이에 쏘는 적과 땅의 적이 겹친다
@@ -95,13 +105,19 @@ export const IRONWING = {
 export const DODGE = { turn: 0.9, time: 9, w: 56, h: 40, far: 270, r: 3.2, stun: 3 };
 /** 3D 약점 부수기(crack): time초 동안 숨은 약점을 쏜다. base = 땅·바다의 보스와 싸울 때 나는 높이, w·h = 약점을 이 안에 들어오게 겨눔을 넓힌다 */
 /** 1인칭 장면에서 날아오는 미사일: 쏘아 떨어뜨리기까지의 체력(사람마다), 맞은 것으로 보는 넓이, 점수 (사용자 요청 2026-12-31 "미사일을 맞추면 폭발하도록") */
-export const INBOUND = { hp: 80, reach: 11, near: 40, score: 150 };
+export const INBOUND = { hits: 4, angle: 0.1, near: 40, score: 150 }; // 조준한 쪽이 angle(라디안, 약 6도) 안이면 맞은 것으로 본다. hits번(약 0.2초) 맞으면 터진다
+/** 1인칭에서 기체 돌리기: 조준점이 끝에 닿은 뒤 더 밀면 rate만큼씩(라디안) 돌고 most까지. 손을 떼면 back(1초에) 돌아온다. apart = 나란히 나는 친구와의 거리 */
+export const GAZE = { rate: 0.019, most: 1.5, back: 1.3, apart: 44, follow: 0.6 };
 export const STRAFE = { time: 13, base: 62, speed: 430, reach: 12.5, w: 44, h: 28 };
 /** 고래의 어뢰: wait초 뒤(문이 열리면) step초 간격으로 떨어지고, fall초 만에 바다에 들어가 hide초 숨었다가(물거품이 인다) rise초 동안 솟아오른다. 그다음 turn만큼씩 방향을 틀며 날아온다 */
 export const TORPEDO = { wait: 0.75, step: 0.2, fall: 0.75, hide: 0.75, rise: 0.5, turn: 1.1, chase: 1.1, speed: [70, 150] };
 /** 옆으로 날아가 1인칭으로 싸우는 장면(bosses.js의 swing): 옆으로 도는 데 걸리는 시간, 그동안 바다가 흐르는 빠르기 */
 export const SWING = { time: 1.9, pace: -60 };
 /** 가르는 광선(bars): 줄이 뜨고 all초 뒤에 번쩍인다. r = 두께의 절반 */
+/** 3D에서 쏟아지는 총알(wall): 산탄 미사일 pods발이 날아오다 벌어지고, 거기서 count발이 저마다 다른 자리·빠르기·때에 온다. 초록 고리(r) 안만 안전하다 (사용자 요청 2026-12-31 "마구잡이로 … 너무 행렬이 맞자나" · "산탄 미사일 몇개 나가는 애니메이션 보여주고 3인칭 화면으로 시작")
+ *  all = 마지막 총알이 닿는 때, first = 첫 총알이 그보다 몇 초 먼저, open = 벌어지는 때, step = 미사일마다의 사이, spill = 쏟아지는 동안, deep = 어디쯤에서 벌어지나(0 보스 ~ 1 나), w·h = 쏟아지는 넓이
+ *  show = 첫 번째는 보스 앞을 비추는 장면이라 [벌어지는 때, 닿는 때]가 그만큼 늦다. cut = 그 장면에서 3인칭으로 물러나는 때 [시작, 끝] */
+export const HAIL = { count: 130, all: 2.5, first: 0.85, pods: 4, open: 0.55, step: 0.1, spill: 0.35, deep: 0.4, w: 84, h: 62, r: 19, hit: 6, show: [0.65, 1.3], cut: [1.95, 2.55] };
 export const BARS = { all: 1.25, r: 8, every: 1.05 };
 /** 판이 뒤로 갈수록(grade 0~1): 쏘는 빠르기, 총알 빠르기, 큰 적의 체력, 유도 미사일 간격, 보스를 돕는 떼 */
 export const GRADE = { pace: 0.14, swift: 0.08, foes: 0.35, lock: 1.2, raid: 0.05, help: 2 };

@@ -1,24 +1,24 @@
 // 새 비행기 슈팅 게임의 화면 부품: 조작·글자·소리·모형 받기. 혼자(app.js)와 같이(room-view.js)가 같이 쓴다
-import { makeLand } from '../../skies/js/land.js?v=76d7adb6';
-import { Renderer } from '../../skies/js/render.js?v=76d7adb6';
-import * as sound from './audio.js?v=76d7adb6';
-import { Rig } from './rig.js?v=76d7adb6';
-import { GIANTS } from './bosses.js?v=76d7adb6';
-import { CRAFT } from './skins.js?v=76d7adb6';
-import { FX_SIZES } from '../../survivor3d/js/fxsheet.js?v=76d7adb6';
-import { esc, isTypingTarget } from '../../common/util.js?v=76d7adb6';
-import { Scene, light } from './scene.js?v=76d7adb6';
-import { Cabin } from './cabin.js?v=76d7adb6';
-import { readGlb, picture } from './glb.js?v=76d7adb6';
-import { Flick, Pair } from './flick.js?v=76d7adb6';
-import { STAGE1, IRONWING, SIZE, DODGE, FIELD, JETS } from './data.js?v=76d7adb6';
-import * as store from './store.js?v=76d7adb6';
+import { makeLand } from '../../skies/js/land.js?v=ae5fc6fb';
+import { Renderer } from '../../skies/js/render.js?v=ae5fc6fb';
+import * as sound from './audio.js?v=ae5fc6fb';
+import { Rig } from './rig.js?v=ae5fc6fb';
+import { GIANTS } from './bosses.js?v=ae5fc6fb';
+import { CRAFT } from './skins.js?v=ae5fc6fb';
+import { FX_SIZES } from '../../survivor3d/js/fxsheet.js?v=ae5fc6fb';
+import { esc, isTypingTarget } from '../../common/util.js?v=ae5fc6fb';
+import { Scene, light } from './scene.js?v=ae5fc6fb';
+import { Cabin } from './cabin.js?v=ae5fc6fb';
+import { readGlb, picture } from './glb.js?v=ae5fc6fb';
+import { Flick, Pair } from './flick.js?v=ae5fc6fb';
+import { STAGE1, IRONWING, SIZE, DODGE, FIELD, JETS } from './data.js?v=ae5fc6fb';
+import * as store from './store.js?v=ae5fc6fb';
 
 export const NAME = '새 비행기 슈팅';
 export const TEST = new URLSearchParams(location.search).has('local'); export const isOpen = (p) => TEST || p.ready !== false;
 /** 샛별의 날개 끝까지(모형 칸) */
 const SPAN = 16.5;
-export const HOW = `<ul><li><b>휴대폰</b>: 화면을 누른 채 끌면 비행기가 그만큼 움직여요. 총은 저절로 나가요</li><li><b>컴퓨터</b>: 마우스를 따라가요. 방향키·WASD로도 돼요. 스페이스 = 회피 기동, X = 필살기</li><li>화면을 <b>두 번 빠르게</b> 눌러도(더블클릭) 회피 기동이 나가요</li><li>앞으로 <b>빠르게 쭉 밀면서 바로 떼면</b>(위로 플릭) 필살기가 나가요</li><li><b>두 손가락</b>을 함께 위로 끌면 보는 자리가 위 → 3인칭 → 1인칭으로 바뀌고, 아래로 끌면 거꾸로 돌아와요 (컴퓨터는 V)</li><li><b>비행기마다 무기가 달라요</b>: 기관포 · 관통탄 · 폭발 포탄 · 레이저 · 물결탄 · 화염</li><li><b>P</b> = 총이 세져요 · <b>B</b> = 필살기 +1 · <b>E</b> = 회피 기동을 더 자주(쿨타임 5초 → 2초까지)</li><li>💣 <b>필살기</b>: 하늘로 한 바퀴 돌며 <b>대형 폭탄</b>과 미사일을 퍼부어요. 도는 동안은 안 맞고, 터지면 화면의 총알도 지워져요</li><li>🌀 <b>회피 기동</b>: 옆으로 구르며 잠깐 안 맞아요. 적이 <b>반짝</b>이면 유도 미사일이 와요. 총으로 못 떨어뜨리고, 비행기 앞의 <b>노란 게이지</b>가 다 차는 순간 회피 기동으로만 따돌릴 수 있어요. 단추 테두리의 게이지도 똑같이 차요. 반짝이는 적을 먼저 잡으면 안 나와요</li><li>맞는 자리는 비행기 <b>한가운데 작은 점</b>뿐이에요. 총알을 아슬아슬하게 스치면 회피 쿨타임이 줄어요</li><li>보스는 <b>무기를 하나씩 부술 수 있어요</b>. 부서진 무기는 더 쏘지 못해요</li><li>해룡과 싸울 때는 <b>옆으로 날아가 조종석에서</b> 봐요. 끌어서 조준기를 발사구에 맞추고, 날아오는 미사일은 <b>쏘아서 터뜨리거나</b>, 붉은 고리가 다가오면 조준기를 옮겨 피해요</li><li>보스가 큰 기술을 쓰면 <b>뒤에서 보는 3D</b>로 바뀌어요. 고리와 벽을 피해 버티면 보스가 멈칫해요</li></ul>`;
+export const HOW = `<ul><li><b>휴대폰</b>: 화면을 누른 채 끌면 비행기가 그만큼 움직여요. 총은 저절로 나가요</li><li><b>컴퓨터</b>: 마우스를 따라가요. 방향키·WASD로도 돼요. 스페이스 = 회피 기동, X = 필살기</li><li>화면을 <b>두 번 빠르게</b> 눌러도(더블클릭) 회피 기동이 나가요</li><li>앞으로 <b>빠르게 쭉 밀면서 바로 떼면</b>(위로 플릭) 필살기가 나가요</li><li><b>두 손가락</b>을 함께 위로 끌면 보는 자리가 위 → 3인칭 → 1인칭으로 바뀌고, 아래로 끌면 거꾸로 돌아와요 (컴퓨터는 V)</li><li><b>비행기마다 무기가 달라요</b>: 기관포 · 관통탄 · 폭발 포탄 · 레이저 · 물결탄 · 화염</li><li><b>P</b> = 총이 세져요 · <b>B</b> = 필살기 +1 · <b>E</b> = 회피 기동을 더 자주(쿨타임 5초 → 2초까지)</li><li>💣 <b>필살기</b>: 하늘로 한 바퀴 돌며 <b>대형 폭탄</b>과 미사일을 퍼부어요. 도는 동안은 안 맞고, 터지면 화면의 총알도 지워져요</li><li>🌀 <b>회피 기동</b>: 옆으로 구르며 잠깐 안 맞아요. 적이 <b>반짝</b>이면 유도 미사일이 와요. 총으로 못 떨어뜨리고, 비행기 앞의 <b>노란 게이지</b>가 다 차는 순간 회피 기동으로만 따돌릴 수 있어요. 단추 테두리의 게이지도 똑같이 차요. 반짝이는 적을 먼저 잡으면 안 나와요</li><li>맞는 자리는 비행기 <b>한가운데 작은 점</b>뿐이에요. 총알을 아슬아슬하게 스치면 회피 쿨타임이 줄어요</li><li>보스는 <b>무기를 하나씩 부술 수 있어요</b>. 부서진 무기는 더 쏘지 못해요</li><li>해룡과 싸울 때는 <b>옆으로 날아가 조종석에서</b> 봐요. 끌어서 조준기를 발사구에 맞추고, 조준점이 화면 끝에 닿은 뒤 <b>더 밀면 기체가 돌아서</b> 옆을 볼 수 있어요(같이 하면 나란히 나는 친구가 보여요). 손을 떼면 앞으로 돌아와요. 날아오는 미사일은 조준점을 겹치기만 하면 <b>쏘아서 터뜨리거나</b>, 붉은 고리가 다가오면 조준기를 옮겨 피해요</li><li>보스가 큰 기술을 쓰면 <b>뒤에서 보는 3D</b>로 바뀌어요. 미사일과 쏟아지는 총알을 피해 버티면 보스가 멈칫해요</li></ul>`;
 /** 비행기 여섯을 그림으로 고르는 단추들 (혼자·같이 공통). 그림은 img/jets.webp 한 장, CRAFT 순서 */
 export const jetPicker = (now, off = false) => `<div class="jets" role="group" aria-label="비행기 고르기">${CRAFT.map((n, i) => `<button data-jet="${n}" aria-pressed="${n === now}" ${off ? 'disabled' : ''}>${jetIcon(i)}<small>${JETS[n].name}</small></button>`).join('')}</div>`;
 export const jetIcon = (i) => `<i class="jet-pic" style="--i:${i}" aria-hidden="true"></i>`;
@@ -47,7 +47,7 @@ let tap = { t: -1e9, x: 0, y: 0 }; touch.addEventListener('pointerdown', (e) => 
 touch.addEventListener('pointermove', (e) => { if (held === e.pointerId) flick.move(e.timeStamp, e.clientX, e.clientY); if (e.pointerType === 'mouse') { mouse = { x: e.clientX, y: e.clientY }; return; } const step = pair.move(e.pointerId, e.clientX, e.clientY); if (step) { if (drawn) { push.du -= drawn.du; push.dv -= drawn.dv; drawn = null; } turn(step); } if (finger?.id !== e.pointerId) return; const k = unit() * 1.2; const du = (e.clientX - finger.x) * k; const dv = (finger.y - e.clientY) * k; finger.x = e.clientX; finger.y = e.clientY; if (pair.used) return; if (pair.on && drawn) { drawn.du += du; drawn.dv += dv; } push.du += du; push.dv += dv; }); for (const t of ['pointerup', 'pointercancel']) on(window, t, (e) => { down.delete(e.pointerId); pair.up(e.pointerId); if (held === e.pointerId) { held = null; if (t === 'pointerup') thrown(e); } if (finger?.id === e.pointerId) { const o = pair.left; finger = o ? { id: o.id, x: o.x, y: o.y } : null; } });
 on(window, 'keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return; keys.add(e.code); if (e.repeat) return; if (e.code === 'Escape' || e.code === 'KeyP') { onMenu(); return; } if (!active()) return; if (e.code === 'KeyV') turn(scene.look === 2 ? -2 : 1); if (e.code === 'Space') { e.preventDefault(); push.evade = true; } else if (['KeyX', 'KeyZ', 'KeyB'].includes(e.code)) push.bomb = true; if (e.code.startsWith('Arrow')) { e.preventDefault(); mouse = null; } }); on(window, 'keyup', (e) => keys.delete(e.code)); on(window, 'blur', () => keys.clear());
 function read() {
-  const s = stage();  const k = (...l) => l.some((c) => keys.has(c)); const o = { x: k('ArrowRight', 'KeyD') - k('ArrowLeft', 'KeyA'), y: k('ArrowUp', 'KeyW') - k('ArrowDown', 'KeyS'), du: push.du, dv: push.dv, bomb: push.bomb, evade: push.evade }; push.du = push.dv = 0; push.bomb = push.evade = false;
+  const s = stage();  const k = (...l) => l.some((c) => keys.has(c)); const o = { x: k('ArrowRight', 'KeyD') - k('ArrowLeft', 'KeyA'), y: k('ArrowUp', 'KeyW') - k('ArrowDown', 'KeyS'), du: push.du, dv: push.dv, bomb: push.bomb, evade: push.evade, hold: !!finger }; push.du = push.dv = 0; push.bomb = push.evade = false;
   if (mouse && !o.x && !o.y) { const n = unit(); const { p } = s; const u = (mouse.x - innerWidth / 2) * n; const v = (innerHeight / 2 - mouse.y) * n; const [a, b] = s.three ? [u - p.x, v - p.y] : [u - p.u, v - p.v]; const l = Math.hypot(a, b); const m = Math.min(1, 7 / (l || 1)); o.du += a * m; o.dv += b * m; } return o;
 }
 
@@ -69,7 +69,7 @@ function hear(events) {
     if (e.type === 'revive') { $('.say').textContent = ''; say('다시 출격!', '', 'good', 1.6); sound.play({ type: 'soar' }); if (s.boss) sound.playMusic('boss', 0.8); }
     if (e.type === 'launch' && e.torpedo && dives++ < 2) say('어뢰!', '물거품이 이는 자리에서 솟아올라요', 'bad', 2.4);
     if (e.type === 'extend') { sound.play({ type: 'pick' }); say('목숨 +1', '점수를 많이 올렸어요', 'good', 1.6); }
-    if (e.type === 'warn') { alarm = 2.6; say('위험!', plan.warn, 'bad', 3); sound.playMusic('boss', 0.8); } else if (e.type === 'three') say(...({ wall: ['초록 고리로!', '총알 벽의 빈자리를 지나가세요'], missile: ['피하세요!', '붉은 고리가 겹치면 맞아요'], bars: ['줄을 피하세요!', '줄이 붉어지면 번쩍여요'], crack: e.side === 'eye' ? ['옆으로 돌아요!', '열린 발사구를 모두 조준해 부수세요'] : e.side ? ['옆면을 노려요!', '흰 점을 초록 고리에 맞추면 부서져요'] : ['숨은 약점이에요!', '흰 점을 초록 고리에 맞추면 부서져요'] })[e.how], 'bad', 3); else if (e.type === 'back') say(e.clean ? (e.how === 'crack' ? '약점을 모두 부쉈어요! +5,000' : '한 번도 안 맞았어요! +5,000') : '버텼어요!', '보스가 멈칫한 동안 두 배로 아파요', 'good', 2.4); else if (e.type === 'break' && s.three) sound.play({ type: 'pick' }); else if (e.type === 'break') { pops.push({ u: e.u, v: e.v, text: `${PART[e.kind]} 파괴 +${e.score.toLocaleString()}`, t: 0, big: true }); if (e.all) say('무기를 모두 부쉈어요!', '', 'good'); } else if (e.type === 'kill') pops.push({ u: e.u, v: e.v, text: e.score.toLocaleString(), t: 0, big: e.kind === 'boss' }); else if (e.type === 'pick') pops.push({ u: e.u, v: e.v, text: { power: '강화!', bomb: '필살기 +1', evade: '회피가 빨라졌어요' }[e.kind], t: 0, big: true });
+    if (e.type === 'warn') { alarm = 2.6; say('위험!', plan.warn, 'bad', 3); sound.playMusic('boss', 0.8); } else if (e.type === 'three') say(...({ wall: ['산탄 미사일!', '총알이 마구 쏟아져요. 초록 고리 안은 안전해요'], missile: ['피하세요!', '붉은 고리가 겹치면 맞아요'], bars: ['줄을 피하세요!', '줄이 붉어지면 번쩍여요'], crack: e.side === 'eye' ? ['옆으로 돌아요!', '열린 발사구를 모두 조준해 부수세요'] : e.side ? ['옆면을 노려요!', '흰 점을 초록 고리에 맞추면 부서져요'] : ['숨은 약점이에요!', '흰 점을 초록 고리에 맞추면 부서져요'] })[e.how], 'bad', 3); else if (e.type === 'back') say(e.clean ? (e.how === 'crack' ? '약점을 모두 부쉈어요! +5,000' : '한 번도 안 맞았어요! +5,000') : '버텼어요!', '보스가 멈칫한 동안 두 배로 아파요', 'good', 2.4); else if (e.type === 'break' && s.three) sound.play({ type: 'pick' }); else if (e.type === 'break') { pops.push({ u: e.u, v: e.v, text: `${PART[e.kind]} 파괴 +${e.score.toLocaleString()}`, t: 0, big: true }); if (e.all) say('무기를 모두 부쉈어요!', '', 'good'); } else if (e.type === 'kill') pops.push({ u: e.u, v: e.v, text: e.score.toLocaleString(), t: 0, big: e.kind === 'boss' }); else if (e.type === 'pick') pops.push({ u: e.u, v: e.v, text: { power: '강화!', bomb: '필살기 +1', evade: '회피가 빨라졌어요' }[e.kind], t: 0, big: true });
   }
 }
 let shown = ''; let mates = ''; function board(dt) {
@@ -92,7 +92,7 @@ function ink(dt, playing = true) {
 function chased(st) { return !st.p.down && !st.three && st.missiles.some((m) => m.who === st.index && !m.lost); }
 /** 기체 앞의 회피 게이지: 기체 너비만 한 투명한 막대에 노란색이 차오르고, 다 차는 순간 번쩍인다 */
 function gauge(st, w, h, dt) {
-  const { p } = st; const c = scene.r.camera; if (p.down || st.over || st.mode === 'win' || p.loop !== null || p.fresh !== null || (st.k3 > 0 && st.k3 < 1)) return null; const deep = st.k3 > 0.5; if (scene.eye > 0.5) { const q = c.project(...scene.out(scene.aim(p.x, p.y))); const x = (q.x * 0.5 + 0.5) * w; const y = (0.5 - q.y * 0.5) * h; return bar(x - 38, y - 40, 76, dt, p, false); } if (scene.free > 1.5) return bar(w / 2 - 38, h * 0.56, 76, dt, p, chased(st)); const flat = 1 - Math.min(1, scene.free); const [x, y, z] = scene.out(scene.me()); const half = SPAN * scene.size(); const at = (s) => { const q = c.project(x + s * half, y + (deep ? 11 : 11 * (1 - flat)), z - (deep ? 0 : 17 * flat)); return [(q.x * 0.5 + 0.5) * w, (0.5 - q.y * 0.5) * h]; }; const [a, b] = [at(-1), at(1)]; return bar(a[0], a[1], b[0] - a[0], dt, p, chased(st));
+  const { p } = st; const c = scene.r.camera; if (p.down || st.over || st.mode === 'win' || p.loop !== null || p.fresh !== null || (st.k3 > 0 && st.k3 < 1)) return null; const deep = st.k3 > 0.5; if (scene.eye > 0.5) { const q = c.project(...scene.out(scene.sightAt(p))); const x = (q.x * 0.5 + 0.5) * w; const y = (0.5 - q.y * 0.5) * h; return bar(x - 38, y - 40, 76, dt, p, false); } if (scene.free > 1.5) return bar(w / 2 - 38, h * 0.56, 76, dt, p, chased(st)); const flat = 1 - Math.min(1, scene.free); const [x, y, z] = scene.out(scene.me()); const half = SPAN * scene.size(); const at = (s) => { const q = c.project(x + s * half, y + (deep ? 11 : 11 * (1 - flat)), z - (deep ? 0 : 17 * flat)); return [(q.x * 0.5 + 0.5) * w, (0.5 - q.y * 0.5) * h]; }; const [a, b] = [at(-1), at(1)]; return bar(a[0], a[1], b[0] - a[0], dt, p, chased(st));
 }
 function bar(l, t, n, dt, p, hot) {
   if (p.fill >= 1 && full < 1) flash = 0.35; full = p.fill; flash = Math.max(0, flash - dt); const done = p.fill >= 1; const H = 6; pen.save(); pen.globalAlpha = done && !hot && !flash ? 0.45 : 1; pen.lineWidth = 3; pen.strokeStyle = '#1c1430'; pen.beginPath(); pen.roundRect(l, t - H, n, H, 3); pen.stroke(); pen.fillStyle = 'rgba(255,255,255,.22)'; pen.fill();

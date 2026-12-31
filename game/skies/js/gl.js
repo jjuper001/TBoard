@@ -1,7 +1,7 @@
 // 1945 FF의 셰이더 (WebGL2, 라이브러리 없음). 땅과 바다는 점마다 빛을 쏘아 높이 지도(land.js)에 닿는 곳을 찾는다
 // 색과 분위기를 바꾸려면 아래 PALETTE만 고치면 된다 (docs/design/skies/base.md)
-import { TILE, TOP, TREE, COAST, CANOPY, CANOPY_TILE } from './land.js?v=76d7adb6';
-import { program, batch } from '../../survivor3d/js/gl.js?v=76d7adb6';
+import { TILE, TOP, TREE, COAST, CANOPY, CANOPY_TILE } from './land.js?v=ae5fc6fb';
+import { program, batch } from '../../survivor3d/js/gl.js?v=ae5fc6fb';
 export { program, batch };
 
 /** 화면의 색 전부. 줄마다 어두운 쪽 → 밝은 쪽 */
