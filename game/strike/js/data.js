@@ -1,5 +1,5 @@
 // 새 비행기 슈팅 게임의 숫자들 (2~11판의 땅·편대는 stages.js, 보스는 bosses.js). DOM 없음
-import { LATER } from './stages.js?v=9d5687ab';
+import { LATER } from './stages.js?v=4bea1574';
 // 자리는 화면 자리로 센다: u 오른쪽, v 위쪽, 가운데가 0. 너비는 늘 ±FIELD.w, 높이는 화면에 따라(±H)
 export const FIELD = { w: 94, edge: 7 };
 export const SCROLL = 108; // 1초에 앞으로 가는 길이 (62는 느려서 박진감이 없었다. 사용자 의견 2026-12-30)
@@ -28,12 +28,12 @@ const SHELLS = [[[0, 0, 1.35]], [[-5, 0], [5, 0]], [[-5, 0, 1.35], [5, 0, 1.35]]
 const LASER = [[[0, 0]], [[0, 0, 1.5]], [[-4, 0], [4, 0]], [[-4, 0, 1.25], [4, 0, 1.25]], [[-7, 0], [0, 0], [7, 0]], [[-7, 0, 1.17], [0, 0, 1.17], [7, 0, 1.17]]];
 /** 비행기마다 무기가 다르다 (사용자 요청 2026-12-31): gun = 무기 종류(rules.js guns), arm = 화면에 보이는 이름, punch = 3D에서 피하는 동안의 총 세기 */
 export const JETS = {
-  star: { name: '샛별', kind: '균형', gun: 'cannon', arm: '기관포', note: '곧게 나가는 기관포. 고르게 잘해요', every: 0.1, damage: 4, punch: 40, speed: 430, shots: STAR, rockets: [0, 0, 2, 4, 4, 6], rest: 1.1 },
-  hawk: { name: '붉은매', kind: '회피', gun: 'needle', arm: '관통탄', note: '적 셋까지 뚫고 나가요. 회피도 20% 빨리 차요', every: 0.092, damage: 3.5, punch: 41, speed: 560, shots: fan(0.5, 0.8), rockets: [0, 0, 2, 2, 4, 4], rest: 1.2, cool: 0.8, quick: 1.12 },
-  bear: { name: '강철곰', kind: '화력', gun: 'shell', arm: '폭발 포탄', note: '맞은 자리에서 터져 둘레까지 아파요. 회피는 늦게 차요', every: 0.32, damage: 23, punch: 49, speed: 330, shots: SHELLS, rockets: [0, 0, 0, 2, 2, 4], rest: 1.4, cool: 1.15, quick: 0.94 },
-  owl: { name: '밤부엉이', kind: '은신', gun: 'laser', arm: '레이저', note: '끊기지 않는 레이저. 맞는 자리도 작아요', every: 0.05, damage: 3.5, punch: 37, speed: 430, shots: LASER, rockets: [0, 0, 2, 2, 4, 4], rest: 1.2, r: 1.5 },
-  swallow: { name: '제비', kind: '넓게', gun: 'wave', arm: '물결탄', note: '출렁이며 넓게 훑어요. 유도탄도 많아요', every: 0.1, damage: 3.4, punch: 34, speed: 400, shots: fan(0.8, 1.1), rockets: [0, 2, 4, 4, 6, 8], rest: 1 },
-  phoenix: { name: '봉황', kind: '필살', gun: 'flame', arm: '화염', note: '짧지만 모두 태우는 불길. 필살기도 셋으로 시작하고 더 세요', every: 0.08, damage: 4.2, punch: 39, speed: 300, shots: fan(1.3, 0.8), rockets: [0, 0, 2, 2, 4, 4], rest: 1.2, bombs: 3, blast: 1.4 },
+  star: { special: 'bomb', name: '샛별', kind: '균형', gun: 'cannon', arm: '기관포', note: '곧게 나가는 기관포. 고르게 잘해요', every: 0.1, damage: 4, punch: 40, speed: 430, shots: STAR, rockets: [0, 0, 2, 4, 4, 6], rest: 1.1 },
+  hawk: { special: 'lance', name: '붉은매', kind: '회피', gun: 'needle', arm: '관통탄', note: '적 셋까지 뚫고 나가요. 회피도 20% 빨리 차요', every: 0.092, damage: 3.5, punch: 41, speed: 560, shots: fan(0.5, 0.8), rockets: [0, 0, 2, 2, 4, 4], rest: 1.2, cool: 0.8, quick: 1.12 },
+  bear: { special: 'carpet', name: '강철곰', kind: '화력', gun: 'shell', arm: '폭발 포탄', note: '맞은 자리에서 터져 둘레까지 아파요. 회피는 늦게 차요', every: 0.32, damage: 23, punch: 49, speed: 330, shots: SHELLS, rockets: [0, 0, 0, 2, 2, 4], rest: 1.4, cool: 1.15, quick: 0.94 },
+  owl: { special: 'beam', name: '밤부엉이', kind: '은신', gun: 'laser', arm: '레이저', note: '끊기지 않는 레이저. 맞는 자리도 작아요', every: 0.05, damage: 3.5, punch: 37, speed: 430, shots: LASER, rockets: [0, 0, 2, 2, 4, 4], rest: 1.2, r: 1.5 },
+  swallow: { special: 'swarm', name: '제비', kind: '넓게', gun: 'wave', arm: '물결탄', note: '출렁이며 넓게 훑어요. 유도탄도 많아요', every: 0.1, damage: 3.4, punch: 34, speed: 400, shots: fan(0.8, 1.1), rockets: [0, 2, 4, 4, 6, 8], rest: 1 },
+  phoenix: { special: 'bird', name: '봉황', kind: '필살', gun: 'flame', arm: '화염', note: '짧지만 모두 태우는 불길. 필살기도 셋으로 시작하고 더 세요', every: 0.08, damage: 4.2, punch: 39, speed: 300, shots: fan(1.3, 0.8), rockets: [0, 0, 2, 2, 4, 4], rest: 1.2, bombs: 3, blast: 1.4 },
 };
 /** 무기의 숫자: 관통탄이 뚫는 수, 포탄이 터지는 넓이와 둘레의 피해, 물결의 너비와 빠르기, 불길이 이어지는 시간 */
 export const ARMS = { needle: { through: 3 }, shell: { r: 21, part: 0.5 }, wave: { wide: 7, more: 1.3, fast: 9 }, flame: { life: 0.6 }, laser: { w: 1.5 } };
@@ -49,6 +49,17 @@ export const EVADE = { time: 0.5, safe: 0.75, dash: 34, near: 125, window: [0.8,
 export const LOCK = { first: 11, every: 8.5, glint: 0.9, speed: [72, 105], more: [50, 130], top: [185, 250], vary: [0.05, 0.22], life: 9 };
 /** 격추된 뒤 이어하기: wait초 뒤에 from부터 센다. 이어하면 점수는 0부터, 목숨·강화는 처음처럼 */
 export const AGAIN = { wait: 1.3, from: 9, safe: 3 };
+/** 비행기마다 다른 필살기 (사용자 요청 2026-12-31 "필살기도 기체 마자 다르게"). 모두 하늘로 한 바퀴 돈 다음에 나간다. start초 뒤부터 beat초마다 n번(그리는 곳은 scene.js specials), foe = 쫄에게 한 번의 피해, boss = 보스에게 모두 합친 피해, end = 끝나는 때 */
+export const SPECIALS = {
+  bomb: { name: '대형 폭탄' }, // 샛별: 화면을 덮는 폭탄 하나와 미사일(BOMB·SPECIAL)
+  lance: { name: '관통탄 폭풍', start: 0.1, beat: 0.17, n: 7, fan: 13, wide: 1.25, damage: 70, boss: 880, speed: 620, end: 1.3 }, // 붉은매: 무엇이든 뚫는 큰 탄을 부채꼴로
+  carpet: { name: '융단 폭격', start: 0.42, beat: 0.15, n: 9, r: 62, foe: 320, boss: 1000, end: 1.75 }, // 강철곰: 앞에서 뒤까지 차례로
+  beam: { name: '초대형 레이저', start: 0.66, beat: 0.08, n: 20, w: 25, foe: 70, boss: 1000, end: 2.3 }, // 밤부엉이: 움직이면 따라 쓸린다
+  swarm: { name: '유도탄 떼', start: 0.05, beat: 0.1, n: 11, each: 4, damage: 44, end: 1.2 }, // 제비
+  bird: { name: '불사조', start: 0.1, beat: 0, n: 1, w: 82, foe: 420, boss: 940, end: 1.5 }, // 봉황: 불새가 화면을 훑고 올라간다
+};
+/** 3D 장면에서도 위에서 쏘던 무기 그대로. share = 총 세기 가운데 유도탄의 몫, rocket = 유도탄의 빠르기 */
+export const DEEP = { share: 0.35, rocket: 250, slow: 3 };
 /** 필살기를 쏠 때 폭탄과 함께 나가는 미사일 */
 export const SPECIAL = { count: 12, damage: 55 };
 /** 필살기(아이템으로 모아 쓴다): 비행기가 하늘로 한 바퀴 돌고(loop초, 그동안 안 맞는다) drop초에 대형 폭탄을 떨어뜨려 fall초 뒤에 터진다. ahead = 앞쪽 어디에 */
@@ -105,6 +116,10 @@ export const IRONWING = {
 export const DODGE = { turn: 0.9, time: 9, w: 56, h: 40, far: 270, r: 3.2, stun: 3 };
 /** 3D 약점 부수기(crack): time초 동안 숨은 약점을 쏜다. base = 땅·바다의 보스와 싸울 때 나는 높이, w·h = 약점을 이 안에 들어오게 겨눔을 넓힌다 */
 /** 1인칭 장면에서 날아오는 미사일: 쏘아 떨어뜨리기까지의 체력(사람마다), 맞은 것으로 보는 넓이, 점수 (사용자 요청 2026-12-31 "미사일을 맞추면 폭발하도록") */
+/** 거미의 배꼽 장면: R = 도는 둘레, unit = 거미의 크기, low·high = 나는 높이, aim = 그때 조준하는 높이, reach = 맞는 폭, turn = 거미가 우리 쪽으로 몸을 돌리는 빠르기 [1차, 2차], need = 배꼽이 견디는 피해, at·foot = 배꼽의 자리와 발바닥까지(모형에서 잰 것) */
+export const BELLY = { R: 225, unit: 31, low: 9, high: 100, aim: [18, 106], reach: [13, 10], turn: [0.42, 0.6], need: [900, 1250], at: [0, -0.72, -0.68], foot: 2.153 };
+/** 거미가 뒤쪽의 우리에게 몸을 홱 돌리며 앞다리를 휘두르기: go = 이만큼 돌아갔을 때, warn 예고 → spin 휘두름 → back 제자리로, over = 지나쳐 도는 만큼, reach = 다리가 닿는 데(보스 아래로 H의 몇 배). 회피하거나 맨 뒤로 물러나면 안 맞는다 */
+export const WHIP = { go: Math.PI * 0.97, warn: 1.15, spin: 0.6, back: 0.55, rest: 0.7, over: 0.62, reach: 0.5, lunge: 30 };
 export const INBOUND = { hits: 4, angle: 0.1, near: 40, score: 150 }; // 조준한 쪽이 angle(라디안, 약 6도) 안이면 맞은 것으로 본다. hits번(약 0.2초) 맞으면 터진다
 /** 1인칭에서 기체 돌리기: 조준점이 끝에 닿은 뒤 더 밀면 rate만큼씩(라디안) 돌고 most까지. 손을 떼면 back(1초에) 돌아온다. apart = 나란히 나는 친구와의 거리 */
 export const GAZE = { rate: 0.019, most: 1.5, back: 1.3, apart: 44, follow: 0.6 };
@@ -122,4 +137,6 @@ export const BARS = { all: 1.25, r: 8, every: 1.05 };
 /** 판이 뒤로 갈수록(grade 0~1): 쏘는 빠르기, 총알 빠르기, 큰 적의 체력, 유도 미사일 간격, 보스를 돕는 떼 */
 export const GRADE = { pace: 0.14, swift: 0.08, foes: 0.35, lock: 1.2, raid: 0.05, help: 2 };
 /** 터지는 자리(물기둥·번개·독…): 동그라미가 뜨고 warn초 뒤에 터진다 */
+/** 떨어지는 포탄을 쏘는 곡사포(물에서는 배, 하늘 판에서는 폭격기): 화면에 들어와 aim초 겨눈 뒤 쏘고 every초마다 다시. 쏘기 전에 부수면 안 떨어진다 (사용자 의견 2026-12-31 "아무 것도 없다가 나오는게 어색해") */
+export const MORTAR = { aim: 0.75, every: 3.4, top: 0.82, arc: 150 };
 export const SPOUT = { warn: 1.25, up: 0.55, r: 14 };

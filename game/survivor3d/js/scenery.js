@@ -1,9 +1,9 @@
 // 지역마다 다른 나무·장벽·동상·장식을 모은다: 둥근 덩어리(lobe)·상자(box)·그림(art)·이펙트(life·fire). DOM·WebGL 없음
 // 부딪히는 자리와 부서지는 것은 원래 게임의 규칙(survivor/js/props.js) 그대로이고, 여기서는 모습만
-import { hash, patches } from '../../survivor/js/terrain.js?v=9d5687ab';
-import { LOOK3D, REGIONS } from './region.js?v=9d5687ab';
-import { Boxes, frame, crate } from './model.js?v=9d5687ab';
-import { height } from './camera.js?v=9d5687ab';
+import { hash, patches } from '../../survivor/js/terrain.js?v=4bea1574';
+import { LOOK3D, REGIONS } from './region.js?v=4bea1574';
+import { Boxes, frame, crate } from './model.js?v=4bea1574';
+import { height } from './camera.js?v=4bea1574';
 
 const TAU = Math.PI * 2; export const SEE = 1300;
 const part = (n, b) => ((n >>> b) % 1000) / 1000; const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);

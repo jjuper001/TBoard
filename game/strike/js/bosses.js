@@ -1,7 +1,7 @@
 // 2~11판 보스의 설계: 모형에서 잰 숫자(forms.js)에 무기의 종류·체력·쏘는 법·움직임·3D 장면을 더한다. DOM 없음
 // 돌리는 규칙은 boss.js의 Giant, 그리는 것은 scene.js. 새 보스는 여기에 한 덩어리만 더하면 된다
-import { FORMS } from './forms.js?v=9d5687ab';
-import { SWING } from './data.js?v=9d5687ab';
+import { FORMS } from './forms.js?v=4bea1574';
+import { SWING } from './data.js?v=4bea1574';
 export const UNIT = 32.6; const EYE = 330; const ALT = 190;
 /** 높이 y에 있는 것이 화면에서 보이는 배율 (나는 높이가 1) */
 export const seen = (y) => EYE / (EYE + ALT - y);
@@ -15,6 +15,7 @@ export const seen = (y) => EYE / (EYE + ALT - y);
  * dive = [이만큼마다, 이만큼 동안] 물속으로 숨었다가 다른 자리에서 솟는다 (문어. 평소에는 몸의 3분의 1이 물에 잠겨 있다)
  * circle = 넓은 터의 제자리에서 우리를 바라보며 싸운다. 땅은 흐르지 않고 우리가 1초에 이만큼씩 둘레를 돈다(보스도 우리 쪽으로 몸을 돌린다). 앞으로 가는 땅 위에서 우리를 보면 뒤로 걷는 것처럼 보이기 때문이다
  * still = 제자리에 서 있고, 우리가 1초에 이만큼(라디안)씩 둘레를 옆으로 돈다 (사용자 요청 2026-12-31). rounds의 orbit = [얼마나, 빠르기] 3D에서도 옆으로 돈다
+ * whip = still이지만 우리가 뒤쪽에 가면 몸을 홱 돌리며 앞다리를 휘두른다(WHIP). legs = 체력이 이만큼 남으면 떨어져 나가는 다리 [이름, 비율] (양쪽에 둘씩은 늘 남긴다. 사용자 결정)
  * rail = 우리와 같은 쪽으로 선로를 따라 달리며 칸마다 휜다 (판의 rail)
  * muzzle = 광선이 나오는 포구의 자리 { 부품: [x, y, z] } (모형의 laser_… 자리를 쏘는 동작에서 잰 것)
  * rise = 물속에서 떠오르며 나타난다
@@ -44,16 +45,16 @@ const S = {
     rounds: [{ how: 'crack', view: 'L', turn: -SIDE, pick: (p) => p.at[0] > 0, slide: 1, zoom: 2.2, swing: 1.3 }, { how: 'crack', view: 'R', turn: SIDE, pick: (p) => p.at[0] < 0, slide: 1, zoom: 2.2, swing: 1.3 }],
   },
   titan: {
-    name: '거신', scale: 0.56, y: 98, lean: -0.62, still: 0.26, base: 158, hp: 17800, score: 38000, home: 0.44, path: ['sway', 0, 0.36, 0, 0.5], idle: 'Idle', lock: 'fist', gates: [0.7, 0.38],
+    name: '거신', scale: 0.56, y: 98, lean: -0.62, still: 0.26, base: 158, hp: 17800, score: 38000, home: 0.36, top: 134, path: ['sway', 0, 0.36, 0, 0.5], idle: 'Idle', lock: 'fist', gates: [0.7, 0.38],
     parts: [[/^forearm_/, 'fist', 1400, 6000], [/^pad_/, 'main', 900, 3500], [/^chimney_/, 'gun', 520, 2000], [/^head$/, 'head', 900, 4500], [/^weak_/, 'weak', 1500, 8000, true]],
     moves: [{ do: 'shoot', kind: 'fist', burst: 6, gap: 0.11, every: 3.1, speed: 96, act: 'Fire' }, { do: 'turns', kind: 'main', every: 1.9, fan: 2, more: 1, step: 0.2, speed: 64, color: 'amber', r: 4.2 }, { do: 'rain', kind: 'gun', by: 'gun', every: 5.4, n: 4 }, { do: 'spiral', at: [0, 3], every: 9, first: 5, hold: 2.6, arms: 3, step: 0.21, beat: 0.12, speed: 62, by: 'weak', gate: 1 }, { do: 'ray', kind: 'head', every: 8, first: 6, aim: 'player', turn: 0.2, warn: 1.1, hold: 1.4, w: 6, color: 'cyan' }],
     rounds: [{ how: 'missile', act: 'Fire', swing: 1, orbit: [1.5, 0.45] }, { how: 'crack', view: 'F', pick: () => true, act: 'OpenCover', hold: 0.5, far: 150, swing: 1.4, orbit: [0.6, 0.7] }],
   },
   iron_spider: {
-    name: '무쇠 거미', circle: CIRCLE, stride: 1.7, scale: 0.72, y: 66, base: 128, walk: 'Walk', hp: 15400, score: 40000, home: 0.55, path: ['weave', 40, 0.55, 26, 0.41], idle: 'Idle', lock: 'main', gates: [0.67, 0.34], burst: 'poison',
+    name: '무쇠 거미', still: 0.36, whip: true, stride: 1.7, legs: [['leg_3', 0.87], ['leg_6', 0.6], ['leg_2', 0.45], ['leg_7', 0.2]], scale: 0.72, y: 66, base: 128, walk: 'Walk', hp: 15400, score: 40000, home: 0.55, path: ['weave', 40, 0.55, 26, 0.41], idle: 'Idle', lock: 'main', gates: [0.67, 0.34], burst: 'poison',
     parts: [[/^turret_1[1-5]$/, 'main', 620, 2400], [/^turret_(9|10)$/, 'eye', 480, 2000], [/^turret_/, 'gun', 330, 1400], [/^weak_/, 'weak', 1500, 8000, true]],
     moves: [{ do: 'shoot', kind: 'gun', burst: 3, gap: 0.16, every: 4.2, speed: 82 }, { do: 'ring', kind: 'eye', every: 4.4, n: 14, speed: 60, color: 'amber' }, { do: 'rain', by: 'weak', every: 4.8, n: 2, stay: 1.8, r: 15 }, { do: 'turns', kind: 'main', every: 1.5, fan: 2, step: 0.18, speed: 70 }, { do: 'spiral', at: [0, 0], every: 8, first: 5, hold: 2.4, arms: 4, step: 0.17, beat: 0.14, speed: 58, gate: 1 }],
-    rounds: [{ how: 'wall' }, { how: 'crack', view: 'U', pick: () => true, act: 'FoldLegs', hold: 1, far: 160 }],
+    rounds: [{ how: 'belly', eye: true, until: true, far: 225 }, { how: 'belly', eye: true, until: true, far: 225, last: true }],
   },
   sky_whale: {
     name: '하늘 고래', scale: 0.6, y: 168, sky: true, hp: 13200, score: 42000, home: 0.52, path: ['sway', 26, 0.36, 8, 0.23], idle: 'Idle', lock: 'main', gates: [0.67, 0.34], burst: 'bomb',

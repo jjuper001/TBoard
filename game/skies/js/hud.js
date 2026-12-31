@@ -1,6 +1,6 @@
 // 1945 FF의 글자 화면: 점수·체력·조준 표시·화면 밖 적의 방향·레이더 (조종석은 cockpit.js)
-import { Cockpit } from './cockpit.js?v=9d5687ab';
-import { FLY, FOES, MISSILE, ROLL, wrap } from './sim.js?v=9d5687ab';
+import { Cockpit } from './cockpit.js?v=4bea1574';
+import { FLY, FOES, MISSILE, ROLL, wrap } from './sim.js?v=4bea1574';
 const TAU = Math.PI * 2; const INK = 'rgba(24,14,40,.9)';
 export class Hud {
   constructor(canvas) { this.canvas = canvas; this.said = []; this.pops = []; this.chip = FLY.hp; this.cabin = new Cockpit(); }

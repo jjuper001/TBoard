@@ -1,10 +1,10 @@
 // 새 비행기 슈팅 게임의 규칙: 위에서 보며 싸우다가 보스전 중에 3D로 바뀌어 피한다. DOM·WebGL 없음, 시드가 같으면 같은 판
 // 위에서 볼 때의 자리 u(오른쪽)·v(위)는 화면 기준. 3D에서는 x(오른쪽)·y(위)와 나까지의 거리 d
-import { random } from '../../skies/js/land.js?v=9d5687ab';
-import { CREW, FIELD, SCROLL, RUSH, GRAZE, HELP, EXTEND, ALT, EYE, ME, JETS, ROCKET, SPECIAL, BOMB, EVADE, LOCK, AGAIN, GROW, TEMPO, FOES, STAGE1, DODGE, STRAFE, SWING, TORPEDO, RESPAWN, BARS, GRADE, SPOUT, ARMS, INBOUND, GAZE, VOLLEY, DRILL, HAIL } from './data.js?v=9d5687ab';
-import { BOSSES } from './boss.js?v=9d5687ab';
-import { bend } from './stages.js?v=9d5687ab';
-import { GIANTS } from './bosses.js?v=9d5687ab';
+import { random } from '../../skies/js/land.js?v=4bea1574';
+import { CREW, FIELD, SCROLL, RUSH, GRAZE, HELP, EXTEND, ALT, EYE, ME, JETS, ROCKET, SPECIAL, BOMB, EVADE, LOCK, AGAIN, GROW, TEMPO, FOES, STAGE1, DODGE, STRAFE, SWING, TORPEDO, RESPAWN, BARS, GRADE, SPOUT, ARMS, INBOUND, GAZE, VOLLEY, DRILL, HAIL, SPECIALS, DEEP, MORTAR, BELLY } from './data.js?v=4bea1574';
+import { BOSSES, homeOf } from './boss.js?v=4bea1574';
+import { bend } from './stages.js?v=4bea1574';
+import { GIANTS, seen } from './bosses.js?v=4bea1574'; import { offBy, placeAt } from './navel.js?v=4bea1574';
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)); const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)); const W = FIELD.w; const SURFACE = EYE / (EYE + ALT); // 바다에 있는 것이 화면에서 보이는 배율
 
 export class Stage {
@@ -15,7 +15,7 @@ export class Stage {
     this.index = index; this.players = Array.from({ length: crew }, (_, i) => ({ i, craft: crafts[i], jet: JETS[crafts[i]], u: (i - (crew - 1) / 2) * 40, v: -H * 0.62, x: 0, y: 0, lives: ME.lives, bombs: JETS[crafts[i]].bombs ?? ME.bombs, power: 1, nimble: 0, cd: 0, fill: 1, press: 0, roll: null, side: 1, safe: 1.5, yaw: 0, gun: 0, wait: 1, bank: 0, pitch: 0, hurt: 0, points: 0, down: false, downs: 0, chute: null, loop: null, fresh: null, remote: false, to: null })); const { score = 0, ...rest } = carry; this.score = this.from = score; Object.assign(this.p, rest); this.cam = this.place(plan.path); this.x0 = this.cam.x; this.cam.x += bend(plan, this.cam.z); this.coast();
   }
   /** 보스와 싸울 빈 터가 시작되는 줄: 보스가 나올 때쯤 막 들어서게. plan.open이 'sea'면 거기서부터 넓은 바다가 된다 */
-  coast() { const { land, plan } = this; if (!('shore' in land)) return; const { data } = GIANTS[plan.foe] ? { data: GIANTS[plan.foe] } : {}; const stay = data?.still || data?.circle; /* 제자리에 있는 보스는 땅이 멈추므로, 들어선 곳이 3D에서도 안 닿을 만큼 더 깊이 들어가서 만난다 */ land.mouth = plan.scene ? this.cam.z - SCROLL * Math.max(0, plan.boss - this.t + this.intro) + this.H * 1.6 + (stay ? 560 : 220) : null; land.shore = plan.open ? land.mouth : null; land.plain = typeof plan.open === 'number' ? plan.open : null; }
+  coast() { const { land, plan } = this; if (!('shore' in land)) return; const { data } = GIANTS[plan.foe] ? { data: GIANTS[plan.foe] } : {}; const stay = data?.still || data?.circle; /* 제자리에 있는 보스는 땅이 멈추므로, 들어선 곳이 3D에서도 안 닿을 만큼 더 깊이 들어가서 만난다 */ land.mouth = plan.scene ? this.cam.z - SCROLL * Math.max(0, plan.boss - this.t + this.intro) + this.H * 1.6 + (stay ? 560 : 220) : null; land.hub = null; if (plan.scene?.city && data?.still) { const z = this.cam.z - SCROLL * Math.max(0, plan.boss - this.t + this.intro) - 200; land.hub = { stop: z, z: z - homeOf(data, this.H) / seen(data.y + 3) }; } /* 로터리: 땅이 멈추는 곳(stop)에서 보스가 딱 가운데에 선다 */ land.shore = plan.open ? land.mouth : null; land.plain = typeof plan.open === 'number' ? plan.open : null; }
   /** 바다와 숲이 번갈아 지나가는 길을 고른다 */
   place(path) { let best = null; let top = -1e9; for (let i = 0; i < 40; i++) { const x = Math.floor(this.rnd() * 8192); const z = Math.floor(this.rnd() * 8192); let sea = 0; let turn = 0; let was = null; let high = 0; for (let k = 0; k < 70; k++) { const h = this.land.ground(x, z - k * 80); const w = h < 1; if (w) sea++; if (was !== null && was !== w) turn++; was = w; high = Math.max(high, h); } if (path === 'sea') for (const q of [-150, -70, 70, 150]) for (let k = 0; k < 150; k += 3) if (!this.land.water(x + q, z - k * 80)) sea--; const s = path === 'sea' ? sea : turn * 3 - Math.abs(sea - 38) - Math.max(0, high - 110) * 0.5 + this.shine(x, z) * 0.9; if (s > top) { top = s; best = { x, z }; } } return best; }
   /** 출격 장면에서 볼 쪽(해가 있는 왼쪽 앞)에 물이 얼마나 있나 0~12 */
@@ -31,7 +31,7 @@ export class Stage {
   /** 노리는 사람: 한 번 고르면 그 사람이 떨어질 때까지. o.who을 지우면 다시 고른다 */
   target(o) { const l = this.players; if (l.length === 1) return l[0]; if (o.who == null || l[o.who].down || l[o.who].away) { const a = this.alive; if (!a.length) return this.p; o.who = a[Math.floor(this.rnd() * a.length)].i; } return l[o.who]; }
   /** 앞으로 간다. 보스와 싸울 때는 더 빨리 */
-  flow(dt) { if (this.boss?.entered && this.land.mouth && (this.three || this.land.mouth > this.cam.z + this.H * 1.6 + 150)) { this.land.mouth = 1e9; if (this.land.shore) this.land.shore = 1e9; } /* 들어선 곳이 화면 뒤로 다 지나가면, 이제부터는 어디를 봐도 빈 터 */ const side = this.three && this.round.show.swing; this.pace = ease(this.pace, side && this.round.show.eye ? SWING.pace : this.mode === 'fly' ? SCROLL : this.boss?.data.still || this.boss?.data.circle ? 0 : RUSH, side ? 1.6 : 0.8, dt); this.cam.z -= this.pace * dt; if (this.plan.rail) this.cam.x = this.x0 + bend(this.plan, this.cam.z); /* 굽이치는 선로를 따라간다 */ } // 옆에서 볼 때는 보스가 뱃머리 쪽으로 가는 것으로 보이게
+  flow(dt) { if (this.boss?.entered && this.land.mouth && (this.three || this.land.mouth > this.cam.z + this.H * 1.6 + 150)) { this.land.mouth = 1e9; if (this.land.shore) this.land.shore = 1e9; } /* 들어선 곳이 화면 뒤로 다 지나가면, 이제부터는 어디를 봐도 빈 터 */ const side = this.three && this.round.show.swing; this.pace = ease(this.pace, side && this.round.show.eye ? SWING.pace : this.mode === 'fly' ? SCROLL : this.boss?.data.still || this.boss?.data.circle ? 0 : RUSH, side ? 1.6 : 0.8, dt); if (this.land.hub) this.pace = Math.min(SCROLL, Math.max(0, this.cam.z - this.land.hub.stop) * 0.8); this.cam.z -= this.pace * dt; if (this.plan.rail) this.cam.x = this.x0 + bend(this.plan, this.cam.z); /* 굽이치는 선로를 따라간다 */ } // 옆에서 볼 때는 보스가 뱃머리 쪽으로 가는 것으로 보이게
   /** 3D로 바뀌고 돌아오는 데 걸리는 시간 */
   get turning() { return this.round?.show.swing ?? DODGE.turn; }
   add(n, by) { this.score += n; if (by !== undefined) this.players[by].points += n; if (this.done || this.over || !(this.score - this.from >= EXTEND[this.ext] * this.scale(0.9))) return; this.ext++; for (const p of this.alive) p.lives = Math.min(6, p.lives + 1); this.emit('extend', { u: this.p.u, v: this.p.v }); }
@@ -79,7 +79,7 @@ export class Stage {
   pilot(dt, { du = 0, dv = 0, x = 0, y = 0, hold = false } = {}, p = this.p) {
     const l = Math.max(1, Math.hypot(x, y)); const sx = (x / l) * ME.speed * (p.jet.quick ?? 1) * dt + du + (p.roll !== null ? (p.side * EVADE.dash * dt) / EVADE.time : 0); const sy = (y / l) * ME.speed * (p.jet.quick ?? 1) * dt + dv; const old = [p.u, p.x, p.y];
     const b = this.boss; if (b?.sucks > 0 && !this.three && this.k3 === 0) { p.u += clamp(b.u - p.u, -1, 1) * 18 * dt; p.v += 42 * dt; } // 고래가 숨을 들이켠다
-    if (this.k3 < 1 && !this.three) { p.u = clamp(p.u + sx, -W + FIELD.edge, W - FIELD.edge); p.v = clamp(p.v + sy, -this.H + 16, this.H - 22); p.x = ease(p.x, 0, 3, dt); p.y = ease(p.y, 0, 3, dt); } else { const eye = this.three && this.round?.show.eye; const go = eye ? this.gaze(p, sx * 0.85, dt, hold) : sx * 0.85; p.x = clamp(p.x + go, -DODGE.w, DODGE.w); p.y = clamp(p.y + sy * 0.85, -DODGE.h, DODGE.h); } if (!this.three) p.yaw = ease(p.yaw, 0, 6, dt);
+    if (this.k3 < 1 && !this.three) { p.u = clamp(p.u + sx, -W + FIELD.edge, W - FIELD.edge); p.v = clamp(p.v + sy, -this.H + 16, this.H - 22); p.x = ease(p.x, 0, 3, dt); p.y = ease(p.y, 0, 3, dt); } else { const belly = this.three && this.round?.how === 'belly'; /* 거미 둘레를 끝없이 돌 수 있다 */ const eye = this.three && this.round?.show.eye && !belly; const go = belly ? sx * 1.9 : eye ? this.gaze(p, sx * 0.85, dt, hold) : sx * 0.85; p.x = belly ? p.x + go : clamp(p.x + go, -DODGE.w, DODGE.w); p.y = clamp(p.y + sy * 0.85, -DODGE.h, DODGE.h); } if (!this.three) p.yaw = ease(p.yaw, 0, 6, dt);
     this.lean(dt, p, old);
   }
   /** 1인칭에서 기체 돌리기: 돌아가 있으면 먼저 되돌리고, 조준점이 끝에 닿은 뒤 더 민 만큼 돈다. 남은 만큼(조준점이 움직일 것)을 돌려준다 */
@@ -98,7 +98,7 @@ export class Stage {
   }
   /** 남의 비행기: 알려 온 자리로, 다음 소식까지는 가던 쪽으로 이어서 */
   glide(dt, p) {
-    const { to } = p; if (!to) return; to.age += dt; const s = Math.min(to.age, 0.35); const old = [p.u, p.x, p.y]; for (const [k, v, m] of [['u', 'du', W - FIELD.edge], ['v', 'dv', this.H - 16], ['x', 'dx', DODGE.w], ['y', 'dy', DODGE.h]]) p[k] = ease(p[k], clamp(to[k] + to[v] * s, -m, m), 16, dt); p.yaw = ease(p.yaw, clamp(to.yaw ?? 0, -GAZE.most, GAZE.most), 12, dt); this.lean(dt, p, old);
+    const { to } = p; if (!to) return; to.age += dt; const s = Math.min(to.age, 0.35); const old = [p.u, p.x, p.y]; for (const [k, v, m] of [['u', 'du', W - FIELD.edge], ['v', 'dv', this.H - 16], ['x', 'dx', this.round?.how === 'belly' ? 1e6 : DODGE.w], ['y', 'dy', DODGE.h]]) p[k] = ease(p[k], clamp(to[k] + to[v] * s, -m, m), 16, dt); p.yaw = ease(p.yaw, clamp(to.yaw ?? 0, -GAZE.most, GAZE.most), 12, dt); this.lean(dt, p, old);
   }
   lean(dt, p, old) {
     const go = (this.three ? p.x - old[1] : p.u - old[0]) / (dt || 1); p.bank = ease(p.bank, clamp(go / 150, -1, 1) * (this.three ? 0.9 : 0.75), 9, dt); p.pitch = ease(p.pitch, this.three ? clamp((p.y - old[2]) / (dt || 1) / 150, -1, 1) * 0.2 : 0, 8, dt);
@@ -116,7 +116,7 @@ export class Stage {
   }
   /** 우리 총알 하나가 쫄에 닿았다. 무기에 따라 뚫고 가거나 둘레까지 터진다 */
   strike(s, f) {
-    s.hits.push(f.id); this.emit('hit', { u: s.u, v: s.v, y: f.path === 'ground' ? f.y : null }); this.harm(f, s.damage, s.by); if (s.w === 'flame' || (s.w === 'needle' && s.hits.length < ARMS.needle.through)) return; s.dead = true;
+    s.hits.push(f.id); this.emit('hit', { u: s.u, v: s.v, y: f.path === 'ground' ? f.y : null }); this.harm(f, s.damage, s.by); if (s.w === 'flame' || s.w === 'lance' || (s.w === 'needle' && s.hits.length < ARMS.needle.through)) return; s.dead = true;
     if (s.w === 'shell') { this.emit('boom', { u: s.u, v: s.v, y: f.path === 'ground' ? f.y : null, size: 0.4, ours: true }); for (const o of this.foes) if (o !== f && !o.dead && !(o.delay > 0) && Math.hypot(o.u - s.u, o.v - s.v) < ARMS.shell.r + o.r) this.harm(o, s.damage * ARMS.shell.part, s.by); }
   }
   rocket(damage, a, p = this.p) { this.rockets.push({ id: this.id++, u: p.u + Math.sign(a) * 7, v: p.v, a, damage, life: ROCKET.life, by: p.i }); }
@@ -124,21 +124,45 @@ export class Stage {
   prey(q = this.p) { let best = null; let low = 1e9; const list = [...this.foes.filter((f) => !(f.path === 'breach' && f.delay > 0) && f.v < this.H && f.v > -this.H), ...(this.boss?.open() ?? [])]; for (const f of list) { const d = Math.hypot(f.u - q.u, f.v - q.v) + (q.lives !== undefined ? 0 : this.rnd() * 30); if (d < low) { low = d; best = f; } } return best; }
   /** 필살기의 미사일 세례 */
   volley(p, damage = SPECIAL.damage) { for (let i = 0; i < SPECIAL.count; i++) this.rocket(damage, (i % 2 ? 1 : -1) * (0.3 + i * 0.2), p); }
-  bomb(p = this.p) { if (p.bombs < 1 || p.loop !== null || p.safe > ME.safe) return; p.bombs--; p.loop = 0; p.safe = Math.max(p.safe, BOMB.loop + 0.9); this.emit('loop', { u: p.u, v: p.v, pl: p.i }); }
+  bomb(p = this.p) { if (p.bombs < 1 || p.loop !== null || p.safe > ME.safe || this.heavy.some((o) => o.by === p.i)) return; p.bombs--; p.loop = 0; p.safe = Math.max(p.safe, BOMB.loop + 0.9); this.emit('loop', { u: p.u, v: p.v, pl: p.i }); }
   /** 공중제비와 떨어지는 대형 폭탄 */
   loops(dt) {
-    for (const p of this.players) { if (p.loop === null) continue; const was = p.loop; p.loop += dt; if (was < BOMB.drop && p.loop >= BOMB.drop && !this.mirror) { this.heavy.push({ id: this.id++, u0: p.u, v0: p.v, u: p.u * 0.6, v: clamp(p.v + BOMB.ahead, -this.H * 0.3, this.H * 0.45), t: 0, by: p.i }); this.volley(p); this.emit('drop', { u: p.u, v: p.v, pl: p.i }); } if (p.loop >= BOMB.loop || p.down) p.loop = null; }
-    for (const o of this.heavy) { o.t += dt; if (o.t >= BOMB.fall && !this.mirror) this.burst(o); } this.heavy = this.heavy.filter((o) => o.t < BOMB.fall);
+    for (const p of this.players) { if (p.loop === null) continue; const was = p.loop; p.loop += dt; if (was < BOMB.drop && p.loop >= BOMB.drop && !this.mirror) { this.heavy.push({ id: this.id++, kind: p.jet.special, u0: p.u, v0: p.v, u: p.u * 0.6, v: clamp(p.v + BOMB.ahead, -this.H * 0.3, this.H * 0.45), t: 0, by: p.i }); if (p.jet.special === 'bomb') this.volley(p); this.emit('drop', { u: p.u, v: p.v, pl: p.i }); } if (p.loop >= BOMB.loop || p.down) p.loop = null; }
+    for (const o of this.heavy) { const was = o.t; o.t += dt; if (o.kind !== 'bomb') this.special(o, was); else if (o.t >= BOMB.fall && !this.mirror) this.burst(o); } this.heavy = this.heavy.filter((o) => o.t < (SPECIALS[o.kind].end ?? BOMB.fall));
   }
+  /** 비행기마다 다른 필살기의 한 걸음. 참가한 화면에서도 같이 돌지만 거기서는 피해가 없다(harm·blast) */
+  special(o, was) {
+    const k = SPECIALS[o.kind]; const p = this.players[o.by]; if (!p) return; const of = (t) => Math.min(k.n, Math.max(0, Math.floor((t - k.start) / (k.beat || 1)) + 1)); if (was < k.start && o.t >= k.start) { this.wipe(); for (const q of this.alive) q.safe = Math.max(q.safe, k.end - k.start + 0.5); } const hurt = (f, n) => { if (!f.dead && !(f.delay > 0) && f.v < this.H + 10) this.harm(f, n, o.by); }; const boss = (n) => this.boss?.blast(n * (p.jet.blast ?? 1), o.by);
+    if (o.kind === 'bird') { const v = this.birdAt(o); if (o.t < k.start) return; this.bullets = this.bullets.filter((b) => b.v > v + 30 || Math.abs(b.u - o.u) > k.w); o.met ??= []; for (const f of this.foes) if (Math.abs(f.v - v) < 24 && Math.abs(f.u - o.u) < k.w + f.r && !o.met.includes(f.id)) { o.met.push(f.id); hurt(f, k.foe); } if (this.boss) for (let i = 0; i < 5; i++) if (v > this.boss.v - 40 + i * 20 && !o.met.includes(-i - 1)) { o.met.push(-i - 1); boss(k.boss / 5); } return; }
+    for (let i = of(was); i < of(o.t); i++) {
+      if (o.kind === 'lance') { boss(k.boss / k.n); for (let q = 0; q < k.fan; q++) { const a = ((q + (i % 2) * 0.5) / (k.fan - 1) - 0.5) * k.wide; this.shots.push({ w: 'lance', u: p.u, v: p.v + 10, du: Math.sin(a) * k.speed, dv: Math.cos(a) * k.speed, damage: k.damage, by: p.i, t: 0, off: 0, wave: 0, hits: [] }); } }
+      else if (o.kind === 'swarm') for (let q = 0; q < k.each; q++) this.rocket(k.damage, (q % 2 ? 1 : -1) * (0.5 + ((i * 0.37 + q * 0.6) % 2)), p);
+      else if (o.kind === 'carpet') { const [u, v] = this.carpetAt(o, i); this.wipe(); this.emit('boom', { u, v, size: 1.25, ours: true }); for (const f of this.foes) if (Math.hypot(f.u - u, f.v - v) < k.r + f.r) hurt(f, k.foe); boss(k.boss / k.n); }
+      else { this.bullets = this.bullets.filter((b) => Math.abs(b.u - p.u) > k.w + 8 || b.v < p.v); for (const f of this.foes) if (f.v > p.v - 5 && Math.abs(f.u - p.u) < k.w + f.r) { hurt(f, k.foe); this.emit('hit', { u: f.u, v: f.v }); } const b = this.boss; if (b && (Math.abs(b.u - p.u) < k.w + 22 || b.open().some((q) => Math.abs(q.u - p.u) < k.w + 8))) { boss(k.boss / k.n); this.emit('hit', { u: p.u, v: b.v }); } }
+    }
+  }
+  /** 융단 폭격의 i번째가 떨어지는 곳: 뒤에서 앞으로, 왼쪽 오른쪽 번갈아 */
+  carpetAt(o, i) { const { n } = SPECIALS.carpet; return [i % 3 === 2 ? 0 : i % 3 ? 48 : -48, -this.H * 0.35 + ((i + 0.5) / n) * this.H * 1.15]; }
+  /** 불새가 지금 있는 높이 */
+  birdAt(o) { const { start, end } = SPECIALS.bird; const k = clamp((o.t - start) / (end - start), 0, 1); return -this.H - 20 + k * (this.H * 2 + 70); }
   burst(o) { this.wipe(); this.emit('bomb', { u: o.u, v: o.v, pl: o.by }); for (const q of this.alive) q.safe = Math.max(q.safe, 1); for (const f of this.foes) if (f.v < this.H) this.harm(f, BOMB.damage, o.by); this.boss?.blast(BOMB.boss * (this.players[o.by]?.jet.blast ?? 1), o.by); }
   /** 적의 총알과 미사일을 모두 지운다 */
   wipe() { for (const b of this.bullets.slice(0, 60)) this.emit('fade', { u: b.u, v: b.v }); this.bullets = []; this.missiles = []; this.spouts = []; this.glints = []; this.rays = []; }
 
   // ───── 적 ─────
   /** 물기둥: 표시가 뜨고 조금 뒤에 솟는다 */
-  spout(u, v, wait = 0, { r = SPOUT.r, stay = 0 } = {}) { if (this.spouts.length < 26) this.spouts.push({ id: this.id++, u: clamp(u, -W + 8, W - 8), v: clamp(v, -this.H + 14, this.H - 40), t: -wait, r, stay }); }
+  spout(u, v, wait = 0, { r = SPOUT.r, stay = 0, from = null } = {}) { if (this.spouts.length < 26) this.spouts.push({ id: this.id++, from /* 어디에서 쏘았나 [u, v, 높이] */, u: clamp(u, -W + 8, W - 8), v: clamp(v, -this.H + 14, this.H - 40), t: -wait, r, stay }); }
   /** 여러 곳에서 터진다: 사람마다 하나씩은 노리고 나머지는 아무 데나. smart = 가는 쪽을 미리 */
-  rain(n, o) { const all = this.alive; for (let i = 0; i < n + all.length; i++) { const p = all[i]; this.spout(p ? p.u + clamp((p.u - (p.was ?? p.u)) * 0.5, -22, 22) : (this.rnd() * 2 - 1) * 84, p ? p.v : -this.H * (0.85 - this.rnd() * 1.1), i * 0.14, o); } }
+  rain(n, o) { const all = o?.lead === false ? [] : this.alive; for (let i = 0; i < n + all.length; i++) { const p = all[i]; this.spout(p ? p.u + clamp((p.u - (p.was ?? p.u)) * 0.5, -22, 22) : (this.rnd() * 2 - 1) * 84, p ? p.v : -this.H * (0.85 - this.rnd() * 1.1), i * 0.14, o); } }
+  /** 곡사포 부대: 땅이면 전차, 물이면 배, 하늘이면 폭격기 하나가 나타나 포탄을 쏘아 올린다. shells = 한 번에 떨어지는 수 */
+  battery(shells) {
+    const { plan } = this; const sky = plan.scene?.float !== undefined; const n = this.foes.length; if (!sky) { this.form('ground', plan.open === 'sea' ? 'ship' : 'tank', 2); if (this.foes.length === n) this.form('ground', plan.open === 'sea' ? 'tank' : 'ship', 1); } if (this.foes.length === n) this.form('hover', 'bomber', (this.rnd() - 0.5) * 90);
+    const l = this.foes.slice(n); l.forEach((f, i) => { f.mortar = { t: -i * 0.35, n: Math.max(1, Math.ceil(shells / l.length)), lead: i === 0 }; f.squad = (f.squad % 60) + 60; });
+  }
+  /** 곡사포의 한 걸음: 겨누고(포구가 반짝) → 쏘아 올린다. 첫 포가 사람을 노리고 나머지는 둘레에 */
+  mortar(f, dt) {
+    const m = f.mortar; if (f.v > this.H * MORTAR.top || f.v < -this.H * 0.55 || this.over) return; const was = m.t; m.t += dt; if (was < 0.2 && m.t >= 0.2) this.emit('muzzle', { id: f.id, u: f.u, v: f.v, y: f.path === 'ground' ? f.y : null }); if (m.t < MORTAR.aim) return; m.t = m.again ? -99 : MORTAR.aim - MORTAR.every; m.again = true; /* 두 번까지 */ const y = f.path === 'ground' ? f.y + 8 : ALT; this.rain(m.n, { from: [f.u, f.v, y], lead: m.lead }); this.emit('mortar', { u: f.u, v: f.v, y: f.path === 'ground' ? f.y + 8 : null });
+  }
   /** 광선: 가는 줄이 warn초 뜬 뒤 hold초 동안 두껍게 나가며 turn만큼씩 돈다. part = 따라다닐 보스 부품의 차례(없으면 -1) */
   ray(o) { this.rays.push({ id: this.id++, part: -1, u: 0, v: 0, a: Math.PI, turn: 0, t: 0, warn: 1.2, hold: 1.6, w: 6, color: 'cyan', ...o }); this.emit('charge', {}); }
   spawn() {
@@ -154,7 +178,7 @@ export class Stage {
   foe(kind, o) { const b = FOES[kind]; const hp = b.hp * this.scale(CREW.foes[kind] ?? 0) * (kind === 'raider' ? 1 : 1 + this.grade * GRADE.foes); const f = { id: this.id++, kind, hp, maxHp: hp, r: b.r, u: 0, v: this.H + 30, t: 0, wait: 0.4 + this.rnd() * 1.1, flash: 0, yaw: Math.PI, bank: 0, pitch: 0, squad: this.squad ?? 0, ...o }; this.foes.push(f); return f; }
   wave(how, kind, a, b, gift) { const from = this.foes.length; this.form(how, kind, a, b, gift); this.foes.slice(from).forEach((f, i) => { f.seat = i; if (f.kind === 'raider') f.wait = 0.7 + i * DRILL.step; }); }
   form(how, kind, a, b, gift) {
-    const n = this.players.length; if (how === 'rain') { this.rain(a); return; } this.squad = ((this.squad ?? -1) + 1) % 60; /* 편대 번호: 색을 고를 때만 쓴다 */ if (how === 'ground') a += n - 1; else if (how === 'cross') b += n - 1; else if (how !== 'hover') b = Math.round(b * this.scale(CREW.flock));
+    const n = this.players.length; if (how === 'rain') { this.battery(a); return; } this.squad = ((this.squad ?? -1) + 1) % 60; /* 편대 번호: 색을 고를 때만 쓴다 */ if (how === 'ground') a += n - 1; else if (how === 'cross') b += n - 1; else if (how !== 'hover') b = Math.round(b * this.scale(CREW.flock));
     if (how === 'V') for (let i = 0; i < b; i++) { const s = i - (b - 1) / 2; this.foe(kind, { path: 'dive', u: a + s * 17, v: this.H + 26 + Math.abs(s) * 13, u0: a + s * 17, sway: 12, speed: 112, gift: i === Math.floor(b / 2) ? gift : null }); }
     else if (how === 'rush') for (let i = 0; i < b; i++) this.foe(kind, { path: 'dive', u: a, v: this.H + 26 + i * 21, u0: a, sway: 40, speed: 165, gift: i === b - 1 ? gift : null }); // 뱀처럼 줄지어 내리꽂힌다
     else if (how === 'side') for (let i = 0; i < b; i++) this.foe(kind, { path: 'side', s: a, delay: i * 0.32, u: -a * 125, v: this.H * 0.75, gift: i === b - 1 ? gift : null });
@@ -162,7 +186,7 @@ export class Stage {
     else if (how === 'darts') for (let i = 0; i < a; i++) this.foe(kind, { path: 'dart', delay: i * 0.38, u: ((i * 0.618 + this.rnd() * 0.1) % 1) * 150 - 75, goal: this.H * (0.62 + (i % 3) * 0.09), aim: null });
     else if (how === 'mines') for (let i = 0; i < a; i++) { const u = ((i + 0.5) / a) * 160 - 80; this.foe(kind, { path: 'dive', u, u0: u, v: this.H + 26 + (i % 2) * 40, sway: 8, speed: 46 }); }
     else if (how === 'cross') for (let i = 0; i < b; i++) { const f = this.foe(kind, { path: 'ground', cross: a, gx: this.cam.x - a * (175 + i * 34), gz: this.cam.z - this.H * (0.75 + (i % 2) * 0.12), yaw: a > 0 ? Math.PI / 2 : -Math.PI / 2, gift: i === b - 1 ? gift : null }); this.onGround(f); }
-    else for (let n = 0, i = 0; i < 90 && n < a; i++) { const gx = this.cam.x + (this.rnd() - 0.5) * 230; const gz = this.cam.z - (this.H + 40 + this.rnd() * 190) * 1.55; const water = this.land.water(gx, gz); const h = this.land.ground(gx, gz); if (FOES[kind].ground === 'water' ? !water || !this.land.water(gx + 40, gz) || !this.land.water(gx - 40, gz) : water || h > 90) continue; if (this.foes.some((f) => f.gx && Math.hypot(f.gx - gx, f.gz - gz) < 55)) continue; const f = this.foe(kind, { path: 'ground', gx, gz, yaw: Math.PI + (this.rnd() - 0.5) * 0.8 }); this.onGround(f); n++; }
+    else for (let n = 0, i = 0; i < 90 && n < a; i++) { const gx = this.cam.x + (this.rnd() - 0.5) * (this.plan.scene?.city ? 14 : 230); /* 도시에서는 길 위에 */ const gz = this.cam.z - (this.H + 40 + this.rnd() * 190) * 1.55; const water = this.land.water(gx, gz); const h = this.land.ground(gx, gz); if (FOES[kind].ground === 'water' ? !water || !this.land.water(gx + 40, gz) || !this.land.water(gx - 40, gz) : water || h > 90) continue; if (this.foes.some((f) => f.gx && Math.hypot(f.gx - gx, f.gz - gz) < 55)) continue; const f = this.foe(kind, { path: 'ground', gx, gz, yaw: Math.PI + (this.rnd() - 0.5) * 0.8 }); this.onGround(f); n++; }
   }
   /** 유도 미사일을 쏠 적을 골라 반짝이게 하고, 다 반짝이면 사람마다 한 발(보스는 두 발)씩 쏜다 */
   locks(dt) {
@@ -182,7 +206,7 @@ export class Stage {
     else { if (f.cross) { f.gx += f.cross * 62 * dt; f.gz -= (this.pace * 0.72) * dt; if (Math.abs(f.gx - this.cam.x) > 330) f.gone = true; } else if (f.kind === 'ship') f.gz += 7 * dt; this.onGround(f); }
     if (f.path !== 'ground' && f.path !== 'breach') { const du = (f.u - u) / (dt || 1); const dv = (f.v - v) / (dt || 1); if (f.path === 'side') f.yaw = Math.atan2(du, dv); else if (f.path === 'dart') f.yaw = f.aim ?? f.face ?? Math.PI; else f.yaw = f.kind === 'mine' ? f.t : Math.PI; f.bank = ease(f.bank, clamp(du / 90, -1, 1) * (f.path === 'side' ? 0.4 : -0.7), 5, dt); }
     if (f.gone || f.v < -H - 40) { f.dead = true; return; } if (f.path !== 'ground') for (const p of this.judged) if (Math.hypot(f.u - p.u, f.v - p.v) < f.r + 3 && p.safe <= 0) { this.harm(f, 60, p.i); this.hurt(p); }
-    if (!this.mirror && f.kind !== 'dart' && f.kind !== 'torpedo') this.drill(f, dt);
+    if (this.mirror) return; if (f.mortar) this.mortar(f, dt); else if (f.kind !== 'dart' && f.kind !== 'torpedo') this.drill(f, dt);
   }
   /** 쫄이 정해진 모양으로 쏜다: 쉬고 → 총구가 반짝이고 → 겨눈 쪽을 정한 채 한 묶음. 한꺼번에 쏘는 수와 화면의 총알 수에 끝이 있어 피할 길이 남는다 */
   drill(f, dt) {
@@ -212,7 +236,7 @@ export class Stage {
   /** 우리 총알과 미사일 */
   flyShots(dt) {
     const { H, boss } = this; const out = (o, m = 14) => Math.abs(o.u) > W + 40 || Math.abs(o.v) > H + m;
-    for (const s of this.shots) { s.t += dt; s.u += s.du * dt; s.v += s.dv * dt; if (s.w === 'wave') { const off = s.wave * Math.sin(s.t * ARMS.wave.fast) * Math.min(1, s.t * 4); s.u += off - s.off; s.off = off; } if (s.v > H + 10 || (s.w === 'flame' && s.t > ARMS.flame.life)) { s.dead = true; continue; } const fat = s.w === 'flame' ? 2 + s.t * 7 : 0; for (const f of this.foes) if (!f.dead && !(f.delay > 0) && Math.abs(f.u - s.u) < f.r + fat && Math.abs(f.v - s.v) < f.r + 3 && !s.hits.includes(f.id)) { this.strike(s, f); if (s.dead) break; } if (!s.dead && boss?.touch(s)) { s.dead = true; if (s.w === 'shell') this.emit('boom', { u: s.u, v: s.v, size: 0.4, ours: true }); } }
+    for (const s of this.shots) { s.t += dt; s.u += s.du * dt; s.v += s.dv * dt; if (s.w === 'wave') { const off = s.wave * Math.sin(s.t * ARMS.wave.fast) * Math.min(1, s.t * 4); s.u += off - s.off; s.off = off; } if (s.v > H + 10 || (s.w === 'flame' && s.t > ARMS.flame.life)) { s.dead = true; continue; } const fat = s.w === 'flame' ? 2 + s.t * 7 : 0; for (const f of this.foes) if (!f.dead && !(f.delay > 0) && Math.abs(f.u - s.u) < f.r + fat && Math.abs(f.v - s.v) < f.r + 3 && !s.hits.includes(f.id)) { this.strike(s, f); if (s.dead) break; } if (!s.dead && boss?.touch(s.w === 'lance' ? { ...s, damage: 3 } : s)) { s.dead = true; if (s.w === 'shell') this.emit('boom', { u: s.u, v: s.v, size: 0.4, ours: true }); else if (s.w === 'lance') this.emit('hit', { u: s.u, v: s.v }); } }
     for (const m of this.rockets) { m.life -= dt; if (!m.goal || m.goal.dead) m.goal = this.prey(m); const g = m.goal; if (g) { const d = wrap(Math.atan2(g.u - m.u, g.v - m.v) - m.a); m.a += clamp(d, -ROCKET.turn * dt, ROCKET.turn * dt); } m.u += Math.sin(m.a) * ROCKET.speed * dt; m.v += Math.cos(m.a) * ROCKET.speed * dt; if (g && Math.hypot(g.u - m.u, g.v - m.v) < (g.r ?? 6) + 4) { m.life = 0; this.emit('boom', { u: m.u, v: m.v, size: 0.28, ours: true }); if (g.part === true) boss.hit(g, m.damage, m.by); else this.harm(g, m.damage, m.by); } }
     this.shots = this.shots.filter((o) => !o.dead); this.rockets = this.rockets.filter((o) => o.life > 0 && !out(o, 30));
   }
@@ -249,7 +273,7 @@ export class Stage {
   /** how = missile 피하기 · wall 총알 벽 · bars 가르는 광선 · crack 숨은 약점 부수기. show = 보스의 3D 장면(bosses.js의 rounds) */
   threeD(how, show = {}) {
     this.mode = 'dodge'; this.wipe(); this.shots = []; this.rockets = []; this.items = []; this.foes = []; this.heavy = []; this.threats = []; this.beams = []; this.players.forEach((p, i) => { p.loop = null; p.x = (i - (this.players.length - 1) / 2) * 24; p.y = -4; p.yaw = 0; p.to = null; });
-    const crack = how === 'crack'; this.round = { how, show, no: this.boss.data.rounds?.indexOf(show) ?? -1, t: 0, wait: crack ? 1.4 : 0.3, hits: 0, count: 0, time: show.until ? 999 : crack ? STRAFE.time : DODGE.time, far: show.far ?? DODGE.far, gun: 0 }; if (crack) this.aimAt(); this.emit('three', { how, side: show.eye ? 'eye' : show.slide ? 'side' : null });
+    const crack = how === 'crack'; this.round = { how, show, no: this.boss.data.rounds?.indexOf(show) ?? -1, t: 0, wait: crack ? 1.4 : 0.3, hits: 0, count: 0, time: show.until ? 999 : crack ? STRAFE.time : DODGE.time, far: show.far ?? DODGE.far, gun: 0 }; if (crack) this.aimAt(); if (how === 'belly') { const n = show.last ? 1 : 0; Object.assign(this.round, { wait: 1.6, zoom: 1, cy: 0, face: 0, need: BELLY.need[n] * this.scale(CREW.boss) }); this.round.left = this.round.need; for (const p of this.players) p.y = 14; } this.emit('three', { how, side: show.eye ? 'eye' : show.slide ? 'side' : null });
   }
   /** 약점이 손 닿는 데 들어오게 겨눔의 배율과 가운데 높이를 정한다 */
   aimAt() { const r = this.round; const l = this.boss.weak(r, 0); const xs = l.map((q) => Math.abs(q.x)); const ys = l.map((q) => q.flat ?? q.y); /* flat = 멀고 가까움을 빼고 본 높이: 늘 같다 */ r.cy = (Math.min(...ys) + Math.max(...ys)) / 2; r.zoom = r.show.zoom ?? Math.max(1, Math.max(...xs) / STRAFE.w, (Math.max(...ys) - Math.min(...ys)) / 2 / STRAFE.h); }
@@ -257,13 +281,14 @@ export class Stage {
   ports() { const r = this.round; return this.boss.weak(r, r.t).map((q) => ({ p: q.p, X: q.x, Y: q.y, x: q.x / r.zoom, y: (q.y - r.cy) / r.zoom })).filter((q) => Math.abs(q.x) < DODGE.w + 8); }
   threat(kind, o) { this.threats.push({ id: this.id++, kind, x: 0, y: 0, d: this.round.far, all: 1.75, t: 0, r: 13, from: 0, ...o }); }
   dodge(dt) {
-    this.boss.idle(dt); const r = this.round; if (this.k3 < 1) return; r.t += dt; r.wait -= dt * (1 + this.grade * 0.25); const last = r.time; if (r.how === 'crack') this.crack(dt, r); else this.barrage(dt, r); const any = () => this.rnd() * 2 - 1;
-    if (r.wait <= 0 && r.t < last - (r.how === 'wall' ? HAIL.all + 0.15 : 1.8) && !this.over && !this.mirror) {
+    this.boss.idle(dt); const r = this.round; if (this.k3 < 1) return; r.t += dt; r.wait -= dt * (1 + this.grade * 0.25); const last = r.time; if (r.how === 'crack') this.crack(dt, r); else if (r.how === 'belly') this.belly(dt, r); else this.barrage(dt, r); const any = () => this.rnd() * 2 - 1;
+    if (r.wait <= 0 && r.t < last - (r.how === 'wall' ? HAIL.all + 0.15 : 1.8) && !this.over && !this.mirror && !(r.how === 'wall' && this.threats.length)) { // 앞 물결의 총알이 다 지나간 뒤에 다음 고리: 안 그러면 새 고리 안으로 앞 물결이 날아든다
       r.count++; const all = this.alive; const p = all[r.count % all.length]; const at = (x, y, o) => this.threat('missile', { x: clamp(x, -DODGE.w, DODGE.w), y: clamp(y, -DODGE.h, DODGE.h), ...o });
       if (r.how === 'crack') { const l = this.ports().filter((q) => !q.p.dead); const left = this.boss.weak(r, r.t).filter((q) => !q.p.dead).length; r.wait = 1.05 + (left < 3 ? 0.35 : 0); const o = () => ({ all: 1.7 * (0.85 + this.rnd() * 0.45), r: 12, from: l.length ? l[Math.floor(this.rnd() * l.length)].x / 60 : 0 }); if (left) { for (const q of all) at(q.x + any() * 5, q.y + any() * 5, o()); if (r.count % 3 === 0) at(any() * DODGE.w, any() * DODGE.h, o()); } }
+      else if (r.how === 'belly') { r.wait = r.show.last ? 1.25 : 1.6; if (r.count % 4 === 3) { r.wait += 0.9; this.threat('bar', { x: p.x, y: clamp(p.y, -26, 26), from: 0, all: 1.7, r: BARS.r }); } else for (const q of all) for (let i = 0; i < (r.show.last ? 2 : 1); i++) this.threat('missile', { x: q.x + any() * 5 + (i ? (this.rnd() < 0.5 ? -44 : 44) : 0), y: clamp(q.y + any() * 5, -DODGE.h, DODGE.h), all: 1.75 * (0.9 + this.rnd() * 0.35), r: 13 }); }
       else if (r.how === 'missile') { r.wait = Math.max(0.36, 0.62 - r.t * 0.025); const o = () => ({ all: 1.75 * (0.82 + this.rnd() * 0.5), from: any() }); for (const q of all) at(q.x + any() * 4, q.y + any() * 4, o()); if (r.count % 2) at(any() * DODGE.w, any() * DODGE.h, o()); }
       else if (r.how === 'bars') { const fierce = r.show.fierce ? 1 : 0; r.wait = BARS.every * (fierce ? 0.9 : 1.1); const a = [0, Math.PI / 2, 0.7, -0.7][(r.count + fierce) % 4]; const o = { all: BARS.all * (0.95 + this.rnd() * 0.25), r: BARS.r }; this.threat('bar', { x: p.x, y: p.y, from: a, ...o }); if (fierce || r.count % 3 === 0) this.threat('bar', { x: p.x + Math.sin(a) * 40, y: p.y - Math.cos(a) * 40, from: a + (fierce && r.count % 2 ? 0.5 : 0), ...o, all: o.all + 0.25 }); }
-      else { const show = r.count === 1 ? HAIL.show[1] : 0; r.wait = 2.05 + show; let x; let y; do { x = any() * (DODGE.w - 16); y = any() * (DODGE.h - 14); } while (Math.hypot(x - p.x, y - p.y) < 34); this.threat('wall', { x, y, d: DODGE.far, all: HAIL.all + show, r: HAIL.r }); }
+      else { const show = r.count === 1 ? HAIL.show[1] : 0; r.wait = 2.05 + show; let x; let y; do { x = any() * (DODGE.w - 16); y = any() * (DODGE.h - 14); } while (Math.hypot(x - p.x, y - p.y) < 34 || Math.hypot(x, y) < HAIL.r + 11 /* 미사일이 벌어지는 한가운데는 비켜서 */); this.threat('wall', { x, y, d: DODGE.far, all: HAIL.all + show, r: HAIL.r }); }
       this.emit(r.how === 'wall' ? 'wall' : r.how === 'bars' ? 'charge' : 'launch', {});
     }
     for (const m of this.threats) {
@@ -271,8 +296,8 @@ export class Stage {
       for (const p of hit) this.hurt(p); if (m.kind === 'bar') this.emit('slash', { x: m.x, y: m.y, a: m.from }); else if (m.kind === 'missile') this.emit('boom3', { x: m.x, y: m.y, size: hit.length ? 0.26 : 0.4, past: !hit.length });
     }
     this.threats = this.threats.filter((m) => !m.dead); if (this.over || this.mirror) return;
-    const all = r.how === 'crack' && this.boss.weak(r, r.t).every((q) => q.p.dead); if (all && r.t < last - 0.9) r.t = last - 0.9;
-    if (r.t >= last) { this.mode = 'boss'; this.threats = []; this.bullets = []; const clean = r.how === 'crack' ? all : r.hits === 0; if (clean) this.score += 5000; this.beams = []; this.boss.stun = DODGE.stun + this.turning; for (const p of this.players) { p.safe = this.turning + 0.8; p.to = null; } this.emit('back', { clean, how: r.how }); }
+    const all = r.how === 'belly' ? r.left <= 0 : r.how === 'crack' && this.boss.weak(r, r.t).every((q) => q.p.dead); if (all && r.t < last - 0.9) r.t = last - 0.9;
+    if (r.t >= last) { this.mode = 'boss'; this.threats = []; this.bullets = []; const clean = r.how === 'crack' || r.how === 'belly' ? all : r.hits === 0; if (r.how === 'belly') for (const p of this.players) { p.x = 0; p.y = 0; } if (clean) this.score += 5000; this.beams = []; this.boss.stun = DODGE.stun + this.turning; for (const p of this.players) { p.safe = this.turning + 0.8; p.to = null; } this.emit('back', { clean, how: r.how }); }
   }
   /** 쏟아지는 총알 [{ x, y 닿는 자리, at 닿는 때, from 나온 때, pod 어느 미사일에서, r, c 색 }]과 산탄 미사일 m.pods [{ x, y 벌어지는 자리, at 벌어지는 때 }]. 번호로 정해져 모두의 화면에서 같다. 고리 안으로는 오지 않는다 */
   hail(m) {
@@ -280,22 +305,34 @@ export class Stage {
     m.pods = Array.from({ length: HAIL.pods }, (_, i) => ({ x: (i - (HAIL.pods - 1) / 2) * 17 + (R() - 0.5) * 6, y: (i % 2 ? 13 : -9) + (R() - 0.5) * 8, at: HAIL.open + late + order[i % 4] * HAIL.step, turn: (R() - 0.5) * 0.5, roll: R() * 6.28 }));
     for (let i = 0; i < HAIL.count; i++) { const pod = Math.floor(R() * HAIL.pods); const q = { x: (R() * 2 - 1) * HAIL.w, y: (R() * 2 - 1) * HAIL.h, at: m.all - R() * HAIL.first, from: m.pods[pod].at + R() * HAIL.spill, pod, r: 2.6 + R() * 1.9, c: Math.floor(R() * 5) }; if (Math.hypot(q.x - m.x, q.y - m.y) > m.r + 5) list.push(q); } return (m.hail = list);
   }
+  /** 거미의 배꼽: 둘레를 날며 조준한 쪽으로 총이 저절로 나간다. 거미는 우리 쪽으로 천천히 몸을 돌린다. 배꼽이 다 견디면(need) 끝난다 */
+  belly(dt, r) {
+    const b = this.boss; const all = this.alive; const near = all.map((p) => wrap(p.x / BELLY.R - r.face)).sort((x, y) => Math.abs(x) - Math.abs(y))[0] ?? 0; const go = BELLY.turn[r.show.last ? 1 : 0] * dt; r.face += clamp(near, -go, go);
+    if (r.left > 0) this.fire3(dt, 0.1, (p, q) => this.beams.push({ ...q, x: p.x, y: p.y }));
+    this.beams = this.beams.filter((q) => { q.d += q.fast * dt; if (q.d < r.far) return true; if (r.left <= 0) return false; const hit = offBy(q.x, q.y, r.face, q.w === 'rocket' ? 1.5 : 1).on; b.chip(q.damage * (hit ? 0.5 : 0.12), q.by); if (hit) { r.left -= q.damage; this.emit('navel', { left: r.left / r.need }); if (r.left <= 0 && !this.mirror) { r.left = 0; this.emit('burst3', {}); if (r.show.last) for (const p of b.parts) if (p.shut && !p.dead) b.hurtPart(p, 1e9, q.by); } } return false; });
+  }
   /** 3D로 피하는 동안에도 총은 저절로 보스를 겨눠 나간다. 다음 체력 줄 아래로는 안 깎인다 */
   barrage(dt, r) {
-    const b = this.boss; const [bx, by] = b.chest(); r.gun -= dt; if (r.gun <= 0 && !this.over && r.t < r.time - 0.4) { r.gun += 0.14; for (const p of this.alive) if (p.fresh === null) for (const o of [-3.4, 3.4]) this.beams.push({ x0: p.x + o, y0: p.y, x: p.x + o, y: p.y, tx: bx + (this.rnd() - 0.5) * 70, ty: by + (this.rnd() - 0.5) * 10, d: 14, damage: this.gunner(p) * (1 + (p.power - 1) * 0.35), by: p.i }); this.emit('gun', { pl: this.index }); }
-    this.beams = this.beams.filter((q) => { q.d += STRAFE.speed * dt; const k = Math.min(1, q.d / r.far); q.x = q.x0 + (q.tx - q.x0) * k; q.y = q.y0 + (q.ty - q.y0) * k; if (k < 1) return true; this.emit('hit3', { x: q.x, y: q.y, d: r.far }); b.chip(q.damage, q.by); return false; });
+    const b = this.boss; const [bx, by] = b.chest(); const wide = b.data.form ? clamp(b.data.form.size[1][0] * b.unit * 0.55, 34, 80) : 60; const tall = b.data.form ? clamp(b.data.form.size[1][1] * b.unit * 0.7, 22, 64) : 26; if (r.t < r.time - 0.4) this.fire3(dt, 0.14, (p, q) => { const wing = q.w === 'rocket' ? q.o : q.s * (8 + Math.abs(q.o) * 0.7); /* 날개 끝에서 나가 보스의 온몸으로: 가운데로만 쏘면 우리 비행기에 가려 안 보인다 */ this.beams.push({ ...q, x0: p.x + wing, y0: p.y, x: p.x + wing, y: p.y, tx: q.w === 'laser' ? bx + q.s * (wide * 0.55 + Math.abs(q.o) * 3) + Math.sin(r.t * 1.7) * wide * 0.35 : bx + q.s * (0.15 + this.rnd() * 0.85) * wide, ty: by + tall * (q.w === 'laser' ? 0.45 : this.rnd() * 1.1 - 0.1) }); });
+    this.beams = this.beams.filter((q) => { q.d += q.fast * dt; const k = Math.min(1, q.d / r.far); q.x = q.x0 + (q.tx - q.x0) * k; q.y = q.y0 + (q.ty - q.y0) * k; if (k < 1) return true; this.emit('hit3', { x: q.x, y: q.y, d: r.far }); b.chip(q.damage, q.by); return false; });
   }
   /** 3D에서는 모두 같은 박자(내 총)로 쏘므로, 저마다의 총의 세기를 그 박자에 맞춘다 */
   gunner(p) { return p.jet.punch * 0.1; }
+  /** 3D 장면의 총과 유도탄: 위에서 쏘던 무기 그대로(사용자 요청 2026-12-31 "갑자기 총알만 쏘는거 같아"). 힘의 합은 비행기의 punch대로이고 유도탄이 그 안에서 제 몫을 갖는다. o = 옆 자리, s = 어느 쪽 날개, n = 미사일을 맞힐 때 치는 수 */
+  fire3(dt, every, put) {
+    if (this.over) return; for (const p of this.alive) { if (p.fresh !== null) continue; const j = p.jet; const all = this.gunner(p) * (1 + (p.power - 1) * 0.35) * 2; const n = j.rockets[p.power - 1]; const slow = j.gun === 'shell' ? DEEP.slow : 1;
+      p.gun3 = (p.gun3 ?? 0) - dt; if (p.gun3 <= 0) { p.gun3 = Math.max(0, p.gun3 + every * slow); const list = j.shots[p.power - 1]; const sum = list.reduce((k, [, , m = 1]) => k + m, 0); for (const [o, , m = 1] of list) { p.flip = -(p.flip ?? 1); put(p, { w: j.gun, o: clamp(o, -6, 6), s: Math.sign(o) || p.flip, d: 14, fast: STRAFE.speed, damage: (all * slow * (n ? 1 - DEEP.share : 1) * m) / sum, n: (2 * slow * m) / sum, by: p.i }); } this.emit('gun', { pl: p.i, gun: j.gun }); }
+      p.wait = Math.min(p.wait, j.rest) - dt; if (n && p.wait <= 0) { p.wait = j.rest; for (let i = 0; i < n; i++) put(p, { w: 'rocket', id: this.id++, o: i % 2 ? 5 : -5, s: i % 2 ? 1 : -1, i, d: 14, fast: DEEP.rocket, damage: (all * DEEP.share * j.rest) / every / n, n: 0.5, by: p.i }); this.emit('launch', { u: p.u, v: p.v, ours: true }); } }
+  }
   /** 1인칭에서 날아오는 미사일이 겨눔 판의 어디에 보이나 { x, y, d }. 보스에서 나와 눈앞(near)의 고리까지 곧게 온다(그리는 자리는 scene.js의 near) */
   inbound(m, r = this.round) { const k = m.t / m.all; const e = k * k * (3 - 2 * k); const n = INBOUND.near / r.far; const w = 1 - e + n * e; m.gun ??= this.ports().map((q) => [q.x, q.y]).sort((a, b) => Math.abs(a[0] - m.from * 60) - Math.abs(b[0] - m.from * 60))[0] ?? [m.from * 60, 0]; return { x: (m.gun[0] * (1 - e) + m.x * n * e) / w, y: (m.gun[1] * (1 - e) + m.y * n * e) / w, d: r.far * w }; } // gun = 쏘아 나온 발사구
   /** 쏘는 순간 조준한 쪽에 미사일이 있었으면(b.goal) 총알이 그 미사일까지 휘어 가서 맞는다 */
   intercept(b, r) {
-    const m = this.threats.find((q) => q.id === b.goal); if (!m || m.dead) return false; if (b.d < this.inbound(m, r).d) return false; m.hits = (m.hits ?? 0) + 1; if (m.hits >= INBOUND.hits && !this.mirror) { m.dead = true; this.score += INBOUND.score; if (this.players[b.by]) this.players[b.by].points += INBOUND.score; this.emit('shot3', { id: m.id, x: m.x, y: m.y, d: Math.round(this.inbound(m, r).d) }); } return true;
+    const m = this.threats.find((q) => q.id === b.goal); if (!m || m.dead) return false; if (b.d < this.inbound(m, r).d) return false; m.hits = (m.hits ?? 0) + (b.n ?? 1); if (m.hits >= INBOUND.hits && !this.mirror) { m.dead = true; this.score += INBOUND.score; if (this.players[b.by]) this.players[b.by].points += INBOUND.score; this.emit('shot3', { id: m.id, x: m.x, y: m.y, d: Math.round(this.inbound(m, r).d) }); } return true;
   }
   /** 3D에서 겨눈 곳으로 쏘아 약점을 부순다. 총알은 멀어질수록 겨눔의 배율만큼 벌어져 보이는 자리에 닿는다 */
   crack(dt, r) {
-    r.gun -= dt; if (r.gun <= 0 && !this.over && r.t < r.time - 0.5) { r.gun += 0.1; for (const p of this.alive) if (p.fresh === null) { const lock = r.show.eye ? this.lockOn(p) : null; const at = r.show.eye ? this.sightOf(p, r) : p; for (const o of [-3.4, 3.4]) this.beams.push({ goal: lock?.missile?.id, aside: !at, yaw: p.yaw, px: p.x, x: (at?.x ?? 0) + (r.show.eye ? 0 : o), y: at?.y ?? 0, py: p.y, s: Math.sign(o), d: 14, damage: this.gunner(p) * (1 + (p.power - 1) * 0.35), by: p.i }); } this.emit('gun', { pl: this.index }); }
-    const ports = this.ports(); this.beams = this.beams.filter((b) => { b.d += STRAFE.speed * dt; if (r.show.eye && this.intercept(b, r)) return false; if (b.d < r.far) return true; const X = b.x * r.zoom; const Y = r.cy + b.y * r.zoom; if (b.aside) return false; const q = ports.find((o) => !o.p.dead && Math.abs(o.x - b.x) < STRAFE.reach && Math.abs(o.y - b.y) < STRAFE.reach); this.emit('hit3', { x: X, y: Y, d: r.far }); if (q) { this.boss.hurtPart(q.p, b.damage, b.by); if (q.p.dead) this.emit('boom3', { x: q.X, y: q.Y, d: r.far - 6, size: 0.9 }); } return false; });
+    if (r.t < r.time - 0.5) this.fire3(dt, 0.1, (p, q) => { const lock = r.show.eye ? this.lockOn(p) : null; const at = r.show.eye ? this.sightOf(p, r) : p; this.beams.push({ ...q, goal: lock?.missile?.id, aside: !at, yaw: p.yaw, px: p.x, x: (at?.x ?? 0) + (r.show.eye ? 0 : q.o), y: at?.y ?? 0, py: p.y }); });
+    const ports = this.ports(); this.beams = this.beams.filter((b) => { b.d += b.fast * dt; if (r.show.eye && this.intercept(b, r)) return false; if (b.d < r.far) return true; const X = b.x * r.zoom; const Y = r.cy + b.y * r.zoom; if (b.aside) return false; const wide = STRAFE.reach * (b.w === 'rocket' ? 2 : 1); /* 유도탄은 겨눈 곳 가까이의 약점을 따라간다 */ const q = ports.filter((o) => !o.p.dead && Math.abs(o.x - b.x) < wide && Math.abs(o.y - b.y) < wide).sort((l, m) => Math.hypot(l.x - b.x, l.y - b.y) - Math.hypot(m.x - b.x, m.y - b.y))[0]; this.emit('hit3', { x: X, y: Y, d: r.far }); if (q) { this.boss.hurtPart(q.p, b.damage, b.by); if (q.p.dead) this.emit('boom3', { x: q.X, y: q.Y, d: r.far - 6, size: 0.9 }); } return false; });
   }
 }

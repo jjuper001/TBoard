@@ -1,5 +1,5 @@
 // 저절로 하는 조종: 처음 화면의 인트로와 시험에서 쓴다. DOM 없음
-import { FIELD, DODGE, ME, SPOUT, EVADE } from './data.js?v=9d5687ab';
+import { FIELD, DODGE, ME, SPOUT, EVADE } from './data.js?v=4bea1574'; import { bestY, offBy } from './navel.js?v=4bea1574';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)); const WAYS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
 /** p = 누구의 비행기를 (여럿이면 저마다) */
 export function drive(s, p = s.p) {
@@ -13,6 +13,6 @@ export function drive(s, p = s.p) {
 /** 유도 미사일이 가까이 왔나 */
 const chased = (s, p) => s.missiles.some((m) => m.who === p.i && !m.lost && Math.hypot(m.u - p.u, m.v - p.v) < EVADE.near * 0.8);
 function dodge(s, p) {
-  const wall = s.threats.filter((m) => m.kind === 'wall').sort((a, b) => a.d - b.d)[0]; if (wall) return { x: clamp((wall.x - p.x) / 6, -1, 1), y: clamp((wall.y - p.y) / 6, -1, 1) }; const port = s.round?.how === 'crack' && s.k3 === 1 ? s.ports().filter((q) => !q.p.dead).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0] : null; let best = [0, 0]; let low = 1e9;
+  const wall = s.threats.filter((m) => m.kind === 'wall').sort((a, b) => a.d - b.d)[0]; if (wall) return { x: clamp((wall.x - p.x) / 6, -1, 1), y: clamp((wall.y - p.y) / 6, -1, 1) }; if (s.round?.how === 'belly') { const y = bestY(); let best = [0, 0]; let low = 1e9; for (const [x, w] of WAYS) { let c = Math.abs(p.y + w * 6 - y) * 0.5; const { dx } = offBy(p.x + x * 20, y, s.round.face); c += Math.abs(dx) * 0.4; for (const m of s.threats) { const t = Math.max(0.05, m.all - m.t); const go = Math.min(t, 0.5) * ME.speed; const X = p.x + x * go * 1.9; const Y = clamp(p.y + w * go * 0.85, -DODGE.h, DODGE.h); const d = m.kind === 'bar' ? Math.abs(Y - m.y) : Math.hypot(X - m.x, Y - m.y); const r = m.kind === 'bar' ? m.r + 7 : 23; if (d < r) c += (r - d) * (2.2 - t); } if (c < low) { low = c; best = [x, w]; } } return { x: best[0], y: best[1] }; } const port = s.round?.how === 'crack' && s.k3 === 1 ? s.ports().filter((q) => !q.p.dead).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0] : null; let best = [0, 0]; let low = 1e9;
   for (const [x, y] of WAYS) { let c = 0; for (const m of s.threats) { if (m.kind === 'bar') { const t = Math.max(0.05, m.all - m.t); const go = Math.min(t, 0.45) * ME.speed * 0.85; const d = Math.abs((clamp(p.x + x * go, -DODGE.w, DODGE.w) - m.x) * Math.sin(m.from) - (clamp(p.y + y * go, -DODGE.h, DODGE.h) - m.y) * Math.cos(m.from)); if (d < m.r + 7) c += (m.r + 7 - d) * (2.4 - t) * 2; continue; } const t = Math.max(0.05, m.all - m.t); const go = Math.min(t, 0.5) * ME.speed * 0.85; const d = Math.hypot(clamp(p.x + x * go, -DODGE.w, DODGE.w) - m.x, clamp(p.y + y * go, -DODGE.h, DODGE.h) - m.y); if (d < 23) c += (23 - d) * (2.2 - t); } c += port ? Math.hypot(p.x + x * 5 - port.x, p.y + y * 5 - port.y) * 0.5 : Math.hypot(p.x + x * 20, p.y + y * 20) * 0.05; if (c < low) { low = c; best = [x, y]; } } return { x: best[0], y: best[1] };
 }

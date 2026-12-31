@@ -1,7 +1,7 @@
 // 보스: 무기를 하나씩 부술 수 있다. DOM 없음. 자리와 숫자는 data.js. 1판 철익은 Ironwing, 2~11판은 Giant가 bosses.js의 설계를 돌린다
-import { IRONWING, CREW, STRAFE, DODGE, ALT } from './data.js?v=9d5687ab';
-import { GIANTS, UNIT, seen } from './bosses.js?v=9d5687ab';
-import { bend } from './stages.js?v=9d5687ab';
+import { IRONWING, CREW, STRAFE, DODGE, ALT, WHIP, BELLY } from './data.js?v=4bea1574';
+import { GIANTS, UNIT, seen } from './bosses.js?v=4bea1574';
+import { bend } from './stages.js?v=4bea1574';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)); const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 class Boss {
   constructor(stage, data) {
@@ -64,10 +64,14 @@ export class Ironwing extends Boss {
 }
 /** 회전: 기울임(bank, 앞뒤 축) → 젖힘(tip, 옆 축) → 돌아섬(turn, 위 축) */
 export function rotate([x, y, z], turn = 0, tip = 0, bank = 0) { let c = Math.cos(bank); let s = Math.sin(bank); [x, y] = [x * c - y * s, x * s + y * c]; c = Math.cos(tip); s = Math.sin(tip); [y, z] = [y * c - z * s, y * s + z * c]; c = Math.cos(turn); s = Math.sin(turn); return [x * c + z * s, y, z * c - x * s]; }
+/** 제자리에 선 보스(still)의 자세: 몸이 먼저 제 축으로 돌고, 눕히는 쪽은 늘 화면 기준이다. 거꾸로 하면(rotate) 눕힌 그림이 시곗바늘처럼 방향만 돌고 옆모습·뒷모습이 안 보인다 (사용자 의견 2026-12-31) */
+export const stand = (v, turn = 0, tip = 0, bank = 0) => rotate(rotate(v, turn), 0, tip, bank);
+/** 보스가 머무는 높이. 긴 화면에서는 위쪽 가까이(top = 화면 위에서 몸 가운데까지) */
+export const homeOf = (data, H) => Math.max(H * data.home, H - (data.top ?? 118));
 /** 2~11판의 보스: 설계(bosses.js) 한 덩어리로 돌아간다 */
 export class Giant extends Boss {
   constructor(stage, data) {
-    super(stage, { ...data, parts: data.parts.map((p) => ({ ...p, u: 0, v: 0, r: 6 })), front: null }); this.turn = 0; this.unit = UNIT * data.scale; this.act = null; this.spins = []; this.pillars = []; this.clocks = data.moves.map((m) => ({ wait: m.first ?? 1.4 + stage.rnd() * 1.2, n: 0 })); this.wreckage = [data.form.size[1][0] * this.unit * 0.55, 60]; this.high = data.y; if (data.rail) { this.turn = Math.PI; this.v = stage.H * 1.25 - this.rearOf(data.form.size[0][2]); }
+    super(stage, { ...data, parts: data.parts.map((p) => ({ ...p, u: 0, v: 0, r: 6 })), front: null }); this.turn = 0; this.orbit = 0; this.unit = UNIT * data.scale; this.act = null; this.spins = []; this.pillars = []; this.clocks = data.moves.map((m) => ({ wait: m.first ?? 1.4 + stage.rnd() * 1.2, n: 0 })); this.wreckage = [data.form.size[1][0] * this.unit * 0.55, 60]; this.high = data.y; if (data.rail) { this.turn = Math.PI; this.v = stage.H * 1.25 - this.rearOf(data.form.size[0][2]); }
     for (const p of this.parts) { p.r = clamp(p.size * this.unit * seen(data.y), 5, 11); p.up = p.on ? this.parts.find((q) => q.id === p.on) : null; p.big = p.maxHp > 900; } this.long = (data.form.size[1][2] - data.form.size[0][2]) / 2; this.links = data.chain ? this.parts.filter((p) => p.kind === data.chain).sort((a, b) => a.at[2] - b.at[2]) : []; for (const p of this.links) p.link = true; /* 끝(꼬리) 칸부터 */ this.seat();
   }
   /** 남아 있는 몸의 뒤쪽 끝(모형 자리) */
@@ -76,8 +80,8 @@ export class Giant extends Boss {
   shed(by) {
     const total = this.links.length; for (let i = 0; i < total; i++) { const p = this.links[i]; if (p.dead) continue; const own = this.parts.filter((q) => q.up === p); const gone = (shut) => { const l = own.filter((q) => q.shut === shut); return l.length > 0 && l.every((q) => q.dead); }; if (this.hp > this.maxHp * (1 - ((i + 1) / (total + 1)) * 0.95) && !gone(true) && !gone(false)) return; p.dead = true; for (const q of own) q.dead = true; const s = this.stage; s.add(p.score, by); s.emit('break', { id: p.id, kind: p.kind, u: p.u, v: p.v, score: p.score, all: this.parts.every((q) => q.dead) }); s.emit('boom', { u: p.u, v: Math.min(p.v, s.H - 6), size: 1 }); }
   }
-  hit(p, n, by) { if (p?.link) { p.flash = 0.07; p = null; } super.hit(p, n, by); if (this.links.length && !this.dead) this.shed(by); }
-  chip(n, by) { super.chip(n, by); if (this.links.length) this.shed(by); }
+  hit(p, n, by) { if (p?.link) { p.flash = 0.07; p = null; } super.hit(p, n, by); if (this.data.legs && !this.dead) this.lose(by); if (this.links.length && !this.dead) this.shed(by); }
+  chip(n, by) { super.chip(n, by); if (this.links.length) this.shed(by); if (this.data.legs) this.lose(by); }
   /** 광선이 나오는 자리 */
   mouth(p) { const m = this.data.muzzle?.[p.id]; return m && !p.deep ? this.spot(m) : [p.u, p.v]; }
   /** 모형의 앞뒤 자리 z가 화면에서 가운데보다 얼마나 위인가 (선로 위의 보스는 앞이 위) */
@@ -85,15 +89,17 @@ export class Giant extends Boss {
   /** 선로를 따라 휜 만큼: 모형의 z에 있는 칸이 가운데보다 옆으로 가 있는 길이 */
   sag(z) { if (!this.data.rail) return 0; const { plan, cam } = this.stage; const c = cam.z - this.v / seen(this.high); return bend(plan, c - z * this.unit) - bend(plan, c); }
   /** 그릴 때 세상을 얼마나 돌리나 (turn = 지금 그리는 몸의 방향). still은 몸이 세상에 서 있고 화면에서 돌아 보이고, circle은 화면에서 늘 우리를 보며 세상 쪽에서 몸을 돌린다. swing = 우리가 옆으로 나간 장면 */
-  spin(turn, swing) { return this.data.still ? -turn : (this.wheel ?? 0) - (swing ? turn - this.turn : 0); }
+  spin(turn, swing) { return this.data.whip ? -this.orbit : this.data.still ? -turn : (this.wheel ?? 0) - (swing ? turn - this.turn : 0); }
   /** 옆으로 나갈 때인가: 선로가 그 약점이 있는 쪽으로 휘고 있을 때. 처음에는 휘는 쪽을 고르고, 두 번째는 조금 기다린다 */
   get heading() { const { plan, cam } = this.stage; return bend(plan, cam.z - 260) < bend(plan, cam.z) ? 0 : 1; }
   late() { if (!this.data.rail || this.side === undefined || this.heading !== this.side) return false; this.asked ??= this.t; return this.t - this.asked < 5; }
   /** 물속에서 떠오르며 나타난다 */
   step(dt) { if (this.data.rail && !this.entered && !this.dead) { this.t += dt; this.sway(dt); this.seat(); if (this.v <= this.home + 6 || this.t > 4) { this.entered = true; this.t = 0; this.stage.emit('fight'); } return; } /* 열차는 들어올 때도 선로 위로 */ if (!this.data.rise || this.entered || this.dead) { super.step(dt); return; } const s = this.stage; const was = this.t; this.t += dt; const k = Math.min(1, this.t / 2.6); this.v = this.home + 20 * (1 - k); this.high = this.data.y - (1 - k) ** 2 * 95; this.seat(); if (!s.mirror && Math.floor(was * 7) !== Math.floor(this.t * 7) && k < 0.95) { const n = Math.floor(this.t * 7); s.emit('splash', { u: this.u + (n % 2 ? 1 : -1) * (12 + (n % 3) * 9), v: this.v + 80 - ((n * 47) % 160) }); } if (k >= 1) { this.entered = true; this.t = 0; this.high = this.data.y; s.emit('fight'); } }
-  get home() { const { H } = this.stage; if (this.data.rail) return H * (0.04 + 0.08 * Math.sin(this.t * 0.4)) - this.rearOf(this.rear); if (this.data.path[0] === 'slide') { const k0 = this.unit * seen(this.high); const l = this.data.form.size[1][2] * k0; const back = this.rear * k0; const k = 0.5 - 0.5 * Math.cos((this.t / this.data.path[1]) * Math.PI * 2); return H * 0.12 + l + (Math.min(H * 0.12 + l, H * 0.62 + back) - (H * 0.12 + l)) * (this.entered ? k : 0); } return Math.max(H * this.data.home, H - 118); }
+  get home() { const { H } = this.stage; if (this.data.rail) return H * (0.04 + 0.08 * Math.sin(this.t * 0.4)) - this.rearOf(this.rear); if (this.data.path[0] === 'slide') { const k0 = this.unit * seen(this.high); const l = this.data.form.size[1][2] * k0; const back = this.rear * k0; const k = 0.5 - 0.5 * Math.cos((this.t / this.data.path[1]) * Math.PI * 2); return H * 0.12 + l + (Math.min(H * 0.12 + l, H * 0.62 + back) - (H * 0.12 + l)) * (this.entered ? k : 0); } return homeOf(this.data, H) - (this.lash?.k === 1 ? WHIP.lunge : 0); }
   /** 모형 자리 → 화면 자리 (높이와 기울기를 본다) */
-  spot(at) { const { unit } = this; const [x, y, z] = rotate(at, this.turn, this.data.lean); const k = seen(this.high + y * unit); const k0 = seen(this.high); return [(this.u / k0 + x * unit + this.sag(at[2])) * k, (this.v / k0 - z * unit) * k]; }
+  /** 모형의 점을 화면 쪽 자세로 */
+  pose(at, turn = this.turn, tip = this.data.lean, bank = 0) { return (this.data.still ? stand : rotate)(at, turn, tip, bank); }
+  spot(at) { const { unit } = this; const [x, y, z] = this.pose(at); const k = seen(this.high + y * unit); const k0 = seen(this.high); return [(this.u / k0 + x * unit + this.sag(at[2])) * k, (this.v / k0 - z * unit) * k]; }
   seat() { if (!this.unit) return; for (const p of this.parts) if (!p.deep) [p.u, p.v] = this.spot(p.at); }
   /** 물속에 숨어 있나: 숨은 동안은 안 맞고, 물 밑에서 물기둥만 올린다 */
   get under() { return (this.sunk ?? 0) > 0.55; }
@@ -102,13 +108,26 @@ export class Giant extends Boss {
   sway(dt) {
     if (this.data.circle && this.entered && this.stage.mode === 'boss' && this.stage.k3 === 0) this.wheel = (this.wheel ?? 0) + this.data.circle * dt * Math.min(1, this.t / 3); // 3D에 있는 동안은 멈춘다
     const [kind, a, w, b = 0, w2 = 0] = this.data.path; const { t } = this; const u = this.u; if (this.data.rail) { const { cam, plan, x0 } = this.stage; this.v = ease(this.v, this.home, 1.3, dt); this.u = (x0 + bend(plan, cam.z - this.v / seen(this.high)) - cam.x) * seen(this.high); } else if (kind === 'slide') { this.v = ease(this.v, this.home, 3, dt); this.u = Math.sin(t * 0.21) * 9; } else { this.u = kind === 'dash' ? Math.sin(t * w) * a + Math.sin(t * w * 2.7) * a * 0.22 : Math.sin(t * w) * a; this.v += Math.cos(t * w2) * b * w2 * dt; }
-    if (this.data.dive) this.diving(dt); if (kind === 'weave') this.turn = Math.cos(t * w) * 0.3; if (this.data.sky && kind !== 'spin') this.bank = ease(this.bank, clamp((this.u - u) / (dt || 1) / 60, -1, 1) * -0.4, 3, dt);
-    if (this.data.still) { const k = Math.max(0, t - 1.2); this.turn = this.data.still * (k - 1.5 * (1 - Math.exp(-k / 1.5))); } this.sucks = Math.max(0, (this.sucks ?? 0) - dt); if (this.act && (this.act.t += dt) > (this.act.len ?? 2)) this.act = null; if (this.data.floor !== false && !this.data.sky && !this.data.water) { const { plan } = this.stage; const g = this.stage.floor(this.u, this.v); this.high = ease(this.high, typeof plan.open === 'number' ? g - this.data.form.size[0][1] * this.unit : this.data.y + g * 0.75, 2.2, dt); } // 너른 벌판에서는 발이 땅에 딱 닿게
+    if (this.data.dive) this.diving(dt); if (kind === 'weave' && !this.data.whip) this.turn = Math.cos(t * w) * 0.3; if (this.data.sky && kind !== 'spin') this.bank = ease(this.bank, clamp((this.u - u) / (dt || 1) / 60, -1, 1) * -0.4, 3, dt);
+    if (this.data.whip) this.whipping(t); else if (this.data.still) { const k = Math.max(0, t - 1.2); this.turn = this.data.still * (k - 1.5 * (1 - Math.exp(-k / 1.5))); } this.sucks = Math.max(0, (this.sucks ?? 0) - dt); if (this.act && (this.act.t += dt) > (this.act.len ?? 2)) this.act = null; if (this.data.floor !== false && !this.data.sky && !this.data.water) { const { plan } = this.stage; const g = this.stage.floor(this.u, this.v); this.high = ease(this.high, typeof plan.open === 'number' ? g - this.data.form.size[0][1] * this.unit : this.data.y + g * 0.75 + (this.data.still ? Math.max(0, this.stage.pace - 8) * 0.9 : 0), 2.2, dt); /* 서 있는 보스는 땅이 멈추는 동안 위에서 내려앉는다: 건물이나 자동차 위를 끌려가지 않게 */ } // 너른 벌판에서는 발이 땅에 딱 닿게
   }
+  /** 뒤쪽까지 돌아간 다음 몸을 돌리며 휘두르기. 시각만으로 정해져 모두의 화면에서 같다. orbit = 우리가 돌아간 만큼(세상), turn = 화면에서 보이는 몸의 방향 */
+  whipping(t) {
+    const k = Math.max(0, t - 1.2); const { go, warn, spin, back, rest, over } = WHIP; const T = go / this.data.still; const all = T + warn + spin + back + rest; const n = Math.floor(k / all); const p = k - n * all; const full = Math.PI * 2; const s = Math.min(1, p / T); const a = go * (s - Math.sin(s * full) / full * 0.6); const E = (q) => q * q * (3 - 2 * q); this.orbit = n * go + a; const was = this.lash?.k ?? null; this.lash = null; let turn = a;
+    if (p >= T) { const q = p - T; if (q < warn) { turn = go + Math.sin(t * 46) * 0.025 * (q / warn); this.lash = { k: 0, ready: q / warn }; } else if (q < warn + spin) { const e = (q - warn) / spin; turn = go + (full + over - go) * E(e); this.lash = { k: 1, e }; } else turn = full + over * (1 - E(Math.min(1, (q - warn - spin) / back))); }
+    const old = this.turn; this.turn = turn; if (this.stage.mode !== 'boss' || this.stage.k3 > 0 || !this.entered || this.dead) return; const l = this.lash; if (l && was === null) this.stage.emit('whip', {}); if (l?.k === 1 && was === 0) this.stage.emit('lash', { u: this.u, v: this.v });
+    if (l?.k === 1 && was === 1) for (const q of this.stage.judged) { const du = q.u - this.u; const dv = q.v - this.v; const g = ((Math.atan2(du, -dv) - old) % full + full) % full; if (g < Math.max(0, turn - old) && Math.hypot(du, dv) < this.long2) this.stage.hurt(q); }
+  }
+  /** 휘두른 다리가 닿는 길이 */
+  get long2() { return homeOf(this.data, this.stage.H) + this.stage.H * WHIP.reach; }
+  /** 지금까지 떨어져 나간 다리의 이름 */
+  get lost() { return (this.data.legs ?? []).filter(([, k]) => this.hp <= this.maxHp * k).map(([n]) => n); }
+  /** 새로 떨어져 나간 다리: 거기 달린 포탑도 함께 */
+  lose(by) { const l = this.lost; for (const n of l.slice(this.gone ?? 0)) { const q = this.parts.find((p) => p.on === n || p.id === n.replace('leg', 'turret')); if (q && !q.dead) super.hurtPart(q, 1e9, by); this.stage.score += 1500; this.stage.emit('legoff', { id: n, u: q?.u ?? this.u, v: q?.v ?? this.v }); } this.gone = l.length; }
   /** 가라앉거나 떨어진다 */
   sink(dt) { this.v -= 5 * dt; this.deep = (this.deep ?? 0) + dt * (this.data.sky ? 26 : 9); this.bank += dt * 0.07; }
   touch(s) {
-    if (!this.entered || this.dead || this.under) return false; const k = this.unit * seen(this.high); const x = s.u - this.u; let from; if (this.data.rail) { const z = (s.v - this.v) / k; from = this.v + this.rearOf(this.rear); if (s.v < from || Math.abs(s.u - this.spot([0, 0, z])[0]) > 0.95 * k) return false; } else if (this.data.still) { const [X, , Z] = rotate([x / k, 0, -(s.v - this.v) / k], -this.turn); const [[lx, , ], [hx, hy]] = this.data.form.size; const long = hy * Math.sin(Math.abs(this.data.lean)); from = s.v - 12; if (X < lx * 0.7 || X > hx * 0.7 || Z > 1.2 || Z < -long * 0.85) return false; } else { const [first, list] = this.data.form.edge; const at = (dx) => list[Math.round(dx / k / 0.2) - first]; const z = Math.max(at(x) ?? -99, at(x + 5) ?? -99, at(x - 5) ?? -99); from = this.v - z * k; if (z < -90 || s.v < this.v - z * k * (this.data.lean ? 0.8 : 1)) return false; } let ahead = false;
+    if (!this.entered || this.dead || this.under) return false; const k = this.unit * seen(this.high); const x = s.u - this.u; let from; if (this.data.rail) { const z = (s.v - this.v) / k; from = this.v + this.rearOf(this.rear); if (s.v < from || Math.abs(s.u - this.spot([0, 0, z])[0]) > 0.95 * k) return false; } else if (this.data.whip) { const R = 1.9 * k; if (Math.abs(x) > R) return false; from = this.v - Math.sqrt(R * R - x * x); if (s.v < from) return false; } else if (this.data.still) { const [[lx, , lz], [hx, hy, hz]] = this.data.form.size; const wide = (Math.abs(Math.cos(this.turn)) * (hx - lx) + Math.abs(Math.sin(this.turn)) * (hz - lz)) * 0.35; const Z = -(s.v - this.v) / k; const long = hy * Math.sin(Math.abs(this.data.lean)); from = s.v - 12; if (Math.abs(x / k) > wide || Z > 1.2 || Z < -long * 0.85) return false; } else { const [first, list] = this.data.form.edge; const at = (dx) => list[Math.round(dx / k / 0.2) - first]; const z = Math.max(at(x) ?? -99, at(x + 5) ?? -99, at(x - 5) ?? -99); from = this.v - z * k; if (z < -90 || s.v < this.v - z * k * (this.data.lean ? 0.8 : 1)) return false; } let ahead = false;
     for (const p of this.parts) { if (p.dead || p.shut || p.deep || Math.abs(p.u - s.u) > p.r) continue; if (Math.abs(p.v - s.v) < p.r) { this.hit(p, s.damage, s.by); this.stage.emit('hit', { u: s.u, v: s.v }); return true; } if (p.v > s.v && p.v < this.stage.H) ahead = true; }
     if (ahead || s.v < from + 10) return false; this.hit(null, s.damage, s.by); this.stage.emit('hit', { u: s.u, v: s.v }); return true;
   }
@@ -117,16 +136,18 @@ export class Giant extends Boss {
   three(i) { if (this.data.rail) { i = this.side === undefined ? this.heading : 1 - this.side; this.side ??= i; } const r = this.data.rounds[i]; this.stage.threeD(r.how, r); if (r.act) this.play(r.act, 9e9); }
   play(name, len) { const l = this.data.form.anims[name]; this.act = { name, t: 0, len: len ?? l ?? 2 }; }
   // ───── 3D에서의 자세와 약점 ─────
+  /** 발이 닿은 땅의 높이 */
+  get ground() { return this.high + this.data.form.size[0][1] * this.unit; }
   /** 3D에서 나는 높이: 하늘 보스는 그대로, 물 위는 낮게, 땅 위는 언덕에 안 닿게 */
   get base() { const d = this.data; return d.sky ? ALT : d.base ?? STRAFE.base; }
   /** 3D에서 보스의 가운데(카메라 앞의 나는 자리 기준)와 자세 */
   stance(r = this.stage.round, t = r?.t ?? 0) {
-    const d = this.data; const show = r?.show ?? {}; const base = this.base; const crack = r?.how === 'crack'; const unit = UNIT * (d.deepScale && show.how && d.deep ? d.deepScale : d.scale); const front = d.form.size[1][2]; const along = crack && show.slide ? ((front + this.rear) / 2 + ((t / STRAFE.time) * 2 - 1) * ((front - this.rear) / 2) * show.slide) * unit : 0; const slide = along ? -along * Math.sin(show.turn) : crack ? Math.sin(t * 0.5) * 12 : this.u * 0.8;
+    const d = this.data; const show = r?.show ?? {}; const base = this.base; if (r?.how === 'belly') return { c: [0, this.ground - base + BELLY.foot * BELLY.unit, -BELLY.R], turn: r.face ?? 0, tip: 0, unit: BELLY.unit, base }; const crack = r?.how === 'crack'; const unit = UNIT * (d.deepScale && show.how && d.deep ? d.deepScale : d.scale); const front = d.form.size[1][2]; const along = crack && show.slide ? ((front + this.rear) / 2 + ((t / STRAFE.time) * 2 - 1) * ((front - this.rear) / 2) * show.slide) * unit : 0; const slide = along ? -along * Math.sin(show.turn) : crack ? Math.sin(t * 0.5) * 12 : this.u * 0.8;
     const up = crack ? (show.view === 'U' ? 4 : d.sky ? 6 : this.high - base) : d.sky ? 52 : this.high - base + 8; return { c: [slide, up + Math.sin(this.t * 1.1) * 2, -(r?.far ?? DODGE.far) - (show.view === 'U' ? 20 : 0) - (along ? along * Math.cos(show.turn) : 0)], turn: (show.turn ?? 0) + (show.orbit ? show.orbit[0] * Math.sin(t * show.orbit[1]) : 0), tip: show.tip ?? 0, unit, base };
   }
   chest() { const { c } = this.stance(); return [c[0], clamp(c[1] + 6, -45, 70)]; }
   /** 이번 3D에서 부술 약점들의 자리 */
-  weak(r, t) { const s = this.stance(r, t); const pick = this.data.rounds[r.no]?.pick ?? (() => false); return this.parts.filter((p) => p.shut && !!p.deep === !!this.data.deep && pick(p)).map((p) => { const [x, y, z] = rotate(p.at, s.turn, s.tip); let X = s.c[0] + x * s.unit; const Y = s.c[1] + y * s.unit; if (!r.show.swing) return { p, x: X, y: Y }; let Z = s.c[2] + r.far + z * s.unit; const dx = this.sag(p.at[2]); if (dx) { const [a, , b] = rotate([dx, 0, 0], s.turn - this.turn); X += a; Z += b; } /* 앞뒤로 깊은 보스: 가까운 것은 벌어지고 먼 것은 모여 보이는 자리로 (눈까지의 거리와 높이는 scene.js의 카메라) */ const eye = r.show.eye; const D = r.far + (eye ? 0 : 150); const k = D / Math.max(40, D - Z); return { p, flat: eye ? undefined : Y, x: X * k, y: eye ? Y - 19.5 * (k - 1) : 31 + (Y - 31) * k }; }); }
+  weak(r, t) { const s = this.stance(r, t); const pick = this.data.rounds[r.no]?.pick ?? (() => false); return this.parts.filter((p) => p.shut && !!p.deep === !!this.data.deep && pick(p)).map((p) => { const [x, y, z] = this.pose(p.at, s.turn, s.tip); let X = s.c[0] + x * s.unit; const Y = s.c[1] + y * s.unit; if (!r.show.swing) return { p, x: X, y: Y }; let Z = s.c[2] + r.far + z * s.unit; const dx = this.sag(p.at[2]); if (dx) { const [a, , b] = rotate([dx, 0, 0], s.turn - this.turn); X += a; Z += b; } /* 앞뒤로 깊은 보스: 가까운 것은 벌어지고 먼 것은 모여 보이는 자리로 (눈까지의 거리와 높이는 scene.js의 카메라) */ const eye = r.show.eye; const D = r.far + (eye ? 0 : 150); const k = D / Math.max(40, D - Z); return { p, flat: eye ? undefined : Y, x: X * k, y: eye ? Y - 19.5 * (k - 1) : 31 + (Y - 31) * k }; }); }
   // ───── 쏘기 ─────
   fire(dt) {
     if (this.sunk > 0.05) return; const s = this.stage; const fast = dt * (0.94 + this.gate * 0.16) * s.scale(CREW.pace) * s.rate; for (const p of s.players) p.was = p.was === undefined ? p.u : p.was + (p.u - p.was) * Math.min(1, dt * 2); const seen2 = (p) => p.v < s.H - 4 && p.v > -s.H * 0.5 && Math.abs(p.u) < 100; const live = this.parts.filter((p) => !p.dead && !p.shut && !p.deep);
@@ -138,7 +159,7 @@ export class Giant extends Boss {
       else if (m.do === 'ring') { for (const t of guns ? guns.slice(0, 2) : [from()]) s.ring(t, m.n + this.gate * 2, m.speed, m.color ?? 'blue', c.n * 0.17); }
       else if (m.do === 'spiral') this.spins.push({ m, from: guns ? from() : null, t: 0, beat: 0, a: s.rnd() * 6.28, dir: c.n % 2 ? 1 : -1 });
       else if (m.do === 'pillar') this.pillars.push(...this.links.filter((p) => !p.dead).reverse().map((from, k) => ({ from, m, wait: 0.55 + k * 0.27 })));
-      else if (m.do === 'rain') { s.rain(Math.max(1, Math.round((m.n + s.grade * 2) * more)), { r: m.r, stay: m.stay }); s.emit('launch', { u: this.u, v: Math.min(this.v, s.H - 10) }); }
+      else if (m.do === 'rain') { const own = this.parts.filter((p) => !p.dead && !p.shut && (m.kind ? p.kind === m.kind : m.by ? p.kind === m.by : false)); const q = own.length ? own[Math.floor(s.rnd() * own.length)] : null; const from = [q ? q.u : this.u, Math.min(q ? q.v : this.v, s.H + 20), this.high + 6]; s.emit('mortar', { u: from[0], v: from[1], y: null }); s.rain(Math.max(1, Math.round((m.n + s.grade * 2) * more)), { r: m.r, stay: m.stay, from }); s.emit('launch', { u: this.u, v: Math.min(this.v, s.H - 10) }); }
       else if (m.do === 'torpedo') s.torpedoes(this.parts.filter((p) => p.kind === m.by && !p.dead));
       else if (m.do === 'ray') { const list = guns ? guns.sort((a, b) => a.v - b.v).slice(0, m.count ?? 9) : Array.from({ length: m.count ?? 1 }, () => from()); list.forEach((t, k) => { const p = s.target(t); const [mu, mv] = t.id ? this.mouth(t) : [t.u, t.v]; const to = Math.atan2(p.u - mu, p.v - mv); const side = k % 2 ? 1 : -1; const a = m.aim === 'player' ? to + (list.length > 1 ? side * 0.5 : side * 0.3) : m.aim === 'out' ? Math.atan2(t.u - this.u, t.v - this.v) : Math.PI + (t.u > this.u ? 1 : -1) * 0.12; s.ray({ part: guns ? this.parts.indexOf(t) : -1, u: mu, v: mv, a, turn: m.turn * (m.aim === 'out' ? 1 : m.aim === 'player' ? -side : t.u > this.u ? 1 : -1) * (c.n % 2 || m.aim === 'player' ? 1 : -1), warn: m.warn, hold: m.hold, w: m.w, color: m.color }); if (t.who !== undefined) t.who = null; }); }
       else if (m.do === 'curtain') { const hole = [s.rnd() * 60 - 72, s.rnd() * 60 + 12]; for (let u = -92; u <= 92; u += 11.5) if (hole.every((h) => Math.abs(u - h) > 17)) s.bullet({ u, v: s.H * 0.9 }, Math.PI, m.speed, 'blue', 3.8); }

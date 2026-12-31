@@ -1,13 +1,13 @@
 // 판타지 서바이벌 혼자 하기 화면: 캐릭터 고르기 → 게임(레벨 업·상자·멈춤) → 결과
-import { World, STEP } from './game.js?v=9d5687ab';
-import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=9d5687ab';
-import { Renderer } from './render.js?v=9d5687ab';
-import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, openHero, statList, dealtList, sums, sumKey, Hud, Controls } from './ui.js?v=9d5687ab';
-import { makePanels, makeSoundButtons } from './panels.js?v=9d5687ab';
-import { guideButton, openGuide } from './guide.js?v=9d5687ab';
-import { randomLand } from './terrain.js?v=9d5687ab';
-import * as store from './storage.js?v=9d5687ab';
-import * as sound from './sound.js?v=9d5687ab';
+import { World, STEP } from './game.js?v=4bea1574';
+import { HEROES, BOSSES, MAX_LEVEL, SLOTS, GAME_SECONDS, CLASS_BONUS_TEXT } from './data.js?v=4bea1574';
+import { Renderer } from './render.js?v=4bea1574';
+import { STAGE, clock, icon, slots, makeToast, tourText, SAY, heroGrid, openHero, statList, dealtList, sums, sumKey, Hud, Controls } from './ui.js?v=4bea1574';
+import { makePanels, makeSoundButtons } from './panels.js?v=4bea1574';
+import { guideButton, openGuide } from './guide.js?v=4bea1574';
+import { randomLand } from './terrain.js?v=4bea1574';
+import * as store from './storage.js?v=4bea1574';
+import * as sound from './sound.js?v=4bea1574';
 
 const root = document.getElementById('sv');
 root.innerHTML = STAGE;

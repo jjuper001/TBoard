@@ -3,18 +3,18 @@
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (squad.js)
 // - 판은 여는 사람(host) 기기에서 돌고 1초에 15번 상태를 보낸다(막히면 서버를 거쳐 몇 번). 받은 사람은 mirror.js로 이어 돌린다
 // - 자기 비행기와 맞았는지는 각자 기기에서 바로 (mirror.js)
-import { Stage } from './rules.js?v=9d5687ab';
-import { Squad, MAX_SQUAD } from './squad.js?v=9d5687ab';
-import { Mirror, encode, decode, snap, worth, vital, hearGuest } from './mirror.js?v=9d5687ab';
-import { STAGES, JETS, CREW, INTRO, AGAIN } from './data.js?v=9d5687ab';
-import { makeView, landOf, isOpen, loadingHTML, jetPicker, jetIcon, soundClick, sounds, sound, store, NAME, TEST } from './play.js?v=9d5687ab';
-import { CRAFT } from './skins.js?v=9d5687ab';
-import { drive } from './bot.js?v=9d5687ab';
-import { openLinks } from '../../survivor/js/net.js?v=9d5687ab';
-import { stateText, whyText, netPanel, takenHTML } from '../../survivor/js/net-view.js?v=9d5687ab';
-import { esc } from '../../common/util.js?v=9d5687ab';
-import { createSession } from '../../common/session.js?v=9d5687ab';
-import { createFinisher, strikeResult } from '../../play/js/results.js?v=9d5687ab';
+import { Stage } from './rules.js?v=4bea1574';
+import { Squad, MAX_SQUAD } from './squad.js?v=4bea1574';
+import { Mirror, encode, decode, snap, worth, vital, hearGuest } from './mirror.js?v=4bea1574';
+import { STAGES, JETS, CREW, INTRO, AGAIN, SPECIALS } from './data.js?v=4bea1574';
+import { makeView, landOf, isOpen, loadingHTML, jetPicker, jetIcon, soundClick, sounds, sound, store, NAME, TEST } from './play.js?v=4bea1574';
+import { CRAFT } from './skins.js?v=4bea1574';
+import { drive } from './bot.js?v=4bea1574';
+import { openLinks } from '../../survivor/js/net.js?v=4bea1574';
+import { stateText, whyText, netPanel, takenHTML } from '../../survivor/js/net-view.js?v=4bea1574';
+import { esc } from '../../common/util.js?v=4bea1574';
+import { createSession } from '../../common/session.js?v=4bea1574';
+import { createFinisher, strikeResult } from '../../play/js/results.js?v=4bea1574';
 
 const STEP = 1 / 60; const SEND = 1 / 15; const REPORT = 1 / 20;
 const LINK_MS = 15000;  // 준비 화면에서 친구와 이어지기를 기다리는 시간
@@ -56,7 +56,7 @@ export function mountStrike(root, { channel, me, creating = false, leader = null
     return `<h2>🛩️ ${NAME}</h2><p class="lead">${MAX_SQUAD}명까지 함께 날아 보스를 쓰러뜨려요</p>
       ${plans.length > 1 ? `<div class="plans" role="group" aria-label="판">${plans.map((p) => `<button data-stage="${p.id}" aria-pressed="${p.id === g.stage}" ${mine ? '' : 'disabled'}><b>${p.id}판</b>${p.name}</button>`).join('')}</div>` : `<p class="plan"><b>${plans[0].id}판</b> ${plans[0].name}</p>`}
       <ul class="party" aria-label="같이 하는 사람">${Array.from({ length: MAX_SQUAD }, (_, i) => { const id = seats[i]; if (!id) return '<li class="empty"><small>빈자리</small></li>'; const p = g.players[id]; return `<li style="--c:${p.color}">${jetIcon(CRAFT.indexOf(g.jetOf(id, i)))}<b>${id === host ? '👑 ' : ''}${esc(p.name)}</b>${state(id)}</li>`; }).join('')}</ul>
-      ${inSeat ? `${jetPicker(g.jetOf(me.id, seats.indexOf(me.id)))}<p class="lead">${JETS[g.jetOf(me.id, seats.indexOf(me.id))].name} · ${JETS[g.jetOf(me.id, seats.indexOf(me.id))].note}</p>` : ''}
+      ${inSeat ? `${jetPicker(g.jetOf(me.id, seats.indexOf(me.id)))}<p class="lead">${JETS[g.jetOf(me.id, seats.indexOf(me.id))].name} · ${JETS[g.jetOf(me.id, seats.indexOf(me.id))].note} · 💣 ${SPECIALS[JETS[g.jetOf(me.id, seats.indexOf(me.id))].special].name}</p>` : ''}
       ${!inSeat ? `<p class="lead">${MAX_SQUAD}명까지 같이 할 수 있어요. 자리가 나면 들어갈 수 있어요</p>` : `<button class="${ready ? 'ghost' : 'cta ready'}" data-a="ready">${ready ? '준비 취소' : '준비 완료'}</button>${go}`}
       ${(amHost() ? seats.filter((id) => id !== me.id) : [host]).filter((id) => links.state(id) === 'fail').slice(0, 2).map((id) => `<p class="alert">${whyText(links.why(id), esc(g.players[id]?.name ?? '친구'), amHost())}</p>`).join('')}
       ${mine && seats.length > 1 ? `<button class="ghost small" data-a="lead">👑 판 여는 사람 바꾸기 (지금 ${esc(g.players[host]?.name ?? '')})</button>` : ''}
