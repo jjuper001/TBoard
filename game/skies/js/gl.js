@@ -1,7 +1,7 @@
 // 1945 FF의 셰이더 (WebGL2, 라이브러리 없음). 땅과 바다는 점마다 빛을 쏘아 높이 지도(land.js)에 닿는 곳을 찾는다
 // 색과 분위기를 바꾸려면 아래 PALETTE만 고치면 된다 (docs/design/skies/base.md)
-import { TILE, TOP, TREE, COAST, CANOPY, CANOPY_TILE } from './land.js?v=e3136111';
-import { program, batch } from '../../survivor3d/js/gl.js?v=e3136111';
+import { TILE, TOP, TREE, COAST, CANOPY, CANOPY_TILE } from './land.js?v=76d7adb6';
+import { program, batch } from '../../survivor3d/js/gl.js?v=76d7adb6';
 export { program, batch };
 
 /** 화면의 색 전부. 줄마다 어두운 쪽 → 밝은 쪽 */
@@ -134,7 +134,7 @@ export const SHADERS = {
   // 색 k: 보통은 빨강·초록·파랑, 빨강이 -1이면 색 그림 T의 자리(초록·파랑 = 가로·세로), 2를 더한 색은 빛나는 면
   // 비행기·배: 세 단계의 납작한 빛 + 기체를 따라 흐르는 붓질. 투명도 0.5는 테두리를 두를 것이라는 표시(finish)
   mesh: [`${HEAD} layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 c; uniform mat4 M, W; out vec3 q, m, k, a; void main(){ vec4 w = W*vec4(p, 1.); q = w.xyz; m = mat3(W)*n; k = c; a = p; gl_Position = M*w; }`,
-    `${HEAD} in vec3 q, m, k, a; uniform vec3 E; uniform float H, S, J; uniform sampler2D T; out vec4 o; void main(){ vec3 d = q - E; bool art = k.r < -.5, lit = k.r > 1.5; vec3 K = art ? pow(texture(T, k.gb).rgb, vec3(.64)) : lit ? k - 2. : k; float t = length(d); vec3 n = normalize(m); vec3 u = a*S; if (abs(u.x) < 3.7) u = vec3(u.z*.75 + u.x*.9, u.y*.6, u.x*1.1 + u.z*.10); bool paint = !art && !lit && k.r > .9 && k.b < .4; float brush = art || S == 0. ? .56 : paint ? .52 : noise(vec2(u.x*.34 + u.y*.5, u.z*1.15 + u.x*.30))*.62 + noise(vec2(u.x*.7 - u.y, u.z*2.0 + u.x*.6))*.38;
+    `${HEAD} in vec3 q, m, k, a; uniform vec3 E; uniform float H, S, J; uniform vec4 P; uniform vec3 B; uniform sampler2D T; out vec4 o; void main(){ vec3 d = q - E; bool art = k.r < -.5, lit = k.r > 1.5; vec3 K = art ? pow(texture(T, k.gb).rgb, vec3(.64)) : lit ? k - 2. : k; if (P.a > 0. && art) { float v = max(K.r, max(K.g, K.b)), z = max(B.r, max(B.g, B.b)); K = mix(K, min(vec3(1.), P.rgb*v/z), (1. - smoothstep(.2, .34, distance(K/max(v, .01), B/z)))*P.a); } float t = length(d); vec3 n = normalize(m); vec3 u = a*S; if (abs(u.x) < 3.7) u = vec3(u.z*.75 + u.x*.9, u.y*.6, u.x*1.1 + u.z*.10); bool paint = !art && !lit && k.r > .9 && k.b < .4; float brush = art || S == 0. ? .56 : paint ? .52 : noise(vec2(u.x*.34 + u.y*.5, u.z*1.15 + u.x*.30))*.62 + noise(vec2(u.x*.7 - u.y, u.z*2.0 + u.x*.6))*.38;
       float l = dot(n, SUN)*.34 + n.y*.24 + .205 + J + (brush-.5)*1.25; if (paint) l += .16; if (lit || abs(k.g-.604) < .004) l = 9.; vec3 c = l < .36 ? K*vec3(.41,.45,.55) : l < .56 ? K*vec3(.63,.66,.73) : min(vec3(1.), K*vec3(1.06,1.04,1.0)+.02); o = vec4(mix(haze(c, t*.6, d), vec3(1.), H), .5); }`],
   // 연기·불·물보라 덩어리: 둥근 공처럼 빛을 받고 서로 겹쳐 뭉게뭉게 이어진다. b = [색 줄, 무늬, 밝기, 옅어진 만큼]
   blob: [`${HEAD} layout(location=0) in vec2 q; layout(location=1) in vec4 a; layout(location=2) in vec4 b; ${FACE} out vec2 v; flat out vec4 k, s; void main(){ v = q*2.3; k = b; s = a; gl_Position = M*vec4(a.xyz + (R*v.x + U*v.y)*a.w, 1.); }`,

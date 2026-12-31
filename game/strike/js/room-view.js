@@ -3,18 +3,18 @@
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (squad.js)
 // - 판은 여는 사람(host) 기기에서 돌고 1초에 15번 상태를 보낸다(막히면 서버를 거쳐 몇 번). 받은 사람은 mirror.js로 이어 돌린다
 // - 자기 비행기와 맞았는지는 각자 기기에서 바로 (mirror.js)
-import { Stage } from './rules.js?v=e3136111';
-import { Squad, MAX_SQUAD } from './squad.js?v=e3136111';
-import { Mirror, encode, decode, snap, worth, vital, hearGuest } from './mirror.js?v=e3136111';
-import { STAGES, JETS, CREW, INTRO, AGAIN } from './data.js?v=e3136111';
-import { makeView, landOf, isOpen, loadingHTML, jetPicker, jetIcon, soundClick, sounds, sound, store, NAME, TEST } from './play.js?v=e3136111';
-import { CRAFT } from './skins.js?v=e3136111';
-import { drive } from './bot.js?v=e3136111';
-import { openLinks } from '../../survivor/js/net.js?v=e3136111';
-import { stateText, whyText, netPanel, takenHTML } from '../../survivor/js/net-view.js?v=e3136111';
-import { esc } from '../../common/util.js?v=e3136111';
-import { createSession } from '../../common/session.js?v=e3136111';
-import { createFinisher, strikeResult } from '../../play/js/results.js?v=e3136111';
+import { Stage } from './rules.js?v=76d7adb6';
+import { Squad, MAX_SQUAD } from './squad.js?v=76d7adb6';
+import { Mirror, encode, decode, snap, worth, vital, hearGuest } from './mirror.js?v=76d7adb6';
+import { STAGES, JETS, CREW, INTRO, AGAIN } from './data.js?v=76d7adb6';
+import { makeView, landOf, isOpen, loadingHTML, jetPicker, jetIcon, soundClick, sounds, sound, store, NAME, TEST } from './play.js?v=76d7adb6';
+import { CRAFT } from './skins.js?v=76d7adb6';
+import { drive } from './bot.js?v=76d7adb6';
+import { openLinks } from '../../survivor/js/net.js?v=76d7adb6';
+import { stateText, whyText, netPanel, takenHTML } from '../../survivor/js/net-view.js?v=76d7adb6';
+import { esc } from '../../common/util.js?v=76d7adb6';
+import { createSession } from '../../common/session.js?v=76d7adb6';
+import { createFinisher, strikeResult } from '../../play/js/results.js?v=76d7adb6';
 
 const STEP = 1 / 60; const SEND = 1 / 15; const REPORT = 1 / 20;
 const LINK_MS = 15000;  // 준비 화면에서 친구와 이어지기를 기다리는 시간
@@ -56,11 +56,11 @@ export function mountStrike(root, { channel, me, creating = false, leader = null
     return `<h2>🛩️ ${NAME}</h2><p class="lead">${MAX_SQUAD}명까지 함께 날아 보스를 쓰러뜨려요</p>
       ${plans.length > 1 ? `<div class="plans" role="group" aria-label="판">${plans.map((p) => `<button data-stage="${p.id}" aria-pressed="${p.id === g.stage}" ${mine ? '' : 'disabled'}><b>${p.id}판</b>${p.name}</button>`).join('')}</div>` : `<p class="plan"><b>${plans[0].id}판</b> ${plans[0].name}</p>`}
       <ul class="party" aria-label="같이 하는 사람">${Array.from({ length: MAX_SQUAD }, (_, i) => { const id = seats[i]; if (!id) return '<li class="empty"><small>빈자리</small></li>'; const p = g.players[id]; return `<li style="--c:${p.color}">${jetIcon(CRAFT.indexOf(g.jetOf(id, i)))}<b>${id === host ? '👑 ' : ''}${esc(p.name)}</b>${state(id)}</li>`; }).join('')}</ul>
-      ${inSeat ? `${jetPicker(g.jetOf(me.id, seats.indexOf(me.id)))}<p class="lead">${JETS[g.jetOf(me.id, seats.indexOf(me.id))].name}: ${JETS[g.jetOf(me.id, seats.indexOf(me.id))].note}</p>` : ''}
+      ${inSeat ? `${jetPicker(g.jetOf(me.id, seats.indexOf(me.id)))}<p class="lead">${JETS[g.jetOf(me.id, seats.indexOf(me.id))].name} · ${JETS[g.jetOf(me.id, seats.indexOf(me.id))].note}</p>` : ''}
       ${!inSeat ? `<p class="lead">${MAX_SQUAD}명까지 같이 할 수 있어요. 자리가 나면 들어갈 수 있어요</p>` : `<button class="${ready ? 'ghost' : 'cta ready'}" data-a="ready">${ready ? '준비 취소' : '준비 완료'}</button>${go}`}
       ${(amHost() ? seats.filter((id) => id !== me.id) : [host]).filter((id) => links.state(id) === 'fail').slice(0, 2).map((id) => `<p class="alert">${whyText(links.why(id), esc(g.players[id]?.name ?? '친구'), amHost())}</p>`).join('')}
       ${mine && seats.length > 1 ? `<button class="ghost small" data-a="lead">👑 판 여는 사람 바꾸기 (지금 ${esc(g.players[host]?.name ?? '')})</button>` : ''}
-      <ul class="tips"><li>화면을 누른 채 끌면 비행기가 그만큼 움직이고, 총은 저절로 나가요. 컴퓨터는 마우스·방향키, 스페이스 = 회피 기동, X = 필살기. 두 번 빠르게 눌러도 회피 기동</li><li><b>P</b>·<b>B</b>·<b>E</b>는 누가 먹어도 모두 함께 받아요</li><li>목숨을 다 쓴 친구는 <b>낙하산</b>으로 떠 있어요. 가서 닿으면 돌아와요. 모두 떨어지면 끝나요</li><li>사람이 많을수록 적이 많이 나오고 보스가 튼튼해져요. 총의 세기는 그대로예요</li><li>비행기는 저마다 골라요. 같은 것을 여럿이 골라도 돼요</li><li>👑 표시된 사람의 기기에서 게임이 돌아요. 그 사람이 나가거나 새로고침하면 판이 끝나요</li></ul>`;
+      <ul class="tips"><li>화면을 누른 채 끌면 비행기가 그만큼 움직이고, 총은 저절로 나가요. 컴퓨터는 마우스·방향키, 스페이스 = 회피 기동, X = 필살기. 두 번 빠르게 눌러도 회피 기동, 앞으로 빠르게 쭉 밀면서 바로 떼도 필살기. 두 손가락을 함께 위·아래로 끌면 보는 자리가 바뀌어요(컴퓨터는 V)</li><li><b>P</b>·<b>B</b>·<b>E</b>는 누가 먹어도 모두 함께 받아요</li><li>목숨을 다 쓴 친구는 <b>낙하산</b>으로 떠 있어요. 가서 닿으면 돌아와요. 모두 떨어지면 끝나요</li><li>사람이 많을수록 적이 많이 나오고 보스가 튼튼해져요. 총의 세기는 그대로예요</li><li>비행기는 저마다 골라요. 같은 것을 여럿이 골라도 돼요</li><li>👑 표시된 사람의 기기에서 게임이 돌아요. 그 사람이 나가거나 새로고침하면 판이 끝나요</li></ul>`;
   }
   function overHTML(g) {
     const r = g.result; const rows = [...r.rows].sort((a, b) => b.points - a.points); const title = { win: `${r.stage}판을 깼어요!`, over: '모두 격추됐어요', lost: '판이 끊겼어요' }[r.why]; const time = `${Math.floor(r.time / 60)}:${String(r.time % 60).padStart(2, '0')}`;

@@ -1,7 +1,7 @@
 // 2~11판 보스의 설계: 모형에서 잰 숫자(forms.js)에 무기의 종류·체력·쏘는 법·움직임·3D 장면을 더한다. DOM 없음
 // 돌리는 규칙은 boss.js의 Giant, 그리는 것은 scene.js. 새 보스는 여기에 한 덩어리만 더하면 된다
-import { FORMS } from './forms.js?v=e3136111';
-import { SWING } from './data.js?v=e3136111';
+import { FORMS } from './forms.js?v=76d7adb6';
+import { SWING } from './data.js?v=76d7adb6';
 export const UNIT = 32.6; const EYE = 330; const ALT = 190;
 /** 높이 y에 있는 것이 화면에서 보이는 배율 (나는 높이가 1) */
 export const seen = (y) => EYE / (EYE + ALT - y);

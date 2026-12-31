@@ -1,11 +1,13 @@
 // 보스: 무기를 하나씩 부술 수 있다. DOM 없음. 자리와 숫자는 data.js. 1판 철익은 Ironwing, 2~11판은 Giant가 bosses.js의 설계를 돌린다
-import { IRONWING, CREW, STRAFE, DODGE, ALT } from './data.js?v=e3136111';
-import { GIANTS, UNIT, seen } from './bosses.js?v=e3136111';
-import { bend } from './stages.js?v=e3136111';
+import { IRONWING, CREW, STRAFE, DODGE, ALT } from './data.js?v=76d7adb6';
+import { GIANTS, UNIT, seen } from './bosses.js?v=76d7adb6';
+import { bend } from './stages.js?v=76d7adb6';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)); const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 class Boss {
   constructor(stage, data) {
     const hard = stage.scale(CREW.boss); Object.assign(this, { stage, data, hp: data.hp * hard, maxHp: data.hp * hard, u: 0, v: stage.H + data.enter, t: 0, stun: 0, gate: 0, bank: 0, flash: 0, nose: 2, entered: false, dead: false });
+    /** 3D 장면이 시작되는 체력. 정해진 곳에서 앞뒤로 5%씩(10% 폭) 판마다 무작위 → 언제 나올지 모르게 에너지 바에도 표시하지 않는다 (사용자 요청 2026-12-31) */
+    this.gates = data.gates.map((g) => g + (stage.rnd() - 0.5) * 0.1);
     this.parts = data.parts.map((p, i) => ({ ...p, part: true, hp: p.hp * hard, maxHp: p.hp * hard, big: p.hp > 600, dead: false, flash: 0, wait: 1 + (i % 5) * 0.45, yaw: 0, du: p.u, dv: p.v })); this.seat();
   }
   get home() { return this.stage.H - this.data.home; }
@@ -34,10 +36,10 @@ class Boss {
   hit(p, n, by) {
     if (this.dead || !this.entered) return; const s = this.stage; if (this.stun > 0) n *= 2; if (p?.body) p = null;
     if (p && !p.dead) this.hurtPart(p, n, by); else this.flash = 0.06;
-    const gate = this.data.gates[this.gate]; this.hp -= n; if (gate && this.hp <= this.maxHp * gate) { this.hp = this.maxHp * gate; if (s.over || this.late?.()) return; this.three(this.gate++); return; } if (this.hp <= 0) this.die();
+    const gate = this.gates[this.gate]; this.hp -= n; if (gate && this.hp <= this.maxHp * gate) { this.hp = this.maxHp * gate; if (s.over || this.late?.()) return; this.three(this.gate++); return; } if (this.hp <= 0) this.die();
   }
   /** 3D로 피하는 동안 맞은 것: 무기와 몸통이 깎이지만 다음 체력 줄에서 멈춘다 */
-  chip(n, by) { if (this.dead) return; const l = this.parts.filter((p) => !p.dead && !p.shut); if (l.length) this.hurtPart(l[Math.floor(this.stage.rnd() * l.length)], n, by); const gate = this.data.gates[this.gate]; this.hp = Math.max(gate ? this.maxHp * gate + 1 : 1, this.hp - n); this.flash = 0.05; }
+  chip(n, by) { if (this.dead) return; const l = this.parts.filter((p) => !p.dead && !p.shut); if (l.length) this.hurtPart(l[Math.floor(this.stage.rnd() * l.length)], n, by); const gate = this.gates[this.gate]; this.hp = Math.max(gate ? this.maxHp * gate + 1 : 1, this.hp - n); this.flash = 0.05; }
   hurtPart(p, n, by) { const s = this.stage; p.hp -= n; p.flash = 0.07; if (p.hp > 0) return; p.dead = true; s.add(p.score, by); s.emit('break', { id: p.id, kind: p.kind, u: p.u, v: p.v, score: p.score, all: this.parts.every((q) => q.dead) }); s.emit('boom', { u: p.u, v: p.v, size: p.big ? 0.9 : 0.6 }); }
   blast(n, by) { if (this.dead || !this.entered || this.under) return; const l = this.parts.filter((p) => !p.dead && !p.shut); for (const p of l) if (this.stage.mode === 'boss') this.hit(p, (n * 2) / l.length, by); if (!l.length) this.hit(null, n, by); }
   die() { this.hp = 0; this.dead = true; this.fall = 0; const s = this.stage; s.mode = 'win'; s.left = 4.2; s.score += this.data.score; s.wipe(); s.emit('kill', { u: this.u, v: this.v, score: this.data.score, kind: 'boss' }); }

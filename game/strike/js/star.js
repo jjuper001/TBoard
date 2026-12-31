@@ -1,5 +1,5 @@
 // 주인공 비행기 "샛별": 각진 스텔스 몸통, 꺾인 큰 날개, 벌어진 꼬리 둘, 꽃잎 분사구, 청록 불빛 줄. 우리가 지은 모양. 앞은 -z
-import { Mesh } from '../../skies/js/models.js?v=e3136111';
+import { Mesh } from '../../skies/js/models.js?v=76d7adb6';
 const BODY = '#f3f4fa'; const SOFT = '#cfd3e2'; const LINE = '#8a90aa'; const DARK = '#39405f'; const INK = '#1a1c30'; const UNDER = '#9aa1bc'; const TEAL = '#12b8a8'; const GOLD = '#ffb93a'; const RED = '#ff5340'; const LIT = '#5cffe9'; const HOT = '#ffb050';
 /** 빛나는 색은 셰이더가 그늘을 안 입히게 2를 더한다 */
 const glow = (data, ...hex) => { const set = hex.map((s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255)); for (let i = 6; i < data.length; i += 9) if (set.some((c) => c.every((v, k) => Math.abs(v - data[i + k]) < 1e-3))) for (let k = 0; k < 3; k++) data[i + k] += 2; return data; };

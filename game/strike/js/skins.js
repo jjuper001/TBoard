@@ -13,6 +13,12 @@ export const REACH = { raider: 14.5, fighter: 18, ace: 23, bomber: 32, dart: 13,
 /** 쫄로 쓰지 않는 것: s6_lancer는 청록 날개가 샛별과 헷갈려 뺐다 (사용자 의견 2026-12-31 "플레이용 비행기를 쫄로 쓴거 같은데") */
 /** 저절로 도는 딸린 부품: 이름 끝 → [어느 축, 빠르기] */
 export const spinOf = (n) => (/_rotor|_ring/.test(n) && !n.includes('tail') ? ['y', n.includes('ring') ? 1.6 : 26] : /_prop|_fan/.test(n) ? ['z', 30] : n.includes('tail_rotor') ? ['x', 30] : /_turret|_gun|_launcher/.test(n) ? ['aim', 0] : null);
+/** 비행기 쫄의 몸통 색(모형 그림에서 잰 것). 이 색만 편대마다 다른 색으로 칠하고 무늬와 엔진은 그대로 둔다 */
+const BODY = { raider: [0.62, 0.41, 0.65], fighter: [0.46, 0.39, 0.71], ace: [0.77, 0.27, 0.29], s7_bomber: [0.57, 0.6, 0.39], s8_stinger: [0.89, 0.41, 0.39], s6_wasp: [0.92, 0.77, 0.31], s5_drone: [0.91, 0.62, 0.34], s7_gunship: [0.49, 0.62, 0.42], s10_bat: [0.38, 0.38, 0.44], s11_saucer: [0.6, 0.61, 0.68] };
+/** 판마다 쫄의 색 한 벌: 한 계열의 차분한 색 셋. 편대마다 돌아가며 쓴다 (사용자 요청 "너무 알록달록하지 않고 세트끼리 비슷한 색으로"). 땅에 묻히지 않게 땅과 다른 계열로, 샛별과 헷갈리는 흰색·청록은 쓰지 않는다 */
+const COATS = { 1: '#7a6cb0 #655c9a #8f78b4', 2: '#b8584c #9c4a4a #c47050', 3: '#5c74a8 #4c6094 #7080ac', 4: '#985068 #80486c #a85c60', 5: '#cc9450 #b87c48 #d4a868', 6: '#5868a4 #4c5890 #6c74b0', 7: '#7c8c4c #687c48 #949454', 8: '#8098c0 #7088b4 #94a4c4', 9: '#c47c4c #b06848 #d09058', 10: '#c86c78 #b45c70 #d08478', 11: '#d0a858 #bc9050 #dcb874' };
+/** 이 모형을 몇 번째 편대의 색으로: { from 원래 몸통 색, to 칠할 색과 세기 }. 비행기가 아니면 없음 */
+const coats = new Map(); export const coatOf = (id, model, squad = 0) => { const from = BODY[model]; const list = COATS[id]?.split(' '); if (!from || !list) return undefined; const color = list[squad % list.length]; const key = `${model}:${color}`; if (!coats.has(key)) coats.set(key, { from, to: [...[1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255), 1] }); return coats.get(key); };
 export const CRAFT = ['star', 'hawk', 'bear', 'owl', 'swallow', 'phoenix'];
 /** 뼈대 하나를 통째로 굳혀 게임 쪽 방향(앞 -z)의 모형으로. 불꽃 자리도 알려 준다 */
 export function bake(rig, unit = 32.6) {
