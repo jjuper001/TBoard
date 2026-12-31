@@ -2,8 +2,9 @@
 // 문서를 iframe에 띄우고 바깥에서 읽는 문단을 표시·스크롤한다. 규칙은 js/read-aloud.js
 // 보안: sandbox에는 allow-same-origin만 준다. allow-scripts를 함께 주지 않는다 (문서 속 스크립트가 로그인 정보에 닿지 않게)
 import {
-  READ_RATES, createSpeaker, extractUnits, loadPosition, loadRate, loadVoices, pickKoreanVoice, savePosition, saveRate,
+  READ_RATES, createSpeaker, extractUnits, loadPosition, loadRate, loadVoices, needsScript, pickKoreanVoice, savePosition, saveRate,
 } from './read-aloud.js';
+import { createFolds, ensureFoldStyle, targetsOf } from './read-folds.js';
 
 export const READABLE_KINDS = ['html', 'markdown', 'text'];
 
@@ -16,7 +17,7 @@ const NO_VOICE = '이 기기에 한국어 목소리가 없어요. 소리가 안 
 const MARK_STYLE = `
 .jb-reading, tr.jb-reading > * { background-image: linear-gradient(rgba(255, 200, 0, .28), rgba(255, 200, 0, .28)) !important; }
 .jb-reading { outline: 2px solid rgba(235, 150, 0, .75) !important; outline-offset: 1px; border-radius: 3px; }
-a { cursor: pointer; }`;
+a, button, summary, [role="tab"] { cursor: pointer; }`;
 
 let active = null; // 열려 있는 읽기 화면
 
@@ -47,7 +48,7 @@ pre { white-space: pre-wrap; background: #f4f6f9; padding: 8px; }
 </style></head><body>${bodyHtml}</body></html>`;
 }
 
-// load(): { src } 또는 { srcdoc } (실패하면 Error를 던진다)
+// load(): { src, open: { href, same } } 또는 { srcdoc } (실패하면 Error를 던진다)
 export function openReader({ host, title, docKey, load, onClose }) {
   closeReader();
   const synth = synthOf();
@@ -79,6 +80,11 @@ export function openReader({ host, title, docKey, load, onClose }) {
   let speaker = null;
   let units = [];
   let marked = null;
+  let folds = null;
+  let shown = null; // 지금 그려 읽고 있는 문서
+  let open = null; // 여기서 못 읽을 때 원래 문서를 여는 주소
+  let poll = null;
+  let recheck = null;
   let follow = true;
   let autoUntil = 0; // 이때까지의 스크롤은 화면이 옮긴 것
   let wake = null;
@@ -106,6 +112,15 @@ export function openReader({ host, title, docKey, load, onClose }) {
     // 가까우면 부드럽게, 목차 건너뛰기처럼 멀면 바로 간다
     marked.scrollIntoView({ block: box.height > screen * 0.8 ? 'start' : 'center', behavior: Math.abs(box.top) > screen * 3 ? 'instant' : 'smooth' });
   };
+  // 접힌 곳을 연 뒤 그림이 늦게 들어와 밀리면 한 번 더 맞춘다
+  const checkPlace = () => {
+    clearTimeout(recheck);
+    recheck = setTimeout(() => {
+      if (dead || !follow || !marked?.getClientRects().length) return;
+      const box = marked.getBoundingClientRect();
+      if (box.top < 0 || box.top > (frame.clientHeight || 600) * 0.85) scrollToMarked();
+    }, 900);
+  };
   const mark = (index) => {
     const el = units[index]?.el ?? null;
     if (el !== marked) {
@@ -113,11 +128,9 @@ export function openReader({ host, title, docKey, load, onClose }) {
       marked = el;
       marked?.classList.add('jb-reading');
     }
-    // 접힌 부분은 읽을 차례가 되면 펼친다
-    for (let d = el?.closest('details'); d; d = d.parentElement?.closest('details')) {
-      if (!d.open && !(el.tagName === 'SUMMARY' && el.parentElement === d)) d.open = true;
-    }
-    if (follow) scrollToMarked();
+    // 접힌 부분·탭은 읽을 차례가 되면 연다
+    folds?.reveal(el);
+    if (follow) { scrollToMarked(); checkPlace(); }
   };
   const onChange = ({ index, playing }) => {
     mark(index);
@@ -143,6 +156,8 @@ export function openReader({ host, title, docKey, load, onClose }) {
   const state = {
     cleanup() {
       dead = true;
+      clearInterval(poll);
+      clearTimeout(recheck);
       speaker?.stop();
       synth?.cancel();
       holdScreen(false);
@@ -161,10 +176,21 @@ export function openReader({ host, title, docKey, load, onClose }) {
     const doc = frame.contentDocument; // 다른 주소로 넘어간 문서는 null
     if (!doc?.body) { $('read-loading').textContent = '이 문서는 여기서 읽을 수 없어요.'; $('read-loading').hidden = false; return; }
     speaker?.stop();
+    shown = doc;
+    clearInterval(poll);
+    ensureFoldStyle(doc);
     const styleTag = doc.createElement('style');
     styleTag.textContent = MARK_STYLE;
     (doc.head ?? doc.documentElement).appendChild(styleTag);
-    units = extractUnits(doc);
+    folds = createFolds(doc);
+    units = extractUnits(doc, folds.panels);
+    if (needsScript(doc, units)) {
+      units = [];
+      frame.hidden = true; // "확인하는 중…"에서 멈춘 화면이 오류처럼 보이지 않게
+      $('read-loading').hidden = false;
+      $('read-loading').innerHTML = `<p>이 문서는 로그인·스크립트로 내용을 받아 오는 문서라 읽어 줄 수 없어요.</p>${open ? `<a class="btn" id="read-open" href="${esc(open.href)}"${open.same ? '' : ' target="_blank" rel="noopener noreferrer"'}>문서 열기</a>` : ''}`;
+      return;
+    }
     marked = null;
     $('read-loading').hidden = units.length > 0;
     if (!units.length) { $('read-loading').textContent = '읽을 글자를 찾지 못했어요. 스크립트가 있어야 내용이 보이는 문서일 수 있어요.'; return; }
@@ -182,11 +208,38 @@ export function openReader({ host, title, docKey, load, onClose }) {
     // 문단을 누르면 거기서부터. 문서 속 링크는 따라가지 않는다
     const first = new Map();
     units.forEach((u, i) => { if (!first.has(u.el)) first.set(u.el, i); });
+    const readFrom = (i) => { folds.forget(); setFollow(true); speaker.jump(i); if (!speaker.playing) speaker.play(); };
+    // 그 덩어리의 첫 문단 (없으면 그 뒤의 첫 문단)
+    const unitIn = (box) => units.findIndex((u) => box.contains(u.el) || box.compareDocumentPosition(u.el) & 4);
     doc.addEventListener('click', (e) => {
-      if (e.target.closest?.('a, area')) e.preventDefault();
+      const link = e.target.closest?.('a, area');
+      if (link) e.preventDefault();
       if (String(doc.getSelection?.() ?? '')) return;
+      // 접기 제목: 접는 것은 접기만, 펴는 것은 거기서부터 읽는다
+      const summary = e.target.closest?.('summary');
+      if (summary && !link && summary.parentElement?.open) { folds.userClosed(summary.parentElement); return; }
+      // 탭·접기 단추 (스크립트를 실행하지 않으므로 여기서 연다)
+      const control = e.target.closest?.('button, [role="button"], [role="tab"], a, [aria-controls], [data-target], [data-bs-target]');
+      const targets = control ? targetsOf(control).filter((t) => folds.panels.has(t)) : [];
+      if (targets.length) {
+        const tab = control.getAttribute('role') === 'tab' || Boolean(control.closest('[role="tablist"], nav'));
+        if (!tab && targets.every((t) => folds.isOpen(t))) { targets.forEach((t) => folds.close(t)); return; }
+        folds.forget();
+        targets.forEach((t) => folds.open(t));
+        const i = unitIn(targets[0]);
+        if (i >= 0) readFrom(i);
+        return;
+      }
+      // 문서 속 목차: 접혀 있는 곳을 가리키면 열고 거기서부터
+      const id = link?.getAttribute('href')?.match(/^#(.+)$/)?.[1];
+      let spot = null;
+      try { spot = id ? doc.getElementById(decodeURIComponent(id)) : null; } catch { spot = null; }
+      if (spot && !spot.getClientRects().length) {
+        const i = unitIn(spot);
+        if (i >= 0) { readFrom(i); return; }
+      }
       for (let el = e.target; el; el = el.parentElement) {
-        if (first.has(el)) { setFollow(true); speaker.jump(first.get(el)); if (!speaker.playing) speaker.play(); return; }
+        if (first.has(el)) { readFrom(first.get(el)); return; }
       }
     });
     // 손으로 옮기면 자동 스크롤을 멈춘다
@@ -209,23 +262,39 @@ export function openReader({ host, title, docKey, load, onClose }) {
 
   $('read-play').addEventListener('click', () => {
     if (!synth) { say(NO_SPEECH); return; }
+    if (!speaker?.playing) { folds?.forget(); folds?.reveal(marked); }
     if (note.textContent !== NO_VOICE) say('');
     auto = false;
     setFollow(true);
     speaker.toggle();
     scrollToMarked();
   });
-  $('read-prev').addEventListener('click', () => { setFollow(true); speaker.prev(); });
-  $('read-next').addEventListener('click', () => { setFollow(true); speaker.next(); });
-  $('read-follow').addEventListener('click', () => { setFollow(true); scrollToMarked(); });
-  $('read-toc').addEventListener('change', (e) => { setFollow(true); speaker.jump(Number(e.target.value)); e.target.value = ''; });
+  const go = () => { folds?.forget(); setFollow(true); };
+  $('read-prev').addEventListener('click', () => { go(); speaker.prev(); });
+  $('read-next').addEventListener('click', () => { go(); speaker.next(); });
+  $('read-follow').addEventListener('click', () => { go(); folds?.reveal(marked); scrollToMarked(); });
+  $('read-toc').addEventListener('change', (e) => { go(); speaker.jump(Number(e.target.value)); e.target.value = ''; });
   $('read-rate').addEventListener('change', (e) => { const r = Number(e.target.value); saveRate(r); speaker?.setRate(r); });
   if (!synth) say(NO_SPEECH);
 
   Promise.resolve().then(load).then((source) => {
     if (dead) return;
-    frame.addEventListener('load', () => { if (!dead) ready(); });
+    open = source.open ?? null;
+    // 그림·글꼴을 다 받기를 기다리지 않고, 글과 모양(CSS)이 준비되면 시작한다
+    frame.addEventListener('load', () => {
+      if (dead) return;
+      if (shown && frame.contentDocument === shown) { if (follow) scrollToMarked(); return; }
+      ready();
+    });
     if (source.src) frame.src = source.src; else frame.srcdoc = source.srcdoc;
+    const since = Date.now();
+    poll = setInterval(() => {
+      const doc = frame.contentDocument;
+      if (dead || !doc?.body || doc.URL === 'about:blank' || doc.readyState === 'loading') return;
+      const waiting = [...doc.querySelectorAll('link[rel~="stylesheet"]')].some((l) => !l.sheet && !l.disabled);
+      if (waiting && Date.now() - since < 4000) return;
+      ready();
+    }, 100);
   }).catch((err) => {
     if (dead) return;
     $('read-loading').textContent = `⚠ ${err?.message ?? err}`;

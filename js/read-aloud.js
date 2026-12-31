@@ -2,6 +2,8 @@
 // 소리는 브라우저 기본 음성(speechSynthesis)만 쓴다. 문서 글자를 바깥으로 보내지 않는다.
 // 화면은 js/read-view.js. 이 파일은 넘겨받은 문서·음성 객체만 만진다 (시험에서는 jsdom·가짜 음성)
 
+import { ensureFoldStyle, findPanels, openPanel } from './read-folds.js';
+
 export const SPEECH_CHUNK_MAX = 90; // 크롬은 긴 말을 읽다 멈추는 일이 있어 짧게 끊는다
 export const READ_RATES = [0.8, 1, 1.2, 1.5, 1.8, 2];
 const RATE_KEY = 'jb-read-rate';
@@ -49,11 +51,16 @@ export function splitSpeech(text, max = SPEECH_CHUNK_MAX) {
 }
 
 // 문서 → 읽을 문단 [{ el, text, heading }]. 글자를 가장 가까운 덩어리 요소(표는 줄)로 묶는다.
-// 화면에 숨긴 글자는 빼고, 접힌 <details> 안은 넣는다 (읽을 차례가 되면 화면이 펼친다)
-export function extractUnits(doc) {
+// 화면에 숨긴 글자는 빼고, 접힌 <details>와 여닫는 덩어리·탭(js/read-folds.js) 안은 넣는다 (읽을 차례가 되면 화면이 연다)
+export function extractUnits(doc, panels = findPanels(doc)) {
   const root = doc?.body;
   if (!root) return [];
   const view = doc.defaultView;
+  // visibility로 숨긴 덩어리는 속 글자까지 숨김이 되므로 잠깐 열고 고른 뒤 되돌린다.
+  // display로 숨긴 것은 열지 않는다 (화면 배치를 다시 하지 않아 큰 문서도 빠르다)
+  const veiled = [...panels].filter((el) => view.getComputedStyle(el).visibility === 'hidden');
+  if (veiled.length) ensureFoldStyle(doc);
+  const restores = veiled.map(openPanel);
   const styles = new Map();
   const style = (el) => {
     let s = styles.get(el);
@@ -62,6 +69,7 @@ export function extractUnits(doc) {
   };
   const skipped = (el) => {
     if (SKIP_TAGS.has(el.tagName.toUpperCase())) return true;
+    if (panels.has(el)) return false;
     if (el.hidden || el.getAttribute('aria-hidden') === 'true') return true;
     // 인라인 코드는 한글 없는 긴 것만 뺀다 (짧은 이름까지 빼면 문장이 끊긴다)
     if (el.tagName === 'CODE' && !HANGUL.test(el.textContent) && el.textContent.trim().length > 20) return true;
@@ -107,7 +115,13 @@ export function extractUnits(doc) {
   };
   walk(root, root, null);
   flush();
+  restores.reverse().forEach((restore) => restore());
   return units;
+}
+
+// 스크립트가 내용을 만드는 껍데기 문서인가 (로그인·"확인하는 중…"만 있는 문서). 스크립트는 실행하지 않으므로 읽어 줄 수 없다
+export function needsScript(doc, units) {
+  return Boolean(doc.querySelector('script')) && units.length <= 5 && units.reduce((n, u) => n + u.text.length, 0) < 200;
 }
 
 // 한국어 목소리 고르기: ko-KR 우선, 기기 안 목소리 우선. 없으면 null

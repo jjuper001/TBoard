@@ -383,7 +383,7 @@ function renderDocRead({ view, board, name, fetchFn }) {
         let res;
         try { res = await fetchFn(src); } catch { throw new DocsError('파일을 받지 못했어요. 인터넷 연결을 확인해 주세요.', { kind: 'network' }); }
         if (!res.ok) throw new DocsError(res.status === 404 ? '이 사이트에는 아직 그 문서가 없어요.' : `파일을 받지 못했어요 (응답 ${res.status}).`, { kind: 'http', status: res.status });
-        return { src };
+        return { src, open: { href: docSiteHref(path, name), same: opensInSameWindow() } };
       }
       const text = await readDocText(path, name, { fetch: fetchFn });
       if (text.length > DOC_KINDS[kind].maxBytes) throw new DocsError('파일이 커서 읽어 줄 수 없어요.');
