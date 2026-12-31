@@ -1,5 +1,5 @@
 // 1945 FF 인트로: 시작하기 전 화면에서 비행기가 저절로 싸운다. DOM 없음. 규칙은 sim.js 그대로이고 여기서는 조종만 한다
-import { Sky, FLY, MISSILE, wrap } from './sim.js?v=ae5fc6fb';
+import { Sky, FLY, MISSILE, wrap } from './sim.js?v=9d5687ab';
 const clamp = (v) => Math.max(-1, Math.min(1, v));
 /** 장면마다 보는 곳. film = 비행기 둘레를 천천히 돌며 */
 const SHOTS = [['film', 7], ['back', 8], ['film', 6], ['top', 7], ['back', 8]];

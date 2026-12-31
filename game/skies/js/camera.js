@@ -1,5 +1,5 @@
 // 1945 FF의 시점: 등 뒤 · 조종석 · 위에서. DOM 없음
-import { heading, wrap } from './sim.js?v=ae5fc6fb';
+import { heading, wrap } from './sim.js?v=9d5687ab';
 export const VIEWS = { back: { name: '등 뒤에서', icon: '✈️' }, seat: { name: '조종석', icon: '🎛️' }, top: { name: '위에서', icon: '🦅' } }; export const ORDER = Object.keys(VIEWS); export const nextView = (v) => ORDER[(ORDER.indexOf(v) + 1) % ORDER.length];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((n) => n / l); }; const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k); const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 /** 비행기의 틀: 오른쪽·위·앞 */

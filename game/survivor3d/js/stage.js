@@ -1,7 +1,7 @@
 // 3D 무대: 그리는 화면·시점 단추·둘러보기. 혼자 하기(app.js)와 같이 하기 방(room.js → survivor/js/room-view.js)이 같이 쓴다
-import { Renderer3D } from './render.js?v=ae5fc6fb';
-import { VIEWS, nextView } from './camera.js?v=ae5fc6fb';
-import * as store from './store.js?v=ae5fc6fb';
+import { Renderer3D } from './render.js?v=9d5687ab';
+import { VIEWS, nextView } from './camera.js?v=9d5687ab';
+import * as store from './store.js?v=9d5687ab';
 
 /** box = 무대(STAGE가 들어 있는 곳), person() = 내 캐릭터(없으면 아직), controls() = 조이스틱 */
 export function makeStage(box, { person, controls }) {

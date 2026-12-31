@@ -3,18 +3,18 @@
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (squad.js)
 // - 판은 여는 사람(host) 기기에서 돌고 1초에 15번 상태를 보낸다(막히면 서버를 거쳐 몇 번). 받은 사람은 mirror.js로 이어 돌린다
 // - 자기 비행기와 맞았는지는 각자 기기에서 바로 (mirror.js)
-import { Stage } from './rules.js?v=ae5fc6fb';
-import { Squad, MAX_SQUAD } from './squad.js?v=ae5fc6fb';
-import { Mirror, encode, decode, snap, worth, vital, hearGuest } from './mirror.js?v=ae5fc6fb';
-import { STAGES, JETS, CREW, INTRO, AGAIN } from './data.js?v=ae5fc6fb';
-import { makeView, landOf, isOpen, loadingHTML, jetPicker, jetIcon, soundClick, sounds, sound, store, NAME, TEST } from './play.js?v=ae5fc6fb';
-import { CRAFT } from './skins.js?v=ae5fc6fb';
-import { drive } from './bot.js?v=ae5fc6fb';
-import { openLinks } from '../../survivor/js/net.js?v=ae5fc6fb';
-import { stateText, whyText, netPanel, takenHTML } from '../../survivor/js/net-view.js?v=ae5fc6fb';
-import { esc } from '../../common/util.js?v=ae5fc6fb';
-import { createSession } from '../../common/session.js?v=ae5fc6fb';
-import { createFinisher, strikeResult } from '../../play/js/results.js?v=ae5fc6fb';
+import { Stage } from './rules.js?v=9d5687ab';
+import { Squad, MAX_SQUAD } from './squad.js?v=9d5687ab';
+import { Mirror, encode, decode, snap, worth, vital, hearGuest } from './mirror.js?v=9d5687ab';
+import { STAGES, JETS, CREW, INTRO, AGAIN } from './data.js?v=9d5687ab';
+import { makeView, landOf, isOpen, loadingHTML, jetPicker, jetIcon, soundClick, sounds, sound, store, NAME, TEST } from './play.js?v=9d5687ab';
+import { CRAFT } from './skins.js?v=9d5687ab';
+import { drive } from './bot.js?v=9d5687ab';
+import { openLinks } from '../../survivor/js/net.js?v=9d5687ab';
+import { stateText, whyText, netPanel, takenHTML } from '../../survivor/js/net-view.js?v=9d5687ab';
+import { esc } from '../../common/util.js?v=9d5687ab';
+import { createSession } from '../../common/session.js?v=9d5687ab';
+import { createFinisher, strikeResult } from '../../play/js/results.js?v=9d5687ab';
 
 const STEP = 1 / 60; const SEND = 1 / 15; const REPORT = 1 / 20;
 const LINK_MS = 15000;  // 준비 화면에서 친구와 이어지기를 기다리는 시간

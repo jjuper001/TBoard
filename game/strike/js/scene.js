@@ -1,17 +1,17 @@
 // 규칙(rules.js)을 1945 FF의 그리기(skies/js/render.js)에 맞춰 옮긴다: 화면 자리 → 세상 자리, 보스 부품, 이펙트, 3D로 바뀌는 카메라. 규칙은 읽기만 한다
-import { Camera, basis } from '../../skies/js/camera.js?v=ae5fc6fb';
-import { RAMP } from '../../skies/js/gl.js?v=ae5fc6fb';
-import { FX } from '../../survivor3d/js/fxsheet.js?v=ae5fc6fb';
-import { ALT, EYE, FIELD, FOES, IRONWING, DODGE, SPOUT, TORPEDO, RESPAWN, BOMB, EVADE, LOCK, INTRO, GAZE, DRILL, HAIL } from './data.js?v=ae5fc6fb';
-import { cloudMesh, scenery } from './scenery.js?v=ae5fc6fb';
-import { rotate } from './boss.js?v=ae5fc6fb';
-import { ironwing, raider, tank, kingfisher, moon } from './jets.js?v=ae5fc6fb';
-import { Mesh } from '../../skies/js/models.js?v=ae5fc6fb';
-import { starfighter, STAR_JETS } from './star.js?v=ae5fc6fb';
-import { GIANTS, seen } from './bosses.js?v=ae5fc6fb';
-import { slope } from './stages.js?v=ae5fc6fb';
-import { SIZES } from './forms.js?v=ae5fc6fb';
-import { skinOf, coatOf, REACH, spinOf, CRAFT, bake, outline } from './skins.js?v=ae5fc6fb';
+import { Camera, basis } from '../../skies/js/camera.js?v=9d5687ab';
+import { RAMP } from '../../skies/js/gl.js?v=9d5687ab';
+import { FX } from '../../survivor3d/js/fxsheet.js?v=9d5687ab';
+import { ALT, EYE, FIELD, FOES, IRONWING, DODGE, SPOUT, TORPEDO, RESPAWN, BOMB, EVADE, LOCK, INTRO, GAZE, DRILL, HAIL } from './data.js?v=9d5687ab';
+import { cloudMesh, scenery } from './scenery.js?v=9d5687ab';
+import { rotate } from './boss.js?v=9d5687ab';
+import { ironwing, raider, tank, kingfisher, moon } from './jets.js?v=9d5687ab';
+import { Mesh } from '../../skies/js/models.js?v=9d5687ab';
+import { starfighter, STAR_JETS } from './star.js?v=9d5687ab';
+import { GIANTS, seen } from './bosses.js?v=9d5687ab';
+import { slope } from './stages.js?v=9d5687ab';
+import { SIZES } from './forms.js?v=9d5687ab';
+import { skinOf, coatOf, REACH, spinOf, CRAFT, bake, outline } from './skins.js?v=9d5687ab';
 export const light = (hex, k) => `#${[1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(v + (255 - v) * k).toString(16).padStart(2, '0'); }).join('')}`;
 const mix = (a, b, k) => a + (b - a) * k; const smooth = (k) => k * k * (3 - 2 * k); const COLOR = { red: [1, 0.32, 0.42], blue: [0.3, 0.72, 1], amber: [0.86, 0.42, 1] }; const SMALL = 0.72; const NEAR = 1; /* 우리 비행기의 크기: 위에서 볼 때 · 3D에서 (사용자 요청 2026-12-30 "1/2 로", 전에는 1.45) */ const BACK = 150; // 3D에서 카메라와 나 사이
 /** 위에서 보다가 나의 뒤로 내려가는 카메라 */
