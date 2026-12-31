@@ -20,6 +20,7 @@ import {
   docSiteHref, isSafeSegment, listDocs, markdownToHtml, readDocText, docsRawPrefix, docExt,
   cachedDocDates, docDeletePath, docDeleteIndex, docDatesNote, fetchDocDates, formatDocDate, formatDocDateFull, sortDocs,
 } from './docs-board.js';
+import { BOARDS } from './api.js';
 import { openReader, readerSrcdoc, unlockSpeech } from './read-view.js';
 import { arrangeDocBack, goDocList, opensInSameWindow, rememberDocScroll, replaceDoc } from './doc-back.js';
 
@@ -374,6 +375,16 @@ function renderDocRead({ view, board, name, fetchFn }) {
   document.title = `${docTitle(name)} 읽기 - ${board.name} - J-Board`;
   openReader({
     host: view, title: docTitle(name), docKey: `${board.slug}/${name}`, onClose: close,
+    // 문서 속 다른 문서 링크: 그 폴더의 문서 게시판에서 이어 읽는다 (없으면 false → 새 창)
+    onLink: (to) => {
+      const folderOf = (b) => { try { return b.docsPath ? cleanDocsPath(b.docsPath) : null; } catch { return null; } };
+      const target = to.slug ? BOARDS.find((b) => b.slug === to.slug)
+        : [board, ...BOARDS].find((b) => folderOf(b) === to.folder);
+      if (!target || !isSafeSegment(to.name) || !canRead(to.name)) return false;
+      unlockSpeech();
+      location.hash = readHref(target.slug, to.name);
+      return true;
+    },
     load: async () => {
       const path = cleanDocsPath(board.docsPath ?? '');
       if (!isSafeSegment(name) || !canRead(name)) throw new DocsError('읽어 줄 수 없는 파일이에요.', { kind: 'badname' });
