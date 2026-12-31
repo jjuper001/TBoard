@@ -1,7 +1,7 @@
 // 2~11판 보스의 설계: 모형에서 잰 숫자(forms.js)에 무기의 종류·체력·쏘는 법·움직임·3D 장면을 더한다. DOM 없음
 // 돌리는 규칙은 boss.js의 Giant, 그리는 것은 scene.js. 새 보스는 여기에 한 덩어리만 더하면 된다
-import { FORMS } from './forms.js?v=f49a6482';
-import { SWING } from './data.js?v=f49a6482';
+import { FORMS } from './forms.js?v=e3136111';
+import { SWING } from './data.js?v=e3136111';
 export const UNIT = 32.6; const EYE = 330; const ALT = 190;
 /** 높이 y에 있는 것이 화면에서 보이는 배율 (나는 높이가 1) */
 export const seen = (y) => EYE / (EYE + ALT - y);
@@ -13,6 +13,7 @@ export const seen = (y) => EYE / (EYE + ALT - y);
  * rounds = 체력 줄마다의 3D: missile · wall · bars(가르는 광선) · crack(숨은 약점 부수기, view = 어느 쪽을 보이나 L R U(배) F(앞) B(뒤), pick = 부술 것)
  * chain = 끝에서부터 한 칸씩 떨어져 나가는 부품의 종류(설국장갑차의 칸, 지네의 마디). 그 칸의 위쪽 무기나 약점이 다 부서지거나, 몸통이 그만큼 깎이면 끊어진다
  * dive = [이만큼마다, 이만큼 동안] 물속으로 숨었다가 다른 자리에서 솟는다 (문어. 평소에는 몸의 3분의 1이 물에 잠겨 있다)
+ * circle = 넓은 터의 제자리에서 우리를 바라보며 싸운다. 땅은 흐르지 않고 우리가 1초에 이만큼씩 둘레를 돈다(보스도 우리 쪽으로 몸을 돌린다). 앞으로 가는 땅 위에서 우리를 보면 뒤로 걷는 것처럼 보이기 때문이다
  * still = 제자리에 서 있고, 우리가 1초에 이만큼(라디안)씩 둘레를 옆으로 돈다 (사용자 요청 2026-12-31). rounds의 orbit = [얼마나, 빠르기] 3D에서도 옆으로 돈다
  * rail = 우리와 같은 쪽으로 선로를 따라 달리며 칸마다 휜다 (판의 rail)
  * muzzle = 광선이 나오는 포구의 자리 { 부품: [x, y, z] } (모형의 laser_… 자리를 쏘는 동작에서 잰 것)
@@ -20,16 +21,17 @@ export const seen = (y) => EYE / (EYE + ALT - y);
  * rounds의 swing = 보스가 도는 대신 우리가 그 초 동안 옆으로 날아간다, eye = 1인칭, until = 약점을 다 부숴야 끝난다 (시간제한 없음)
  * y = 모형의 가운데가 떠 있는 높이, lean = 위에서 볼 때 뒤로 젖힌 만큼, path = 움직임
  */
+const CIRCLE = 0.16; // 제자리의 보스 둘레를 우리가 도는 빠르기(1초에 라디안)
 const SIDE = 2.05; // 열차의 옆면을 비스듬히 뒤에서 보는 각 (π면 바로 뒤, π/2면 바로 옆)
 const S = {
   sea_dragon: {
     name: '해룡', scale: 1.12, y: 14, water: true, hp: 11900, score: 30000, home: 0.62, path: ['sway', 30, 0.42, 0, 0], idle: 'Idle', lock: 'main', gates: [0.68, 0.36],
     parts: [[/^turret_[1-4]$/, 'main', 760, 2500], [/^turret_/, 'gun', 230, 1000], [/^tower$/, 'bridge', 900, 4000], [/^head$/, 'horn', 900, 4000], [/^weak_/, 'weak', 460, 2000, true]],
     moves: [{ do: 'turns', kind: 'main', every: 1.2, fan: 1, more: 1, step: 0.17, speed: 68, color: 'amber', r: 4.4 }, { do: 'shoot', kind: 'gun', burst: 4, gap: 0.13, every: 4.4, speed: 92 }, { do: 'rain', by: 'weak', every: 6, n: 3 }, { do: 'ring', kind: 'bridge', every: 6, n: 20, speed: 56 }, { do: 'fan', kind: 'horn', every: 4.6, fan: 2, step: 0.19, speed: 74 }],
-    rise: true, rounds: ['L', 'R'].map((view) => ({ how: 'crack', view, pick: (p) => (view === 'L' ? p.at[0] > 0 : p.at[0] < 0), act: 'Open', hold: 0.35, swing: SWING.time, eye: true, until: true, far: 150 })),
+    rise: true, circle: CIRCLE, rounds: ['L', 'R'].map((view) => ({ how: 'crack', view, pick: (p) => (view === 'L' ? p.at[0] > 0 : p.at[0] < 0), act: 'Open', hold: 0.35, swing: SWING.time, eye: true, until: true, far: 150 })),
   },
   red_scorpion: {
-    name: '붉은 전갈', scale: 0.86, y: 56, base: 112, walk: 'Walk', muzzle: { claw_l: [2.4, -0.9, 3.96], claw_r: [-2.4, -0.9, 3.96] }, hp: 15600, score: 32000, home: 0.58, path: ['sway', 24, 0.5, 10, 0.31], idle: 'Idle', lock: 'main', gates: [0.67, 0.34],
+    name: '붉은 전갈', circle: CIRCLE, scale: 0.86, y: 112, base: 138, walk: 'Walk', muzzle: { claw_l: [2.4, -0.9, 3.96], claw_r: [-2.4, -0.9, 3.96] }, hp: 15600, score: 32000, home: 0.58, path: ['sway', 24, 0.5, 10, 0.31], idle: 'Idle', lock: 'main', gates: [0.67, 0.34],
     parts: [[/^claw_/, 'claw', 1150, 5000], [/^cannon$/, 'tail', 1200, 6000], [/^turret_[1-4]$/, 'main', 520, 2000], [/^turret_/, 'gun', 260, 1000], [/^weak_[12]$/, 'weak', 620, 3000, true]],
     moves: [{ do: 'ray', kind: 'claw', every: 7.5, first: 3, aim: 'down', turn: 0.16, warn: 1.1, hold: 1.7, w: 6, color: 'green', act: 'ClawLaser' }, { do: 'shoot', kind: 'main', burst: 3, gap: 0.16, every: 3.4, speed: 84 }, { do: 'fan', kind: 'tail', every: 4.2, fan: 3, step: 0.16, speed: 72, color: 'amber', r: 4.2, act: 'TailStretch' }, { do: 'shoot', kind: 'gun', burst: 5, gap: 0.12, every: 4.8, speed: 96 }, { do: 'rain', by: 'weak', every: 7, n: 3, gate: 1 }],
     rounds: [{ how: 'bars', act: 'ClawLaser' }, { how: 'crack', view: 'U', pick: () => true }],
@@ -48,7 +50,7 @@ const S = {
     rounds: [{ how: 'missile', act: 'Fire', swing: 1, orbit: [1.5, 0.45] }, { how: 'crack', view: 'F', pick: () => true, act: 'OpenCover', hold: 0.5, far: 150, swing: 1.4, orbit: [0.6, 0.7] }],
   },
   iron_spider: {
-    name: '무쇠 거미', stride: 1.7, scale: 0.72, y: 66, base: 128, walk: 'Walk', hp: 15400, score: 40000, home: 0.55, path: ['weave', 40, 0.55, 26, 0.41], idle: 'Idle', lock: 'main', gates: [0.67, 0.34], burst: 'poison',
+    name: '무쇠 거미', circle: CIRCLE, stride: 1.7, scale: 0.72, y: 66, base: 128, walk: 'Walk', hp: 15400, score: 40000, home: 0.55, path: ['weave', 40, 0.55, 26, 0.41], idle: 'Idle', lock: 'main', gates: [0.67, 0.34], burst: 'poison',
     parts: [[/^turret_1[1-5]$/, 'main', 620, 2400], [/^turret_(9|10)$/, 'eye', 480, 2000], [/^turret_/, 'gun', 330, 1400], [/^weak_/, 'weak', 1500, 8000, true]],
     moves: [{ do: 'shoot', kind: 'gun', burst: 3, gap: 0.16, every: 4.2, speed: 82 }, { do: 'ring', kind: 'eye', every: 4.4, n: 14, speed: 60, color: 'amber' }, { do: 'rain', by: 'weak', every: 4.8, n: 2, stay: 1.8, r: 15 }, { do: 'turns', kind: 'main', every: 1.5, fan: 2, step: 0.18, speed: 70 }, { do: 'spiral', at: [0, 0], every: 8, first: 5, hold: 2.4, arms: 4, step: 0.17, beat: 0.14, speed: 58, gate: 1 }],
     rounds: [{ how: 'wall' }, { how: 'crack', view: 'U', pick: () => true, act: 'FoldLegs', hold: 1, far: 160 }],
@@ -60,13 +62,13 @@ const S = {
     rounds: [{ how: 'crack', view: 'U', pick: (p) => p.kind === 'door', act: 'OpenDoors', hold: 1.4 }, { how: 'bars', act: 'OpenMouth' }],
   },
   lava_centipede: {
-    name: '용암 지네', stride: 2.1, scale: 1, y: 52, base: 124, walk: 'Walk', hp: 18200, score: 44000, home: 0.4, path: ['weave', 46, 0.52, 34, 0.33], chain: 'seg', idle: 'Idle', lock: 'seg', gates: [0.67, 0.34], burst: 'fire',
+    name: '용암 지네', circle: CIRCLE, stride: 2.1, scale: 1, y: 52, base: 124, walk: 'Walk', hp: 18200, score: 44000, home: 0.4, path: ['weave', 46, 0.52, 34, 0.33], chain: 'seg', idle: 'Idle', lock: 'seg', gates: [0.67, 0.34], burst: 'fire',
     parts: [[/^seg_/, 'seg', 1, 2000], [/^jaw_/, 'jaw', 700, 3500], [/^weak_/, 'weak', 240, 1300, true]],
     moves: [{ do: 'shoot', kind: 'seg', burst: 2, gap: 0.2, every: 5, speed: 80 }, { do: 'pillar', kind: 'seg', every: 8.5, first: 2.5, n: 6, speed: 62, act: 'FirePillar' }, { do: 'rain', by: 'weak', every: 5.2, n: 4 }, { do: 'fan', kind: 'jaw', every: 3.6, fan: 2, step: 0.15, speed: 88 }, { do: 'curtain', every: 8, first: 5, speed: 56 }, { do: 'spiral', at: [0, 4], every: 9, first: 7, hold: 2.6, arms: 3, step: 0.24, beat: 0.11, speed: 66, color: 'amber', gate: 1 }],
     rounds: [{ how: 'crack', view: 'L', pick: (p) => p.at[0] > 0, slide: 0.5, zoom: 1.9, far: 180 }, { how: 'crack', view: 'R', pick: (p) => p.at[0] < 0, slide: 0.5, zoom: 1.9, far: 180 }],
   },
   storm_octopus: {
-    name: '폭풍 문어', scale: 0.6, y: 16, dive: [13, 3.4], muzzle: { tip_1: [4.83, 1.45, 7.12], tip_2: [6.21, 1.8, 5.77], tip_3: [6.1, 1.98, -4.86], tip_4: [5.77, 2.19, -5.74], tip_5: [-5.37, 1.97, 6.47], tip_6: [-5.99, 1.71, 6.1], tip_7: [-6.54, 1.46, -4.18], tip_8: [-5.64, 1.3, -5.44] }, water: true, hp: 19500, score: 48000, home: 0.6, path: ['sway', 22, 0.4, 14, 0.29], idle: 'Idle', lock: 'eye', gates: [0.67, 0.34], burst: 'bolt',
+    name: '폭풍 문어', circle: CIRCLE, scale: 0.6, y: 16, dive: [13, 3.4], muzzle: { tip_1: [4.83, 1.45, 7.12], tip_2: [6.21, 1.8, 5.77], tip_3: [6.1, 1.98, -4.86], tip_4: [5.77, 2.19, -5.74], tip_5: [-5.37, 1.97, 6.47], tip_6: [-5.99, 1.71, 6.1], tip_7: [-6.54, 1.46, -4.18], tip_8: [-5.64, 1.3, -5.44] }, water: true, hp: 19500, score: 48000, home: 0.6, path: ['sway', 22, 0.4, 14, 0.29], idle: 'Idle', lock: 'eye', gates: [0.67, 0.34], burst: 'bolt',
     parts: [[/^tip_/, 'tip', 620, 2600], [/^eye_/, 'eye', 1000, 5000], [/^weak_/, 'weak', 640, 3500, true]],
     moves: [{ do: 'ray', kind: 'tip', every: 8.5, first: 3, aim: 'down', count: 3, turn: 0.18, warn: 1.2, hold: 1.7, w: 5, color: 'cyan', act: 'TipLaser' }, { do: 'fan', kind: 'eye', every: 2.8, fan: 2, more: 1, step: 0.16, speed: 76 }, { do: 'rain', every: 4.2, n: 5, act: 'Slam' }, { do: 'spiral', at: [0, 0], every: 7, first: 4, hold: 2.6, arms: 4, step: 0.19, beat: 0.13, speed: 58, by: 'weak' }, { do: 'curtain', every: 10, first: 8, speed: 54, gate: 1 }],
     rounds: [{ how: 'bars', act: 'TipLaser' }, { how: 'crack', view: 'U', pick: () => true, far: 160 }],

@@ -3,31 +3,31 @@
 //   '#이름'   방: # 뒤 글자가 방 이름. 같은 이름으로 들어온 사람끼리 모이고, 아무도 없으면 그 이름으로 방이 새로 생김
 //            입장 → 대기실(게임·난이도 고르기, 초대 링크) → 게임
 // 방 상태는 채널 tgame-room:<코드>, 게임은 판마다 채널 tgame-<게임>:<코드>:<판 번호> (room.js의 gameChannel)
-import { RoomMeta, GAMES, COUNTS, gameChannel, VOTE_MS, majority } from './room.js?v=f49a6482';
-import { mountPickle } from '../../pickle/js/room-view.js?v=f49a6482';
-import { openPickleGuide } from '../../pickle/js/guide.js?v=f49a6482';
-import { BOT_LEVELS, ENDS, MAX_SEATS as PICKLE_SEATS } from '../../pickle/js/pickle.js?v=f49a6482';
-import { mountDraw, MAX_DRAWERS } from '../../draw/js/room-view.js?v=f49a6482';
-import { CATS, TURNS, SECS, cleanWords, MY_WORDS_MAX } from '../../draw/js/words.js?v=f49a6482';
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=f49a6482';
-import { makeRoomCode, isRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=f49a6482';
-import { createSession } from '../../common/session.js?v=f49a6482';
-import { resolveIdentity, identityBar, memberMark, hostMark } from '../../common/identity.js?v=f49a6482';
-import { isAdmin } from '../../common/auth.js?v=f49a6482';
-import { getClient } from '../../common/supabase.js?v=f49a6482';
-import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=f49a6482';
-import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=f49a6482';
-import { reportResult } from './results.js?v=f49a6482';
-import { mountSudoku } from '../../sudoku/js/coop-view.js?v=f49a6482';
-import { mountLadder } from '../../ladder/js/room-view.js?v=f49a6482';
-import { mountQueens } from '../../queens/js/coop-view.js?v=f49a6482';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=f49a6482';
-import { mountDash } from '../../dash/js/room-view.js?v=f49a6482';
-import { mountSurvivor } from '../../survivor/js/room-view.js?v=f49a6482';
-import { mountStrike } from '../../strike/js/room-view.js?v=f49a6482';
-import { mountSurvivor3D } from '../../survivor3d/js/room.js?v=f49a6482';
-import { mountZip } from '../../zip/js/race-view.js?v=f49a6482';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=f49a6482';
+import { RoomMeta, GAMES, COUNTS, gameChannel, VOTE_MS, majority } from './room.js?v=e3136111';
+import { mountPickle } from '../../pickle/js/room-view.js?v=e3136111';
+import { openPickleGuide } from '../../pickle/js/guide.js?v=e3136111';
+import { BOT_LEVELS, ENDS, MAX_SEATS as PICKLE_SEATS } from '../../pickle/js/pickle.js?v=e3136111';
+import { mountDraw, MAX_DRAWERS } from '../../draw/js/room-view.js?v=e3136111';
+import { CATS, TURNS, SECS, cleanWords, MY_WORDS_MAX } from '../../draw/js/words.js?v=e3136111';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=e3136111';
+import { makeRoomCode, isRoomCode, cleanRoomName, esc, MAX_PLAYERS, ROOM_NAME_MAX } from '../../common/util.js?v=e3136111';
+import { createSession } from '../../common/session.js?v=e3136111';
+import { resolveIdentity, identityBar, memberMark, hostMark } from '../../common/identity.js?v=e3136111';
+import { isAdmin } from '../../common/auth.js?v=e3136111';
+import { getClient } from '../../common/supabase.js?v=e3136111';
+import { markNamed, takeNamed, createRoomPost, postHref } from './arcade.js?v=e3136111';
+import { mountRoomChat, roomChatEnabled } from './room-chat.js?v=e3136111';
+import { reportResult } from './results.js?v=e3136111';
+import { mountSudoku } from '../../sudoku/js/coop-view.js?v=e3136111';
+import { mountLadder } from '../../ladder/js/room-view.js?v=e3136111';
+import { mountQueens } from '../../queens/js/coop-view.js?v=e3136111';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=e3136111';
+import { mountDash } from '../../dash/js/room-view.js?v=e3136111';
+import { mountSurvivor } from '../../survivor/js/room-view.js?v=e3136111';
+import { mountStrike } from '../../strike/js/room-view.js?v=e3136111';
+import { mountSurvivor3D } from '../../survivor3d/js/room.js?v=e3136111';
+import { mountZip } from '../../zip/js/race-view.js?v=e3136111';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=e3136111';
 
 const app = document.getElementById('app');
 const CHOICE_KEY = 'tgame-room-choice';   // 마지막으로 고른 게임·난이도 (localStorage)

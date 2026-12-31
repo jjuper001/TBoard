@@ -1,7 +1,7 @@
 // 보스: 무기를 하나씩 부술 수 있다. DOM 없음. 자리와 숫자는 data.js. 1판 철익은 Ironwing, 2~11판은 Giant가 bosses.js의 설계를 돌린다
-import { IRONWING, CREW, STRAFE, DODGE, ALT } from './data.js?v=f49a6482';
-import { GIANTS, UNIT, seen } from './bosses.js?v=f49a6482';
-import { bend } from './stages.js?v=f49a6482';
+import { IRONWING, CREW, STRAFE, DODGE, ALT } from './data.js?v=e3136111';
+import { GIANTS, UNIT, seen } from './bosses.js?v=e3136111';
+import { bend } from './stages.js?v=e3136111';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)); const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 class Boss {
   constructor(stage, data) {
@@ -82,13 +82,13 @@ export class Giant extends Boss {
   rearOf(z) { return z * this.unit * seen(this.high); }
   /** 선로를 따라 휜 만큼: 모형의 z에 있는 칸이 가운데보다 옆으로 가 있는 길이 */
   sag(z) { if (!this.data.rail) return 0; const { plan, cam } = this.stage; const c = cam.z - this.v / seen(this.high); return bend(plan, c - z * this.unit) - bend(plan, c); }
-  /** 세상에서 바라보는 쪽. 제자리에 선 보스(still)는 늘 같고, 화면에서는 우리가 둘레를 돈 만큼 돌아 보인다 */
-  get face() { return this.data.rail ? Math.PI : 0; }
+  /** 그릴 때 세상을 얼마나 돌리나 (turn = 지금 그리는 몸의 방향). still은 몸이 세상에 서 있고 화면에서 돌아 보이고, circle은 화면에서 늘 우리를 보며 세상 쪽에서 몸을 돌린다. swing = 우리가 옆으로 나간 장면 */
+  spin(turn, swing) { return this.data.still ? -turn : (this.wheel ?? 0) - (swing ? turn - this.turn : 0); }
   /** 옆으로 나갈 때인가: 선로가 그 약점이 있는 쪽으로 휘고 있을 때. 처음에는 휘는 쪽을 고르고, 두 번째는 조금 기다린다 */
   get heading() { const { plan, cam } = this.stage; return bend(plan, cam.z - 260) < bend(plan, cam.z) ? 0 : 1; }
   late() { if (!this.data.rail || this.side === undefined || this.heading !== this.side) return false; this.asked ??= this.t; return this.t - this.asked < 5; }
   /** 물속에서 떠오르며 나타난다 */
-  step(dt) { if (!this.data.rise || this.entered || this.dead) { super.step(dt); return; } const s = this.stage; const was = this.t; this.t += dt; const k = Math.min(1, this.t / 2.6); this.v = this.home + 20 * (1 - k); this.high = this.data.y - (1 - k) ** 2 * 95; this.seat(); if (!s.mirror && Math.floor(was * 7) !== Math.floor(this.t * 7) && k < 0.95) { const n = Math.floor(this.t * 7); s.emit('splash', { u: this.u + (n % 2 ? 1 : -1) * (12 + (n % 3) * 9), v: this.v + 80 - ((n * 47) % 160) }); } if (k >= 1) { this.entered = true; this.t = 0; this.high = this.data.y; s.emit('fight'); } }
+  step(dt) { if (this.data.rail && !this.entered && !this.dead) { this.t += dt; this.sway(dt); this.seat(); if (this.v <= this.home + 6 || this.t > 4) { this.entered = true; this.t = 0; this.stage.emit('fight'); } return; } /* 열차는 들어올 때도 선로 위로 */ if (!this.data.rise || this.entered || this.dead) { super.step(dt); return; } const s = this.stage; const was = this.t; this.t += dt; const k = Math.min(1, this.t / 2.6); this.v = this.home + 20 * (1 - k); this.high = this.data.y - (1 - k) ** 2 * 95; this.seat(); if (!s.mirror && Math.floor(was * 7) !== Math.floor(this.t * 7) && k < 0.95) { const n = Math.floor(this.t * 7); s.emit('splash', { u: this.u + (n % 2 ? 1 : -1) * (12 + (n % 3) * 9), v: this.v + 80 - ((n * 47) % 160) }); } if (k >= 1) { this.entered = true; this.t = 0; this.high = this.data.y; s.emit('fight'); } }
   get home() { const { H } = this.stage; if (this.data.rail) return H * (0.04 + 0.08 * Math.sin(this.t * 0.4)) - this.rearOf(this.rear); if (this.data.path[0] === 'slide') { const k0 = this.unit * seen(this.high); const l = this.data.form.size[1][2] * k0; const back = this.rear * k0; const k = 0.5 - 0.5 * Math.cos((this.t / this.data.path[1]) * Math.PI * 2); return H * 0.12 + l + (Math.min(H * 0.12 + l, H * 0.62 + back) - (H * 0.12 + l)) * (this.entered ? k : 0); } return Math.max(H * this.data.home, H - 118); }
   /** 모형 자리 → 화면 자리 (높이와 기울기를 본다) */
   spot(at) { const { unit } = this; const [x, y, z] = rotate(at, this.turn, this.data.lean); const k = seen(this.high + y * unit); const k0 = seen(this.high); return [(this.u / k0 + x * unit + this.sag(at[2])) * k, (this.v / k0 - z * unit) * k]; }
@@ -98,9 +98,10 @@ export class Giant extends Boss {
   diving(dt) { const [every, long] = this.data.dive; const s = this.stage; const want = this.entered && !this.dead && !(this.stun > 0) && s.mode === 'boss' && s.k3 === 0 && this.t % every > every - long; const was = this.sunk ?? 0; this.sunk = clamp(was + (want ? dt : -dt) / 0.8, 0, 1); if ((was > 0.5) !== (this.sunk > 0.5)) { for (let i = 0; i < 6; i++) s.emit('spout', { u: this.u + Math.cos(i * 1.05) * 40, v: this.v + Math.sin(i * 1.05) * 34 }); if (want) s.rain(2 + Math.round(s.grade * 3)); } const k = this.sunk; this.high = this.data.y - k * k * (3 - 2 * k) * 120; }
   open() { if (this.under) return []; const l = super.open(); if (l[0]?.body) return l; const { H } = this.stage; const near = l.filter((p) => p.v < H - 4 && p.v > -H); return near.length ? near : [{ part: true, body: true, u: this.u, v: Math.min(this.v, H - 20), r: 14 }]; }
   sway(dt) {
+    if (this.data.circle && this.entered && this.stage.mode === 'boss' && this.stage.k3 === 0) this.wheel = (this.wheel ?? 0) + this.data.circle * dt * Math.min(1, this.t / 3); // 3D에 있는 동안은 멈춘다
     const [kind, a, w, b = 0, w2 = 0] = this.data.path; const { t } = this; const u = this.u; if (this.data.rail) { const { cam, plan, x0 } = this.stage; this.v = ease(this.v, this.home, 1.3, dt); this.u = (x0 + bend(plan, cam.z - this.v / seen(this.high)) - cam.x) * seen(this.high); } else if (kind === 'slide') { this.v = ease(this.v, this.home, 3, dt); this.u = Math.sin(t * 0.21) * 9; } else { this.u = kind === 'dash' ? Math.sin(t * w) * a + Math.sin(t * w * 2.7) * a * 0.22 : Math.sin(t * w) * a; this.v += Math.cos(t * w2) * b * w2 * dt; }
     if (this.data.dive) this.diving(dt); if (kind === 'weave') this.turn = Math.cos(t * w) * 0.3; if (this.data.sky && kind !== 'spin') this.bank = ease(this.bank, clamp((this.u - u) / (dt || 1) / 60, -1, 1) * -0.4, 3, dt);
-    if (this.data.still) { const k = Math.max(0, t - 1.2); this.turn = this.data.still * (k - 1.5 * (1 - Math.exp(-k / 1.5))); } this.sucks = Math.max(0, (this.sucks ?? 0) - dt); if (this.act && (this.act.t += dt) > (this.act.len ?? 2)) this.act = null; if (this.data.floor !== false && !this.data.sky && !this.data.water) this.high = ease(this.high, this.data.y + this.stage.floor(this.u, this.v) * 0.75, 2.2, dt);
+    if (this.data.still) { const k = Math.max(0, t - 1.2); this.turn = this.data.still * (k - 1.5 * (1 - Math.exp(-k / 1.5))); } this.sucks = Math.max(0, (this.sucks ?? 0) - dt); if (this.act && (this.act.t += dt) > (this.act.len ?? 2)) this.act = null; if (this.data.floor !== false && !this.data.sky && !this.data.water) { const { plan } = this.stage; const g = this.stage.floor(this.u, this.v); this.high = ease(this.high, typeof plan.open === 'number' ? g - this.data.form.size[0][1] * this.unit : this.data.y + g * 0.75, 2.2, dt); } // 너른 벌판에서는 발이 땅에 딱 닿게
   }
   /** 가라앉거나 떨어진다 */
   sink(dt) { this.v -= 5 * dt; this.deep = (this.deep ?? 0) + dt * (this.data.sky ? 26 : 9); this.bank += dt * 0.07; }

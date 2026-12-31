@@ -1,17 +1,17 @@
 // 규칙(rules.js)을 1945 FF의 그리기(skies/js/render.js)에 맞춰 옮긴다: 화면 자리 → 세상 자리, 보스 부품, 이펙트, 3D로 바뀌는 카메라. 규칙은 읽기만 한다
-import { Camera, basis } from '../../skies/js/camera.js?v=f49a6482';
-import { RAMP } from '../../skies/js/gl.js?v=f49a6482';
-import { FX } from '../../survivor3d/js/fxsheet.js?v=f49a6482';
-import { ALT, EYE, FIELD, FOES, IRONWING, DODGE, SPOUT, TORPEDO, RESPAWN, BOMB, EVADE, LOCK, INTRO } from './data.js?v=f49a6482';
-import { cloudMesh, scenery } from './scenery.js?v=f49a6482';
-import { rotate } from './boss.js?v=f49a6482';
-import { ironwing, raider, tank, kingfisher, moon } from './jets.js?v=f49a6482';
-import { Mesh } from '../../skies/js/models.js?v=f49a6482';
-import { starfighter, STAR_JETS } from './star.js?v=f49a6482';
-import { GIANTS, seen } from './bosses.js?v=f49a6482';
-import { slope } from './stages.js?v=f49a6482';
-import { SIZES } from './forms.js?v=f49a6482';
-import { skinOf, REACH, spinOf, CRAFT, bake, outline } from './skins.js?v=f49a6482';
+import { Camera, basis } from '../../skies/js/camera.js?v=e3136111';
+import { RAMP } from '../../skies/js/gl.js?v=e3136111';
+import { FX } from '../../survivor3d/js/fxsheet.js?v=e3136111';
+import { ALT, EYE, FIELD, FOES, IRONWING, DODGE, SPOUT, TORPEDO, RESPAWN, BOMB, EVADE, LOCK, INTRO } from './data.js?v=e3136111';
+import { cloudMesh, scenery } from './scenery.js?v=e3136111';
+import { rotate } from './boss.js?v=e3136111';
+import { ironwing, raider, tank, kingfisher, moon } from './jets.js?v=e3136111';
+import { Mesh } from '../../skies/js/models.js?v=e3136111';
+import { starfighter, STAR_JETS } from './star.js?v=e3136111';
+import { GIANTS, seen } from './bosses.js?v=e3136111';
+import { slope } from './stages.js?v=e3136111';
+import { SIZES } from './forms.js?v=e3136111';
+import { skinOf, REACH, spinOf, CRAFT, bake, outline } from './skins.js?v=e3136111';
 export const light = (hex, k) => `#${[1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(v + (255 - v) * k).toString(16).padStart(2, '0'); }).join('')}`;
 const mix = (a, b, k) => a + (b - a) * k; const smooth = (k) => k * k * (3 - 2 * k); const COLOR = { red: [1, 0.32, 0.42], blue: [0.3, 0.72, 1], amber: [0.86, 0.42, 1] }; const SMALL = 0.72; const NEAR = 1; /* 우리 비행기의 크기: 위에서 볼 때 · 3D에서 (사용자 요청 2026-12-30 "1/2 로", 전에는 1.45) */ const BACK = 150; // 3D에서 카메라와 나 사이
 /** 위에서 보다가 나의 뒤로 내려가는 카메라 */
@@ -82,7 +82,7 @@ export class Scene {
   k() { return smooth(this.s.k3); }
   /** 옆으로 날아가는 장면(rounds의 swing): 보스는 그대로 있고 우리가 돈다. 3D의 자리는 모두 '보스가 돌아서고 우리는 제자리'로 계산한 뒤, 마지막에 보스를 가운데로 통째로 거꾸로 돌린다(out). 규칙은 그대로다 */
   setSwing() {
-    const { s } = this; const show = s.round?.show; this.g = 0; const b = s.boss; if (!b?.data.form || !(b.data.still || (show?.swing && s.k3))) return; const B = this.boss(); this.g = -(B.turn - b.face); const a = this.world(s.boss.u, s.boss.v, s.boss.high); this.axis = B.c; this.move = [a[0] - this.axis[0], a[2] - this.axis[2]];
+    const { s } = this; const show = s.round?.show; this.g = 0; const b = s.boss; const swing = show?.swing && s.k3 > 0; if (!b?.data.form || !(b.data.still || b.data.circle || swing)) return; const B = this.boss(); this.g = b.spin(B.turn, swing); const a = this.world(s.boss.u, s.boss.v, s.boss.high); this.axis = B.c; this.move = [a[0] - this.axis[0], a[2] - this.axis[2]];
   }
   spin(v) { return this.g ? rotate(v, this.g) : v; }
   out(p) { if (!this.g) return p; const { axis: c, move: m } = this; const [x, y, z] = rotate([p[0] - c[0], p[1] - c[1], p[2] - c[2]], this.g); return [x + c[0] + m[0], y + c[1], z + c[2] + m[1]]; }
@@ -230,7 +230,7 @@ export class Scene {
   }
   /** 판의 풍경: 받은 무대 모형을 늘어놓는다. 3D에서는 지나갈 길을 비운다 */
   lay(sky, s, k) {
-    const { cam } = s; const { scene } = s.plan; const half = (EYE + ALT) / EYE * Math.max(FIELD.w, (s.H * this.r.w) / this.r.h) + 20; const around = s.boss?.data.still; const wide = s.H * 1.6 + 90 + (around ? 90 : 0); /* 둘레를 도는 보스전은 어느 쪽이든 보인다 */ const { props, swirls, clouds } = scenery(s.plan, s.land, { x0: cam.x, base: s.x0, z: cam.z, t: this.time }, mix(wide, 1050, k), mix(wide, this.g ? 460 : 60, k), mix(around ? wide : half, around ? 420 : 300, k)); const rig = this.rigs[scene.kit]; const reefs = []; sky.swirls = swirls.filter((o) => k < 0.5 || o[1] < cam.z - 90).sort((a, b) => Math.abs(a[1] - cam.z) - Math.abs(b[1] - cam.z));
+    const { cam } = s; const { scene } = s.plan; const half = (EYE + ALT) / EYE * Math.max(FIELD.w, (s.H * this.r.w) / this.r.h) + 20; const around = s.boss?.data.still || s.boss?.data.circle; const wide = s.H * 1.6 + 90 + (around ? 90 : 0); /* 둘레를 도는 보스전은 어느 쪽이든 보인다 */ const { props, swirls, clouds } = scenery(s.plan, s.land, { x0: cam.x, base: s.x0, z: cam.z, t: this.time }, mix(wide, 1050, k), mix(wide, s.boss?.data.circle ? 1050 : this.g ? 460 : 60, k), mix(around ? wide : half, s.boss?.data.circle ? 1050 : around ? 420 : 300, k)); const rig = this.rigs[scene.kit]; const reefs = []; sky.swirls = swirls.filter((o) => k < 0.5 || o[1] < cam.z - 90).sort((a, b) => Math.abs(a[1] - cam.z) - Math.abs(b[1] - cam.z));
     for (const o of props) {
       const x = o.x - cam.x; const w = o.wide ?? 34; let down = !o.flat && !o.line && Math.abs(x) - w < 78 ? k * 260 : 0; if (o.line && k > 0.5) down = 0; if (down > 250) continue; 
       const c = Math.cos(o.yaw ?? 0) * o.scale; const n = Math.sin(o.yaw ?? 0) * o.scale; const name = `${scene.kit}:${o.name}`; if (!rig) continue; sky.extra.push({ model: name, m: [c, 0, -n, 0, 0, o.scale * (o.tall ?? 1), 0, 0, n * (o.broad ?? 1), 0, c * (o.broad ?? 1), 0, o.x, o.y - down, o.z, 1], fill: scene.city ? 0.12 : 0.18 }); if (o.reef && !(k > 0.3 && down)) reefs.push([o.x, o.z, o.reef, 0]);

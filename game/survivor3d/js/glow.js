@@ -1,11 +1,11 @@
 // 이어지는 이펙트: 독·불·방패·날아가는 마법·보스의 둘레와 기술 준비·특별 스테이지·횃불·돌아다니는 동물. 한 번 나오는 것(fx.js의 Effects)과 함께 먼 것부터 늘어놓는다. DOM·WebGL 없음
 // 하나 = 숫자 16개: 자리 3 · 몇째 장 · 그림 자리 4 · 너비·높이·진하기·0 · 뻗은 쪽 3 · 그것을 쓰는가
-import { grow } from '../../survivor/js/codec.js?v=f49a6482';
-import { BOSS_WALL } from '../../survivor/js/data.js?v=f49a6482';
-import { MOVES } from '../../survivor/js/boss.js?v=f49a6482';
-import { weakShot, weakZone, weakFx } from '../../survivor/js/crowd.js?v=f49a6482';
-import { cut, middle, looping, sheetOf, styleOf, STYLE } from './fx.js?v=f49a6482';
-import { height } from './camera.js?v=f49a6482';
+import { grow } from '../../survivor/js/codec.js?v=e3136111';
+import { BOSS_WALL } from '../../survivor/js/data.js?v=e3136111';
+import { MOVES } from '../../survivor/js/boss.js?v=e3136111';
+import { weakShot, weakZone, weakFx } from '../../survivor/js/crowd.js?v=e3136111';
+import { cut, middle, looping, sheetOf, styleOf, STYLE } from './fx.js?v=e3136111';
+import { height } from './camera.js?v=e3136111';
 
 const TAU = Math.PI * 2; const FALL = new Set(['missile', 'chase', 'cage']);
 /** 날아가는 마법 → [pixelfx 그림, 크기, 카메라를 보고 서는가]. 무기는 arms.js */

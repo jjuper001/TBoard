@@ -1,5 +1,5 @@
 // 새 비행기 슈팅의 소리: 받은 파일(snd/, CC0)을 틀고, 파일이 없는 소리나 못 받은 소리는 1945 FF의 만든 소리(skies/js/sound.js)로 대신한다
-import * as synth from '../../skies/js/sound.js?v=f49a6482';
+import * as synth from '../../skies/js/sound.js?v=e3136111';
 /** 되풀이하는 곡: 이름(판의 music) → 파일과 한 바퀴 길이(초). 앞뒤로 PAD초씩 이어진 소리가 덧붙어 있어 가운데만 돌리면 틈이 없다 */
 export const PAD = 0.3; export const LOOPS = { forest: { file: 'stage', length: 38.4, vol: 0.62 }, boss: { file: 'boss', length: 588000 / 44100, vol: 0.66 } };
 /** 한 번 나는 소리: [파일, 크기, 가장 짧은 틈(초), 더할 것 { times 되풀이, step 되풀이 틈, cut 이만큼만, vary 높낮이 섞기, also 만든 소리도 함께 }] */
@@ -22,6 +22,8 @@ function tune() {
   if (now) { now.gain.gain.setTargetAtTime(0, t, 0.12); now.source.stop(t + 0.7); now = null; } if (!want) return;
   const source = ctx.createBufferSource(); const gain = ctx.createGain(); source.buffer = ready(loop.file); source.loop = true; source.loopStart = PAD / 2; source.loopEnd = PAD / 2 + loop.length; gain.gain.value = loop.vol; source.connect(gain).connect(g.musicOut); source.start(t, PAD); now = { name: want, source, gain };
 }
+/** 소리를 틀 수 있는데 아직 준비가 덜 됐나 */
+export const pending = () => !!synth.graph() && Object.values(state).some((v) => v === '받는 중');
 export const playing = () => now?.name ?? null;
 export const setSound = (v) => { on = v; synth.setSound(v); }; export const setMusic = (v) => { musicOn = v; synth.setMusic(v); tune(); };
 export function playMusic(name, heat = 0.5) { warm = heat; if (track !== name) { track = name; tune(); } else if (!LOOPS[name] || state[LOOPS[name].file] === '없음') synth.playMusic(name, heat); }

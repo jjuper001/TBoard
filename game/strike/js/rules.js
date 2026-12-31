@@ -1,9 +1,10 @@
 // 새 비행기 슈팅 게임의 규칙: 위에서 보며 싸우다가 보스전 중에 3D로 바뀌어 피한다. DOM·WebGL 없음, 시드가 같으면 같은 판
 // 위에서 볼 때의 자리 u(오른쪽)·v(위)는 화면 기준. 3D에서는 x(오른쪽)·y(위)와 나까지의 거리 d
-import { random } from '../../skies/js/land.js?v=f49a6482';
-import { CREW, FIELD, SCROLL, RUSH, GRAZE, HELP, EXTEND, ALT, EYE, ME, JETS, ROCKET, SPECIAL, BOMB, EVADE, LOCK, AGAIN, GROW, TEMPO, FOES, STAGE1, DODGE, STRAFE, SWING, TORPEDO, RESPAWN, BARS, GRADE, SPOUT } from './data.js?v=f49a6482';
-import { BOSSES } from './boss.js?v=f49a6482';
-import { bend } from './stages.js?v=f49a6482';
+import { random } from '../../skies/js/land.js?v=e3136111';
+import { CREW, FIELD, SCROLL, RUSH, GRAZE, HELP, EXTEND, ALT, EYE, ME, JETS, ROCKET, SPECIAL, BOMB, EVADE, LOCK, AGAIN, GROW, TEMPO, FOES, STAGE1, DODGE, STRAFE, SWING, TORPEDO, RESPAWN, BARS, GRADE, SPOUT } from './data.js?v=e3136111';
+import { BOSSES } from './boss.js?v=e3136111';
+import { bend } from './stages.js?v=e3136111';
+import { GIANTS } from './bosses.js?v=e3136111';
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)); const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)); const W = FIELD.w; const SURFACE = EYE / (EYE + ALT); // 바다에 있는 것이 화면에서 보이는 배율
 
 export class Stage {
@@ -14,7 +15,7 @@ export class Stage {
     this.index = index; this.players = Array.from({ length: crew }, (_, i) => ({ i, craft: crafts[i], jet: JETS[crafts[i]], u: (i - (crew - 1) / 2) * 40, v: -H * 0.62, x: 0, y: 0, lives: ME.lives, bombs: JETS[crafts[i]].bombs ?? ME.bombs, power: 1, nimble: 0, cd: 0, fill: 1, press: 0, roll: null, side: 1, safe: 1.5, gun: 0, wait: 1, bank: 0, pitch: 0, hurt: 0, points: 0, down: false, downs: 0, chute: null, loop: null, fresh: null, remote: false, to: null })); const { score = 0, ...rest } = carry; this.score = this.from = score; Object.assign(this.p, rest); this.cam = this.place(plan.path); this.x0 = this.cam.x; this.cam.x += bend(plan, this.cam.z); this.coast();
   }
   /** 보스와 싸울 빈 터가 시작되는 줄: 보스가 나올 때쯤 막 들어서게. plan.open이 'sea'면 거기서부터 넓은 바다가 된다 */
-  coast() { const { land, plan } = this; if (!('shore' in land)) return; land.mouth = plan.scene ? this.cam.z - SCROLL * Math.max(0, plan.boss - this.t + this.intro) + this.H * 1.6 : null; land.shore = plan.open === 'sea' ? land.mouth : null; }
+  coast() { const { land, plan } = this; if (!('shore' in land)) return; const { data } = GIANTS[plan.foe] ? { data: GIANTS[plan.foe] } : {}; const stay = data?.still || data?.circle; /* 제자리에 있는 보스는 땅이 멈추므로, 들어선 곳이 3D에서도 안 닿을 만큼 더 깊이 들어가서 만난다 */ land.mouth = plan.scene ? this.cam.z - SCROLL * Math.max(0, plan.boss - this.t + this.intro) + this.H * 1.6 + (stay ? 560 : 220) : null; land.shore = plan.open ? land.mouth : null; land.plain = typeof plan.open === 'number' ? plan.open : null; }
   /** 바다와 숲이 번갈아 지나가는 길을 고른다 */
   place(path) { let best = null; let top = -1e9; for (let i = 0; i < 40; i++) { const x = Math.floor(this.rnd() * 8192); const z = Math.floor(this.rnd() * 8192); let sea = 0; let turn = 0; let was = null; let high = 0; for (let k = 0; k < 70; k++) { const h = this.land.ground(x, z - k * 80); const w = h < 1; if (w) sea++; if (was !== null && was !== w) turn++; was = w; high = Math.max(high, h); } if (path === 'sea') for (const q of [-150, -70, 70, 150]) for (let k = 0; k < 150; k += 3) if (!this.land.water(x + q, z - k * 80)) sea--; const s = path === 'sea' ? sea : turn * 3 - Math.abs(sea - 38) - Math.max(0, high - 110) * 0.5 + this.shine(x, z) * 0.9; if (s > top) { top = s; best = { x, z }; } } return best; }
   /** 출격 장면에서 볼 쪽(해가 있는 왼쪽 앞)에 물이 얼마나 있나 0~12 */
@@ -30,7 +31,7 @@ export class Stage {
   /** 노리는 사람: 한 번 고르면 그 사람이 떨어질 때까지. o.who을 지우면 다시 고른다 */
   target(o) { const l = this.players; if (l.length === 1) return l[0]; if (o.who == null || l[o.who].down || l[o.who].away) { const a = this.alive; if (!a.length) return this.p; o.who = a[Math.floor(this.rnd() * a.length)].i; } return l[o.who]; }
   /** 앞으로 간다. 보스와 싸울 때는 더 빨리 */
-  flow(dt) { if (this.boss?.entered && this.land.mouth && (this.three || this.land.mouth > this.cam.z + this.H * 1.6 + 150)) { this.land.mouth = 1e9; if (this.land.shore) this.land.shore = 1e9; } /* 들어선 곳이 화면 뒤로 다 지나가면, 이제부터는 어디를 봐도 빈 터 */ const side = this.three && this.round.show.swing; this.pace = ease(this.pace, side && this.round.show.eye ? SWING.pace : this.mode === 'fly' ? SCROLL : this.boss?.data.still ? 0 : RUSH, side ? 1.6 : 0.8, dt); this.cam.z -= this.pace * dt; if (this.plan.rail) this.cam.x = this.x0 + bend(this.plan, this.cam.z); /* 굽이치는 선로를 따라간다 */ } // 옆에서 볼 때는 보스가 뱃머리 쪽으로 가는 것으로 보이게
+  flow(dt) { if (this.boss?.entered && this.land.mouth && (this.three || this.land.mouth > this.cam.z + this.H * 1.6 + 150)) { this.land.mouth = 1e9; if (this.land.shore) this.land.shore = 1e9; } /* 들어선 곳이 화면 뒤로 다 지나가면, 이제부터는 어디를 봐도 빈 터 */ const side = this.three && this.round.show.swing; this.pace = ease(this.pace, side && this.round.show.eye ? SWING.pace : this.mode === 'fly' ? SCROLL : this.boss?.data.still || this.boss?.data.circle ? 0 : RUSH, side ? 1.6 : 0.8, dt); this.cam.z -= this.pace * dt; if (this.plan.rail) this.cam.x = this.x0 + bend(this.plan, this.cam.z); /* 굽이치는 선로를 따라간다 */ } // 옆에서 볼 때는 보스가 뱃머리 쪽으로 가는 것으로 보이게
   /** 3D로 바뀌고 돌아오는 데 걸리는 시간 */
   get turning() { return this.round?.show.swing ?? DODGE.turn; }
   add(n, by) { this.score += n; if (by !== undefined) this.players[by].points += n; if (this.done || this.over || !(this.score - this.from >= EXTEND[this.ext] * this.scale(0.9))) return; this.ext++; for (const p of this.alive) p.lives = Math.min(6, p.lives + 1); this.emit('extend', { u: this.p.u, v: this.p.v }); }

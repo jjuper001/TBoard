@@ -3,20 +3,20 @@
 // - 준비·출발·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (race.js)
 // - 달리기는 각자 자기 기기에서 돈다. 길은 시드가 같아 모두 같고, 서로 부딪히지 않는다
 // - 친구의 자리는 기기끼리 직접 연결(survivor/js/net.js)로 1초에 10번. 연결이 안 돼도 게임과 결과는 그대로 되고, 친구 모습만 안 보인다
-import { HEROES } from './data.js?v=f49a6482';
-import { Run } from './run.js?v=f49a6482';
-import { DashRace, MAX_RUNNERS, COUNT_SEC } from './race.js?v=f49a6482';
-import { makeStage, STAGE_HTML, fmt } from './play.js?v=f49a6482';
-import { poseOf } from './render.js?v=f49a6482';
-import { Ghost, Trail, POSES, SAMPLE_MS } from './ghost.js?v=f49a6482';
-import { heroGrid, heroInfo, face, paintFaces, soundButtons, soundClick, HOW } from './ui.js?v=f49a6482';
-import * as store from './storage.js?v=f49a6482';
-import * as sound from './sound.js?v=f49a6482';
-import { openLinks } from '../../survivor/js/net.js?v=f49a6482';
-import { netPanel, takenHTML } from '../../survivor/js/net-view.js?v=f49a6482';
-import { esc } from '../../common/util.js?v=f49a6482';
-import { createSession } from '../../common/session.js?v=f49a6482';
-import { createFinisher, dashResult } from '../../play/js/results.js?v=f49a6482';
+import { HEROES } from './data.js?v=e3136111';
+import { Run } from './run.js?v=e3136111';
+import { DashRace, MAX_RUNNERS, COUNT_SEC } from './race.js?v=e3136111';
+import { makeStage, STAGE_HTML, fmt } from './play.js?v=e3136111';
+import { poseOf } from './render.js?v=e3136111';
+import { Ghost, Trail, POSES, SAMPLE_MS } from './ghost.js?v=e3136111';
+import { heroGrid, heroInfo, face, paintFaces, soundButtons, soundClick, HOW } from './ui.js?v=e3136111';
+import * as store from './storage.js?v=e3136111';
+import * as sound from './sound.js?v=e3136111';
+import { openLinks } from '../../survivor/js/net.js?v=e3136111';
+import { netPanel, takenHTML } from '../../survivor/js/net-view.js?v=e3136111';
+import { esc } from '../../common/util.js?v=e3136111';
+import { createSession } from '../../common/session.js?v=e3136111';
+import { createFinisher, dashResult } from '../../play/js/results.js?v=e3136111';
 
 const DRAFT = { near: 30, far: 190, hold: 700 }; // 바람 타기: 친구 바로 뒤 이 거리(화면 단위)에 이만큼(밀리초) 붙어 있으면 조금 빨라진다
 const GONE_MS = 10000;     // 방에서 이만큼 안 보이면 거기까지 달린 것으로

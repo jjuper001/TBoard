@@ -1,5 +1,5 @@
 // 1인칭 조종석 (옆으로 날아가 약점을 부수는 장면, bosses.js의 swing): 1945 FF의 조종석을 빌려 아래에 낮게 깔고, 가운데에는 조준기만 둔다
-import { Cockpit, Pix } from '../../skies/js/cockpit.js?v=f49a6482';
+import { Cockpit, Pix } from '../../skies/js/cockpit.js?v=e3136111';
 const GREEN = '#3df0a4'; const HOT = '#ffd21f';
 class Panel extends Cockpit { glass() {} }
 export class Cabin {

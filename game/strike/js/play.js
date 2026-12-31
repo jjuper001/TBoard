@@ -1,17 +1,17 @@
 // 새 비행기 슈팅 게임의 화면 부품: 조작·글자·소리·모형 받기. 혼자(app.js)와 같이(room-view.js)가 같이 쓴다
-import { makeLand } from '../../skies/js/land.js?v=f49a6482';
-import { Renderer } from '../../skies/js/render.js?v=f49a6482';
-import * as sound from './audio.js?v=f49a6482';
-import { Rig } from './rig.js?v=f49a6482';
-import { GIANTS } from './bosses.js?v=f49a6482';
-import { CRAFT } from './skins.js?v=f49a6482';
-import { FX_SIZES } from '../../survivor3d/js/fxsheet.js?v=f49a6482';
-import { esc, isTypingTarget } from '../../common/util.js?v=f49a6482';
-import { Scene, light } from './scene.js?v=f49a6482';
-import { Cabin } from './cabin.js?v=f49a6482';
-import { readGlb, picture } from './glb.js?v=f49a6482';
-import { STAGE1, IRONWING, SIZE, DODGE, FIELD, JETS } from './data.js?v=f49a6482';
-import * as store from './store.js?v=f49a6482';
+import { makeLand } from '../../skies/js/land.js?v=e3136111';
+import { Renderer } from '../../skies/js/render.js?v=e3136111';
+import * as sound from './audio.js?v=e3136111';
+import { Rig } from './rig.js?v=e3136111';
+import { GIANTS } from './bosses.js?v=e3136111';
+import { CRAFT } from './skins.js?v=e3136111';
+import { FX_SIZES } from '../../survivor3d/js/fxsheet.js?v=e3136111';
+import { esc, isTypingTarget } from '../../common/util.js?v=e3136111';
+import { Scene, light } from './scene.js?v=e3136111';
+import { Cabin } from './cabin.js?v=e3136111';
+import { readGlb, picture } from './glb.js?v=e3136111';
+import { STAGE1, IRONWING, SIZE, DODGE, FIELD, JETS } from './data.js?v=e3136111';
+import * as store from './store.js?v=e3136111';
 
 export const NAME = '새 비행기 슈팅';
 export const TEST = new URLSearchParams(location.search).has('local'); export const isOpen = (p) => TEST || p.ready !== false;
@@ -24,6 +24,8 @@ export const jetIcon = (i) => `<i class="jet-pic" style="--i:${i}" aria-hidden="
 /** 소리·음악 단추와 누르기 */
 export const sounds = () => { const s = store.load(); return `<button data-a="music" aria-pressed="${s.music}" aria-label="배경음악">${s.music ? '🎵' : '🔇'}</button><button data-a="sound" aria-pressed="${s.sound}" aria-label="효과음">${s.sound ? '🔊' : '🔈'}</button>`; };
 export function soundClick(root, a) { if (a !== 'sound' && a !== 'music') return false; const v = !store.load()[a]; store.save({ [a]: v }); (a === 'sound' ? sound.setSound : sound.setMusic)(v); for (const b of root.querySelectorAll(`[data-a="${a}"]`)) { b.textContent = a === 'sound' ? (v ? '🔊' : '🔈') : v ? '🎵' : '🔇'; b.setAttribute('aria-pressed', v); } return true; }
+const LOAD_MS = 45000; /** 받는 동안의 화면 */
+export const loadingHTML = (p) => `<div class="menu loading"><h1>${p.id}판</h1><p class="best">${p.name}</p><p>출격 준비 중…</p><div class="load" role="progressbar" aria-label="준비"><i></i></div></div>`;
 const lands = new Map(); export const landReady = (p) => lands.has(p.id); export const landOf = (p) => { if (!lands.has(p.id)) lands.set(p.id, makeLand(p.land.seed, undefined, p.land)); return lands.get(p.id); };
 /**
  * @param {HTMLElement} root .strike 상자
@@ -113,7 +115,13 @@ function fetchStage(plan) { const files = filesOf(plan); scene.want = new Set(fi
 const cabin = new Cabin(); let coin = null; function again(n, stop = '그만하기') { if (n === coin) return; if (n === null) { coin = null; screenOf().innerHTML = ''; return; } const first = coin === null; coin = n; if (first) screenOf().innerHTML = `<div class="shade"><div class="panel coin"><h2>이어하기?</h2><b class="count" role="timer"></b><button class="cta" data-a="revive">이어하기</button><p>그 자리에서 바로 이어져요. 점수는 0부터 다시 세요</p><button data-a="give">${stop}</button></div></div>`; const b = $('.count'); b.textContent = n; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; sound.play({ type: 'button' }); } const screenOf = () => $('.screen');
 /** 비행기 모형을 받는다. 못 받으면 코드로 만든 샛별로 */
 const jetsGot = new Set(); function fetchJets(list) { for (const n of list) { if (jetsGot.has(n)) continue; jetsGot.add(n); (async () => { const r = await fetch(new URL(`../img/mdl/jet_${n}.mdl`, import.meta.url)); if (!r.ok) throw new Error(String(r.status)); const rig = new Rig(await r.arrayBuffer()); const pic = await createImageBitmap(new Blob([rig.pic], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); if (!closed) scene.setJet(n, rig, pic); })().catch((e) => { jetsGot.delete(n); console.error(e); }); } }
+/** 판에 쓰는 것을 모두 받아 그래픽 장치에까지 올려 둔다: 게임 도중에 받거나 올리면 화면이 끊긴다 (사용자 의견 2026-12-31). step(받은 수, 모두) · 인터넷이 나쁘면 LOAD_MS까지만 기다리고 나머지는 하면서 받는다 */
+async function prepare(plan, jets, step = () => {}) {
+  const rest = () => new Promise((r) => setTimeout(r, 0)); const land = landOf(plan); await rest(); scene.setStage(plan, land); await rest(); fetchStage(plan); fetchJets(jets); sound.load(); const files = filesOf(plan); const jobs = [...files.map((f) => () => !!scene.rigs[f] || kits[f] === '못 받음'), ...[...new Set(jets)].map((n) => () => !!scene.crafts[n] || !jetsGot.has(n)), () => fx !== '기다림', () => !sound.pending(), ...(plan.foe === 'ironwing' ? [() => wing !== '기다림'] : [])]; const until = performance.now() + LOAD_MS;
+  for (;;) { const done = jobs.filter((f) => f()).length; step(done, jobs.length); if (closed || done === jobs.length || performance.now() > until) break; await new Promise((r) => setTimeout(r, 60)); } if (closed) return; for (const part of renderer.warm()) { part(); await rest(); if (closed) return; }
+}
 const view = {
+  prepare,
   /** 판의 모형을 받기 시작한다 */
   load: (plan) => fetchStage(plan),
   /** 다음 판의 것을 미리 받아 둔다(브라우저가 기억한다) */

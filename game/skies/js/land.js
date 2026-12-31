@@ -28,8 +28,10 @@ export class Land {
   shore = null;
   /** 이 줄보다 앞은 보스와 싸우는 빈 터: 풍경의 큰 것들을 놓지 않는다 (strike의 scenery.js. 없으면 null) */
   mouth = null;
-  sunk(z) { return this.shore === null ? 0 : smooth(0, 1, (this.shore - z) / COAST) * 150; }
-  read(x, z, k = 0) { const v = this.raw(x, z, k); return k === 0 ? v - this.sunk(z) : k === 1 && this.sunk(z) > 20 ? 0 : v; }
+  /** plain = 숫자면 바다가 되는 대신 이 높이의 너른 벌판이 된다 (나무도 없어진다) */
+  plain = null;
+  sunk(z) { return this.shore === null ? 0 : smooth(0, 1, (this.shore - z) / COAST); }
+  read(x, z, k = 0) { const v = this.raw(x, z, k); const s = this.sunk(z); if (!s || k > 1) return v; if (this.plain === null) return k ? (s > 0.13 ? 0 : v) : v - s * 150; return k ? v * (1 - s) : v + (this.plain + clamp(v - this.plain, -60, 60) * 0.06 - v) * s; }
   raw(x, z, k) { const { data, size } = this; const c = TILE / size; const u = x / c - 0.5; const v = z / c - 0.5; const i = Math.floor(u); const j = Math.floor(v); const a = u - i; const b = v - j; const w = (n) => ((n % size) + size) % size; const at = (p, q) => data[(w(q) * size + w(p)) * 4 + k]; return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b; }
   /** 부딪히는 높이: 바다는 0, 숲은 나무 높이까지 */
   ground(x, z) { return Math.max(0, this.read(x, z)) + this.read(x, z, 1) * TREE; }
