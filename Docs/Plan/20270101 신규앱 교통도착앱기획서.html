@@ -298,7 +298,7 @@ footer{font-size:15px}
 <h3>얼마나 붐비나</h3>
 <p>버스는 지금 오는 차의 혼잡도를, 지하철은 그 시간대에 보통 얼마나 붐비는지를 보입니다. 지하철 값은 지금 상황이 아니므로 반드시 “보통”이라는 말을 붙입니다.</p>
 <table class="stack"><thead><tr><th>자료</th><th>알려 주는 것</th><th>언제 넣나</th></tr></thead><tbody>
-<tr><td>서울 버스</td><td>오는 버스의 혼잡도. 정류소정보에 들어 있어 따로 신청하지 않음</td><td>첫 판</td></tr>
+<tr><td>서울 버스</td><td>오는 버스의 혼잡도. 카드의 “4정류장 전 · 여유”처럼 번호마다 적음. 정류소정보에 들어 있어 따로 신청하지 않음. 버스마다 늘 값이 오는지는 키를 받은 뒤 확인하고, 값이 없으면 적지 않음</td><td>첫 판</td></tr>
 <tr><td>지하철 보통 혼잡도</td><td><a href="https://www.data.go.kr/data/15071311/fileData.do">서울교통공사 파일</a>. 1~8호선, 30분마다, 평일·토요일·일요일, 방향별 평균. 석 달마다 나오고 지금 것은 2026년 9월 값. 무료이고 이용 제한 없음</td><td>첫 판. 파일을 앱에 넣어 둠. 인증키가 필요 없음</td></tr>
 <tr><td>지하철 실시간 혼잡도</td><td><a href="https://www.data.go.kr/data/15179296/openapi.do">공공데이터포털 자료</a>. 2·4·5·7호선, 칸마다. 2026-12-22부터 점검으로 멈췄고 다시 여는 날은 안 나옴</td><td>다시 열리면. 이번 차와 뒤차 중 덜 붐비는 쪽과 칸을 보임</td></tr>
 </tbody></table>
@@ -446,7 +446,7 @@ const sub=(c,st,me,tr,mode)=>{const x=i=>26+i*(268/(st.length-1)),y=46,gh=([p,,k
  tr.map(([p,n,k])=>{const f=k=='gone'||k=='hol'||mode=='tt';return `<g transform="translate(${x(p)-21} 9)"><path d="M17 20h8l-4 7z" fill="${f?'#7b8494':'#11151c'}"/><rect width="42" height="21" rx="6" fill="${f?'#fff':'#11151c'}" stroke="${f?'#7b8494':'#11151c'}" stroke-width="1.5" ${mode=='tt'?'stroke-dasharray="3 2"':''}/><text x="21" y="15" font-size="11.5" font-weight="700" text-anchor="middle" fill="${f?'#4b5565':'#fff'}">${n}</text></g>`}).join('')+`</svg>`};
 // 버스 선: 눈금은 남은 시간
 const bus=(l,mode)=>{const x=m=>292-m*18;return `<svg viewBox="0 0 320 74" role="img" aria-label="버스가 오는 순서"><line x1="10" x2="292" y1="42" y2="42" stroke="#0a5cff" stroke-width="7" stroke-linecap="round"/><circle cx="296" cy="42" r="9" fill="#fff" stroke="#11151c" stroke-width="4"/>`+[15,10,5].map(m=>`<circle cx="${x(m)}" cy="42" r="3.5" fill="#fff"/><text x="${x(m)}" y="66" font-size="11.5" text-anchor="middle" fill="#4b5565">${m}분</text>`).join('')+`<text x="296" y="68" font-size="12.5" font-weight="800" text-anchor="middle" fill="#11151c">여기</text>`+l.map(([n,,m])=>`<g transform="translate(${x(m)-18} 6)"><path d="M14 20h8l-4 8z" fill="${mode=='old'?'#7b8494':'#11151c'}"/><rect width="36" height="21" rx="5" fill="${mode=='old'?'#fff':'#11151c'}" stroke="#4b5565" stroke-width="1"/><text x="18" y="15" font-size="12" font-weight="700" text-anchor="middle" fill="${mode=='old'?'#4b5565':'#fff'}">${n}</text></g>`).join('')+`</svg>`};
-const B=[['202','1정류장 전',2],['101','4정류장 전',5],['303','7정류장 전',9],['202','11정류장 전',14]];
+const B=[['202','1정류장 전 · 붐빔',2],['101','4정류장 전 · 여유',5],['303','7정류장 전 · 보통',9],['202','11정류장 전 · 여유',14]];
 const R=[
 {n:'출근',d:[1,2,3,4,5],a:450,b:520,l:'home',k:'s',c:G,ln:'2',t:'사당 → 강남',st:['신림','봉천','서울대입구','낙성대','사당','방배'],tr:[[.2,'뒤차','',-.35],[3.25,'이번','',2.45],[4.75,'떠남','gone']],m:['약 2분','1정거장 전','다음 약 9분'],ttm:['07:52','08:00']},
 {n:'퇴근',d:[1,2,3,4,5],a:1080,b:1200,l:'work',k:'b',t:'광화문 → 서울역',m:['2분','202번','다음 101번 5분']},
