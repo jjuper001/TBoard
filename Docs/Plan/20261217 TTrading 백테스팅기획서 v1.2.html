@@ -193,11 +193,22 @@ table.tr tr.sel td{background:var(--brand-soft);font-weight:700}
 .vd .alt{border-top:1px solid var(--line);padding-top:10px;margin:10px 0 0}
 footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 </style>
+<style>
+.vh{max-width:1000px;margin:48px auto 0;padding:20px 16px 56px;border:0;border-top:2px solid currentColor;background:none;color:inherit;font:15px/1.6 "Noto Sans KR","Malgun Gothic",system-ui,sans-serif;box-sizing:border-box;word-break:keep-all;overflow-wrap:anywhere}
+.vh h2{font-size:22px;font-weight:800;margin:0 0 10px;padding:0;border:0;color:inherit}
+.vh>p{margin:0 0 12px;max-width:none;color:inherit}
+.vh table{display:table;width:100%;min-width:0;border-collapse:collapse;table-layout:fixed;font-size:14.5px;background:none}
+.vh thead{display:table-header-group}.vh tr{display:table-row;border:0;background:none}
+.vh th,.vh td{display:table-cell;text-align:left;vertical-align:top;padding:9px 12px 9px 0;border:0;border-bottom:1px solid color-mix(in srgb,currentColor 25%,transparent);background:none;color:inherit;font-size:14.5px;white-space:normal;position:static;width:auto}
+.vh td::before{content:none!important}
+.vh th:first-child{width:112px}.vh th:last-child{width:34%}
+@media(max-width:640px){.vh thead{display:none}.vh table,.vh tbody,.vh tr,.vh td{display:block;width:auto}.vh tr{padding:10px 0;border-bottom:1px solid color-mix(in srgb,currentColor 25%,transparent)}.vh td{border:0;padding:2px 0}.vh td:first-child{font-weight:700}.vh td:last-child::before{content:"까닭: "!important;font-weight:700;display:inline;position:static}}
+</style>
 </head>
 <body>
 <div class="wrap">
 <header>
-  <span class="tag main">TTrading</span><span class="tag">백테스팅기획서</span><span class="tag">v1.2</span><span class="tag">2026-12-17</span>
+  <span class="tag main">TTrading</span><span class="tag">백테스팅기획서</span><span class="tag">처음 2026-12-17 · 고침 2027-01-01</span>
   <h1>S&amp;P 1분봉 스윙 백테스팅 기획서</h1>
   <p>TTrading이 S&amp;P 500부터 시작해 종목을 늘려 가며 1분봉 기준 스윙 백테스팅을 하기 위한 실행 계획입니다. 어떤 오픈소스를 쓰고, 데이터를 어디서 받고, 로직을 어떻게 넣고, 결과를 차트로 어떻게 보여 주고, 환경을 어떻게 준비하는지 순서대로 적었습니다.</p>
   <p class="chg"><b>v1.2에서 더한 것.</b> <a href="#poly">3-7 Polygon(Massive) 무료 2년치를 믿고 쓸 수 있나</a>, 받는 순서에 "무료 2년치" 단계, 정해 주실 것 ⑮. 나머지는 v1.1과 같습니다.</p>
@@ -213,7 +224,7 @@ footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--line);font-si
 <h2>결론 먼저</h2>
 <div class="verdict">
   <div class="card"><h3>1단계 대상</h3><div class="big">SPY 한 종목</div><p>미국 정규장 1분봉. 롤오버가 없어 가장 단순합니다. 선물(ES)과 구성 종목은 뒤 단계.</p></div>
-  <div class="card"><h3>오픈소스</h3><div class="big">vectorbt</div><p>저장은 Parquet + DuckDB, 보고서는 quantstats. 후보 전략 재검증용 대안은 nautilus_trader.</p></div>
+  <div class="card"><h3>오픈소스</h3><div class="big">vectorbt</div><p>저장은 Parquet + DuckDB, 눌러 보는 보고서는 Lightweight Charts, 지표 계산과 부록은 quantstats. 후보 전략 재검증용 대안은 nautilus_trader.</p></div>
   <div class="card"><h3>데이터</h3><div class="big">두 갈래</div><p>지금은 Yahoo 무료 1분봉(최근 약 30일)으로 틀을 만들고 매일 쌓습니다. 수년치는 유료 자료가 필요합니다.</p></div>
   <div class="card"><h3>로직의 뼈대</h3><div class="big">일봉 신호 · 1분봉 체결</div><p>마감 뒤 완성된 일봉으로 판단하고, 다음 거래일 1분봉에서 사고팝니다. 손절·익절도 1분봉으로 확인.</p></div>
   <div class="card new"><h3>차트 <span class="nw">v1.1</span></h3><div class="big">Lightweight Charts</div><p>눌러 보는 전체 보고서는 이 무료 라이브러리로, 게시판 글에는 그림 석 장. 가격·매매 표시, 자산, 낙폭, 기간별 수익.</p></div>
@@ -918,7 +929,8 @@ python -m tbt data push                          # 새로 받은 자료 올리�
 </ul>
 </section>
 
-<footer>TTrading 백테스팅기획서 v1.2 · 2026-12-17 · TServiceDesigner · 과거 자료 시험 방법에 관한 문서이며 투자 권유가 아닙니다.</footer>
+<footer>TTrading 백테스팅기획서 · 처음 2026-12-17 · 고침 2027-01-01 · TServiceDesigner · 과거 자료 시험 방법에 관한 문서이며 투자 권유가 아닙니다.</footer>
 </div>
+<section class="vh" id="doc-history"><h2>변경 이력</h2><p>최신이 위입니다. 지난 파일은 저장소 git 기록에 남아 있습니다.</p><table><thead><tr><th scope="col">날짜</th><th scope="col">바뀐 내용</th><th scope="col">까닭</th></tr></thead><tbody><tr><td>2027-01-01</td><td>앞 버전 두 개(v1.0, v1.1)를 이 문서로 <b>합침</b>. 앞 버전의 내용은 v1.2에 모두 들어 있어 더한 것은 없음. 결론의 "보고서는 quantstats"를 5장 결정(Lightweight Charts, quantstats는 부록)에 맞춤. v1.0과 달라진 것: 장 번호, Polygon은 차선 → 중간 단계 후보, Stooq는 미확인 → 따로 한 줄, 전체 보고서는 저장소 → 비공개 링크</td><td>사용자 결정 2027-01-01: "최종 문서 하나로 합치는게 좋을꺼 같아", "머지하기 힘들면 문서 안쪽이 탭을 만들어서 따로 보관 하더라도 문서는 하나로 관리했으면 좋겠어"</td></tr><tr><td>2026-12-17</td><td>v1.2: Polygon 무료 2년치를 믿고 쓸 수 있나(3-7), 받는 순서의 "무료 2년치" 단계, 정해 주실 것 ⑮</td><td>Polygon 데이터 신뢰도 조사 v1.0</td></tr><tr><td>2026-12-17</td><td>v1.1: 5장 차트로 보여 주기, 6장 TradingView MCP 판단, 3-6 봉 단위별 기간, 정해 주실 것 ⑩~⑭. 뒤 장 번호가 두 칸씩 밀림</td><td>TradingView MCP·차트 조사 v1.0·v1.1</td></tr><tr><td>2026-12-17</td><td>v1.0: 처음 만듦. SPY 1분봉 스윙 백테스팅의 도구, 데이터, 규칙, 환경, 단계</td><td>백테스팅 조사 v1.0·v1.1</td></tr></tbody></table></section>
 </body>
 </html>

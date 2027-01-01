@@ -97,11 +97,22 @@ footer{margin-top:48px;color:var(--muted);font-size:13px;border-top:1px solid va
 footer a{color:var(--pick)}
 </style>
 
+<style>
+.vh{max-width:860px;margin:48px auto 0;padding:20px 16px 56px;border:0;border-top:2px solid currentColor;background:none;color:inherit;font:15px/1.6 "Noto Sans KR","Malgun Gothic",system-ui,sans-serif;box-sizing:border-box;word-break:keep-all;overflow-wrap:anywhere}
+.vh h2{font-size:22px;font-weight:800;margin:0 0 10px;padding:0;border:0;color:inherit}
+.vh>p{margin:0 0 12px;max-width:none;color:inherit}
+.vh table{display:table;width:100%;min-width:0;border-collapse:collapse;table-layout:fixed;font-size:14.5px;background:none}
+.vh thead{display:table-header-group}.vh tr{display:table-row;border:0;background:none}
+.vh th,.vh td{display:table-cell;text-align:left;vertical-align:top;padding:9px 12px 9px 0;border:0;border-bottom:1px solid color-mix(in srgb,currentColor 25%,transparent);background:none;color:inherit;font-size:14.5px;white-space:normal;position:static;width:auto}
+.vh td::before{content:none!important}
+.vh th:first-child{width:112px}.vh th:last-child{width:34%}
+@media(max-width:640px){.vh thead{display:none}.vh table,.vh tbody,.vh tr,.vh td{display:block;width:auto}.vh tr{padding:10px 0;border-bottom:1px solid color-mix(in srgb,currentColor 25%,transparent)}.vh td{border:0;padding:2px 0}.vh td:first-child{font-weight:700}.vh td:last-child::before{content:"까닭: "!important;font-weight:700;display:inline;position:static}}
+</style>
 </head>
 <body>
 <div class="wrap">
 <header>
-  <span class="tag">v1.8</span><span class="tag">결정 확정판 · 구현 반영</span><span class="tag">TServiceDesigner</span>
+  <span class="tag">처음 2026-12-16 · 고침 2027-01-01</span><span class="tag">결정 확정판 · 구현 반영</span><span class="tag">TServiceDesigner</span>
   <h1>TPhoto 기획서 보강안</h1>
   <p>사진 정리 안드로이드 앱. 기존 기획서(2026-12-14)의 방향은 그대로 두고, TResearch의 상위 앱 조사(2026-12-16, 조사 v1.4: 분야별 top 10과 스크린샷, 블로그·유튜브, 안드로이드판·삼성 갤러리·권한·인물·디자인)를 근거로 꼭 지켜야 할 것과 대중적으로 인기 있는 기능을 조합했다. v1.4부터는 이미 만든 J-Photo 개발판(v0.1.39)과 사용자 결정에 맞춰 대조했다. v1.6에서 "블로그 올리기"를 "소셜미디어에 올리기"로 바꿨다(사용자 결정 2026-12-17). <b>v1.7은 결정 확정판이다.</b> v1.6의 "정해 주실 것" 13개를 사용자가 모두 제안대로 정했고(2026-12-18 PM 대화), 본문을 그 결정대로 고쳤다. <b>v1.8</b>은 ⑩ 정리 대상 폴더를 기존 사용자 결정(2026-12-14)에 맞춰 바로잡고, J-Photo 개발판 v0.1.41에서 기획과 다르게 구현된 곳을 "구현 반영" 표로 적었다. 새 조사는 하지 않았다.</p>
 </header>
@@ -180,13 +191,13 @@ footer a{color:var(--pick)}
 <thead><tr><th>기능</th><th>등장 앱 수</th><th>현재 기획서</th><th>결정</th></tr></thead>
 <tbody>
 <tr><td><b>앨범 만들기·이동 분류</b></td><td class="n">27<span class="bar-n" style="width:54px"></span></td><td>R2·R3 (실제 폴더 이동)</td><td><span class="chip c-ok">유지</span>핵심 차별점</td></tr>
-<tr><td><b>비밀(잠금) 폴더</b></td><td class="n">24<span class="bar-n" style="width:48px"></span></td><td>없음</td><td><span class="chip c-warn">1차 보류 · 결정 ③</span>시장 방식은 모두 앱·OS의 별도 공간이라 앱 삭제·기기 변경 때 사라질 위험. 실제 폴더 원칙과 맞지 않음</td></tr>
+<tr><td><b>비밀(잠금) 폴더</b></td><td class="n">24<span class="bar-n" style="width:48px"></span></td><td>없음</td><td><span class="chip c-warn">1차 보류 · 결정 ③</span>시장 방식은 모두 앱·OS의 별도 공간이라 앱 삭제·기기 변경 때 사라질 위험. 실제 폴더 원칙과 맞지 않음. 다만 실제 폴더로 옮긴 사진은 다른 갤러리에도 그대로 보인다는 점은 남는다</td></tr>
 <tr><td><b>자동 추억·스토리</b></td><td class="n">24<span class="bar-n" style="width:48px"></span></td><td>R3 이벤트, R14 이야기</td><td><span class="chip c-pick">보강</span>정리된 이벤트를 '추억 카드'로 홈에 노출. 영상은 범위 밖. <b>"1년 전 오늘" 같은 알림은 1차 제외</b>(알림 권한을 받지 않음, 결정 ⑦)</td></tr>
 <tr><td><b>기기 안 처리 강조</b></td><td class="n">23<span class="bar-n" style="width:46px"></span></td><td>원칙</td><td><span class="chip c-ok">유지</span>권한 안내 첫 문장으로 쓴다</td></tr>
 <tr><td><b>중복·비슷한 사진</b></td><td class="n">22<span class="bar-n" style="width:44px"></span></td><td>R5·R11</td><td><span class="chip c-ok">유지</span></td></tr>
 <tr><td><b>휴지통·되돌리기</b></td><td class="n">22<span class="bar-n" style="width:44px"></span></td><td>R11, 이동 기록</td><td><span class="chip c-ok">유지</span>되돌리기 범위 표시 추가</td></tr>
 <tr><td><b>확보 용량 표시</b></td><td class="n">21<span class="bar-n" style="width:42px"></span></td><td>없음</td><td><span class="chip c-pick">추가 · 결정 ⑤</span>"비우면 약 180MB 줄어요"로 같은 사진 카드와 결과 화면에만 쓴다. 홈의 큰 숫자는 정리율. 폴더로 옮기기만 해서는 용량이 줄지 않는다</td></tr>
-<tr><td><b>스크린샷·영수증 분류</b></td><td class="n">18<span class="bar-n" style="width:36px"></span></td><td>R4 기타</td><td><span class="chip c-ok">유지</span>홈 카드로 노출</td></tr>
+<tr><td><b>스크린샷·영수증 분류</b></td><td class="n">18<span class="bar-n" style="width:36px"></span></td><td>R4 기타</td><td><span class="chip c-ok">유지</span>기타 사진은 날짜별 분석 뒤에 나눔. 스크린샷 정리는 보류(2026-12-14)이고 홈 카드로는 두지 않는다</td></tr>
 <tr><td><b>장소·지도</b></td><td class="n">18<span class="bar-n" style="width:36px"></span></td><td>R9·R13, 지도 화면</td><td><span class="chip c-ok">유지</span></td></tr>
 <tr><td><b>가족·공유 앨범</b></td><td class="n">16<span class="bar-n" style="width:32px"></span></td><td>없음 (R12 올리기와 겹침)</td><td><span class="chip c-warn">만들지 않음 · 결정 ④</span>시장 앱은 전부 클라우드에 올려 공유. 기기 안 원칙과 충돌. 카카오톡·밴드로 넘기기와 J-Board 공개 범위 "가족"으로 대신한다</td></tr>
 <tr><td><b>간단 편집</b></td><td class="n">16<span class="bar-n" style="width:32px"></span></td><td>없음</td><td><span class="chip c-warn">제외</span>정리 앱의 범위 밖. 기본 갤러리로 넘긴다</td></tr>
@@ -257,7 +268,7 @@ footer a{color:var(--pick)}
   <li><b>첫 안내</b><span>"사진은 폰 밖으로 나가지 않아요". 사진 읽기 권한만 먼저</span></li>
   <li><b>스캔</b><span>카메라·카카오톡 사진을 읽는다. 진행률 표시</span></li>
   <li class="nw"><b>테스트 이동</b><span>3장을 옮겼다가 되돌리는 시연. 이때 미디어 관리 권한을 묻는다</span></li>
-  <li><b>홈: 정리 제안</b><span>중복, 비슷한 사진, 기타 사진, 이벤트 후보를 카드로</span></li>
+  <li><b>홈: 정리 제안</b><span>이어서 정리, 새로 찍은 사진, 같은 사진, 이벤트 후보를 카드로</span></li>
   <li><b>확인·수정</b><span>이벤트 이름 확정, 베스트 컷 고르기. 단계마다 자동 저장</span></li>
   <li class="nw"><b>방식 고르기·진행</b><span>빠른 이동 또는 안전한 복사. 단계별 진행을 숫자로 보여 준다</span></li>
   <li><b>결과</b><span>정리한 수, 문제 있는 사진, 확보 용량과 되돌리기 안내</span></li>
@@ -343,7 +354,7 @@ footer a{color:var(--pick)}
     <div class="pill"><div class="row"><span>☐</span><b class="sp">20261120~22 (이번엔 제외)</b><span>55장</span></div></div>
     <div class="sp"></div><div class="btn">433장 모두 정리 →</div>
   </div><div class="cap"><b>4. 정리 계획</b>
-    <ul><li>"앱이 제안했어요. 확인하고 옮겨요"를 맨 위에 적는다.</li><li>폴더 이름보다 <b>종류별 장수</b>를 먼저 보여 주고, 누르면 폴더별로 펼친다.</li><li>하단에 고정된 큰 버튼 하나. 누르면 옮기는 방식 고르기로 간다.</li><li>폴더 자리는 기존 결정대로: 월 폴더 <code>Pictures/2026/202610/</code>, 이벤트 <code>Pictures/2026/202610/20261003 제주여행/</code>. 화면에는 경로 대신 폴더 이름만 보이고 누르면 전체 경로가 나온다.</li><li>종류를 펼치면 옮길 사진이 격자로 보인다(최종 확인).</li></ul>
+    <ul><li>"앱이 제안했어요. 확인하고 옮겨요"를 맨 위에 적는다.</li><li>폴더 이름보다 <b>종류별 장수</b>를 먼저 보여 주고, 누르면 폴더별로 펼친다.</li><li>하단에 고정된 큰 버튼 하나. 누르면 옮기는 방식 고르기로 간다.</li><li>버튼 바로 위에 되돌릴 수 있는 범위를 적는다: 빠른 이동은 이동 기록으로 언제든, 휴지통으로 간 사진과 안전한 복사의 원본은 30일 안(휴지통을 비우기 전까지).</li><li>폴더 자리는 기존 결정대로: 월 폴더 <code>Pictures/2026/202610/</code>, 이벤트 <code>Pictures/2026/202610/20261003 제주여행/</code>. 화면에는 경로 대신 폴더 이름만 보이고 누르면 전체 경로가 나온다.</li><li>종류를 펼치면 옮길 사진이 격자로 보인다(최종 확인).</li></ul>
     <span class="ref">참고: Cleanup("AI가 제안, 당신이 승인"), 사진청소기(종류 목록 + 하단 '모두 정리'), Swipewipe(최종 확인 격자)</span></div></div>
 
   <div class="scr"><div class="phone">
@@ -354,7 +365,7 @@ footer a{color:var(--pick)}
     <div class="pill wn">안전한 복사는 다른 갤러리·백업 앱이 새 사진으로 볼 수 있어요.</div>
     <div class="sp"></div><div class="btn">433장 정리 시작</div>
   </div><div class="cap"><b>5. 옮기는 방식</b>
-    <ul><li>어디로, 몇 장을 다시 한 줄로 보여 준다.</li><li>두 방식의 시간·필요한 빈 공간을 숫자로 비교한다. 묶음은 남은 공간에 맞춰 최대 100장, 최소 1장이다.</li><li>처음 세 번은 안전한 복사가 선택돼 있고, 세 번이 문제없이 끝나면 빠른 이동을 권한다(결정 ⑥).</li></ul>
+    <ul><li>어디로, 몇 장을 다시 한 줄로 보여 준다.</li><li>두 방식의 시간·필요한 빈 공간을 숫자로 비교한다. 묶음은 남은 공간에 맞춰 최대 100장, 최소 1장이다.</li><li>빈 공간이 적으면 묶음이 작아지고 시간이 늘어난다는 것을 숫자로 보여 주고, 모자라면 안전한 복사를 고를 수 없다고 미리 알린다.</li><li>처음 세 번은 안전한 복사가 선택돼 있고, 세 번이 문제없이 끝나면 빠른 이동을 권한다(결정 ⑥).</li></ul>
     <span class="ref">참고: 시장에 같은 화면 없음 (우리 설계, 사용자 제안)</span></div></div>
 
   <div class="scr"><div class="phone">
@@ -393,7 +404,7 @@ footer a{color:var(--pick)}
     <div class="row"><span class="sp">유지 2 · 1.중복으로 보관 2</span></div>
     <div class="btn">이 묶음 확정</div>
   </div><div class="cap"><b>8. 베스트 컷 (묶음)</b>
-    <ul><li>묶음 머리에 "날짜 · 장소 · +N장".</li><li>앱이 고른 사진에 "★ 추천"과 이유. 이유 표시는 시장에서 확인되지 않은 우리만의 강점이라 크게 쓴다.</li><li>버튼 위에 "유지 2 · 보관 2" 집계.</li><li>위쪽에서 묶음·비교·한 장씩을 바꾼다.</li></ul>
+    <ul><li>묶음 머리에 "날짜 · 장소 · +N장".</li><li>앱이 고른 사진에 "★ 추천"과 이유. 이유 표시는 시장에서 확인되지 않은 우리만의 강점이라 크게 쓴다.</li><li>버튼 위에 "유지 2 · 보관 2" 집계.</li><li>위쪽에서 묶음·비교·한 장씩을 바꾼다.</li><li>길게 누르면 크게 본다.</li></ul>
     <span class="ref">참고: ALPACA(묶음 카드), Cleanup·Clever Cleaner(★ 베스트 라벨), Picnic(집계)</span></div></div>
 
   <div class="scr"><div class="phone">
@@ -414,7 +425,7 @@ footer a{color:var(--pick)}
     <div class="row"><span class="chip c-pick">흔들림 감지</span><span class="chip c-pick">비슷한 사진 4장 중 1장</span></div>
     <div class="row"><span class="sp">유지 8 · 보관 4</span></div>
   </div><div class="cap"><b>10. 한 장씩 (스와이프)</b>
-    <ul><li>왼쪽은 삭제가 아니라 1.중복 폴더로 보관이다. 카드 위 글자도 "보관"으로 쓴다.</li><li>방금 넘긴 것은 위쪽 되돌리기로 바로 취소한다.</li></ul>
+    <ul><li>왼쪽은 삭제가 아니라 1.중복 폴더로 보관이다. 카드 위 글자도 "보관"으로 쓴다.</li><li>사진마다 앱이 본 점(흔들림 등)을 칩으로 보여 준다.</li><li>방금 넘긴 것은 위쪽 되돌리기로 바로 취소한다.</li></ul>
     <span class="ref">참고: Slidebox·Sponge·포토스와이프(스와이프, 되돌리기). 포토스와이프의 빨간 "Delete"는 반례</span></div></div>
 
   <div class="scr"><div class="phone">
@@ -489,6 +500,18 @@ footer a{color:var(--pick)}
 <tr><td><b>설정</b></td><td>미디어 관리 허용, 자동 업데이트</td><td>—</td><td>정리 대상 폴더 고르기 — 카메라·카카오톡과 DCIM 바로 아래 날짜 없는 주제 폴더(마라톤·운동 등)는 기본 켬, 그 밖의 폴더(Pictures/Between·Download 등)는 기본 끔, 끈 주제 폴더는 기억 (v0.1.41에 구현) <span class="chip c-ok">결정 ⑩</span> (pCloud·Fossify 방식), 얼굴 묶기 끄기 안내</td></tr>
 </tbody></table></div>
 
+<h3 style="margin-top:22px">단계마다 더할 것 <small style="font-weight:500;color:var(--muted)">기존 기획서의 단계 순서 · 지금 결정에 맞춰 고침</small></h3>
+<p class="lead">단계 순서를 보는 표다. 이미 된 것은 위 "이미 만든 앱과 대조"(v0.1.39)와 맨 앞 "구현 반영"(v0.1.41)에 있다.</p>
+<div class="scroll"><table>
+<thead><tr><th>단계</th><th>기존 기획서</th><th>더할 것 (조사 근거)</th></tr></thead>
+<tbody>
+<tr><td>0 뼈대</td><td>권한, 스캔, DB, 내 폰 설치</td><td>권한 안내 화면, <b>사진 수천 장에서 스캔 속도 재기</b> (느림·오류 불만 대응)</td></tr>
+<tr><td>1 날짜·이벤트·장소</td><td>폴더 계획, 승인, 이동, 되돌리기</td><td>홈, 테스트 이동, 진행 자동 저장·이어서 하기, 빠른 이동/안전한 복사 고르기(묶음 1~100장, 크기·해시 확인), 정리 결과 화면, 이벤트 합치기·나누기, 새로 찍은 사진 카드, 달력 연도 이동·정리 안 한 날만 필터</td></tr>
+<tr><td>2 비슷한 사진·베스트 컷</td><td>중복 휴지통, 점수 추천, 기타 사진</td><td>비우면 줄어드는 용량 표시(결정 ⑤), ★ 추천 라벨·집계, 비교하기, 한 장씩 스와이프</td></tr>
+<tr><td>3 인물·검색</td><td>얼굴 묶음, 인물·장소 검색</td><td>사물 검색, 지도·목록 전환을 아래에 고정, 헷갈리는 얼굴 묶음 먼저 묻기, 이름 옆 관계(결정 ⑨)</td></tr>
+<tr><td>4 올리기</td><td>J-Board 올리기·지도·이야기</td><td>소셜미디어에 올리기(1차는 안드로이드 공유 화면, 결정 ⑬. 일부는 v0.1.41에 구현), 홈의 추억 카드(알림 없이, 결정 ⑦), 정리 결과·이벤트 카드에서 잇기, J-Board 공개 범위 아이콘(나만·가족·전체)</td></tr>
+<tr><td>5~6</td><td>Windows, Play 출시</td><td><b>Play 출시 때 요금을 명확히</b> (구독·결제가 리뷰 불만 1위)</td></tr>
+</tbody></table></div>
 <h3 style="margin-top:22px">기존 결정과 다르게 보일 수 있는 곳</h3>
 <p class="lead">v1.3까지의 화면 예시가 앱에서 이미 정한 결정과 어긋난 곳을 바로잡았다. 결정을 바꾸자는 제안은 v1.6까지 "정해 주실 것"에 올렸고, v1.7에서 모두 정해졌다.</p>
 <div class="scroll"><table>
@@ -580,7 +603,8 @@ footer a{color:var(--pick)}
 <div class="todo">구글 플레이는 순위표를 공개하지 않아 top 100 순위 대신 평점 수 순 후보 303개를 썼다. 플레이 리뷰는 공식 API가 없어 확인하지 못했고(앱스토어 리뷰로 대신), 삼성 갤러리 스토리 탭 화면도 미확인이다. 화면 습관은 개발사 홍보 스크린샷 기준이라 실제 화면과 다를 수 있고, 분야별 top 10은 스토어 전체 순위가 아니라 후보 602개 안의 순위다. 유튜브 영상은 제목·검색 요약 기준이고 네이버 블로그는 확인하지 못했다. 또 권한 요청·첫 실행 안내·빈 상태·결제 화면은 확인하지 못했다. 보강 조사(조사 v1.4)로 안드로이드판·삼성 갤러리·권한·인물을 채웠지만, 정리 앱의 첫 실행 안내와 한국어 기기의 권한 창 문구는 여전히 확인하지 못했다. 삼성 공식 도움말은 점검 중이라 사용자 글·캡처 기준이고, Google 포토 인물 화면은 도움말 글 기준이다. 모서리·글자 크기·색 코드는 재지 못했다. 소셜미디어 조사는 페이스북·인스타그램·카카오·네이버·밴드·X 개발자 문서가 막혀 검색 요약으로만 확인했고, 밴드·네이버 블로그가 공유를 받는지, 서비스별 위치 정보 처리, 삼성 갤러리 공유 화면은 미확인이다. 남은 것은 실제 기기에 앱을 설치해 캡처하고 올려 봐야 확인되므로, 사용자 폰 확인 때 함께 보는 것이 가장 빠르다. 다음 조사로는 상위 앱 2~3개를 실제로 설치해 첫 실행부터 정리까지 캡처하는 것이 가장 가치가 크다.</div>
 <p class="src">근거: <a href="https://jjuper001.github.io/TBoard/Docs/Plan/20261216%20TPhoto%20%EA%B2%BD%EC%9F%81%EC%95%B1%20%EC%A1%B0%EC%82%AC%20v1.4.html">TResearch 경쟁앱 조사 v1.4 (2026-12-16, 분야별 top 10·UI·UX·블로그·유튜브·안드로이드·권한·인물·디자인)</a> · <a href="https://jjuper001.github.io/TBoard/Docs/Plan/20261217%20TPhoto%20%EC%86%8C%EC%85%9C%EB%AF%B8%EB%94%94%EC%96%B4%EC%98%AC%EB%A6%AC%EA%B8%B0%20%EC%A1%B0%EC%82%AC%20v1.0.html">TResearch 소셜미디어올리기 조사 v1.0 (2026-12-17)</a> · <a href="https://github.com/jjuper001/TTT001/blob/claude/TPhoto/docs/작업예정.md">TPhoto 작업예정 (개발판 v0.1.39)</a> · <a href="https://github.com/jjuper001/TTT001/blob/claude/TPhoto/docs/TPhoto-기획서.md">기존 기획서</a></p>
 
-<footer>TServiceDesigner · v1.8 · 2026-12-18 · 결정 확정판 · 구현 반영</footer>
+<footer>TServiceDesigner · 처음 2026-12-16 · 고침 2027-01-01 · 결정 확정판 · 구현 반영</footer>
 </div>
+<section class="vh" id="doc-history"><h2>변경 이력</h2><p>최신이 위입니다. 지난 파일은 저장소 git 기록에 남아 있습니다.</p><table><thead><tr><th scope="col">날짜</th><th scope="col">바뀐 내용</th><th scope="col">까닭</th></tr></thead><tbody><tr><td>2027-01-01</td><td>앞 버전 여덟 개(v1.0~v1.7)를 이 문서로 <b>합침</b>. v1.3까지 있던 "단계마다 더할 것" 표를 지금 결정에 맞춰 되살리고, 화면 설명 네 가지(길게 누르면 크게 보기, 되돌릴 수 있는 범위를 적는 자리, 빈 공간이 모자랄 때, 흔들림 칩)와 비밀 폴더를 보류할 때 남는 점을 더함. 기존 결정과 어긋난 채 남아 있던 문장 두 곳(홈의 기타 사진 카드, 스크린샷 카드)을 바로잡음. 넣지 않은 것: 답이 정해진 질문 13개의 물음 문장, 고치기 전 화면 예시와 숫자, 하단 탭 네 개 안(탭 세 개로 정해짐)</td><td>사용자 결정 2027-01-01: "최종 문서 하나로 합치는게 좋을꺼 같아", "머지하기 힘들면 문서 안쪽이 탭을 만들어서 따로 보관 하더라도 문서는 하나로 관리했으면 좋겠어"</td></tr><tr><td>2026-12-18</td><td>v1.8: 정리 대상 폴더(⑩)를 바로잡음(DCIM 주제 폴더는 기본 켬). J-Photo v0.1.41에서 기획과 다르게 만든 곳을 "구현 반영" 표로 적음</td><td>2026-12-14 사용자 결정이 먼저라 PM이 정리</td></tr><tr><td>2026-12-18</td><td>v1.7: 정해 주실 것 13개를 결정으로 바꿔 본문에 반영</td><td>사용자 "13개 모두 제안대로"</td></tr><tr><td>2026-12-17</td><td>v1.6: "블로그 올리기"를 "소셜미디어에 올리기"로 바꾸고 올릴 곳별 방식 표와 화면 13·13-1을 더함</td><td>사용자 결정 2026-12-17과 소셜미디어올리기 조사 v1.0</td></tr><tr><td>2026-12-16</td><td>v1.5: 안드로이드판, 삼성 갤러리, 권한, 인물, 디자인 방향을 반영. 권한·빈 상태 화면(2-1)을 더함</td><td>경쟁앱 조사 v1.4</td></tr><tr><td>2026-12-16</td><td>v1.4: 이미 만든 앱(v0.1.39)과 대조해 된 것·바꿀 것·새로 만들 것을 나눔. 예시 숫자와 용량 문구를 바로잡고 단계 표를 뺌</td><td>PM 지시. 이미 1~4단계 일부가 만들어져 있었음</td></tr><tr><td>2026-12-16</td><td>v1.3: 앱 15개의 스크린샷에서 본 화면 습관을 반영해 화면 13개로 정리</td><td>UI·UX 조사</td></tr><tr><td>2026-12-16</td><td>v1.2: 빠른 이동과 안전한 복사 가운데 고르기, 남은 공간에 맞춘 묶음(1~100장), 진행 화면을 더함</td><td>사용자 제안</td></tr><tr><td>2026-12-16</td><td>v1.1: 하단 탭을 네 개에서 세 개로 묶고, 정리 안 한 것만 보기와 베스트 라벨을 더함. 비밀 폴더와 가족 공유는 보류</td><td>2차 조사</td></tr><tr><td>2026-12-16</td><td>v1.0: 처음 만듦. 기존 기획서에 꼭 지킬 것과 대중 기능을 조합</td><td>앱스토어 상위 앱 조사</td></tr></tbody></table></section>
 </body>
 </html>

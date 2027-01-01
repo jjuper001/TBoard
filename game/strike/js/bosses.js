@@ -1,7 +1,7 @@
 // 2~11판 보스의 설계: 모형에서 잰 숫자(forms.js)에 무기의 종류·체력·쏘는 법·움직임·3D 장면을 더한다. DOM 없음
 // 돌리는 규칙은 boss.js의 Giant, 그리는 것은 scene.js. 새 보스는 여기에 한 덩어리만 더하면 된다
-import { FORMS } from './forms.js?v=9d5687ab';
-import { SWING } from './data.js?v=9d5687ab';
+import { FORMS } from './forms.js?v=9b343815';
+import { SWING } from './data.js?v=9b343815';
 export const UNIT = 32.6; const EYE = 330; const ALT = 190;
 /** 높이 y에 있는 것이 화면에서 보이는 배율 (나는 높이가 1) */
 export const seen = (y) => EYE / (EYE + ALT - y);
@@ -15,6 +15,7 @@ export const seen = (y) => EYE / (EYE + ALT - y);
  * dive = [이만큼마다, 이만큼 동안] 물속으로 숨었다가 다른 자리에서 솟는다 (문어. 평소에는 몸의 3분의 1이 물에 잠겨 있다)
  * circle = 넓은 터의 제자리에서 우리를 바라보며 싸운다. 땅은 흐르지 않고 우리가 1초에 이만큼씩 둘레를 돈다(보스도 우리 쪽으로 몸을 돌린다). 앞으로 가는 땅 위에서 우리를 보면 뒤로 걷는 것처럼 보이기 때문이다
  * still = 제자리에 서 있고, 우리가 1초에 이만큼(라디안)씩 둘레를 옆으로 돈다 (사용자 요청 2026-12-31). rounds의 orbit = [얼마나, 빠르기] 3D에서도 옆으로 돈다
+ * whip = still이지만 우리가 뒤쪽에 가면 몸을 홱 돌리며 앞다리를 휘두른다(WHIP). legs = 체력이 이만큼 남으면 떨어져 나가는 다리 [이름, 비율] (양쪽에 둘씩은 늘 남긴다. 사용자 결정)
  * rail = 우리와 같은 쪽으로 선로를 따라 달리며 칸마다 휜다 (판의 rail)
  * muzzle = 광선이 나오는 포구의 자리 { 부품: [x, y, z] } (모형의 laser_… 자리를 쏘는 동작에서 잰 것)
  * rise = 물속에서 떠오르며 나타난다
@@ -31,29 +32,47 @@ const S = {
     rise: true, circle: CIRCLE, rounds: ['L', 'R'].map((view) => ({ how: 'crack', view, pick: (p) => (view === 'L' ? p.at[0] > 0 : p.at[0] < 0), act: 'Open', hold: 0.35, swing: SWING.time, eye: true, until: true, far: 150 })),
   },
   red_scorpion: {
-    name: '붉은 전갈', circle: CIRCLE, scale: 0.86, y: 112, base: 138, walk: 'Walk', muzzle: { claw_l: [2.4, -0.9, 3.96], claw_r: [-2.4, -0.9, 3.96] }, hp: 15600, score: 32000, home: 0.58, path: ['sway', 24, 0.5, 10, 0.31], idle: 'Idle', lock: 'main', gates: [0.67, 0.34],
+    name: '붉은 전갈', still: true, steer: 'tail', barrel: { claw: [0.03, -0.12, 1.9], tail: [0, 0, 1.7] }, scale: 0.86, y: 112, base: 138, walk: 'Walk', muzzle: { claw_l: [2.4, -0.9, 3.96], claw_r: [-2.4, -0.9, 3.96] }, hp: 15600, score: 32000, home: 0.58, path: ['sway', 24, 0.5, 10, 0.31], idle: 'Idle', lock: 'main', gates: [0.67, 0.34],
     parts: [[/^claw_/, 'claw', 1150, 5000], [/^cannon$/, 'tail', 1200, 6000], [/^turret_[1-4]$/, 'main', 520, 2000], [/^turret_/, 'gun', 260, 1000], [/^weak_[12]$/, 'weak', 620, 3000, true]],
     moves: [{ do: 'ray', kind: 'claw', every: 7.5, first: 3, aim: 'down', turn: 0.16, warn: 1.1, hold: 1.7, w: 6, color: 'green', act: 'ClawLaser' }, { do: 'shoot', kind: 'main', burst: 3, gap: 0.16, every: 3.4, speed: 84 }, { do: 'fan', kind: 'tail', every: 4.2, fan: 3, step: 0.16, speed: 72, color: 'amber', r: 4.2, act: 'TailStretch' }, { do: 'shoot', kind: 'gun', burst: 5, gap: 0.12, every: 4.8, speed: 96 }, { do: 'rain', by: 'weak', every: 7, n: 3, gate: 1 }],
-    rounds: [{ how: 'bars', act: 'ClawLaser' }, { how: 'crack', view: 'U', pick: () => true }],
+    rounds: [{ how: 'bars', saber: 'cannon' }, { how: 'crack', view: 'U', tip: -0.62, saber: 'cannon', base: 52, up: 30, grow: 1.35, twist: [['tail_1', 1.1], ['tail_4', -0.6], ['tail_8', -0.5]], pick: () => true }],
   },
   snow_train: {
-    name: '설국장갑차', scale: 1.2, y: 105, base: 132, rail: true, floor: false, hp: 15800, score: 34000, home: 0.3, path: ['slide', 40], chain: 'car', idle: 'Idle', lock: 'main', gates: [0.67, 0.34],
+    name: '설국장갑차', scale: 1.2, y: 105, base: 132, rail: true, floor: false, hp: 17600, score: 42000, last: 0.8, dwell: 4.6, finale: 6.4, home: 0.3, aims: true, path: ['slide', 40], chain: 'car', idle: 'Idle', lock: 'main', gates: [0.76, 0.52],
     parts: [[/^turret_1$/, 'nose', 900, 4000], [/^turret_(4|7|10|11)$/, 'main', 620, 2200], [/^turret_/, 'gun', 330, 1300], [/^car_/, 'car', 1, 2500], [/^weak_/, 'weak', 120, 1500, true]],
+    /* 칸마다 다른 무기 (사용자 요청 2027-01-01 "칸마다 특징이 있어야" "포탑이나 미사일이 더 많이"): [칸, 종류, 모형, 크기, 총신 길이, [x, y, z]들, 체력, 점수]. 모형은 쫄 모형의 포탑을 빌려 얹는다 */
+    cars: { engine: '마지막! 거대 기관차', car_8: '기관포 칸', car_7: '미사일 칸', car_6: '레이저 칸', car_5: '대공포 칸', car_4: '곡사포 칸', car_3: '냉기 칸', car_2: '근위 포대 칸' },
+    /* 마지막 기관차는 모형을 크고 길게 늘리고(rear 뒤끝, grow 옆·높이·길이) 포탑을 잔뜩 얹는다. 혼자 남으면(alone) 가장 어려운 공격 (사용자 요청 2027-01-01) */
+    engine: { node: 'body', at: [0, 0.15, 13.63], grow: [1.75, 1.5, 2.6], rear: 11.13, front: 17.7, hide: 'turret_1', nose: { at: [0, 0.95, 14.02], model: 'snow_train:turret_1', grow: 1.9, len: 1.24 } },
+    mounts: [
+      [null, 'king', 's9_battleship_turret_2', 2, 1.5, [[0, 1.02, 12.15], [0, 0.98, 16.1]], 1050, 5000],
+      [null, 'gatl2', 's4_flak_gun', 1.5, 0.57, [[0.74, 0.86, 12.9], [-0.74, 0.86, 12.9], [0.74, 0.86, 15.1], [-0.74, 0.86, 15.1]], 420, 2000],
+      [null, 'rack2', 's4_missile_truck_launcher', 1.7, 0.6, [[0.72, 0.84, 11.6], [-0.72, 0.84, 11.6], [0.7, 0.84, 16.9], [-0.7, 0.84, 16.9]], 420, 2200],
+      [null, 'prism2', 's5_hover_tank_turret', 2.1, 1.2, [[0.76, 0.98, 14], [-0.76, 0.98, 14]], 620, 3000],
+      ['car_8', 'gatl', 's4_flak_gun', 1.25, 0.5, [[0.5, 0.62, -10.75], [-0.5, 0.62, -10.75]], 260, 1200],
+      ['car_7', 'rack', 's4_missile_truck_launcher', 1.45, 0.5, [[0.5, 0.6, -6.95], [-0.5, 0.6, -6.95], [0.5, 0.6, -9.5], [-0.5, 0.6, -9.5]], 240, 1200],
+      ['car_6', 'prism', 's5_hover_tank_turret', 1.9, 1.05, [[0.5, 0.72, -4.95], [-0.5, 0.72, -4.95]], 380, 1800],
+      ['car_5', 'flak', 's4_flak_gun', 1.35, 0.52, [[0.5, 0.64, 0.05], [-0.5, 0.64, 0.05], [0.5, 0.64, -2.45], [-0.5, 0.64, -2.45]], 240, 1200],
+      ['car_4', 'mortar', 's3_howitzer_gun', 1.3, 0.75, [[0.5, 0.72, 2.05], [-0.5, 0.72, 2.05], [0, 0.72, 3.65]], 300, 1500],
+      ['car_3', 'frost', 's8_walker_turret', 1.7, 0.7, [[0.5, 0.62, 7.1], [-0.5, 0.62, 7.1], [0.5, 0.62, 4.55], [-0.5, 0.62, 4.55]], 240, 1200],
+      ['car_2', 'guard', 's9_battleship_turret_1', 1.35, 0.95, [[0.48, 0.62, 9.05], [-0.48, 0.62, 9.05]], 420, 2000],
+    ],
     // 우리와 같은 쪽으로 달리고 우리는 뒤에서 쫓는다(맨 뒤 칸부터). 옆면은 선로가 휘는 쪽으로 살짝 나가서 (사용자 요청 2026-12-31)
-    moves: [{ do: 'shoot', kind: 'main', burst: 2, gap: 0.3, every: 3.2, speed: 66, spread: [-0.22, 0, 0.22], color: 'amber', r: 4.4 }, { do: 'shoot', kind: 'gun', burst: 4, gap: 0.13, every: 3.6, speed: 92 }, { do: 'ring', kind: 'nose', every: 4.5, n: 18, speed: 58 }, { do: 'rain', by: 'weak', every: 6.5, n: 4 }, { do: 'curtain', every: 9, first: 6, speed: 52, gate: 1 }],
+    moves: [{ do: 'shoot', kind: 'main', burst: 2, gap: 0.3, every: 4.4, speed: 66, spread: [-0.22, 0, 0.22], color: 'amber', r: 4.4 }, { do: 'shoot', kind: 'gun', burst: 4, gap: 0.13, every: 4.8, speed: 92 }, { do: 'shoot', kind: 'gatl', burst: 9, gap: 0.085, every: 3.4, speed: 106 }, { do: 'rain', kind: 'rack', by: 'rack', every: 3.6, first: 1.5, n: 3 }, { do: 'ray', kind: 'prism', every: 5.6, first: 1.6, aim: 'player', count: 2, turn: 0.13, warn: 1.05, hold: 1.3, w: 5, color: 'cyan' }, { do: 'turns', kind: 'flak', every: 0.95, fan: 1, step: 0.2, speed: 80 }, { do: 'rain', kind: 'mortar', by: 'mortar', every: 3, first: 1.2, n: 4 }, { do: 'spiral', kind: 'frost', every: 3.2, first: 1, hold: 2.1, arms: 3, step: 0.22, beat: 0.16, speed: 58, color: 'blue' }, { do: 'shoot', kind: 'guard', burst: 3, gap: 0.2, every: 2.8, speed: 84, spread: [-0.12, 0.12], color: 'amber', r: 4 }, { do: 'ring', kind: 'nose', every: 4.5, n: 18, speed: 58 }, { do: 'rain', by: 'weak', every: 6.5, n: 4 }, { do: 'curtain', every: 9, first: 6, speed: 52, gate: 1 },
+      { alone: true, do: 'shoot', kind: 'king', burst: 3, gap: 0.24, every: 2.9, speed: 76, spread: [-0.26, 0, 0.26], color: 'amber', r: 4.6 }, { alone: true, do: 'shoot', kind: 'gatl2', burst: 9, gap: 0.085, every: 3.4, speed: 110 }, { alone: true, do: 'rain', kind: 'rack2', by: 'rack2', every: 3.4, first: 1.2, n: 5 }, { alone: true, do: 'ray', kind: 'prism2', every: 6.4, first: 3, aim: 'player', count: 2, turn: 0.2, warn: 1.1, hold: 1.7, w: 6, color: 'violet' }, { alone: true, do: 'spiral', kind: 'nose', every: 7.5, first: 5, hold: 2.6, arms: 5, step: 0.17, beat: 0.15, speed: 60, color: 'blue' }, { alone: true, do: 'ram', every: 9.5, first: 7 }, { alone: true, do: 'curtain', every: 11, first: 9.5, speed: 58 }],
     rounds: [{ how: 'crack', view: 'L', turn: -SIDE, pick: (p) => p.at[0] > 0, slide: 1, zoom: 2.2, swing: 1.3 }, { how: 'crack', view: 'R', turn: SIDE, pick: (p) => p.at[0] < 0, slide: 1, zoom: 2.2, swing: 1.3 }],
   },
   titan: {
-    name: '거신', scale: 0.56, y: 98, lean: -0.62, still: 0.26, base: 158, hp: 17800, score: 38000, home: 0.44, path: ['sway', 0, 0.36, 0, 0.5], idle: 'Idle', lock: 'fist', gates: [0.7, 0.38],
+    name: '거신', scale: 0.56, y: 98, lean: -0.62, still: true, steer: 'arm', base: 158, hp: 17800, score: 38000, home: 0.36, top: 134, path: ['sway', 0, 0.36, 0, 0.5], idle: 'Idle', lock: 'fist', gates: [0.7, 0.38],
     parts: [[/^forearm_/, 'fist', 1400, 6000], [/^pad_/, 'main', 900, 3500], [/^chimney_/, 'gun', 520, 2000], [/^head$/, 'head', 900, 4500], [/^weak_/, 'weak', 1500, 8000, true]],
     moves: [{ do: 'shoot', kind: 'fist', burst: 6, gap: 0.11, every: 3.1, speed: 96, act: 'Fire' }, { do: 'turns', kind: 'main', every: 1.9, fan: 2, more: 1, step: 0.2, speed: 64, color: 'amber', r: 4.2 }, { do: 'rain', kind: 'gun', by: 'gun', every: 5.4, n: 4 }, { do: 'spiral', at: [0, 3], every: 9, first: 5, hold: 2.6, arms: 3, step: 0.21, beat: 0.12, speed: 62, by: 'weak', gate: 1 }, { do: 'ray', kind: 'head', every: 8, first: 6, aim: 'player', turn: 0.2, warn: 1.1, hold: 1.4, w: 6, color: 'cyan' }],
     rounds: [{ how: 'missile', act: 'Fire', swing: 1, orbit: [1.5, 0.45] }, { how: 'crack', view: 'F', pick: () => true, act: 'OpenCover', hold: 0.5, far: 150, swing: 1.4, orbit: [0.6, 0.7] }],
   },
   iron_spider: {
-    name: '무쇠 거미', circle: CIRCLE, stride: 1.7, scale: 0.72, y: 66, base: 128, walk: 'Walk', hp: 15400, score: 40000, home: 0.55, path: ['weave', 40, 0.55, 26, 0.41], idle: 'Idle', lock: 'main', gates: [0.67, 0.34], burst: 'poison',
+    name: '무쇠 거미', still: 0.36, whip: true, stride: 1.7, legs: [['leg_3', 0.87], ['leg_6', 0.6], ['leg_2', 0.45], ['leg_7', 0.2]], scale: 0.72, y: 66, base: 128, walk: 'Walk', hp: 15400, score: 40000, home: 0.55, path: ['weave', 40, 0.55, 26, 0.41], idle: 'Idle', lock: 'main', gates: [0.67, 0.34], burst: 'poison',
     parts: [[/^turret_1[1-5]$/, 'main', 620, 2400], [/^turret_(9|10)$/, 'eye', 480, 2000], [/^turret_/, 'gun', 330, 1400], [/^weak_/, 'weak', 1500, 8000, true]],
     moves: [{ do: 'shoot', kind: 'gun', burst: 3, gap: 0.16, every: 4.2, speed: 82 }, { do: 'ring', kind: 'eye', every: 4.4, n: 14, speed: 60, color: 'amber' }, { do: 'rain', by: 'weak', every: 4.8, n: 2, stay: 1.8, r: 15 }, { do: 'turns', kind: 'main', every: 1.5, fan: 2, step: 0.18, speed: 70 }, { do: 'spiral', at: [0, 0], every: 8, first: 5, hold: 2.4, arms: 4, step: 0.17, beat: 0.14, speed: 58, gate: 1 }],
-    rounds: [{ how: 'wall' }, { how: 'crack', view: 'U', pick: () => true, act: 'FoldLegs', hold: 1, far: 160 }],
+    rounds: [{ how: 'belly', eye: true, until: true, far: 225 }, { how: 'belly', eye: true, until: true, far: 225, last: true }],
   },
   sky_whale: {
     name: '하늘 고래', scale: 0.6, y: 168, sky: true, hp: 13200, score: 42000, home: 0.52, path: ['sway', 26, 0.36, 8, 0.23], idle: 'Idle', lock: 'main', gates: [0.67, 0.34], burst: 'bomb',
@@ -68,7 +87,7 @@ const S = {
     rounds: [{ how: 'crack', view: 'L', pick: (p) => p.at[0] > 0, slide: 0.5, zoom: 1.9, far: 180 }, { how: 'crack', view: 'R', pick: (p) => p.at[0] < 0, slide: 0.5, zoom: 1.9, far: 180 }],
   },
   storm_octopus: {
-    name: '폭풍 문어', circle: CIRCLE, scale: 0.6, y: 16, dive: [13, 3.4], muzzle: { tip_1: [4.83, 1.45, 7.12], tip_2: [6.21, 1.8, 5.77], tip_3: [6.1, 1.98, -4.86], tip_4: [5.77, 2.19, -5.74], tip_5: [-5.37, 1.97, 6.47], tip_6: [-5.99, 1.71, 6.1], tip_7: [-6.54, 1.46, -4.18], tip_8: [-5.64, 1.3, -5.44] }, water: true, hp: 19500, score: 48000, home: 0.6, path: ['sway', 22, 0.4, 14, 0.29], idle: 'Idle', lock: 'eye', gates: [0.67, 0.34], burst: 'bolt',
+    name: '폭풍 문어', circle: CIRCLE, barrel: { tip: [0, 0, 0.88] }, scale: 0.6, y: 16, dive: [13, 3.4], muzzle: { tip_1: [4.83, 1.45, 7.12], tip_2: [6.21, 1.8, 5.77], tip_3: [6.1, 1.98, -4.86], tip_4: [5.77, 2.19, -5.74], tip_5: [-5.37, 1.97, 6.47], tip_6: [-5.99, 1.71, 6.1], tip_7: [-6.54, 1.46, -4.18], tip_8: [-5.64, 1.3, -5.44] }, water: true, hp: 19500, score: 48000, home: 0.6, path: ['sway', 22, 0.4, 14, 0.29], idle: 'Idle', lock: 'eye', gates: [0.67, 0.34], burst: 'bolt',
     parts: [[/^tip_/, 'tip', 620, 2600], [/^eye_/, 'eye', 1000, 5000], [/^weak_/, 'weak', 640, 3500, true]],
     moves: [{ do: 'ray', kind: 'tip', every: 8.5, first: 3, aim: 'down', count: 3, turn: 0.18, warn: 1.2, hold: 1.7, w: 5, color: 'cyan', act: 'TipLaser' }, { do: 'fan', kind: 'eye', every: 2.8, fan: 2, more: 1, step: 0.16, speed: 76 }, { do: 'rain', every: 4.2, n: 5, act: 'Slam' }, { do: 'spiral', at: [0, 0], every: 7, first: 4, hold: 2.6, arms: 4, step: 0.19, beat: 0.13, speed: 58, by: 'weak' }, { do: 'curtain', every: 10, first: 8, speed: 54, gate: 1 }],
     rounds: [{ how: 'bars', act: 'TipLaser' }, { how: 'crack', view: 'U', pick: () => true, far: 160 }],
@@ -90,8 +109,8 @@ const S = {
 const turnOf = { L: -Math.PI / 2, R: Math.PI / 2, U: 0, F: 0, B: Math.PI };
 /** 부품 목록: 모형의 자리(at) 그대로. 화면 자리는 boss.js가 높이와 기울기를 보고 정한다 */
 function make(id, s) {
-  const form = FORMS[s.model ?? id]; const parts = []; const pickOf = (f, list, extra = {}) => { for (const [name, [x, y, z, r, on]] of Object.entries(f.parts)) { const k = list.find(([re]) => re.test(name)); if (k) parts.push({ id: name, kind: k[1], hp: k[2], score: k[3], shut: !!k[4], at: [x, y, z], size: r, on, ...extra }); } };
-  pickOf(form, s.parts); if (s.hidden) pickOf(FORMS[s.hidden.model], [[s.hidden.re, s.hidden.kind, s.hidden.hp, s.hidden.score, true]], { deep: true });
-  return { burst: 'water', lean: 0, enter: 130, damage: [0.8, 0.5, 0.22], ...s, id, form, file: s.model ?? id, parts, wreck: (n) => `wreck_${n}`, rounds: s.rounds.map((r) => ({ far: 170, hold: 0, ...r, turn: r.turn ?? turnOf[r.view] ?? 0, tip: r.view === 'U' ? -1.35 : 0 })) };
+  let form = FORMS[s.model ?? id]; if (s.engine) form = { ...form, size: [form.size[0], [form.size[1][0], form.size[1][1], s.engine.front]] }; const parts = []; const pickOf = (f, list, extra = {}) => { for (const [name, [x, y, z, r, on]] of Object.entries(f.parts)) { const k = list.find(([re]) => re.test(name)); if (k) parts.push({ id: name, kind: k[1], hp: k[2], score: k[3], shut: !!k[4], at: [x, y, z], size: r, on, ...extra }); } };
+  pickOf(form, s.parts); if (s.engine) Object.assign(parts.find((p) => p.kind === 'nose'), s.engine.nose, { lone: true }); if (s.aims) for (const p of parts) if (p.id.startsWith('turret_')) p.len ??= { turret_1: 0.65, turret_11: 0.95, turret_12: 0.68, turret_13: 0.68 }[p.id] ?? 0.85; for (const [on, kind, model, grow, len, list, hp, score] of s.mounts ?? []) list.forEach((at, i) => parts.push({ id: `${kind}_${on}_${i}`, kind, hp, score, shut: false, at, size: 0.42, on: on ?? undefined, lone: !on, model: `foes:${model}`, grow, len })); if (s.hidden) pickOf(FORMS[s.hidden.model], [[s.hidden.re, s.hidden.kind, s.hidden.hp, s.hidden.score, true]], { deep: true });
+  return { burst: 'water', lean: 0, enter: 130, damage: [0.8, 0.5, 0.22], ...s, id, form, file: s.model ?? id, parts, wreck: (n) => `wreck_${n}`, rounds: s.rounds.map((r) => ({ far: 170, hold: 0, ...r, turn: r.turn ?? turnOf[r.view] ?? 0, tip: r.tip ?? (r.view === 'U' ? -1.35 : 0) })) };
 }
 export const GIANTS = Object.fromEntries(Object.entries(S).map(([k, s]) => [k, make(k, s)]));

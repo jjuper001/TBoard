@@ -1,6 +1,6 @@
 // 📖 기술 가이드: 진화와 합체 공식을 모은 팝업. 처음 화면·준비 화면·멈춤 창의 단추(data-a="guide")로 연다. 내용은 data.js에서 저절로 만든다
-import { WEAPONS, PASSIVES, FUSIONS, CLASSES, MAX_LEVEL } from './data.js?v=9d5687ab';
-import { icon } from './ui.js?v=9d5687ab';
+import { WEAPONS, PASSIVES, FUSIONS, CLASSES, MAX_LEVEL } from './data.js?v=9b343815';
+import { icon } from './ui.js?v=9b343815';
 
 export const guideButton = (cls = '') => `<button class="ghost ${cls}" data-a="guide">📖 기술 가이드 <small>진화·합체 공식</small></button>`;
 

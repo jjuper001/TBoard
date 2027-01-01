@@ -27,7 +27,8 @@ export class Rig {
   }
   /** 자세를 잡는다: 늘 하는 동작(idle) 위에 지금 하는 동작(act = { name, t, k }) */
   pose(idle, time, act = null, more = []) { // more = 함께 도는 다른 동작들(떨어져 나가는 칸)
-    this.now.set(this.rest); const a = this.anims[idle]; if (a) this.mix(idle, time % a.len); if (act && this.anims[act.name]) this.mix(act.name, Math.min(act.t, this.anims[act.name].len), act.k ?? 1); for (const m of more) if (this.anims[m.name]) this.mix(m.name, Math.min(m.t, this.anims[m.name].len)); const { now, world, nodes } = this;
+    this.now.set(this.rest); const a = this.anims[idle]; if (a) this.mix(idle, time % a.len); if (act && this.anims[act.name]) this.mix(act.name, Math.min(act.t, this.anims[act.name].len), act.k ?? 1); for (const m of more) if (this.anims[m.name]) this.mix(m.name, Math.min(m.t, this.anims[m.name].len)); const { now, world, nodes } = this; for (const [i, a] of this.aims ?? []) { const k = i * 10 + 3; now[k] = now[k + 2] = 0; now[k + 1] = Math.sin(a / 2); now[k + 3] = Math.cos(a / 2); } for (const [name, a] of this.twist ?? []) { /* 부품마다 옆 축으로 더 젖힌다 [이름, 각] */ const k = this.index.get(name) * 10 + 3; const s = Math.sin(a / 2); const c = Math.cos(a / 2); const [x, y, z, w] = now.subarray(k, k + 4); now[k] = c * x + s * w; now[k + 1] = c * y - s * z; now[k + 2] = c * z + s * y; now[k + 3] = c * w - s * x; }
+    if (this.grow) { const { node, at, grow } = this.grow; const k = this.index.get(node) * 10; for (let q = 0; q < 3; q++) { now[k + q] = at[q]; now[k + 7 + q] = grow[q]; } }
     for (let i = 0; i < nodes.length; i++) { const k = i * 10; compose(now.subarray(k, k + 3), now.subarray(k + 3, k + 7), now.subarray(k + 7, k + 10)); mul(world, i * 16, nodes[i].p < 0 ? ONE : world, nodes[i].p < 0 ? 0 : nodes[i].p * 16, local); }
   }
 }

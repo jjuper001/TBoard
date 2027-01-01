@@ -1,7 +1,7 @@
 // 1945 FF의 셰이더 (WebGL2, 라이브러리 없음). 땅과 바다는 점마다 빛을 쏘아 높이 지도(land.js)에 닿는 곳을 찾는다
 // 색과 분위기를 바꾸려면 아래 PALETTE만 고치면 된다 (docs/design/skies/base.md)
-import { TILE, TOP, TREE, COAST, CANOPY, CANOPY_TILE } from './land.js?v=9d5687ab';
-import { program, batch } from '../../survivor3d/js/gl.js?v=9d5687ab';
+import { TILE, TOP, TREE, COAST, CANOPY, CANOPY_TILE } from './land.js?v=9b343815';
+import { program, batch } from '../../survivor3d/js/gl.js?v=9b343815';
 export { program, batch };
 
 /** 화면의 색 전부. 줄마다 어두운 쪽 → 밝은 쪽 */
@@ -160,6 +160,8 @@ export const SHADERS = {
   ring: [`${HEAD} layout(location=0) in vec2 q; layout(location=1) in vec4 a; layout(location=2) in vec4 b; layout(location=3) in vec4 c; uniform mat4 M; out vec2 v; flat out vec4 k; flat out float t; void main(){ vec3 n = normalize(b.xyz); vec3 x = normalize(cross(n, abs(n.y) > .9 ? vec3(1,0,0) : vec3(0,1,0))), y = cross(n, x); v = q*2.2; k = c; t = b.w; gl_Position = M*vec4(a.xyz + (x*v.x + y*v.y)*a.w, 1.); }`,
     `${HEAD} in vec2 v; flat in vec4 k; flat in float t; out vec4 o; void main(){ float r = length(v); float e = atan(v.y,v.x); r += (noise(vec2(e*4., 3.)) - .5)*.022; if (r > 1. || r < 1.-t) discard; float see = k.a; if (see > 1.) { see -= 1.; ivec2 p = ivec2(gl_FragCoord.xy); if (((p.x + p.y) & 1) == 0) discard; } if (bayer(gl_FragCoord.xy) > see*1.1) discard; float x = abs((1.-r)/t*2.-1.); o = vec4(x < .6 ? k.rgb : k.rgb*vec3(.95,.82,.65), 1.); }`],
   // 마무리: 비행기 둘레와 겹친 곳에 검은 테두리를 두르고 크게 늘린다
+  // 배경만 흐리게: 한 방향씩 두 번. G = 한 번에 번지는 쪽과 폭(점)
+  soft: [FULL, `${HEAD} uniform sampler2D A; uniform vec2 G; out vec4 o; void main(){ vec2 z = vec2(textureSize(A, 0)), p = gl_FragCoord.xy/z, g = G/z; o = vec4(texture(A, p).rgb*.227 + (texture(A, p + g*.692).rgb + texture(A, p - g*.692).rgb)*.3162 + (texture(A, p + g*1.615).rgb + texture(A, p - g*1.615).rgb)*.0703, 1.); }`],
   finish: [FULL, `${HEAD} uniform sampler2D A, B; uniform vec2 Z; uniform float S, N; out vec4 o; float far(ivec2 p){ return Z.y/(Z.x - (texelFetch(B, p, 0).r*2.-1.)); }
     void main(){ ivec2 p = ivec2(gl_FragCoord.xy/S), m = textureSize(A,0) - 1; vec4 c = texelFetch(A, p, 0); float z = far(p); bool edge = false; for (int i = 0; i < 4; i++) { ivec2 w = ivec2[4](ivec2(1,0),ivec2(-1,0),ivec2(0,1),ivec2(0,-1))[i], q = clamp(p + w, ivec2(0), m), r = clamp(p - w, ivec2(0), m); if (texelFetch(A, q, 0).a < .75) { float n = far(q); if ((c.a > .75 || n < N) && z - n - (c.a < .75 && texelFetch(A, r, 0).a < .75 ? max(0., far(r) - z)*1.6 : 0.) > max(c.a < .75 ? 1.3 : .9, n*.012)) edge = true; /* 스쳐 보이는 판은 뒤쪽도 같은 기울기로 멀어지므로 그만큼 빼야 윗면이 통째로 까매지지 않는다 */ } } o = vec4(edge ? vec3(.085,.07,.145) : c.rgb, 1.); }`],
 };

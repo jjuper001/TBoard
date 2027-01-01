@@ -1,8 +1,8 @@
 // 새 비행기 슈팅 게임 화면 (임시 이름), 혼자 하기. 숫자 data.js · 규칙 rules.js·boss.js · 그리기 scene.js(바탕은 ../skies) · 화면 부품 play.js · 저절로 하는 조종 bot.js · 같이 하기 room-view.js
-import { Stage } from './rules.js?v=9d5687ab';
-import { drive } from './bot.js?v=9d5687ab';
-import { STAGES, ME, INTRO, AGAIN, JETS } from './data.js?v=9d5687ab';
-import { makeView, landOf, landReady, loadingHTML, isOpen, jetPicker, soundClick, sounds, sound, store, NAME, HOW, TEST } from './play.js?v=9d5687ab';
+import { Stage } from './rules.js?v=9b343815';
+import { drive } from './bot.js?v=9b343815';
+import { STAGES, ME, INTRO, AGAIN, JETS, SPECIALS } from './data.js?v=9b343815';
+import { makeView, landOf, landReady, loadingHTML, isOpen, jetPicker, soundClick, sounds, sound, store, NAME, HOW, TEST } from './play.js?v=9b343815';
 
 const root = document.getElementById('strike'); const STEP = 1 / 60; const STAGE1 = STAGES[0]; let plan = STAGE1; let carry = {}; let carried = {}; let stage; let playing = false; let paused = false; let ended = 0; let rest = 0; let before = 0; let busy = false; let hold = false; let fromBoss = false;
 let jet = JETS[store.load().jet] ? store.load().jet : 'star'; /* 고른 비행기 */
@@ -12,7 +12,7 @@ const view = makeView(root, { stage: () => stage, active, onMenu: () => { if (pl
 /** 인트로에서 저절로 하는 판: 편대 조금 뒤에 바로 보스 */
 const demo = () => { const s = new Stage({ land: landOf(STAGE1), H: view.H, jet, seed: Math.floor(Math.random() * 1e9), plan: { ...STAGE1, waves: STAGE1.waves.slice(3, 10).map(([t, ...o]) => [t - 9, ...o]), boss: 20 } }); s.p.power = 3; s.demo = true; return s; };
 /** 비행기 고르기: 그림을 누르면 뒤에서 나는 비행기가 바로 바뀐다 */
-const craftHTML = () => { const j = JETS[jet]; const bar = (n, k) => `<div><dt>${n}</dt><dd aria-label="${k} / 5">${'●'.repeat(k)}<i>${'●'.repeat(5 - k)}</i></dd></div>`; const gun = j.punch / 40; return `${jetPicker(jet)}<div><b>${j.name}</b> <span>${j.arm}</span><p>${j.note}</p><dl>${bar('총', Math.max(1, Math.min(5, Math.round(gun * 9 - 6))))}${bar('회피', j.cool ? (j.cool < 1 ? 5 : 2) : 3)}${bar('유도탄', Math.min(5, j.rockets[3] - 1 + (j.rockets[1] ? 0 : 0)))}</dl></div>`; };
+const craftHTML = () => { const j = JETS[jet]; const bar = (n, k) => `<div><dt>${n}</dt><dd aria-label="${k} / 5">${'●'.repeat(k)}<i>${'●'.repeat(5 - k)}</i></dd></div>`; const gun = j.punch / 40; return `${jetPicker(jet)}<div><b>${j.name}</b> <span>${j.arm}</span><p>${j.note}<br>💣 ${SPECIALS[j.special].name}</p><dl>${bar('총', Math.max(1, Math.min(5, Math.round(gun * 9 - 6))))}${bar('회피', j.cool ? (j.cool < 1 ? 5 : 2) : 3)}${bar('유도탄', Math.min(5, j.rockets[3] - 1 + (j.rockets[1] ? 0 : 0)))}</dl></div>`; };
 function pickJet(n) { if (!JETS[n] || n === jet) return; jet = n; store.save({ jet }); view.craft(jet); stage = demo(); scene.reset(); screen.querySelector('.craft').innerHTML = craftHTML(); screen.querySelector(`[data-jet="${n}"]`).focus({ preventScroll: true }); }
 function title() { playing = false; paused = false; ended = 0; hud.hidden = true; plan = STAGE1; stage = demo(); scene.setStage(plan, landOf(plan)); view.load(plan); scene.setCrew([]); view.craft(jet); scene.reset(); sound.playMusic('title'); const { best, cleared } = store.load(); screen.innerHTML = `<div class="menu"><header><a class="round" href="../" aria-label="게임 목록으로">‹</a><span>${sounds()}</span></header><h1>${NAME}</h1><p class="best">${best ? `최고 점수 ${best.toLocaleString()}` : ''}</p><div class="craft">${craftHTML()}</div><button class="cta start" data-a="start">START</button>${cleared ? `<div class="stages" aria-label="판 고르기">${STAGES.map((p) => `<button data-a="stage" data-n="${p.id}" ${p.id > cleared + 1 || !isOpen(p) ? 'disabled' : ''}><b>${p.id}판</b>${p.name}${!isOpen(p) ? ' · 준비 중' : p.id <= cleared ? ' ✓' : ''}</button>`).join('')}</div>` : ''}<a class="mate" href="../play/">👥 친구와 같이 하기 (4명까지)</a><details><summary>하는 법</summary>${HOW}</details></div>`; }
 /** 판에 쓸 것을 모두 받아 놓은 뒤에 시작한다 */
