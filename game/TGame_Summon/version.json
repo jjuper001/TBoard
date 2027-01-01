@@ -1,8 +1,8 @@
 {
- "versionCode": 9,
- "versionName": "0.7.0",
- "apkUrl": "TSummon-9.apk",
- "sha256": "0abf7affb3910fc6ef90d6d8ec26c73964e647282091889988396434641c1a08",
- "size": 43583572,
- "notes": "덱과 소환수를 빼고 본게임에 집중했습니다. 새 기술 9가지, 새 주인공 5명, 지역마다 다른 위험, 새 과제 2가지, 보스의 새 공격 3가지"
+ "versionCode": 11,
+ "versionName": "0.8.1",
+ "apkUrl": "TSummon-11.apk",
+ "sha256": "c0a8fc34a63cd469b9af64210abcbb7c6f41df07cd18634e0ac515cd32663215",
+ "size": 76276621,
+ "notes": "실제처럼 보이는 Ver R이 생겼습니다. 앱을 켜면 Normal과 Ver R 가운데 고르고, 설정에서 Ver R 화질을 바꿀 수 있습니다. 규칙과 기록은 같습니다"
 }
