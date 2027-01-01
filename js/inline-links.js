@@ -36,7 +36,8 @@ export function inlineLinkSlot(a, root) {
   const summary = a.closest('summary');
   if (inRoot(summary) && inRoot(summary.parentElement)) return { parent: summary.parentElement.parentElement, after: summary.parentElement };
   const cell = a.closest('li, td, th');
-  if (inRoot(cell)) return { parent: cell, after: null };
+  // 체크 목록 줄(li > 체크칸 label + 글 div)은 옆으로 나란한 줄이라, li에 붙이면 글이 한 글자 폭으로 눌린다 → 글 칸 안에
+  if (inRoot(cell)) return { parent: (cell.tagName === 'LI' && cell.querySelector(':scope > label') && cell.querySelector(':scope > div')) || cell, after: null };
   const block = a.closest('p, h1, h2, h3, h4, h5, h6, pre');
   if (inRoot(block)) return { parent: block.parentElement, after: block };
   let top = a;

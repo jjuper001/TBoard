@@ -582,7 +582,7 @@ body[data-screen="home"] .banner-title { font-size: 40px; }
 .link-card:hover { border-color: var(--brand); }
 /* 본문 속 주소 카드 (js/inline-links.js): 문단 사이에 들어가므로 위아래 여백만 */
 .post-body .inline-link-card { margin: 8px 0 12px; white-space: normal; }
-.post-body .link-card.inline-link-card { padding: 12px 14px; }
+.post-body .link-card.inline-link-card { padding: 12px 14px; min-width: 0; }
 .post-body li > .inline-link-card, .post-body td > .inline-link-card, .post-body th > .inline-link-card { margin: 6px 0; }
 .post-body .link-card.inline-link-card, .post-body .link-card.inline-link-card * { text-decoration: none; } /* 본문 링크 밑줄(.jb-rich a)이 카드 글자에 먹지 않게 */
 .link-card-site { font-weight: 700; color: var(--brand-dark); }

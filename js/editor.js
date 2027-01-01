@@ -321,6 +321,47 @@ export function createPostEditor({
   }
   on(fileInput, 'change', () => { addImages(fileInput.files); fileInput.value = ''; });
 
+  // 사진 ⚙️ → 그리기 → 저장하면 그린 사진을 새로 올려 바꾼다 (되돌리기(Ctrl+Z)로 앞 사진으로)
+  let drawing = false;
+  async function editImage({ node, pos }) {
+    if (drawing || node.attrs.uploadId) return;
+    drawing = true;
+    const src = node.attrs.src;
+    const id = `draw${++uploadSeq}`;
+    // 올리는 중 표시는 되돌리기 기록에 넣지 않는다
+    const mark = (found, uploadId) => editor.view.dispatch(editor.state.tr.setMeta('addToHistory', false).setNodeMarkup(found.pos, undefined, { ...found.node.attrs, uploadId }));
+    try {
+      const { openImageDrawer } = await import('./image-draw.js');
+      const drawn = await openImageDrawer({ src });
+      if (!drawn || destroyed) return;
+      // 누른 그 사진 (같은 사진을 두 번 넣었을 수 있다)
+      const here = editor.state.doc.nodeAt(pos);
+      if (here?.type.name !== 'image' || here.attrs.src !== src) return;
+      mark({ node: here, pos }, id); // 올리는 중 (그동안 글을 저장하지 않게)
+      uploading += 1;
+      updateStatus();
+      try {
+        const { url } = await uploadImage(drawn.blob);
+        const found = !destroyed && findUpload(id);
+        if (found) {
+          mark(found, null);
+          editor.view.dispatch(editor.state.tr.setNodeMarkup(found.pos, undefined, { ...found.node.attrs, src: url, width: drawn.width, height: drawn.height, uploadId: null }));
+        }
+      } catch (err) {
+        const found = !destroyed && findUpload(id);
+        if (found) mark(found, null);
+        throw err;
+      } finally {
+        uploading -= 1;
+        if (!destroyed) updateStatus();
+      }
+    } catch (err) {
+      toast(err?.message || '사진을 수정하지 못했어요.');
+    } finally {
+      drawing = false;
+    }
+  }
+
   // ── 넣기 동작들 ──
   const ui = {
     pickImages: () => fileInput.click(),
@@ -574,6 +615,7 @@ export function createPostEditor({
         isOwnImage: sanitizer.isOwnImage,
         onEditMath: ({ node, pos }) => ui.insertMath(node.type.name === 'mathBlock', { node, pos }),
         onEditDate: (args) => ui.editDate(args),
+        onEditImage: (args) => editImage(args),
         onFiles: (files, pos) => addImages(files, pos),
       }),
       SlashMenu, MentionMenu, DragHandle,

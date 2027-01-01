@@ -35,7 +35,7 @@ import { bellHtml, bindBell } from './notify-ui.js';
 import { startHomeWidget } from './home-widget.js';
 import { setHomeSnow, refreshHomeSnow } from './home-snow.js';
 import { latestApkUrl } from './app-download.js';
-import { initSidebar, closeDrawer, updateGlassInk, todayCount, todayFromPosts, LINE_ICONS, animateSub } from './sidebar.js';
+import { initSidebar, closeDrawer, updateGlassInk, todayCount, todayFromPosts, LINE_ICONS, animateSub, restoreMenu, saveMenu, storedUserId } from './sidebar.js';
 
 const view = document.getElementById('view');
 // 하단 문구: 번호는 js/version.js 한 곳에서만 관리한다
@@ -383,6 +383,7 @@ function renderSidebar(stats, activeBoard) {
     if (arcade && !arcadeClosed) {
       document.getElementById('board-menu').innerHTML = `<li class="arcade depth-1" data-slug="${esc(arcade.slug)}">${menuItemHtml(arcade.slug, arcade.name, '', 'arcade', activeBoard)}</li>`;
     }
+    saveMenu(null, null); // 로그아웃: 기억한 메뉴를 지운다
     menuActive = activeBoard;
     syncExtraMenu(activeBoard);
     return;
@@ -447,18 +448,22 @@ function renderSidebar(stats, activeBoard) {
     })()
     : '';
   menu.innerHTML = roots.map(node).join('') + adminAlone;
-  if (!menu.dataset.bound) {
-    // 접기·펴기 단추 (메뉴를 다시 그려도 한 번만 건다)
-    menu.dataset.bound = '1';
-    menu.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-menu-toggle]');
-      if (!btn) return;
-      e.preventDefault();
-      const slug = btn.dataset.menuToggle;
-      setMenuGroup(slug, !openMenus().has(slug));
-    });
-  }
+  bindMenuToggle(menu);
+  saveMenu(menu, storedUserId(SUPABASE_URL));
   syncExtraMenu(activeBoard);
+}
+
+// 접기·펴기 단추 (메뉴를 다시 그려도 한 번만 건다)
+function bindMenuToggle(menu) {
+  if (menu.dataset.bound) return;
+  menu.dataset.bound = '1';
+  menu.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-menu-toggle]');
+    if (!btn) return;
+    e.preventDefault();
+    const slug = btn.dataset.menuToggle;
+    setMenuGroup(slug, !openMenus().has(slug));
+  });
 }
 
 // 왼쪽 예전 메뉴 상자(💬 채팅·오락실): 로그인하지 않은 사람에게는 채팅을 숨기고 오락실만 둔다
@@ -3708,6 +3713,9 @@ function start() {
     e.preventDefault();
     downloadLabApk(link);
   });
+  // 서버 답을 기다리는 동안 지난번 메뉴를 먼저 보인다 (운영 서버는 게시판을 끌 수 있어 설정을 읽은 뒤에 그린다)
+  const boardMenu = document.getElementById('board-menu');
+  if (!isProdSite() && restoreMenu(boardMenu, storedUserId(SUPABASE_URL))) bindMenuToggle(boardMenu);
   initTopSearch();
   findFitness(); // 메뉴의 J-Fitness 바로가기
   startHomeWidget(); // 첫 화면 오른쪽 위 시간·서울 날씨

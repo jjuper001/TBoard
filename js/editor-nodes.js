@@ -308,7 +308,7 @@ export const Youtube = Node.create({
 // ── 사진 ────────────────────────────────────────────────
 // 저장 모양: <img src="…/tboard-images/…jpg" alt="" width="1600" height="1200">
 // uploadId가 있으면 아직 올리는 중인 사진이다 (src는 미리보기용 임시 주소. 저장되지 않는다)
-const imageNode = ({ isOwnImage }) => Node.create({
+const imageNode = ({ isOwnImage, onEdit }) => Node.create({
   name: 'image',
   group: 'block',
   atom: true,
@@ -335,7 +335,8 @@ const imageNode = ({ isOwnImage }) => Node.create({
     return ['img', HTMLAttributes];
   },
   addNodeView() {
-    return ({ node }) => {
+    return ({ node, getPos }) => {
+      let shown = node;
       const dom = document.createElement('div');
       dom.className = 'jb-image-node';
       const img = document.createElement('img');
@@ -343,7 +344,21 @@ const imageNode = ({ isOwnImage }) => Node.create({
       badge.className = 'jb-image-uploading';
       badge.textContent = '올리는 중…';
       dom.append(img, badge);
+      // 오른쪽 아래 ⚙️: 사진에 그리기 (js/image-draw.js)
+      let gear = null;
+      if (onEdit) {
+        gear = document.createElement('button');
+        gear.type = 'button';
+        gear.className = 'jb-image-tool';
+        gear.textContent = '⚙️';
+        gear.title = '사진 수정';
+        gear.setAttribute('aria-label', '사진 수정 (그리기)');
+        gear.contentEditable = 'false';
+        gear.addEventListener('click', (e) => { e.preventDefault(); onEdit({ node: shown, pos: getPos() }); });
+        dom.append(gear);
+      }
       const apply = (n) => {
+        shown = n;
         img.src = n.attrs.src ?? '';
         img.alt = n.attrs.alt ?? '';
         if (n.attrs.width && n.attrs.height) { img.width = n.attrs.width; img.height = n.attrs.height; }
@@ -352,6 +367,8 @@ const imageNode = ({ isOwnImage }) => Node.create({
       apply(node);
       return {
         dom,
+        stopEvent: (e) => Boolean(gear) && e.target === gear,
+        ignoreMutation: () => true,
         update(next) {
           if (next.type.name !== 'image') return false;
           apply(next);
@@ -457,7 +474,7 @@ export function customExtensions(ctx) {
     mathNode({ name: 'mathBlock', tag: 'div', type: 'math-block', inline: false, onEdit: ctx.onEditMath }),
     dateNode({ onEdit: ctx.onEditDate }),
     PostLink, Youtube,
-    imageNode({ isOwnImage: ctx.isOwnImage }),
+    imageNode({ isOwnImage: ctx.isOwnImage, onEdit: ctx.onEditImage }),
     BlockMove,
     fileDrop({ onFiles: ctx.onFiles }),
   ];

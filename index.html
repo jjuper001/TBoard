@@ -14,6 +14,50 @@
   <link rel="stylesheet" href="css/editor.css">
   <link rel="stylesheet" href="css/chat.css">
   <link rel="stylesheet" href="css/calendar.css">
+  <!-- 프로그램 파일을 한꺼번에 받는다 (app.js가 바로 부르는 것 전부. tests/preload.test.js가 빠진 것을 본다) -->
+  <link rel="modulepreload" href="js/app.js">
+  <link rel="modulepreload" href="js/api.js">
+  <link rel="modulepreload" href="js/sanitize.js">
+  <link rel="modulepreload" href="js/board-tree.js">
+  <link rel="modulepreload" href="js/docs-board.js">
+  <link rel="modulepreload" href="js/config.js">
+  <link rel="modulepreload" href="js/link-post.js">
+  <link rel="modulepreload" href="js/link-preview.js">
+  <link rel="modulepreload" href="js/calendar-model.js">
+  <link rel="modulepreload" href="js/rrule.js">
+  <link rel="modulepreload" href="js/lunar.js">
+  <link rel="modulepreload" href="js/korean-lunar-calendar.mjs">
+  <link rel="modulepreload" href="js/chat-rich.js">
+  <link rel="modulepreload" href="js/docs-view.js">
+  <link rel="modulepreload" href="vendor/purify-3.5.0.js">
+  <link rel="modulepreload" href="js/read-view.js">
+  <link rel="modulepreload" href="js/read-aloud.js">
+  <link rel="modulepreload" href="js/read-folds.js">
+  <link rel="modulepreload" href="js/private-docs.js">
+  <link rel="modulepreload" href="js/doc-back.js">
+  <link rel="modulepreload" href="js/rich-view.js">
+  <link rel="modulepreload" href="js/chat-panel.js">
+  <link rel="modulepreload" href="js/chat-ui.js">
+  <link rel="modulepreload" href="js/chat-fit.js">
+  <link rel="modulepreload" href="js/chat-mount.js">
+  <link rel="modulepreload" href="js/board-drag.js">
+  <link rel="modulepreload" href="js/version.js">
+  <link rel="modulepreload" href="js/media-carousel.js">
+  <link rel="modulepreload" href="js/inline-links.js">
+  <link rel="modulepreload" href="js/calendar-view.js">
+  <link rel="modulepreload" href="js/holidays.js">
+  <link rel="modulepreload" href="js/sidebar.js">
+  <link rel="modulepreload" href="js/calendar-swipe.js">
+  <link rel="modulepreload" href="js/calendar-multi.js">
+  <link rel="modulepreload" href="js/photo-trip.js">
+  <link rel="modulepreload" href="js/place-map.js">
+  <link rel="modulepreload" href="js/calendar-form.js">
+  <link rel="modulepreload" href="js/push.js">
+  <link rel="modulepreload" href="js/writing.js">
+  <link rel="modulepreload" href="js/notify-ui.js">
+  <link rel="modulepreload" href="js/home-widget.js">
+  <link rel="modulepreload" href="js/home-snow.js">
+  <link rel="modulepreload" href="js/app-download.js">
 </head>
 <!-- 처음엔 메인 그림 화면(data-screen="home")으로 시작: 불러오는 동안 흰 화면·"불러오는 중…"·하단 바 대신 메인 화면이 보인다 (2026-12-20). render()가 주소에 맞게 바꾼다 -->
 <body data-screen="home">

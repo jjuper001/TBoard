@@ -5,6 +5,37 @@
 // - 유리 색은 정해 두지 않는다: 뒤 그림을 흐리게 비추고, 그림 밝기를 재서 글씨를 짙게/희게 고른다 (그림을 바꿔도 그대로 쓰게)
 // 계산 함수(glassInk·todayCount 등)는 DOM 없이 시험에서 부른다
 
+// ── 지난번 메뉴 (2027-01-01 사용자 요청 "메뉴 바로 뜨게") ──
+// 서버 답을 기다리는 동안 이 기기에 기억해 둔 메뉴를 먼저 그린다. 같은 회원일 때만 (비공개 게시판 이름이 남에게 보이지 않게)
+// 오늘 글 숫자는 지난 값이라 비워 둔다
+export const MENU_KEY = 'jb-menu';
+
+// supabase-js가 저장해 둔 로그인에서 회원 번호. 로그인하지 않았으면 null
+export function storedUserId(url, storage = globalThis.localStorage) {
+  try {
+    const ref = new URL(url).hostname.split('.')[0];
+    return JSON.parse(storage.getItem(`sb-${ref}-auth-token`))?.user?.id ?? null;
+  } catch { return null; }
+}
+
+export function saveMenu(menu, uid, storage = globalThis.localStorage) {
+  try {
+    if (!uid || !menu?.children.length) { storage.removeItem(MENU_KEY); return; }
+    const copy = menu.cloneNode(true);
+    copy.querySelectorAll('.count').forEach((el) => { el.textContent = ''; });
+    storage.setItem(MENU_KEY, JSON.stringify({ uid, html: copy.innerHTML }));
+  } catch { /* 저장하지 않는다 */ }
+}
+
+export function restoreMenu(menu, uid, storage = globalThis.localStorage) {
+  try {
+    const saved = JSON.parse(storage.getItem(MENU_KEY));
+    if (!menu || !uid || saved?.uid !== uid) { storage.removeItem(MENU_KEY); return false; }
+    menu.innerHTML = saved.html;
+    return true;
+  } catch { return false; }
+}
+
 // ── 계산 (DOM 없음) ──
 
 // sRGB 0~255 → 상대 휘도 (WCAG)
