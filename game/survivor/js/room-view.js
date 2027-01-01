@@ -1,28 +1,28 @@
 // 🦇 판타지 서바이벌 같이 하기 화면 (같이 하기 방 play/ 안에 들어가는 부품)
 // mountSurvivor(root, { channel, me, creating, leader, onLeave, onFinish })
 //   onFinish(result): 판이 끝나면 결과를 방 화면에 알림 (판정 담당 화면에서 한 번, 그 방의 오락실 글 아래 결과 목록 — play/js/results.js)
-//   kit = 다른 무대로 그릴 때(판타지 서바이벌 3D, survivor3d/js/room.js): { title, tag, tip, failed(오류), stage(box, { person, controls }) → { renderer, steer, aim, draw, stop } }. 없으면 이 게임 그대로
+//   kit = 다른 무대로 그릴 때(판타지 서바이벌 3D, survivor3d/js/room.js): { title, game, tip, failed(오류), stage(box, { person, controls }) → { renderer, steer, aim, draw, stop } }. 없으면 이 게임 그대로
 //   방식(함께 버티기 | 겨루기) 고르기 → 캐릭터 고르기·준비 → 싸움(화면 전체) → 결과 → 한 판 더
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (party.js)
 // - 싸움은 판을 여는 사람(host) 기기에서만 돌고, 1초에 15번 각자 화면만큼 잘라 직접 연결(net.js)로 보낸다. 받은 사람은 replica.js로 이어 그린다
 // - 자기 캐릭터는 각자 기기에서 바로 움직이고 자리만 알려 준다. 맞음·경험치·선택지는 host가 정한다
-import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=b15cab59';
-import { Arena } from './pvp.js?v=b15cab59';
-import { Party, seatsMax, seatsMin, seating } from './party.js?v=b15cab59';
-import { HEROES, MAPS, PVP, BOTS, CHARGE_LEVELS, SKILL_COOLDOWN, CLASS_BONUS_TEXT, REVIVE } from './data.js?v=b15cab59';
-import { Replica } from './replica.js?v=b15cab59';
-import { encode, decode, isMine, audible } from './codec.js?v=b15cab59';
-import { openLinks } from './net.js?v=b15cab59';
-import { stateText, whyText, netPanel, takenHTML } from './net-view.js?v=b15cab59';
-import { Renderer } from './render.js?v=b15cab59';
-import { STAGE, clock, icon, slots, makeToast, heroGrid, openHero, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, sumKey, Hud, Controls } from './ui.js?v=b15cab59';
-import { makePanels, makeSoundButtons } from './panels.js?v=b15cab59';
-import { guideButton, openGuide, closeGuide } from './guide.js?v=b15cab59';
-import * as store from './storage.js?v=b15cab59';
-import * as sound from './sound.js?v=b15cab59';
-import { esc } from '../../common/util.js?v=b15cab59';
-import { createSession } from '../../common/session.js?v=b15cab59';
-import { createFinisher, survivorResult } from '../../play/js/results.js?v=b15cab59';
+import { World, STEP, PICK_SECONDS, CHEST_SECONDS } from './game.js?v=a870e0e0';
+import { Arena } from './pvp.js?v=a870e0e0';
+import { Party, seatsMax, seatsMin, seating } from './party.js?v=a870e0e0';
+import { HEROES, MAPS, PVP, BOTS, CHARGE_LEVELS, SKILL_COOLDOWN, CLASS_BONUS_TEXT, REVIVE } from './data.js?v=a870e0e0';
+import { Replica } from './replica.js?v=a870e0e0';
+import { encode, decode, isMine, audible } from './codec.js?v=a870e0e0';
+import { openLinks } from './net.js?v=a870e0e0';
+import { stateText, whyText, netPanel, takenHTML } from './net-view.js?v=a870e0e0';
+import { Renderer } from './render.js?v=a870e0e0';
+import { STAGE, clock, icon, slots, makeToast, heroGrid, openHero, tourText, SAY as SAYS, levelUpTray, chestTray, statList, teamList, rankList, sumKey, Hud, Controls } from './ui.js?v=a870e0e0';
+import { makePanels, makeSoundButtons } from './panels.js?v=a870e0e0';
+import { guideButton, openGuide, closeGuide } from './guide.js?v=a870e0e0';
+import * as store from './storage.js?v=a870e0e0';
+import * as sound from './sound.js?v=a870e0e0';
+import { esc } from '../../common/util.js?v=a870e0e0';
+import { createSession } from '../../common/session.js?v=a870e0e0';
+import { createFinisher, survivorResult } from '../../play/js/results.js?v=a870e0e0';
 
 const SEND = 1 / 15;         // 상태 보내기 간격 (보석은 세 번에 한 번)
 const REPORT = 1 / 20;       // 내 자리 알리기 간격
@@ -84,7 +84,7 @@ export function mountSurvivor(root, { channel, me, creating = false, leader = nu
     if (g.phase === 'run' && !run && g.seats.includes(me.id)) { if (g.host === me.id && opened !== g.round) broken(g); else begin(g); }
     if (g.phase !== 'run' && run) finish();
     if (g.phase !== 'run') { clearInterval(breaking); breaking = 0; }
-    if (g.phase === 'over') report(survivorResult(g, channel, kit?.tag));
+    if (g.phase === 'over') report(survivorResult(g, channel, kit?.game));
     const html = g.phase === 'over' ? overHTML(g) : g.phase === 'run' ? '<p class="lead">친구들이 싸우는 중이에요. 이번 판이 끝나면 같이 할 수 있어요</p>' : pickHTML(g);
     if (html !== lobbyKey) {
       lobbyKey = html; const mine = g.players[me.id]?.hero; const shown = lobby.querySelector('.hero.on')?.dataset.hero;

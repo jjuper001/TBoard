@@ -1,6 +1,6 @@
 // 뒤에서 볼 때(3인칭·1인칭) 총알의 높이. 규칙은 위에서 본 자리 그대로이고, 여기서는 쏜 자리에서 노리는 것까지 곧은 줄이 되게 높이만 정한다. DOM 없음
 // (사용자 요청 2027-01-01 "배에서 쏘는건 … 배에서 일자로 와야지 / 배로 쏘는건 … 아래로 쏴야지 / 중간에 쫄이 나오면 위로 쏘고")
-import { ALT, EYE } from './data.js?v=b15cab59';
+import { ALT, EYE } from './data.js?v=a870e0e0';
 const TOP = EYE + ALT;
 /** 위에서 본 자리는 카메라에서 본 것이라, 높이 대신 1/(카메라까지의 깊이)가 고르게 변해야 세상에서 곧은 줄이 된다 */
 export const depth = (y) => 1 / (TOP - y); export const height = (q) => TOP - 1 / q;

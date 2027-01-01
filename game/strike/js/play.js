@@ -1,22 +1,22 @@
 // 새 비행기 슈팅 게임의 화면 부품: 조작·글자·소리·모형 받기. 혼자(app.js)와 같이(room-view.js)가 같이 쓴다
-import { makeLand } from '../../skies/js/land.js?v=b15cab59';
-import { Renderer } from '../../skies/js/render.js?v=b15cab59';
-import * as sound from './audio.js?v=b15cab59';
-import { Rig } from './rig.js?v=b15cab59';
-import { GIANTS } from './bosses.js?v=b15cab59';
-import { CRAFT } from './skins.js?v=b15cab59';
-import { drawFilm } from './film.js?v=b15cab59';
-import { FX_SIZES } from '../../survivor3d/js/fxsheet.js?v=b15cab59';
-import { esc, isTypingTarget } from '../../common/util.js?v=b15cab59';
-import { Scene, light } from './scene.js?v=b15cab59';
-import { Cabin } from './cabin.js?v=b15cab59';
-import { readGlb, picture } from './glb.js?v=b15cab59';
-import { Flick, Pair } from './flick.js?v=b15cab59';
-import { STAGE1, IRONWING, SIZE, DODGE, FIELD, JETS, SPECIALS } from './data.js?v=b15cab59';
-import * as store from './store.js?v=b15cab59';
+import { makeLand } from '../../skies/js/land.js?v=a870e0e0';
+import { Renderer } from '../../skies/js/render.js?v=a870e0e0';
+import * as sound from './audio.js?v=a870e0e0';
+import { Rig } from './rig.js?v=a870e0e0';
+import { GIANTS } from './bosses.js?v=a870e0e0';
+import { CRAFT } from './skins.js?v=a870e0e0';
+import { drawFilm } from './film.js?v=a870e0e0';
+import { FX_SIZES } from '../../survivor3d/js/fxsheet.js?v=a870e0e0';
+import { esc, isTypingTarget } from '../../common/util.js?v=a870e0e0';
+import { Scene, light } from './scene.js?v=a870e0e0';
+import { Cabin } from './cabin.js?v=a870e0e0';
+import { readGlb, picture } from './glb.js?v=a870e0e0';
+import { Flick, Pair } from './flick.js?v=a870e0e0';
+import { STAGE1, IRONWING, SIZE, DODGE, FIELD, JETS, SPECIALS } from './data.js?v=a870e0e0';
+import * as store from './store.js?v=a870e0e0';
 
 /** 무대: 이름·기록·그리기. 1945 FFR(../ffr/js/kit.js)은 이것만 바꿔 끼우고 나머지는 모두 같이 쓴다. art = 그림 이펙트를 쓰나, quality = 고를 수 있는 화질 */
-export const KIT = { key: 'tgame-strike', name: '1945 FF', icon: '🛩️', tag: '', Renderer, Scene, Cabin, drawFilm, art: true, quality: null };
+export const KIT = { key: 'tgame-strike', name: '1945 FF', icon: '🛩️', game: 'strike', Renderer, Scene, Cabin, drawFilm, art: true, quality: null };
 export const TEST = new URLSearchParams(location.search).has('local'); export const isOpen = (p) => TEST || p.ready !== false;
 /** 샛별의 날개 끝까지(모형 칸) */
 const SPAN = 16.5;

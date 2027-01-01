@@ -2,9 +2,9 @@
 // mark = { s 모양(0 원 · 1 줄 · 2 부채꼴 · 3 고리), p 세기(0 약 · 1 중 · 2 강 · 3 즉사), x, y, r 반지름·길이, a 방향,
 //          w 줄 너비 절반·부채 각도 절반(라디안×100)·고리 안쪽 반지름(255까지), t, dur, name 기술 번호, e 보스, fire() }
 // 도망만 다녀서는 못 피하게: 가는 쪽을 미리 노리거나(ahead) 바깥이 위험하고 안쪽이 안전한 기술을 섞는다
-import { BOSS_POWER, BOSS_MOVES, BOSS_CHARGE, BOSS_WALL, BOSS_STAR, BOSS_SPIN, BOSS_GROW, WALK } from './data.js?v=b15cab59';
-import { hold } from './wall.js?v=b15cab59';
-import { chop } from './props.js?v=b15cab59';
+import { BOSS_POWER, BOSS_MOVES, BOSS_CHARGE, BOSS_WALL, BOSS_STAR, BOSS_SPIN, BOSS_GROW, WALK } from './data.js?v=a870e0e0';
+import { hold } from './wall.js?v=a870e0e0';
+import { chop } from './props.js?v=a870e0e0';
 
 export const MOVES = Object.keys(BOSS_MOVES);
 const R = 9; // 사람 몸

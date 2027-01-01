@@ -1,5 +1,5 @@
 // 1945 FFR의 나무: 땅(land.js)의 숲 지도를 따라 한 그루씩 세운다. 자리는 땅의 번호로 정해져 늘 같다. DOM·WebGL 없음
-import { sphere } from '../../survivor3d/js/gl.js?v=b15cab59';
+import { sphere } from '../../survivor3d/js/gl.js?v=a870e0e0';
 const rand = (x, z, k) => { const n = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453; return n - Math.floor(n); };
 /** 잎이 무성한 나무. 너비 1, 높이 1.8쯤. many = 잎 덩이의 수(먼 나무는 1) */
 export function broad(cols, rows, many = 6) {

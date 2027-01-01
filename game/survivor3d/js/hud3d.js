@@ -1,10 +1,10 @@
 // 맨 위 2D 화면: 피해 숫자·기술 이름·체력·친구 이름과 살리기·화면 밖 화살표(보스·친구·목표·구름)·떠다니는 눈과 잎·지역이 바뀌는 빛
-import { BOSS_MOVES, BOSS_POWER, reviveTime } from '../../survivor/js/data.js?v=b15cab59';
-import { MOVES } from '../../survivor/js/boss.js?v=b15cab59';
-import { cloudFrom } from '../../survivor/js/pvp.js?v=b15cab59';
-import { LOOK3D } from './region.js?v=b15cab59';
-import { height } from './camera.js?v=b15cab59';
-import { picking } from './render.js?v=b15cab59';
+import { BOSS_MOVES, BOSS_POWER, reviveTime } from '../../survivor/js/data.js?v=a870e0e0';
+import { MOVES } from '../../survivor/js/boss.js?v=a870e0e0';
+import { cloudFrom } from '../../survivor/js/pvp.js?v=a870e0e0';
+import { LOOK3D } from './region.js?v=a870e0e0';
+import { height } from './camera.js?v=a870e0e0';
+import { picking } from './render.js?v=a870e0e0';
 
 const TAU = Math.PI * 2; const INK = 'rgba(16,8,30,.88)';
 /** 떠다니는 것: [x·y·높이 흐름, 크기, 흔들림] */

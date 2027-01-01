@@ -1,5 +1,5 @@
 // 1945 FFR의 셰이더 (WebGL2, 라이브러리 없음). 색은 모두 빛의 세기로 계산하고 맨 끝(grade)에서 화면의 색으로 바꾼다
-import { TILE, COAST, TREE } from '../../skies/js/land.js?v=b15cab59';
+import { TILE, COAST, TREE } from '../../skies/js/land.js?v=a870e0e0';
 
 const f = (n) => Number(n).toFixed(4);
 /** 한꺼번에 둘레를 비추는 불빛의 수 */

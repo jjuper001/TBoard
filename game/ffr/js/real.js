@@ -1,12 +1,12 @@
 // 1945 FFR의 그리기. 1945 FF의 그리기(skies/js/render.js)와 부르는 법이 같아서 장면(strike/js/scene.js)은 어느 쪽인지 모른다. 규칙은 읽기만 한다
 // 한 장의 차례: 그림자 → 땅·나무·풍경·하늘 → (배경만 흐리게) → 비행기와 보스 → 구석의 그늘 → (물에 비친 모습) → 연기·불·빛줄기·총알 → 빛 번짐 → 색보정 → 가장자리 다듬기
-import { Renderer } from '../../skies/js/render.js?v=b15cab59';
-import { basis } from '../../skies/js/camera.js?v=b15cab59';
-import { program, batch, grid } from '../../survivor3d/js/gl.js?v=b15cab59';
-import { SHADERS, LIGHTS, REEFS, SWIRLS, TILES } from './shaders.js?v=b15cab59';
-import { lookOf } from './looks.js?v=b15cab59';
-import { soften } from './smooth.js?v=b15cab59';
-import { broad, pine, Forest } from './forest.js?v=b15cab59';
+import { Renderer } from '../../skies/js/render.js?v=a870e0e0';
+import { basis } from '../../skies/js/camera.js?v=a870e0e0';
+import { program, batch, grid } from '../../survivor3d/js/gl.js?v=a870e0e0';
+import { SHADERS, LIGHTS, REEFS, SWIRLS, TILES } from './shaders.js?v=a870e0e0';
+import { lookOf } from './looks.js?v=a870e0e0';
+import { soften } from './smooth.js?v=a870e0e0';
+import { broad, pine, Forest } from './forest.js?v=a870e0e0';
 
 /** 화질 세 단계: 긴 쪽의 점 수, 그림자 그림의 크기, 구석 그늘, 물에 비친 모습, 나무를 그리는 거리, 연기의 수 */
 export const GRADES = [

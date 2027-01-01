@@ -6,22 +6,22 @@
 // - 혼자 하기: 레벨 업·상자를 고르는 동안 세상이 멈춘다 (world.phase)
 // - 겨루기(pvp.js의 Arena)는 이 규칙 위에 구름·사람끼리 공격을 더한다. 여기서는 몇 군데(targets·scale·pace·near의 owner 등)만 바꿀 수 있게 열어 둔다
 // - 같이 하기: 세상은 멈추지 않고 고르는 사람만 보호받는다 (사람마다 p.phase). 쓰러지면 친구가 옆에 서서 일으키고, 모두 쓰러지면 끝
-import { COUNTER, threat, counter } from './counter.js?v=b15cab59';
+import { COUNTER, threat, counter } from './counter.js?v=a870e0e0';
 import {
   BASE_STATS, HEROES, WEAPONS, PASSIVES, ENEMIES, WAVES, BOSSES, bossesAt, BOSS_MORE, bossRest, REVIVE, reviveTime, MAX_LEVEL, SLOTS,
   MAX_PARTY, xpFor, crowdFor, party, packFor, gapFor, hpScale, speedScale, dmgScale, upText, statText, CLASS_BONUS, isMyClass, TOUR, WALK, FUSIONS, FUSE_BOOST, fusionsOf, GROWTH, SHIELD, BOTS, HARD, chargesAt,
-} from './data.js?v=b15cab59';
-import { use, advance, canUse, dodges, skillOf } from './skill.js?v=b15cab59';
-import { footing, openLand } from './terrain.js?v=b15cab59';
-import { runMission } from './mission.js?v=b15cab59';
-import { ultimate } from './ultimate.js?v=b15cab59';
-import { runFx } from './skillfx.js?v=b15cab59';
-import { bossTurn, grown, runMarks, runWall } from './boss.js?v=b15cab59';
-import { detour } from './path.js?v=b15cab59';
-import { brain } from './bot.js?v=b15cab59';
-import { hitLook } from './hitfx.js?v=b15cab59';
-import { Props, chop, drink } from './props.js?v=b15cab59';
-import { runWeapon, moveShots, runZones } from './weapons.js?v=b15cab59';
+} from './data.js?v=a870e0e0';
+import { use, advance, canUse, dodges, skillOf } from './skill.js?v=a870e0e0';
+import { footing, openLand } from './terrain.js?v=a870e0e0';
+import { runMission } from './mission.js?v=a870e0e0';
+import { ultimate } from './ultimate.js?v=a870e0e0';
+import { runFx } from './skillfx.js?v=a870e0e0';
+import { bossTurn, grown, runMarks, runWall } from './boss.js?v=a870e0e0';
+import { detour } from './path.js?v=a870e0e0';
+import { brain } from './bot.js?v=a870e0e0';
+import { hitLook } from './hitfx.js?v=a870e0e0';
+import { Props, chop, drink } from './props.js?v=a870e0e0';
+import { runWeapon, moveShots, runZones } from './weapons.js?v=a870e0e0';
 
 export const STEP = 1 / 60;
 export const PLAYER_SPEED = WALK;

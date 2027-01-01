@@ -1,8 +1,8 @@
 // 1945 FF의 혼자 하기 화면 (1945 FFR도 무대만 바꿔 같이 쓴다). 숫자 data.js · 규칙 rules.js·boss.js · 그리기 scene.js(바탕은 ../skies) · 화면 부품 play.js · 저절로 하는 조종 bot.js · 같이 하기 room-view.js
-import { Stage } from './rules.js?v=b15cab59';
-import { drive } from './bot.js?v=b15cab59';
-import { STAGES, ME, INTRO, AGAIN, JETS, SPECIALS } from './data.js?v=b15cab59';
-import { makeView, landOf, landReady, loadingHTML, isOpen, jetPicker, soundClick, qualityClick, sounds, sound, store, KIT, HOW, TEST } from './play.js?v=b15cab59';
+import { Stage } from './rules.js?v=a870e0e0';
+import { drive } from './bot.js?v=a870e0e0';
+import { STAGES, ME, INTRO, AGAIN, JETS, SPECIALS } from './data.js?v=a870e0e0';
+import { makeView, landOf, landReady, loadingHTML, isOpen, jetPicker, soundClick, qualityClick, sounds, sound, store, KIT, HOW, TEST } from './play.js?v=a870e0e0';
 
 /** kit = 무대 (play.js의 KIT), name = 시험할 때 창에 붙는 이름 */
 export async function solo(root, kit = KIT, test = '__strike') {

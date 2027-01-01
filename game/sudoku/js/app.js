@@ -3,9 +3,9 @@
 //   '#normal'     보통 단계 목록
 //   '#normal-12'  보통 12단계 게임
 //   '#coop', '#room-…'     같이 하기는 통합 방(../play/)으로 보냄
-import { LEVELS, STAGES, PEERS, Board, stagePuzzle, toText } from './sudoku.js?v=b15cab59';
-import * as records from './storage.js?v=b15cab59';
-import { makeTapper, toggleGuide } from './guide.js?v=b15cab59';
+import { LEVELS, STAGES, PEERS, Board, stagePuzzle, toText } from './sudoku.js?v=a870e0e0';
+import * as records from './storage.js?v=a870e0e0';
+import { makeTapper, toggleGuide } from './guide.js?v=a870e0e0';
 
 const app = document.getElementById('app');
 const byKey = Object.fromEntries(LEVELS.map((l) => [l.key, l]));

@@ -86,7 +86,7 @@
   }
   // → { prod_login, prod_arcade, … }. 읽지 못하면 던진다
   async function readSettings() {
-    const { SUPABASE_URL, SUPABASE_KEY } = await import('./config.js?v=b15cab59');
+    const { SUPABASE_URL, SUPABASE_KEY } = await import('./config.js?v=a870e0e0');
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/server_settings`, {
       method: 'POST', cache: 'no-store', headers: { apikey: SUPABASE_KEY, 'content-type': 'application/json' }, body: '{}',
     });

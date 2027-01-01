@@ -6,9 +6,10 @@
 // - 임시 방(오락실 게시판에 방 글이 없는 방 = 게임 화면 아래 채팅이 숨는 방)인지는 서버가 판단해 적지 않는다 (null을 돌려줌)
 // - 같은 판을 여러 번 보내도(판정 담당이 바뀜·다시 그림) 서버가 열쇠(key)로 한 줄로 합친다. 나중에 온 등수로 바꾼다
 // - 오류(함수 없음 PGRST202 = R0015 적용 전, 연결 실패 등)는 조용히 넘어간다 → R0015 전에도 같이 하기는 그대로
-import { LEVELS } from '../../sudoku/js/sudoku.js?v=b15cab59';
-import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=b15cab59';
-import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=b15cab59';
+import { LEVELS } from '../../sudoku/js/sudoku.js?v=a870e0e0';
+import { LEVELS as QUEENS_LEVELS } from '../../queens/js/queens.js?v=a870e0e0';
+import { LEVELS as ZIP_LEVELS } from '../../zip/js/zip.js?v=a870e0e0';
+import { GAMES } from './room.js?v=a870e0e0';
 
 export const RESULT_RPC = 'tgame_result_post';
 export const MAX_RANKS = 20;   // 서버 검사와 같다
@@ -16,6 +17,10 @@ export const NAME_MAX = 30;    // 서버 검사와 같다 (실제 이름은 20�
 export const SCORE_MAX = 30;
 export const DETAIL_MAX = 40;
 export const KEY_MAX = 120;
+export const TITLE_MAX = 30;
+
+/** 결과 글에 적힐 게임 이름 "🎬 1945 FFR" (R0050: 서버는 받은 이름을 그대로 적는다 → 새 게임은 GAMES에만 넣으면 된다) */
+export const titleOf = (game) => (Object.hasOwn(GAMES, game) ? [...`${GAMES[game].emoji} ${GAMES[game].title ?? GAMES[game].name}`].slice(0, TITLE_MAX).join('') : null);
 
 const levelName = (list, key) => list.find((l) => l.key === key)?.name ?? '';
 const clip = (s, n) => String(s ?? '').trim().slice(0, n);
@@ -115,18 +120,18 @@ export function drawResult(game, channel) {
 
 /**
  * 🦇 판타지 서바이벌(Party): 판이 끝났을 때. 겨루기는 살아남은 순서, 함께 버티기는 몬스터를 많이 잡은 순 (한 팀이라 승패는 설명 칸에)
- * tag = 설명 맨 앞에 붙는 말 (판타지 서바이벌 3D는 '3D'. 서버가 아직 모르는 이름이라 게임 이름은 survivor로 보낸다)
+ * game = 게임 열쇠 (판타지 서바이벌 3D는 'survivor3d')
  * 연결이 끊겨 끝난 판(lost)은 남기지 않는다. (게임 이름 survivor는 DB 요청 R0039/D0038로 서버가 받음)
  */
-export function survivorResult(party, channel, tag = '') {
+export function survivorResult(party, channel, game = 'survivor') {
   const r = party?.phase === 'over' ? party.result : null;
   if (!r || r.why === 'lost') return null;
   const pvp = r.why === 'last'; const n = (v) => v.toLocaleString('ko-KR');
   const list = pvp ? r.rows : [...r.rows].sort((a, b) => b.kills - a.kills);
   const ranks = rankRows(list, { score: (p) => (pvp ? `⚔ ${p.ko} · 💀 ${n(p.kills)}` : `💀 ${n(p.kills)}`), same: (a, b) => (pvp ? a.rank === b.rank : a.kills === b.kills) });
   const time = `${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, '0')}`;
-  const detail = [...(tag ? [tag] : []), pvp ? '겨루기' : '함께 버티기', `${r.rows.length}명`, time, ...(pvp ? [] : [`레벨 ${r.level}`, r.why === 'win' ? '승리' : '모두 쓰러짐'])].join(' · ');
-  return pack('survivor', channel, `${party.round}:${r.at ?? 0}`, detail, ranks);
+  const detail = [pvp ? '겨루기' : '함께 버티기', `${r.rows.length}명`, time, ...(pvp ? [] : [`레벨 ${r.level}`, r.why === 'win' ? '승리' : '모두 쓰러짐'])].join(' · ');
+  return pack(game, channel, `${party.round}:${r.at ?? 0}`, detail, ranks);
 }
 
 /**
@@ -141,7 +146,7 @@ export async function reportResult({ rpc, room, result, revive = null }) {
   try {
     if (!result || !room) return null;
     const { data, error } = await rpc(RESULT_RPC, {
-      p_room: room, p_game: result.game, p_detail: result.detail, p_key: result.key, p_ranks: result.ranks,
+      p_room: room, p_game: result.game, p_detail: result.detail, p_key: result.key, p_ranks: result.ranks, p_title: titleOf(result.game),
     });
     if (error) return null;
     if (data == null && revive) return (await revive()) ? await reportResult({ rpc, room, result }) : null;
@@ -176,10 +181,9 @@ export function dashResult(race, channel) {
 }
 
 /**
- * 🛩️ 새 비행기 슈팅(Squad): 함께 하는 판이라 승패는 설명 칸에, 등수는 저마다 올린 점수 순. 연결이 끊겨 끝난 판은 안 남긴다
- * (게임 이름 strike는 DB 요청 R0046으로 서버가 받는다. 적용 전에는 서버가 거절하고 게임은 그대로)
+ * 🛩️ 1945 FF(Squad): 함께 하는 판이라 승패는 설명 칸에, 등수는 저마다 올린 점수 순. 연결이 끊겨 끝난 판은 안 남긴다
  */
-export function strikeResult(squad, channel, tag = '') { // tag = 1945 FFR이면 'FFR · ' (서버는 같은 게임 이름 strike로 받는다)
+export function strikeResult(squad, channel, game = 'strike') { // game = 게임 열쇠 (1945 FFR은 'ffr')
   const r = squad?.phase === 'over' ? squad.result : null; if (!r || r.why === 'lost') return null; const n = (v) => v.toLocaleString('ko-KR'); const list = [...r.rows].sort((a, b) => b.points - a.points); const time = `${Math.floor(r.time / 60)}:${String(r.time % 60).padStart(2, '0')}`;
-  return pack('strike', channel, `${squad.round}:${r.at}`, `${tag}${r.stage}판 · ${r.rows.length}명 · ${time} · ${r.why === 'win' ? '승리' : '모두 격추'}`, rankRows(list, { score: (p) => `${n(p.points)}점`, same: (a, b) => a.points === b.points }));
+  return pack(game, channel, `${squad.round}:${r.at}`, `${r.stage}판 · ${r.rows.length}명 · ${time} · ${r.why === 'win' ? '승리' : '모두 격추'}`, rankRows(list, { score: (p) => `${n(p.points)}점`, same: (a, b) => a.points === b.points }));
 }

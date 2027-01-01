@@ -3,18 +3,18 @@
 // - 준비·결과는 다른 게임처럼 방 동기화(session.js)로 맞춘다 (squad.js)
 // - 판은 여는 사람(host) 기기에서 돌고 1초에 15번 상태를 보낸다(막히면 서버를 거쳐 몇 번). 받은 사람은 mirror.js로 이어 돌린다
 // - 자기 비행기와 맞았는지는 각자 기기에서 바로 (mirror.js)
-import { Stage } from './rules.js?v=b15cab59';
-import { Squad, MAX_SQUAD } from './squad.js?v=b15cab59';
-import { Mirror, encode, decode, snap, worth, vital, hearGuest } from './mirror.js?v=b15cab59';
-import { STAGES, JETS, CREW, INTRO, AGAIN, SPECIALS } from './data.js?v=b15cab59';
-import { makeView, landOf, isOpen, loadingHTML, jetPicker, jetIcon, soundClick, qualityClick, sounds, sound, store, KIT, TEST } from './play.js?v=b15cab59';
-import { CRAFT } from './skins.js?v=b15cab59';
-import { drive } from './bot.js?v=b15cab59';
-import { openLinks } from '../../survivor/js/net.js?v=b15cab59';
-import { stateText, whyText, netPanel, takenHTML } from '../../survivor/js/net-view.js?v=b15cab59';
-import { esc } from '../../common/util.js?v=b15cab59';
-import { createSession } from '../../common/session.js?v=b15cab59';
-import { createFinisher, strikeResult } from '../../play/js/results.js?v=b15cab59';
+import { Stage } from './rules.js?v=a870e0e0';
+import { Squad, MAX_SQUAD } from './squad.js?v=a870e0e0';
+import { Mirror, encode, decode, snap, worth, vital, hearGuest } from './mirror.js?v=a870e0e0';
+import { STAGES, JETS, CREW, INTRO, AGAIN, SPECIALS } from './data.js?v=a870e0e0';
+import { makeView, landOf, isOpen, loadingHTML, jetPicker, jetIcon, soundClick, qualityClick, sounds, sound, store, KIT, TEST } from './play.js?v=a870e0e0';
+import { CRAFT } from './skins.js?v=a870e0e0';
+import { drive } from './bot.js?v=a870e0e0';
+import { openLinks } from '../../survivor/js/net.js?v=a870e0e0';
+import { stateText, whyText, netPanel, takenHTML } from '../../survivor/js/net-view.js?v=a870e0e0';
+import { esc } from '../../common/util.js?v=a870e0e0';
+import { createSession } from '../../common/session.js?v=a870e0e0';
+import { createFinisher, strikeResult } from '../../play/js/results.js?v=a870e0e0';
 
 const STEP = 1 / 60; const SEND = 1 / 15; const REPORT = 1 / 20;
 const LINK_MS = 15000;  // 준비 화면에서 친구와 이어지기를 기다리는 시간
@@ -46,7 +46,7 @@ export function mountStrike(root, { channel, me, creating = false, leader = null
     if (closed) return; const g = session.game; if (!g) { shown = ''; lobby.innerHTML = `<p class="lead">${session.status === 'offline' ? '연결이 끊겼어요. 잠시 뒤 다시 들어와 주세요' : '불러오는 중…'}</p>`; return; }
     if (!liked && g.phase === 'pick' && g.players[me.id]) { liked = true; const { jet } = store.load(); if (jet && jet !== 'star' && !g.jets[me.id]) session.request({ type: 'jet', jet }); } // 혼자 할 때 고른 비행기로
     if (g.phase === 'run' && !run && g.seats.includes(me.id)) { if (g.host === me.id && opened !== g.round) broken(g); else begin(g); } if (g.phase !== 'run' && run) { run.stop(); run = null; since.clear(); } if (g.phase !== 'run') { clearInterval(breaking); breaking = 0; }
-    if (g.phase === 'over') report(strikeResult(g, channel, kit.tag)); const html = g.phase === 'over' ? overHTML(g) : g.phase === 'run' ? `<h2>${kit.icon} ${kit.name}</h2><p class="lead">친구들이 싸우는 중이에요. 이번 판이 끝나면 같이 할 수 있어요</p>` : pickHTML(g); if (html !== shown) { shown = html; lobby.innerHTML = html; }
+    if (g.phase === 'over') report(strikeResult(g, channel, kit.game)); const html = g.phase === 'over' ? overHTML(g) : g.phase === 'run' ? `<h2>${kit.icon} ${kit.name}</h2><p class="lead">친구들이 싸우는 중이에요. 이번 판이 끝나면 같이 할 수 있어요</p>` : pickHTML(g); if (html !== shown) { shown = html; lobby.innerHTML = html; }
   }
   /** 판을 연 사람이 도중에 새로고침: 판이 사라졌으니 끝낸다 */
   function broken(g) { if (breaking) return; const at = Date.now(); breaking = setInterval(() => { for (const id of g.seats) if (id !== me.id) links.sure(id, { type: 'broken' }); if (Date.now() - at > 5000) session.request({ type: 'over', result: { why: 'lost', at: Date.now(), stage: g.stage, time: 0, score: 0, rows: g.crew().map((p) => ({ ...p, points: 0, downs: 0 })) } }); }, 700); }

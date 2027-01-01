@@ -1,6 +1,6 @@
 // 1945 FFR의 장면: 규칙을 세상으로 옮기는 일은 1945 FF(strike/js/scene.js)가 하고, 여기서는 영화 같은 카메라와 불꽃만 바꾼다
-import { Scene, StrikeCamera } from '../../strike/js/scene.js?v=b15cab59';
-import { FX } from '../../survivor3d/js/fxsheet.js?v=b15cab59';
+import { Scene, StrikeCamera } from '../../strike/js/scene.js?v=a870e0e0';
+import { FX } from '../../survivor3d/js/fxsheet.js?v=a870e0e0';
 const smooth = (k) => k * k * (3 - 2 * k);
 
 class RealCamera extends StrikeCamera {

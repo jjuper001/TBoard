@@ -1,7 +1,7 @@
 // 2~11판의 풍경: 받은 무대 모형(img/mdl/stage*.mdl)을 길을 따라 끝없이 늘어놓는다. 자리는 판과 칸 번호로 정해져 늘 같다. 규칙에는 영향이 없다. DOM 없음
-import { Mesh } from '../../skies/js/models.js?v=b15cab59';
-import { SIZES } from './forms.js?v=b15cab59';
-import { bend, slope } from './stages.js?v=b15cab59';
+import { Mesh } from '../../skies/js/models.js?v=a870e0e0';
+import { SIZES } from './forms.js?v=a870e0e0';
+import { bend, slope } from './stages.js?v=a870e0e0';
 export const UNIT = 32.6; const rand = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }; const make = (f) => { const m = new Mesh(); f(m); return m.data; };
 export const cloudMesh = (seed) => make((m) => { const n = 20; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n - 0.5; const x = t * 128; const r = (6 + rand(seed * 7 + i) * 9) * (1.25 - Math.abs(t) * 1.5); const z = (rand(seed * 3 + i) - 0.5) * 44 * (1 - Math.abs(t)); const k = [-1, -0.75, -0.3, 0.3, 0.75, 1]; m.hull(k.map((q) => [z + q * r, Math.max(0.1, Math.sqrt(1 - q * q)) * r * 1.15, Math.max(0.1, Math.sqrt(1 - q * q)) * r * 0.6, 0, ['#ffffff', '#dfe6f6']]), { x, sides: 10 }); } });
 
