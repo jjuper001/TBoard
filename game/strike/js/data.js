@@ -1,5 +1,5 @@
 // 새 비행기 슈팅 게임의 숫자들 (2~11판의 땅·편대는 stages.js, 보스는 bosses.js). DOM 없음
-import { LATER } from './stages.js?v=4bea1574';
+import { LATER } from './stages.js?v=9b343815';
 // 자리는 화면 자리로 센다: u 오른쪽, v 위쪽, 가운데가 0. 너비는 늘 ±FIELD.w, 높이는 화면에 따라(±H)
 export const FIELD = { w: 94, edge: 7 };
 export const SCROLL = 108; // 1초에 앞으로 가는 길이 (62는 느려서 박진감이 없었다. 사용자 의견 2026-12-30)
@@ -44,7 +44,7 @@ export const CREW = { max: 4, H: 200, flock: 0.28, foes: { fighter: 0.75, ace: 0
 export const GROW = [[0.65, 6], [0.25, 5], [0, 4]];
 export const ROCKET = { damage: 15, speed: 250, turn: 5.5, life: 2.6 };
 /** 회피 기동: 옆으로 구르며 time초 동안 dash만큼 비켜난다. safe초 동안 안 맞고, near칸 안의 유도 미사일을 따돌린다. 다시 쓰기까지 rest초, 보너스 E마다 1초씩 줄어 least초까지. 게이지(Stage.charge)가 다 차야 쓸 수 있고, early초 먼저 누른 것은 다 차는 순간 나간다. window = 미사일이 닿기 몇 초 전에 게이지가 다 차나 [1판, 마지막 판] */
-export const EVADE = { time: 0.5, safe: 0.75, dash: 34, near: 125, window: [0.8, 0.5], rest: 5, least: 2, early: 0.2 };
+export const EVADE = { time: 0.5, safe: 0.75, dash: 34, near: 125, window: [0.8, 0.5], rest: 5, least: 2, early: 0.2, hold: 0.35 };
 /** 유도 미사일: 적이 glint초 반짝인 뒤 쏜다. 총으로 못 떨어뜨리고 회피 기동으로만 따돌린다. every는 회피 쿨타임(5초)보다 넉넉히 길어야 한다(시험이 봄). 반짝이는 동안 그 적을 잡으면 안 나온다. 두 숫자는 [1판, 마지막 판]: 뒤로 갈수록 빠르고 제각각이다 */
 export const LOCK = { first: 11, every: 8.5, glint: 0.9, speed: [72, 105], more: [50, 130], top: [185, 250], vary: [0.05, 0.22], life: 9 };
 /** 격추된 뒤 이어하기: wait초 뒤에 from부터 센다. 이어하면 점수는 0부터, 목숨·강화는 처음처럼 */
@@ -58,6 +58,8 @@ export const SPECIALS = {
   swarm: { name: '유도탄 떼', start: 0.05, beat: 0.1, n: 11, each: 4, damage: 44, end: 1.2 }, // 제비
   bird: { name: '불사조', start: 0.1, beat: 0, n: 1, w: 82, foe: 420, boss: 940, end: 1.5 }, // 봉황: 불새가 화면을 훑고 올라간다
 };
+/** 해룡의 1인칭 장면에서 쓰는 필살기 (사용자 요청 2027-01-01): start초 뒤부터 beat초마다 n번 터지며 열린 발사구 모두의 체력을 합쳐 share만큼 깎고, 날아오던 미사일을 지운다 */
+export const EYE3 = { start: 0.55, beat: 0.11, n: 10, end: 1.8, share: 0.75 };
 /** 3D 장면에서도 위에서 쏘던 무기 그대로. share = 총 세기 가운데 유도탄의 몫, rocket = 유도탄의 빠르기 */
 export const DEEP = { share: 0.35, rocket: 250, slow: 3 };
 /** 필살기를 쏠 때 폭탄과 함께 나가는 미사일 */
@@ -119,6 +121,8 @@ export const DODGE = { turn: 0.9, time: 9, w: 56, h: 40, far: 270, r: 3.2, stun:
 /** 거미의 배꼽 장면: R = 도는 둘레, unit = 거미의 크기, low·high = 나는 높이, aim = 그때 조준하는 높이, reach = 맞는 폭, turn = 거미가 우리 쪽으로 몸을 돌리는 빠르기 [1차, 2차], need = 배꼽이 견디는 피해, at·foot = 배꼽의 자리와 발바닥까지(모형에서 잰 것) */
 export const BELLY = { R: 225, unit: 31, low: 9, high: 100, aim: [18, 106], reach: [13, 10], turn: [0.42, 0.6], need: [900, 1250], at: [0, -0.72, -0.68], foot: 2.153 };
 /** 거미가 뒤쪽의 우리에게 몸을 홱 돌리며 앞다리를 휘두르기: go = 이만큼 돌아갔을 때, warn 예고 → spin 휘두름 → back 제자리로, over = 지나쳐 도는 만큼, reach = 다리가 닿는 데(보스 아래로 H의 몇 배). 회피하거나 맨 뒤로 물러나면 안 맞는다 */
+/** 기관차가 뒤로 들이받기: warn초 예고 뒤 out초에 화면 아래(reach = 화면 높이의 몇 배)까지 밀려왔다가 hold초 머물고 back초에 돌아간다 */
+export const RAM = { warn: 1.25, out: 0.22, hold: 0.28, back: 0.9, reach: 0.62 };
 export const WHIP = { go: Math.PI * 0.97, warn: 1.15, spin: 0.6, back: 0.55, rest: 0.7, over: 0.62, reach: 0.5, lunge: 30 };
 export const INBOUND = { hits: 4, angle: 0.1, near: 40, score: 150 }; // 조준한 쪽이 angle(라디안, 약 6도) 안이면 맞은 것으로 본다. hits번(약 0.2초) 맞으면 터진다
 /** 1인칭에서 기체 돌리기: 조준점이 끝에 닿은 뒤 더 밀면 rate만큼씩(라디안) 돌고 most까지. 손을 떼면 back(1초에) 돌아온다. apart = 나란히 나는 친구와의 거리 */
@@ -133,7 +137,9 @@ export const SWING = { time: 1.9, pace: -60 };
  *  all = 마지막 총알이 닿는 때, first = 첫 총알이 그보다 몇 초 먼저, open = 벌어지는 때, step = 미사일마다의 사이, spill = 쏟아지는 동안, deep = 어디쯤에서 벌어지나(0 보스 ~ 1 나), w·h = 쏟아지는 넓이
  *  show = 첫 번째는 보스 앞을 비추는 장면이라 [벌어지는 때, 닿는 때]가 그만큼 늦다. cut = 그 장면에서 3인칭으로 물러나는 때 [시작, 끝] */
 export const HAIL = { count: 130, all: 2.5, first: 0.85, pods: 4, open: 0.55, step: 0.1, spill: 0.35, deep: 0.4, w: 84, h: 62, r: 19, hit: 6, show: [0.65, 1.3], cut: [1.95, 2.55] };
-export const BARS = { all: 1.25, r: 8, every: 1.05 };
+export const BARS = { all: 1.25, r: 8, every: 1.05, cut: 0.36, long: 95 }; // cut = 꼬리 광선이 길을 그으며 지나가는 시간, long = 가운데에서 양쪽으로 긋는 길이
+/** 전갈과 거신: 화면 옆 끝에 붙어 있으면 그쪽으로 돌아 보스 뒤까지 간다 (사용자 요청 2027-01-01). edge = 가운데에서 이만큼 벗어나면 돌기 시작해 full에서 가장 빠르게(1초에 rate 라디안), follow = 안 밀 때 보스가 천천히 우리를 향하는 빠르기. 뒤(behind)로 가면 warn초 예고 뒤 spin초 동안 휘두르고 돌아선다 */
+export const STEER = { edge: 60, full: 78, rate: 0.66, follow: 0.13, snap: 5.5, behind: 2.5, side: 1.2, bored: 3.6, warn: 1.1, spin: 0.62, back: 0.5, rest: 1.6, wind: 1.5, over: 1 };
 /** 판이 뒤로 갈수록(grade 0~1): 쏘는 빠르기, 총알 빠르기, 큰 적의 체력, 유도 미사일 간격, 보스를 돕는 떼 */
 export const GRADE = { pace: 0.14, swift: 0.08, foes: 0.35, lock: 1.2, raid: 0.05, help: 2 };
 /** 터지는 자리(물기둥·번개·독…): 동그라미가 뜨고 warn초 뒤에 터진다 */

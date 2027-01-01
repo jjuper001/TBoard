@@ -1,8 +1,8 @@
 // 새 비행기 슈팅 게임 화면 (임시 이름), 혼자 하기. 숫자 data.js · 규칙 rules.js·boss.js · 그리기 scene.js(바탕은 ../skies) · 화면 부품 play.js · 저절로 하는 조종 bot.js · 같이 하기 room-view.js
-import { Stage } from './rules.js?v=4bea1574';
-import { drive } from './bot.js?v=4bea1574';
-import { STAGES, ME, INTRO, AGAIN, JETS, SPECIALS } from './data.js?v=4bea1574';
-import { makeView, landOf, landReady, loadingHTML, isOpen, jetPicker, soundClick, sounds, sound, store, NAME, HOW, TEST } from './play.js?v=4bea1574';
+import { Stage } from './rules.js?v=9b343815';
+import { drive } from './bot.js?v=9b343815';
+import { STAGES, ME, INTRO, AGAIN, JETS, SPECIALS } from './data.js?v=9b343815';
+import { makeView, landOf, landReady, loadingHTML, isOpen, jetPicker, soundClick, sounds, sound, store, NAME, HOW, TEST } from './play.js?v=9b343815';
 
 const root = document.getElementById('strike'); const STEP = 1 / 60; const STAGE1 = STAGES[0]; let plan = STAGE1; let carry = {}; let carried = {}; let stage; let playing = false; let paused = false; let ended = 0; let rest = 0; let before = 0; let busy = false; let hold = false; let fromBoss = false;
 let jet = JETS[store.load().jet] ? store.load().jet : 'star'; /* 고른 비행기 */
