@@ -8,6 +8,7 @@ import {
 import { renderDocsBoard, openDocsPicker, closeDocFullscreen, docLink, docReadLink } from './docs-view.js';
 import { takeDocScroll, rememberDocScroll } from './doc-back.js';
 import { closeReader, unlockSpeech } from './read-view.js';
+import { PRIVATE_ROUTE, PRIVATE_SHELL, renderPrivateDocs } from './private-docs.js';
 import { docsFullPath, cleanDocsPath, listDocs, cachedDocDates, fetchDocDates, DOC_KINDS, docExt, docTitle } from './docs-board.js';
 import { SUPABASE_URL, SUPABASE_KEY, DOCS_CHAT_ID, NAVER_MAP_CLIENT_ID, TSUMMON_URL, LAB_GAMES, PROD_HOST } from './config.js';
 import { renderRich } from './rich-view.js';
@@ -225,7 +226,7 @@ const closedHtml = (text) => `<div class="empty" id="server-closed"><p>${text}</
 function closedText(name, arg, params) {
   if (loginClosed) return name === 'board' && arg === undefined && !params.get('q') && !params.get('page') ? '' : SITE_CLOSED_TEXT;
   if ((name === 'board' && arg === ARCADE_BOARD) || (name === 'write' && params.get('board') === ARCADE_BOARD)) return arcadeClosed ? ARCADE_CLOSED_TEXT : '';
-  const boardScreen = ['write', 'edit', 'room', 'chat'].includes(name) || (name === 'board' && (arg !== undefined || params.get('q') || params.get('page')));
+  const boardScreen = ['write', 'edit', 'room', 'chat', PRIVATE_ROUTE].includes(name) || (name === 'board' && (arg !== undefined || params.get('q') || params.get('page')));
   return boardsClosed && boardScreen ? BOARDS_CLOSED_TEXT : '';
 }
 async function leaveIfLoginClosed() {
@@ -3531,6 +3532,13 @@ async function render() {
     else if (name === 'signup') active = await renderSignup(params, isCurrent);
     else if (name === 'account') active = await renderAccount(isCurrent);
     else if (name === 'room') active = await renderChatRoom(arg, isCurrent);
+    else if (name === PRIVATE_ROUTE) {
+      // 비공개 문서 읽기: 돌아갈 곳은 그 껍데기가 있는 문서 게시판
+      const folder = PRIVATE_SHELL.split('/')[0];
+      const from = BOARDS.find((b) => b.docsPath?.replace(/\/+$/, '') === folder);
+      active = from?.slug ?? 'all';
+      await renderPrivateDocs({ view, params, api, isCurrent, back: from ? { href: boardHref(from.slug), name: from.name } : null });
+    }
     else if (name === 'chat') active = await renderChatList(isCurrent); // 예전 방식(R0003 전)의 방 목록
     else if (name === 'admin') active = await renderAdmin(params, isCurrent);
     else if (home && (!me || (!params.get('q') && !params.get('page')))) active = renderHome();

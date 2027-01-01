@@ -771,6 +771,12 @@ export function createApi(client, { now = () => new Date() } = {}) {
       return cachedUser;
     },
 
+    // 로그인한 회원의 토큰 (비공개 버킷의 문서를 받을 때, js/private-docs.js). 로그인하지 않았으면 null
+    async accessToken() {
+      const { data } = await client.auth.getSession();
+      return data.session?.access_token ?? null;
+    },
+
     // 로그인 상태가 바뀌면(다른 탭 포함) callback 호출
     // 로그인한 사람이 정말 바뀌었을 때만(로그인·로그아웃·다른 회원) callback을 부른다
     // supabase-js는 화면이 가려졌다 다시 보이면(휴대폰에서 파일 고르는 창·다른 앱을 다녀오면) 같은 회원인데도 SIGNED_IN을 다시 알린다.

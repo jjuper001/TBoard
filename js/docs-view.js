@@ -22,6 +22,7 @@ import {
 } from './docs-board.js';
 import { BOARDS } from './api.js';
 import { openReader, readerSrcdoc, unlockSpeech } from './read-view.js';
+import { PRIVATE_SHELL, privateHref } from './private-docs.js';
 import { arrangeDocBack, goDocList, opensInSameWindow, rememberDocScroll, replaceDoc } from './doc-back.js';
 
 let sanitizer = null;
@@ -368,6 +369,10 @@ async function renderDocFile({ view, board, name, isCurrent, fetchFn }) {
 
 // 읽어 주기 화면 (#/board/<주소>?read=<파일>): HTML은 이 사이트의 원래 문서를, 마크다운·글은 보기 화면과 같은 방식으로 바꿔 띄운다
 function renderDocRead({ view, board, name, fetchFn }) {
+  // 로그인 뒤 내용을 받는 비공개 문서 껍데기: 문서 목록을 골라 읽는 화면으로 (js/private-docs.js)
+  try {
+    if (`${cleanDocsPath(board.docsPath ?? '')}/${name}` === PRIVATE_SHELL) { location.replace(privateHref()); return board.slug; }
+  } catch { /* 경로 오류는 아래에서 알린다 */ }
   const listHash = `#/board/${encodeURIComponent(board.slug)}`;
   arrangeDocBack(listHash, () => false);
   // 앞 방문 기록(목록·보기 화면)으로. 방문 기록을 못 쓰는 경우만 목록 주소로

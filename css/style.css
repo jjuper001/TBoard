@@ -985,6 +985,8 @@ html.reader-on, html.reader-on body { overflow: hidden; }
 .reader-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .reader-toc { flex: none; max-width: min(42%, 320px); min-height: 36px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; font-size: 13px; }
 .reader-note { margin: 0; padding: 8px 12px; background: #fff7e6; border-bottom: 1px solid #f3d9a4; font-size: 13px; }
+.reader-note p { margin: 0 0 8px; }
+.reader-note .btn { min-height: 44px; height: auto; margin-right: 6px; }
 .reader-note[hidden], .reader-back[hidden], .reader-loading[hidden], .reader-toc[hidden] { display: none; }
 .reader-stage { position: relative; flex: 1 1 auto; min-height: 0; }
 .reader-frame { display: block; width: 100%; height: 100%; border: 0; background: #fff; }

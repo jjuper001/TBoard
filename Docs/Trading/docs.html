@@ -31,6 +31,7 @@ button:disabled{opacity:.5;cursor:default}
 #view{position:fixed;inset:0;display:flex;flex-direction:column}
 #bar{display:flex;align-items:center;gap:10px;padding:7px 10px;border-bottom:1px solid light-dark(#d5dae1,#2f3742);background:light-dark(#fff,#1a1f26)}
 #bar button{padding:5px 11px;flex:none}#bar b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#read{flex:none;margin-left:auto;padding:5px 11px;border:1px solid light-dark(#d5dae1,#2f3742);border-radius:7px;color:inherit;text-decoration:none;white-space:nowrap}
 #holder{flex:1;min-height:0}#holder iframe{display:block;width:100%;height:100%;border:0}
 </style>
 </head>
@@ -49,7 +50,7 @@ button:disabled{opacity:.5;cursor:default}
 </div>
 <main id="list" hidden><h1>TTrading 문서</h1><div id="items"></div></main>
 <div id="view" hidden>
-  <div id="bar"><button type="button" class="plain" id="back">목록</button><b id="title"></b></div>
+  <div id="bar"><button type="button" class="plain" id="back">목록</button><b id="title"></b><a id="read">🔊 읽기</a></div>
   <div id="holder"></div>
 </div>
 <script src="../../vendor/supabase-2.119.0.js"></script>
@@ -110,6 +111,7 @@ button:disabled{opacity:.5;cursor:default}
         if (!d) { closeDoc(); show('list'); return; }
         return get(d.id + '.json?v=' + encodeURIComponent(d.sha), tk).then(function (j) {
           if (my !== seq) return;
+          $('read').href = '../../#/trading-read?doc=' + encodeURIComponent(d.id);
           openDoc(d.title, j.html);
         });
       });

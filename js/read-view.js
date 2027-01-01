@@ -12,6 +12,7 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&
 const synthOf = () => (globalThis.speechSynthesis && globalThis.SpeechSynthesisUtterance ? globalThis.speechSynthesis : null);
 const NO_SPEECH = '이 기기(브라우저)는 읽어 주기를 지원하지 않아요. 다른 브라우저에서 열어 주세요.';
 const NO_VOICE = '이 기기에 한국어 목소리가 없어요. 소리가 안 나면 기기 설정의 "텍스트 음성 변환"에서 한국어를 설치해 주세요.';
+const NO_LOCAL_VOICE = '이 기기 안에 든 한국어 목소리를 찾지 못했어요. 다른 목소리를 쓰면 이 비공개 문서의 글이 음성 회사 서버로 보내질 수 있어요.';
 
 // 읽는 문단 표시 (문서 안에 넣는 모양). 문서의 바탕색을 지우지 않고 위에 옅게 덧칠한다
 const MARK_STYLE = `
@@ -49,7 +50,8 @@ pre { white-space: pre-wrap; background: #f4f6f9; padding: 8px; }
 }
 
 // load(): { src, open: { href, same } } 또는 { srcdoc } (실패하면 Error를 던진다)
-export function openReader({ host, title, docKey, load, onClose, onLink = () => false }) {
+// localOnly: 비공개 문서. 기기 안 목소리(localService)로만 읽고, 없으면 읽기 전에 알리고 사용자가 고른다
+export function openReader({ host, title, docKey, load, onClose, onLink = () => false, localOnly = false }) {
   closeReader();
   const synth = synthOf();
   host.innerHTML = `
@@ -59,6 +61,11 @@ export function openReader({ host, title, docKey, load, onClose, onLink = () => 
         <select class="reader-toc" id="read-toc" aria-label="목차" hidden></select>
       </div>
       <p class="reader-note" id="read-note" role="status" hidden></p>
+      <div class="reader-note" id="read-voice" role="alert" hidden>
+        <p>${NO_LOCAL_VOICE}</p>
+        <button class="btn btn-small" type="button" id="read-voice-ok">그래도 읽기</button>
+        <button class="btn btn-small btn-primary" type="button" id="read-voice-no">읽지 않기</button>
+      </div>
       <div class="reader-stage">
         <p class="reader-loading" id="read-loading">문서를 불러오는 중…</p>
         <iframe class="reader-frame" id="read-frame" title="${esc(title)}" sandbox="allow-same-origin"></iframe>
@@ -92,6 +99,8 @@ export function openReader({ host, title, docKey, load, onClose, onLink = () => 
   let wake = null;
   let dead = false;
   let auto = true; // 열자마자 읽기. 그 전에 단추를 누르면 누른 대로
+  let allowed = !localOnly; // 소리를 내도 되는 목소리를 골랐는지
+  let choose = null; // "그래도 읽기"를 눌렀을 때
 
   document.documentElement.classList.add('reader-on');
 
@@ -210,7 +219,7 @@ export function openReader({ host, title, docKey, load, onClose, onLink = () => 
     // 문단을 누르면 거기서부터, 링크를 누르면 그곳으로 (문서 안 = 그 자리, 다른 문서 = 읽기 화면, 바깥 = 새 창)
     const first = new Map();
     units.forEach((u, i) => { if (!first.has(u.el)) first.set(u.el, i); });
-    const readFrom = (i) => { folds.forget(); setFollow(true); speaker.jump(i); if (!speaker.playing) speaker.play(); };
+    const readFrom = (i) => { folds.forget(); setFollow(true); speaker.jump(i); if (allowed && !speaker.playing) speaker.play(); };
     const openLink = (link) => {
       const docsBase = new URL('Docs/', document.baseURI).href;
       const to = readerLink(link.getAttribute('href'), doc.URL === 'about:srcdoc' ? document.baseURI : doc.URL, docsBase);
@@ -266,17 +275,35 @@ export function openReader({ host, title, docKey, load, onClose, onLink = () => 
 
     onChange({ index: speaker.index, playing: false });
     if (!synth) { say(NO_SPEECH); return; }
+    if (localOnly) $('read-play').disabled = true;
     // 목록이 늦게 오는 기기가 있어 목소리를 고른 뒤 시작한다 (첫 소리는 unlockSpeech가 누른 동작 안에서 이미 냈다)
     loadVoices(synth).then((voices) => {
       if (dead) return;
-      const voice = pickKoreanVoice(voices);
+      const voice = pickKoreanVoice(localOnly ? [...voices].filter((v) => v.localService === true) : voices);
+      if (localOnly && !voice) {
+        $('read-voice').hidden = false;
+        choose = () => {
+          $('read-voice').hidden = true;
+          allowed = true;
+          const any = pickKoreanVoice(synth.getVoices());
+          if (any) speaker.setVoice(any);
+          $('read-play').disabled = false;
+          speaker.play();
+        };
+        return;
+      }
+      allowed = true;
+      $('read-play').disabled = false;
       if (voice) speaker.setVoice(voice); else say(NO_VOICE);
       if (speaker.playing) speaker.restart(); else if (auto) speaker.play();
     });
   };
 
+  $('read-voice-ok').addEventListener('click', () => choose?.());
+  $('read-voice-no').addEventListener('click', () => onClose());
   $('read-play').addEventListener('click', () => {
     if (!synth) { say(NO_SPEECH); return; }
+    if (!allowed) return;
     if (!speaker?.playing) { folds?.forget(); folds?.reveal(marked); }
     if (note.textContent !== NO_VOICE) say('');
     auto = false;
