@@ -1,7 +1,7 @@
 {
-  "versionCode": 1010,
-  "versionName": "0.1.10",
+  "versionCode": 1011,
+  "versionName": "0.1.11",
   "apkUrl": "J-Transit.apk",
-  "notes": "업데이트 확인을 앱 열 때마다, 설치가 멈추거나 놓쳐도 이어서",
-  "sha256": "ee023804a91c8570a1f66a1c738d35aa89e3cc3a47a2a3a5a13106ee74c6bbfb"
+  "notes": "지도에 버스 정류장이 모두 보임",
+  "sha256": "6106d3d570394a6dcaf3fc0fd7c3455292348fe61e10fb87eb875b22bf0c6b84"
 }
