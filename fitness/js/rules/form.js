@@ -78,15 +78,35 @@ export function pointsAt(frames, i, s, width = 1) {
   for (let d = 0; d < frames.length; d++) for (const k of [i - d, i + d]) if (frames[k]?.p) return { ...near6(frames[k].p, s), guess: d > 0 };
   return { ...Object.fromEntries(Object.entries(s === 'F' ? STANDF : STAND).map(([j, [x, y, v]]) => [j, [width / 2 + x, 0.5 + y, v]])), guess: true };
 }
+// 무게 중심 어림: 몸 부분의 가운데와 무게 몫(머리, 몸통, 팔, 허벅지, 종아리·발)
+const WEIGHT = [['head', 'head', 0.08], ['hip', 'shoulder', 0.46], ['shoulder', 'wrist', 0.1], ['hip', 'knee', 0.21], ['knee', 'ankle', 0.15]];
+// 허리 굴곡: 관절점에는 척추가 없어 등 바깥선의 세 점으로 본다 (옆모습만). [이름, 설명, 엉덩이→어깨의 어디, 뒤로 얼마(몸통 길이에 견줌)]
+export const BACK = [['backU', '등 위', 0.75, 0.2], ['backM', '허리', 0.4, 0.16], ['backL', '꼬리뼈', 0.1, 0.2]];
+/** 등 바깥선의 시작 자리. 윤곽을 못 읽었으면 어림 자리이고, 손으로 옮기기 전에는 숫자를 내지 않는다 */
+export function backPoints(k, dir) { const ux = k.shoulder[0] - k.hip[0], uy = k.shoulder[1] - k.hip[1], len = Math.hypot(ux, uy) || 1, n = [uy / len * dir, -ux / len * dir]; return Object.fromEntries(BACK.map(([id, , t, off]) => [id, [k.hip[0] + ux * t + n[0] * len * off, k.hip[1] + uy * t + n[1] * len * off, 1]])); }
+/** 사람 윤곽(mask)에서 등 바깥선을 찾는다. inside(x, y) = 그 자리가 사람인가. 못 찾으면 null */
+export function backFromMask(k, dir, inside) {
+  const ux = k.shoulder[0] - k.hip[0], uy = k.shoulder[1] - k.hip[1], len = Math.hypot(ux, uy); if (!len) return null; const n = [uy / len * dir, -ux / len * dir], out = {};
+  for (const [id, , t] of BACK) { const x = k.hip[0] + ux * t, y = k.hip[1] + uy * t; let d = 0; if (!inside(x, y)) return null; while (d < len * 0.6 && inside(x + n[0] * (d + 0.004), y + n[1] * (d + 0.004))) d += 0.004; if (d >= len * 0.6) return null; out[id] = [x + n[0] * d, y + n[1] * d, 1]; }
+  return out;
+}
+/** 허리에서 꺾인 정도(도). +는 배 쪽으로 오목, -는 뒤로 둥글게 */
+const curveOf = (k, dir) => { const a = k.backL, m = k.backM, b = k.backU, ux = b[0] - a[0], uy = b[1] - a[1], side = ((m[0] - a[0]) * uy - (m[1] - a[1]) * ux) * -dir; return (180 - angle(a, m, b)) * (side >= 0 ? 1 : -1); };
+/** 화면에서 tilt(도, 위쪽이 오른쪽으로 기울면 +)만큼 기운 영상을 바로 세운다 */
+export function level(k, tilt) { if (!tilt) return k; const a = tilt / D, c = Math.cos(a), s = Math.sin(a), out = { ...k }; for (const [j, p] of Object.entries(k)) if (Array.isArray(p)) out[j] = [p[0] * c + p[1] * s, -p[0] * s + p[1] * c, p[2]]; return out; }
 const bendOf = (k) => 180 - angle(k.hip, k.knee, k.ankle);
 /** 한 지점의 숫자. dir = 바라보는 쪽(오른쪽 1, 왼쪽 -1) */
-export function keyNumbers(k, dir) {
+export function keyNumbers(raw, dir, tilt = 0) {
+  const k = level(raw, tilt);
   if (k.hipL) { // 앞모습: 왼쪽이 낮거나 왼쪽으로 쏠리면 +. 폭은 두 발목 사이를 100으로 본다
     const m = Math.sign(k.ankleL[0] - k.ankleR[0]) || 1, W = Math.abs(k.ankleL[0] - k.ankleR[0]) || 1e-6, tilt = (a, b) => r1(Math.atan2(a[1] - b[1], Math.abs(a[0] - b[0]) || 1e-6) * D), pc = (v) => r1(v / W * 100);
-    return { shoulders: tilt(k.shoulderL, k.shoulderR), hips: tilt(k.hipL, k.hipR), shift: pc((mid(k.hipL, k.hipR)[0] - mid(k.ankleL, k.ankleR)[0]) * m), knees: pc(Math.abs(k.kneeL[0] - k.kneeR[0])), kneeL: pc((k.kneeL[0] - k.ankleL[0]) * m), kneeR: pc((k.ankleR[0] - k.kneeR[0]) * m) };
+    return { shoulders: tilt(k.shoulderL, k.shoulderR), hips: tilt(k.hipL, k.hipR), shift: pc((mid(k.hipL, k.hipR)[0] - mid(k.ankleL, k.ankleR)[0]) * m), knees: pc(Math.abs(k.kneeL[0] - k.kneeR[0])), kneeL: pc((k.kneeL[0] - k.ankleL[0]) * m), kneeR: pc((k.ankleR[0] - k.kneeR[0]) * m),
+      trunk: r1(Math.atan2((mid(k.shoulderL, k.shoulderR)[0] - mid(k.hipL, k.hipR)[0]) * m, mid(k.hipL, k.hipR)[1] - mid(k.shoulderL, k.shoulderR)[1]) * D), depth: pc(mid(k.kneeL, k.kneeR)[1] - mid(k.hipL, k.hipR)[1]), stance: r1(W / (Math.abs(k.shoulderL[0] - k.shoulderR[0]) || 1e-6) * 100) };
   }
-  const L = dist(k.hip, k.knee) + dist(k.knee, k.ankle);
-  return { knee: r1(bendOf(k)), hip: r1(180 - angle(k.shoulder, k.hip, k.knee)), lean: r1(Math.atan2((k.shoulder[0] - k.hip[0]) * dir, k.hip[1] - k.shoulder[1]) * D), kneeToe: r1((k.knee[0] - k.toe[0]) * dir / L * 100) };
+  const L = dist(k.hip, k.knee) + dist(k.knee, k.ankle), tiltF = (a, b) => Math.atan2((b[0] - a[0]) * dir, a[1] - b[1]) * D, lean = tiltF(k.hip, k.shoulder), neck = tiltF(k.shoulder, k.head);
+  return { knee: r1(bendOf(k)), hip: r1(180 - angle(k.shoulder, k.hip, k.knee)), lean: r1(lean), kneeToe: r1((k.knee[0] - k.toe[0]) * dir / L * 100), neck: r1(neck), neckTorso: r1(neck - lean), headAhead: r1((k.head[0] - k.shoulder[0]) * dir / L * 100),
+    shin: r1(tiltF(k.ankle, k.knee)), thigh: r1(Math.atan2(k.knee[1] - k.hip[1], Math.abs(k.knee[0] - k.hip[0])) * D), ankle: r1(angle(k.knee, k.ankle, k.toe)), heelUp: r1((k.toe[1] - k.heel[1]) / L * 100),
+    com: r1((WEIGHT.reduce((s, [a, b, w]) => s + mid(k[a], k[b])[0] * w, 0) - mid(k.heel, k.toe)[0]) * dir / L * 100), arm: r1(Math.atan2(Math.abs(k.wrist[0] - k.shoulder[0]), k.wrist[1] - k.shoulder[1]) * D), curve: k.backOk && k.backM ? r1(curveOf(k, dir)) : null };
 }
 /** 앞모습에서는 엉덩이가 내려간 만큼을 무릎 각도처럼 쓴다: 서 있으면 0, 다리 길이의 절반 내려가면 100 */
 const drops = (ps) => { const y = ps.map((p) => mid(p[27], p[28])[1] - mid(p[23], p[24])[1]), top = [...y].sort((a, b) => b - a)[Math.floor(y.length * 0.05)]; return y.map((v) => Math.max(0, 1 - v / top) * 200); };
@@ -106,18 +126,21 @@ export function squatReps(frames, s) {
   return reps;
 }
 /** edits: { [몇 번째]: { top|mid|bottom: { i, pts?, moved? } } } */
-export function squat(frames, edits = {}, width = 1, side = null) {
+export function squat(frames, edits = {}, width = 1, side = null, tilt = 0) {
   const F = side === 'F', q = quality(frames, F), ok = frames.filter((f) => f.p), s = side ?? q.near ?? 0, dir = ok.length && !F ? facing(ok) : 1; let reps = squatReps(frames, s); const auto = reps.length > 0;
   if (!auto && frames.length) { // 못 찾았으면 사용자가 직접 잡을 수 있게 시작점을 준다
     const low = (f) => (F ? -mid(f.p[27], f.p[28])[1] + mid(f.p[23], f.p[24])[1] : bendOf(near6(f.p, s))), b = frames.reduce((m, f, i) => (f.p && (m < 0 || low(f) > low(frames[m])) ? i : m), -1), bottom = Math.max(2, b < 0 ? frames.length - 1 : b); reps = [{ top: 0, mid: Math.floor(bottom / 2), bottom: Math.min(bottom, frames.length - 1), end: null }];
   }
   const list = reps.map((r, n) => {
-    const keys = Object.fromEntries(KEYS.map(([k]) => { const e = edits[n]?.[k], i = e?.i ?? r[k], pts = e?.pts ?? pointsAt(frames, i, s, width); return [k, { i, t: frames[i].t, pts, n: keyNumbers(pts, dir), moved: e?.moved ?? [], shifted: e?.i != null && e.i !== r[k] }]; }));
+    const keys = Object.fromEntries(KEYS.map(([k]) => { const e = edits[n]?.[k], i = e?.i ?? r[k], pts = e?.pts ?? pointsAt(frames, i, s, width); if (!F && !pts.backM) { const auto = frames[i]?.back; Object.assign(pts, auto ?? backPoints(pts, dir)); pts.backOk = !!auto; } return [k, { i, t: frames[i].t, pts, n: keyNumbers(pts, dir, tilt), moved: e?.moved ?? [], shifted: e?.i != null && e.i !== r[k] }]; }));
     const done = KEYS.every(([k]) => keys[k].moved.length), down = keys.bottom.t - keys.top.t, end = r.end != null && frames[r.end].t > keys.bottom.t ? frames[r.end].t : null;
-    const a = keys.top.i, z = r.end != null && r.end > keys.bottom.i ? r.end : keys.bottom.i, flow = Array.from({ length: 11 }, (_, j) => Math.round(a + (z - a) * j / 10)).filter((i, j, l) => frames[i]?.p && l.indexOf(i) === j).map((i) => ({ t: r1(frames[i].t - frames[a].t), v: Object.values(keyNumbers(near6(frames[i].p, s), dir)).map((v) => (v == null ? '-' : Math.round(v))) }));
-    return { keys, flow, down: r1(down), up: end == null ? null : r1(end - keys.bottom.t), trust: q.ok || done, touched: KEYS.some(([k]) => keys[k].moved.length || keys[k].shifted) };
+    const a = keys.top.i, z = r.end != null && r.end > keys.bottom.i ? r.end : keys.bottom.i, flow = Array.from({ length: 21 }, (_, j) => Math.round(a + (z - a) * j / 20)).filter((i, j, l) => frames[i]?.p && l.indexOf(i) === j).map((i) => ({ t: r1(frames[i].t - frames[a].t), v: Object.values(keyNumbers(near6(frames[i].p, s), dir, tilt)).slice(0, F ? undefined : -1).map((v) => (v == null ? '-' : Math.round(v))) }));
+    // 바닥에서 머문 시간: 가장 앉은 장면 앞뒤로 굽힘(앞모습은 엉덩이 높이)이 거의 그대로인 장면
+    const deep = (i) => { const p = frames[i]?.p; if (!p) return false; const q = keyNumbers(near6(p, s), dir, tilt), b = keyNumbers(near6(frames[keys.bottom.i].p ?? p, s), dir, tilt); return F ? Math.abs(q.depth - b.depth) <= 5 : Math.abs(q.knee - b.knee) <= 5; };
+    let lo = keys.bottom.i, hi = lo; while (lo > keys.top.i && deep(lo - 1)) lo--; while (hi < z && deep(hi + 1)) hi++;
+    return { keys, flow, hold: r1(frames[hi].t - frames[lo].t), down: r1(down), up: end == null ? null : r1(end - keys.bottom.t), trust: q.ok || done, touched: KEYS.some(([k]) => keys[k].moved.length || keys[k].shifted) };
   });
-  return { kind: 'squat', view: F ? 'front' : 'side', q, dir, side: s, auto, count: auto ? reps.length : 0, list };
+  return { kind: 'squat', view: F ? 'front' : 'side', q, dir, tilt, side: s, auto, count: auto ? reps.length : 0, list };
 }
 /** 장면 순서가 맞나: 최소 → 중간 → 최대 */
 export const inOrder = (keys, key, i) => { const x = { top: keys.top.i, mid: keys.mid.i, bottom: keys.bottom.i, [key]: i }; return x.top < x.mid && x.mid < x.bottom; };
@@ -128,16 +151,18 @@ const cycle = (ok, t, c, stride, s, dir, L) => Array.from({ length: 8 }, (_, i) 
 
 export const LABEL = {
   run: [['cadence', '1분 발걸음', '걸음'], ['lean', '몸통 기울기', '도', '앞으로 숙이면 +'], ['footAhead', '닿을 때 발이 엉덩이보다 앞', '%', '다리 길이에 견준 값'], ['kneeAtContact', '닿을 때 무릎 굽힘', '도'], ['kneeMax', '디딜 때 가장 굽힌 무릎', '도'], ['bounce', '위아래 흔들림', '%', '다리 길이에 견준 값']],
-  squat: [['knee', '무릎 굽힘', '도'], ['hip', '엉덩이 굽힘', '도'], ['lean', '몸통 기울기', '도', '앞으로 숙이면 +'], ['kneeToe', '무릎이 발끝보다 앞', '%', '다리 길이에 견준 값']],
-  front: [['shoulders', '어깨 기울기', '도', '왼쪽이 낮으면 +'], ['hips', '골반 기울기', '도', '왼쪽이 낮으면 +'], ['shift', '엉덩이 쏠림', '%', '왼쪽으로 가면 +, 두 발 사이가 100'], ['knees', '무릎 사이', '%', '두 발 사이가 100'], ['kneeL', '왼쪽 무릎이 발보다 바깥', '%', '안으로 모이면 -'], ['kneeR', '오른쪽 무릎이 발보다 바깥', '%', '안으로 모이면 -']],
+  squat: [['knee', '무릎 굽힘', '도'], ['hip', '엉덩이 굽힘', '도'], ['lean', '몸통 기울기', '도', '앞으로 숙이면 +'], ['kneeToe', '무릎이 발끝보다 앞', '%', '다리 길이에 견준 값'], ['neck', '목 기울기', '도', '어깨에서 귀로 그은 선, 앞으로 기울면 +'], ['neckTorso', '몸통에 견준 목', '도', '+면 고개를 숙임, -면 고개를 듦. 서 있을 때와 견줌'], ['headAhead', '머리가 어깨보다 앞', '%', '다리 길이에 견준 값'], ['shin', '정강이 기울기', '도', '앞으로 기울면 +'], ['thigh', '허벅지 각도', '도', '수평이 0, 엉덩이가 무릎보다 높으면 +'], ['ankle', '발목 각도', '도', '정강이와 발 사이, 작을수록 많이 접힘'], ['heelUp', '뒤꿈치 높이', '%', '발끝 기준, 서 있을 때보다 커지면 들린 것'], ['com', '무게 중심', '%', '발 가운데 기준 어림, 발끝 쪽이 +'], ['arm', '팔 올림', '도', '아래로 늘어뜨리면 0, 앞으로 뻗으면 90'], ['curve', '허리 굽음', '도', '등 바깥선 어림(옷 영향), +는 오목, -는 둥글게 말림. 서 있을 때와 견줌']],
+  front: [['shoulders', '어깨 기울기', '도', '왼쪽이 낮으면 +'], ['hips', '골반 기울기', '도', '왼쪽이 낮으면 +'], ['shift', '엉덩이 쏠림', '%', '왼쪽으로 가면 +, 두 발 사이가 100'], ['knees', '무릎 사이', '%', '두 발 사이가 100'], ['kneeL', '왼쪽 무릎이 발보다 바깥', '%', '안으로 모이면 -'], ['kneeR', '오른쪽 무릎이 발보다 바깥', '%', '안으로 모이면 -'], ['trunk', '몸통 옆 기울기', '도', '왼쪽으로 기울면 +'], ['depth', '엉덩이가 무릎보다 높은 정도', '%', '두 발 사이가 100, 작을수록 깊음'], ['stance', '발 너비', '%', '어깨 너비가 100']],
 };
 /** 코치(Claude)에게 줄 글. 영상·얼굴·장소는 들어가지 않는다 */
 /** 가이드가 나오는 때. 이 이름으로 답을 받아 영상의 그 순간에 보여 준다 */
 export const CUES = [['전체', 'intro'], ['최소', 'top'], ['중간', 'mid'], ['최대', 'bottom'], ['올라오기', 'rise'], ['연습', 'end'], ['다시찍기', 'end']];
-const ask = (front) => `부탁: 너는 스쿼트를 오래 가르친 전문 코치야. 위 자료로 전신 자세를 처음부터 끝까지 보고 교정해 줘.
-볼 것: 발과 발목 → 무릎 → 엉덩이와 골반 → 허리와 몸통 → 어깨와 팔 → 머리와 시선 순서로 이어지는 원인, ${front ? '좌우 균형과 쏠림, 무릎과 발의 방향' : '깊이, 앞뒤 무게 중심, 몸통과 정강이의 기울기'}, 내려가고 올라오는 속도와 리듬, 횟수마다 달라지는 점.
+const ask = (front) => `부탁: 스포츠의학을 전공한 의사의 눈으로 분석하고, 스타 트레이너가 회원에게 말하듯 힘 있고 쉽고 다정하게 설명해 줘. 위 자료로 전신 자세를 처음부터 끝까지 보고 교정해 줘.
+어느 관절과 근육에 일이 몰리는지, 왜 그렇게 움직이는지(가동성·근력·습관 가운데 무엇이 의심되는지)와 확인하는 간단한 시험도 알려 줘.
+장면 사진을 함께 붙였으면 등과 허리의 모양, 머리, 발을 사진으로도 보고, 숫자와 다르면 말해 줘.
+볼 것: 발과 발목 → 무릎 → 엉덩이와 골반 → 허리와 몸통 → 어깨와 팔 → 목과 머리, 시선 순서로 이어지는 원인, ${front ? '좌우 균형과 쏠림, 무릎과 발의 방향' : '깊이, 앞뒤 무게 중심, 몸통과 정강이의 기울기, 머리 위치와 목 각도'}, 내려가고 올라오는 속도와 리듬, 횟수마다 달라지는 점.
 가장 중요한 것 하나를 먼저, 그다음 것은 순서를 매겨서. 몸의 비율(허벅지가 길면 몸통이 더 숙는 것 등)도 감안해 줘. 이 자료로 알 수 없는 것은 모른다고 해 줘. 병이나 부상은 판단하지 마.
-앱이 답을 받아 가이드 영상을 만드니 아래 형식의 줄로만 답해 줘. 한 줄에 70자 안쪽, 같은 이름의 줄을 세 개까지 써도 되고 모두 14줄까지. 관절은 ${(front ? FRONT : POINTS).map((x) => x[1]).join('·')} 가운데 그 말에서 강조할 것.
+앱이 답을 받아 가이드 영상을 만드니 먼저 아래 형식의 줄을 쓰고, 그 밑에 [ ] 없이 자세한 해설을 이어 써 줘. 형식의 줄은 영상에서 읽어 주니 말하듯 한 줄에 70자 안쪽, 같은 이름의 줄을 세 개까지 써도 되고 모두 14줄까지. 관절은 ${(front ? FRONT : POINTS).map((x) => x[1]).join('·')} 가운데 그 말에서 강조할 것.
 [전체] 잘하는 점과 가장 먼저 바꿀 것
 [최소|관절] 준비 자세와 내려가기 시작하는 법
 [중간|관절] 내려가는 중의 자세
@@ -157,7 +182,7 @@ export function readGuide(text, side = 0) {
 }
 /** 가이드가 없을 때 숫자만 보여 주는 줄 */
 export function numberGuide(r, rep) {
-  const x = r.list[rep], say = (k) => (r.view === 'front' ? [['shoulders', '어깨 기울기'], ['shift', '엉덩이 쏠림'], ['knees', '무릎 사이']] : [['knee', '무릎'], ['hip', '엉덩이'], ['lean', '몸통']]).map(([m, n]) => `${n} ${Math.round(x.keys[k].n[m])}${LABEL[r.view === 'front' ? 'front' : 'squat'].find((l) => l[0] === m)[2]}`).join(', ');
+  const x = r.list[rep], say = (k) => (r.view === 'front' ? [['shoulders', '어깨 기울기'], ['shift', '엉덩이 쏠림'], ['knees', '무릎 사이']] : [['knee', '무릎'], ['hip', '엉덩이'], ['lean', '몸통'], ['neckTorso', '몸통에 견준 목']]).map(([m, n]) => `${n} ${Math.round(x.keys[k].n[m])}${LABEL[r.view === 'front' ? 'front' : 'squat'].find((l) => l[0] === m)[2]}`).join(', ');
   return [...KEYS.map(([k, n, sub]) => ({ at: k, name: n, say: k === 'bottom' ? `${sub}: ${say(k)}. 내려가는 데 ${x.down}초` : `${sub}: ${say(k)}`, joints: [] })), ...(x.up == null ? [] : [{ at: 'rise', name: '올라오기', say: `올라오는 데 ${x.up}초`, joints: [] }])];
 }
 /** 재생 순서: 언제(t) 무엇을 보일지 */
@@ -168,8 +193,11 @@ export function poseAt(frames, t, x, s) {
   const k = x && KEYS.map(([n]) => x.keys[n]).find((y) => y.moved.length && Math.abs(y.t - f.t) < 1e-6); if (!k) return f.p;
   const p = f.p ? [...f.p] : Array.from({ length: 33 }, () => [0, 0, 0]); for (const [j, , i] of pointsOf(s)) p[i ?? J[j][s]] = [k.pts[j][0], k.pts[j][1], 1]; return p;
 }
-export function coachForm(r, rep = 0, ready = null) {
+/** 사용자가 적은 몸 정보. 저장하지 않고 이 글에만 담는다 */
+export const ABOUT = [['age', '나이'], ['sex', '성별'], ['height', '키'], ['weight', '몸무게'], ['career', '운동 경력'], ['goal', '목표'], ['load', '든 무게·신발'], ['pain', '불편하거나 신경 쓰이는 곳']];
+export function coachForm(r, rep = 0, ready = null, about = {}) {
   const L = [`[J-Fitness 자세] ${r.kind === 'run' ? '달리기' : '맨몸 스쿼트'}, 옆모습 한 대로 어림한 값`, `사람을 찾은 장면 ${r.q.found}/${r.q.total}${r.q.vis != null ? `, 다리 보임 ${r.q.vis}%` : ''}`];
+  const told = ABOUT.flatMap(([k, n]) => (String(about?.[k] ?? '').trim() ? [`${n}: ${String(about[k]).replace(/\s+/g, ' ').trim().slice(0, 80)}`] : [])); if (told.length) L.push(`본인이 적은 것: ${told.join(', ')}`);
   if (r.kind === 'run') {
     for (const [k, n, u, note] of LABEL.run) if (r[k] != null) L.push(`${n}: ${r[k]}${u}${note ? ` (${note})` : ''}`);
     if (r.poses.length) { L.push('관절 위치 (엉덩이 0,0 / 다리 길이 100 / 앞 + 아래 +): 어깨 팔꿈치 손목 무릎 발목 발끝, 반대쪽 무릎 발목. 땅에 닿은 때부터 두 걸음을 8로 나눔'); r.poses.forEach((p, i) => L.push(`${i + 1}) ${p.map((x) => x.join(',')).join(' ')}`)); }
@@ -178,14 +206,16 @@ export function coachForm(r, rep = 0, ready = null) {
     L[0] = `[J-Fitness 자세] 맨몸 스쿼트, ${r.view === 'front' ? '앞모습(좌우 균형)' : '옆모습(앞뒤 자세)'} 한 대로 어림한 값`;
     L.push(r.auto ? `모두 ${r.count}번 가운데 ${rep + 1}번째` : '지점은 사용자가 직접 잡음', `속도: ${r.list.map((y, i) => `${r.list.length > 1 ? `${i + 1}번째 ` : ''}내려가기 ${y.down}초${y.up == null ? '' : `, 올라오기 ${y.up}초`}`).join(' / ')}`);
     const notes = lab.filter((y) => y[3]).map(([, n, , t]) => `${n}: ${t}`); L.push(`보는 법: ${notes.join('. ')}`);
-    for (const [k, name, sub] of KEYS) { const y = x.keys[k]; L.push(`${name}(${sub}): ${lab.map(([m, n, u]) => `${n} ${y.n[m]}${u}`).join(', ')}`); if (y.moved.length || y.shifted) fixed.push(`${name}(${[y.shifted && '장면', ...P.filter(([j]) => y.moved.includes(j)).map(([, n]) => n)].filter(Boolean).join('·')})`); }
-    if (r.auto && r.list.length > 1) L.push(`횟수마다 가장 앉았을 때: ${r.list.map((y, i) => `${i + 1}번째 ${lab.slice(0, 3).map(([m, n, u]) => `${n} ${y.keys.bottom.n[m]}${u}`).join(' ')}`).join(' / ')}`);
-    if (x.flow?.length) L.push(`시간에 따른 변화 (초: ${lab.map(([, n]) => n).join(', ')}): ${x.flow.map((f) => `${f.t}: ${f.v.join(', ')}`).join(' | ')}`);
+    for (const [k, name, sub] of KEYS) { const y = x.keys[k]; L.push(`${name}(${sub}): ${lab.map(([m, n, u]) => (y.n[m] == null ? `${n} 못 구함` : `${n} ${y.n[m]}${u}`)).join(', ')}`); if (y.moved.length || y.shifted) fixed.push(`${name}(${[y.shifted && '장면', ...[...P, ...BACK].filter(([j]) => y.moved.includes(j)).map(([, n]) => n)].filter(Boolean).join('·')})`); }
+    r.list.forEach((y, i) => { if (i !== rep) for (const [k, name] of KEYS) L.push(`${i + 1}번째 ${name}: ${lab.map(([m]) => y.keys[k].n[m] ?? '-').join(', ')}`); }); // 항목 순서는 위와 같다
+    L.push(`바닥에서 머문 시간: ${r.list.map((y, i) => `${i + 1}번째 ${y.hold}초`).join(', ')}`);
+    r.list.forEach((y, i) => { if (y.flow?.length) L.push(`${i + 1}번째 시간에 따른 변화 (초: ${lab.filter(([m]) => m !== 'curve').map(([, n]) => n).join(', ')}): ${y.flow.map((f) => `${f.t}: ${f.v.join(', ')}`).join(' | ')}`); });
     if (r.view !== 'front') {
       if (ready) L.push(`준비 자세에서 맞춘 뼈 길이 (다리 100): ${ratios(ready.pts).map(([n, v]) => `${n} ${v}`).join(', ')}. 모든 장면을 이 비율로 맞춤`);
       L.push(`관절 위치 (엉덩이 0,0 / 다리 길이 100 / 앞 + 아래 +): ${POINTS.filter(([j]) => j !== 'hip').map(([, n]) => n).join(' ')}`);
       for (const [k, name] of KEYS) { const p = x.keys[k].pts, len = dist(p.hip, p.knee) + dist(p.knee, p.ankle); L.push(`${name}) ${POINTS.filter(([j]) => j !== 'hip').map(([j]) => `${Math.round((p[j][0] - p.hip[0]) * r.dir / len * 100)},${Math.round((p[j][1] - p.hip[1]) / len * 100)}`).join(' ')}`); }
     }
+    if (r.tilt) L.push(`카메라 기울기 ${r.tilt}도를 바로잡고 계산함`);
     if (fixed.length) L.push(`사용자가 고친 곳: ${fixed.join(', ')}`);
     if (r.q.ok && r.q.warn.length) L.push(`주의: ${r.q.warn.join(' ')}`);
     L.push(ask(r.view === 'front')); return L.join('\n');
