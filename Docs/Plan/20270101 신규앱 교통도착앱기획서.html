@@ -56,11 +56,12 @@ footer{font-size:15px}
 <dl>
 <div><dt>비슷한 앱</dt><dd>아이폰의 「Commute Now」가 거의 다 합니다(현재 위치에 따라 바뀌는 기능은 못 찾음). 안드로이드에서는 조각마다 하는 앱이 있고, 한 화면에서 다 하는 앱은 못 찾았습니다.</dd></div>
 <div><dt>도착 자료</dt><dd>버스와 수도권 지하철 모두 공식 자료를 무료로 받을 수 있습니다. 지하철은 뒤차 위치도 나옵니다. 인천·김포·부산 등의 지하철은 실시간 자료를 못 찾아 시간표로 대신합니다.</dd></div>
+<div><dt>네이버지도 자료</dt><dd>네이버지도의 도착 정보를 받아 오는 공식 방법은 찾지 못했습니다. 눌러서 네이버지도를 여는 것만 됩니다. <a href="#naver" style="color:#fff">자세히</a></dd></div>
 <div><dt>대기 화면</dt><dd>안드로이드는 잠금화면 알림 카드에 선 그림까지 그릴 수 있습니다. 아이폰도 되지만 서버와 연 99달러가 더 듭니다.</dd></div>
 <div><dt>가장 큰 걸림돌</dt><dd>갤럭시 잠금화면이 이 카드를 펼쳐 보여 주는지 확인할 공식 자료가 없습니다. 실제 휴대폰으로 가장 먼저 확인해야 합니다. 그다음은 지하철 위치가 늦는 것입니다. 새 소식은 몇 초에서 2분쯤 늦게 오고, 다음 소식이 올 때까지 화면에는 길게 5분 묵은 위치도 섞입니다.</dd></div>
 </dl></div>
 <div id="hero"></div></div></header>
-<nav><div class="in"><a href="#sim">눌러 보는 시안</a><a href="#apps">비슷한 앱</a><a href="#data">도착 자료</a><a href="#lock">대기 화면</a><a href="#plan">앱 기획</a><a href="#build">만드는 방법</a><a href="#risk">시험과 위험</a><a href="#you">정해 주실 것</a><a href="#log">변경 이력</a></div></nav>
+<nav><div class="in"><a href="#sim">눌러 보는 시안</a><a href="#apps">비슷한 앱</a><a href="#data">도착 자료</a><a href="#naver">네이버지도 자료</a><a href="#lock">대기 화면</a><a href="#plan">앱 기획</a><a href="#build">만드는 방법</a><a href="#risk">시험과 위험</a><a href="#you">정해 주실 것</a><a href="#log">변경 이력</a></div></nav>
 
 <section id="sim" class="tint"><div class="in">
 <h2>요일·시각·위치를 바꾸면 카드가 저절로 바뀝니다</h2>
@@ -145,6 +146,50 @@ footer{font-size:15px}
 </tbody></table>
 <p>화면이 꺼져 있을 때 60초로 늦추면 줄고, 화면을 켤 때마다 바로 부르면 늡니다. 그래서 앱이 그날 쓴 횟수를 세고, 800번을 넘으면 60초로 늦추고, 다 쓰면 시간표로 바꿉니다.</p>
 <p>한도를 풀려면 지하철은 <a href="https://data.seoul.go.kr/together/notice/faqList.do">스토어에 올린 앱이나 실제로 열리는 웹 서비스</a>로 심사를 받아야 합니다. 앱 파일을 직접 나눠 주는 방식은 심사를 못 받습니다. 지하철 키는 <a href="https://data.seoul.go.kr/etc/accessTerms.do">약관</a>에서 남에게 주거나 함께 쓰는 것을 막고 있습니다.</p>
+</div></section>
+
+<section id="naver" class="tint"><div class="in">
+<h2>네이버지도의 교통정보를 가져올 수 있나: 공식으로 받아 오는 방법은 못 찾았습니다</h2>
+<p><b>확인한 네이버의 API 목록(클라우드 Maps, API HUB, 옛 개발자센터)에는 버스·지하철 도착 정보가 없습니다.</b> API는 다른 앱이 자료를 받아 가도록 열어 둔 공식 창구입니다. 대신 우리 앱에서 눌러 네이버지도를 여는 것은 됩니다. 추천(서울 버스와 수도권 지하철의 공공 자료)은 바꾸지 않습니다.</p>
+<h3>네이버가 공식으로 주는 것</h3>
+<table class="stack"><thead><tr><th>찾은 것</th><th>있나</th><th>확인한 내용</th></tr></thead><tbody>
+<tr><td>버스·지하철 도착 시간</td><td class="x">목록에 없음</td><td><a href="https://api.ncloud-docs.com/docs/application-maps-overview">네이버 클라우드 Maps</a>에는 지도 그리기, 주소와 좌표 바꾸기, 길찾기만 있음. <a href="https://api.ncloud-docs.com/docs/naver-api-hub-overview">NAVER API HUB</a>는 검색, 검색어 추세, 쇼핑 통계</td></tr>
+<tr><td>버스·열차의 위치</td><td class="x">목록에 없음</td><td>위와 같음. 앱에 넣는 네이버 지도에 <a href="https://navermaps.github.io/android-map-sdk/guide-ko/2-3.html">노선과 정류장 그림</a>을 켤 수 있지만, 그 안내에 도착 시간은 없음</td></tr>
+<tr><td>대중교통 길찾기</td><td class="x">목록에 없음</td><td>Maps의 길찾기(<a href="https://api.ncloud-docs.com/docs/application-maps-directions5">Directions 5</a>와 15)는 자동차 길찾기임</td></tr>
+</tbody></table>
+<p class="s">네이버 개발자센터의 지금 목록은 조사 도구로 열지 못했습니다. <a href="https://naver.github.io/naver-openapi-guide/apilist.html">옛 목록</a>에는 대중교통이 없었습니다. 앞으로 내줄 계획이 있다는 공식 글도 못 찾았습니다.</p>
+<h3>네이버지도 앱이 안에서 쓰는 통신을 가져다 쓰면</h3>
+<p><b>권하지 않습니다.</b> 네이버가 다른 앱에 쓰라고 열어 둔 길이 아니어서, 예고 없이 바뀌거나 막히면 출근길에 카드가 멈춥니다. 이 문서는 그 방법을 찾거나 시험하지 않았습니다.</p>
+<ul>
+<li><b>약관.</b> <a href="https://policy.naver.com/rules/service.html">네이버 이용약관 원문</a>은 열지 못했고, 2025-07-10 시행이라고 적힌 <a href="https://github.com/EST-team-project/Qurious/issues/57">옮겨 적은 글</a>을 봤습니다. 2026년 10월에 바뀌었다는 검색 요약도 있어 지금 약관과 다를 수 있습니다. 옮긴 글에는 “이용자(사람)의 실제 이용을 전제로 하는 네이버 서비스의 제공 취지에 부합하지 않는 방식”으로 쓰거나 막아 둔 장치를 뚫으려 하지 말라고 되어 있습니다. 허락 없이 자동화된 수단으로 회원 아이디와 게시물 등을 모으는 것도 막습니다. 앱이 30초마다 저절로 부르는 것은 사람의 실제 이용을 전제로 한다는 문구에 걸릴 수 있어 보입니다(우리 해석). 조항 번호와 어기면 어떻게 되는지는 미확인입니다.</li>
+<li><b>혼자 쓰는 앱이면.</b> 옮겨 적은 문구에는 혼자 쓰는지, 돈을 버는지를 가르는 말이 없습니다. 그래서 혼자 써도 같다고 보는 편이 안전합니다. 원문에 예외가 있는지는 미확인입니다.</li>
+<li><b>법.</b> <a href="https://casenote.kr/법령/저작권법/제93조">저작권법 제93조</a>는 모아 둔 자료를 반복해서 체계적으로 복제해 만든 쪽의 이익을 부당하게 해치는 것을 막습니다. 다른 회사 앱의 통신으로 숙박 정보를 모은 사건에서 대법원이 <a href="https://www.scourt.go.kr/sjudge/1652779958317_183238.pdf">형사 무죄를 확정한 판결</a>(2022년, 2021도1533)이 있습니다. 그 사건의 사정을 본 판단이며, 누구나 써도 된다는 허락은 아닙니다. 우리 경우가 어떤지는 법률 전문가가 판단할 일입니다.</li>
+</ul>
+<h3>되는 것: 눌러서 네이버지도 열기</h3>
+<p>네이버가 <a href="https://guide.ncloud-docs.com/docs/application-maps-url-scheme-vpc">공식 앱 연결 방법</a>(URL Scheme)을 안내합니다. 휴대폰에 네이버지도가 깔려 있어야 하고, 우리 앱의 이름표(appname)를 함께 보내야 합니다. 화면만 열리고 도착 시간이 우리 앱으로 돌아오지는 않습니다.</p>
+<table class="stack"><thead><tr><th>열 화면</th><th>되나</th><th>넘길 수 있는 것</th></tr></thead><tbody>
+<tr><td>대중교통 길찾기</td><td class="o">됨</td><td>출발지·도착지의 좌표와 이름, 들를 곳 5개. 출발지를 빼면 현재 위치. 출발 시각과 노선은 못 넘김</td></tr>
+<tr><td>버스 번호 검색</td><td class="o">됨</td><td>버스 번호. 검색 뒤 어떤 화면이 뜨는지는 미확인</td></tr>
+<tr><td>정류장·역 이름 검색</td><td>검색 화면까지</td><td>검색할 말. 이름이 같은 정류장이 여럿이면 골라야 할 수 있음</td></tr>
+<tr><td>정류장·지하철역 화면으로 바로</td><td class="x">목록에 없음</td><td>정류장 번호나 역 번호를 넘기는 칸이 없음</td></tr>
+</tbody></table>
+<p>‘됨’은 안내 문서에 있다는 뜻이고, 실제로 눌러 보지는 않았습니다. 이 안내에는 요금, 가입, 이용 조건이 적혀 있지 않습니다. 첫 판 뒤에 큰 노선 화면의 “네이버지도로 길찾기” 단추로 더하면 좋겠습니다.</p>
+<h3>네이버지도와 공공 자료의 차이</h3>
+<table class="stack"><thead><tr><th>따질 것</th><th>네이버지도</th><th>이 기획의 공공 자료</th></tr></thead><tbody>
+<tr><td>서울 버스</td><td>2027-01-04까지 하는 실시간 위치 시범은 <a href="https://www.etnews.com/20261225000037">서울시 버스정보시스템</a>을 활용하고 1~3초마다 바뀜</td><td>서울시가 공개한 자료. 시범에 쓰는 1~3초 자료가 여기에도 들어 있는지, 몇 초마다 바뀌는지는 미확인</td></tr>
+<tr><td>다른 지역 버스</td><td>국가대중교통정보센터가 모은 버스 정보를 <a href="https://itskorea.kr/boardDetail.do?type=8&idx=12235">네이버 등에 무료로 제공</a>(2022년 글). 부산·강원 실시간 위치의 출처는 미확인</td><td>같은 센터의 전국 버스 도착 자료를 쓸 수 있음(서울은 빠졌다는 개발자 기록). 첫 판에는 안 넣음</td></tr>
+<tr><td>수도권 지하철</td><td><a href="https://autodiary.kr/2024/05/4240486/">서울시와의 협약</a>으로 받은 열차 위치(2024년 기사)</td><td>서울시가 공개한 19개 노선의 위치와 도착. 네이버가 받는 것과 같은 자료인지는 미확인</td></tr>
+<tr><td>부산 지하철</td><td>1~4호선 <a href="https://navercorp.com/media/pressReleasesDetail?seq=32500">실시간 도착과 열차 위치</a>(2025년 발표)</td><td class="x">못 찾음. 네이버지도가 더 나은 곳</td></tr>
+<tr><td>인천 1·2호선</td><td>실시간으로 보여 주는지 미확인</td><td class="x">못 찾음, 시간표로 대신</td></tr>
+<tr><td>도착 시간이 맞는 정도</td><td>스스로 셈해 고치는지, 얼마나 맞는지 미확인</td><td>서울 버스: 바로 앞 정류장의 버스도 1분 안쪽으로 맞은 비율 80.4~84.2%(2022년 연구, 노선 두 개, 그때 쓰던 셈법 세 가지)<br>지하철: 2·4·9호선의 새 위치가 65~81초 늦게 보임(휴일 오전 한때 직접 잼). 도착 시간이 맞는 비율은 미확인</td></tr>
+</tbody></table>
+<h3>다른 회사의 공식 API에서도 도착 시간을 못 찾았습니다</h3>
+<table class="stack"><thead><tr><th>회사</th><th>실시간 도착</th><th>대중교통 길찾기</th><th>무료 한도와 개인 사용</th></tr></thead><tbody>
+<tr><td>카카오맵</td><td class="x">안 줌(<a href="https://devtalk.kakao.com/t/api/151941">2026년 10월 공식 답변</a>)</td><td class="o">있음</td><td><a href="https://developers.kakao.com/docs/ko/getting-started/quota">하루 1,000번</a>(계정에서 처음 켠 앱 하나만). 개인도 개발자 계정으로 씀</td></tr>
+<tr><td>티맵</td><td class="x">못 찾음. <a href="https://transit.tmapmobility.com/">운행시간표로 셈한다</a>고 안내</td><td class="o">있음</td><td>하루 10번. 받은 자료는 <a href="https://transit.tmapmobility.com/terms">24시간 이상 못 씀</a>. 개인 가입은 검색 요약으로만 확인</td></tr>
+<tr><td>ODsay</td><td class="x">못 찾음. 버스는 <a href="https://lab.odsay.com/guide/guide">공공데이터포털 자료를 이어 쓰라</a>고 안내, 지하철은 안내에 없음</td><td class="o">있음</td><td><a href="https://lab.odsay.com/contact/contact">하루 30번</a>. 개인·학생 됨</td></tr>
+</tbody></table>
+<p><b>그래서.</b> 도착 시간은 지금 기획대로 공공 자료에서 바로 받습니다. 카카오는 안 준다고 답했고, 티맵과 ODsay의 문서에서는 못 찾았습니다.</p>
 </div></section>
 
 <section id="lock"><div class="in">
@@ -252,8 +297,8 @@ footer{font-size:15px}
 <h3>첫 판에 넣을 것과 나중 것</h3>
 <table class="stack"><thead><tr><th>언제</th><th>넣을 것</th></tr></thead><tbody>
 <tr><td>첫 판</td><td>규칙 만들기(요일·시간·위치), 잠금화면 카드(지하철 선과 버스 선), 눌러 여는 큰 노선 화면, 묵음·시간표·막차 뒤 표시. 서울 버스와 수도권 지하철</td></tr>
-<tr><td>나중</td><td>지하철과 버스를 한 카드에, 홈 위젯, 걷는 시간을 셈해 “지금 나가세요” 알림, 경기·인천·전국 버스, 나우바와 실시간 정보, 아이폰, 시계</td></tr>
-<tr><td>하지 않음</td><td>갈아타기 길찾기, 지도 위 차량, 광고, 회원 가입, 다른 앱의 숨은 통신을 몰래 쓰는 방식</td></tr>
+<tr><td>나중</td><td>지하철과 버스를 한 카드에, 홈 위젯, 걷는 시간을 셈해 “지금 나가세요” 알림, 경기·인천·전국 버스, 나우바와 실시간 정보, 네이버지도로 길찾기 단추, 아이폰, 시계</td></tr>
+<tr><td>하지 않음</td><td>갈아타기 길찾기, 지도 위 차량, 광고, 회원 가입, 네이버지도 같은 다른 앱의 숨은 통신을 몰래 쓰는 방식</td></tr>
 </tbody></table>
 </div></section>
 
@@ -352,12 +397,13 @@ footer{font-size:15px}
 <li>잰 지하철 위치는 목록에 남아 있는 열차뿐입니다. 5분쯤 소식이 없어 빠진 열차가 얼마나 되는지는 모릅니다.</li>
 <li>지하철을 잰 날은 휴일이었습니다. 평일 출근 시간의 늦어짐은 다시 재야 합니다.</li>
 <li>네이버지도의 지금 정류장 화면과 역 화면은 공개 그림을 못 찾아 보지 못했습니다.</li>
+<li>네이버 이용약관과 네이버 개발자센터는 조사 도구로 열지 못했고, 네이버지도 앱을 여는 연결은 실제로 눌러 보지 않았습니다.</li>
 <li>구글 플레이는 한국 화면에서 낱말 14가지로 찾은 앱들의 설명만 읽었습니다. 거기 안 나온 앱이 있을 수 있습니다.</li>
 <li>남은 분이 0으로 오는 노선, 나우바에 안 올라가는 것, 전국 자료에 서울이 없는 것은 공식 글이 아니라 개발자들의 기록입니다.</li>
 <li>그림은 모두 이 문서를 위해 새로 그렸습니다. 카드의 첫 줄은 휴대폰이 그리는 머리줄을 어림한 것이라 기종마다 다릅니다.</li>
 </ul>
 <h2>변경 이력</h2>
-<table class="stack"><thead><tr><th>날짜</th><th>바뀐 내용</th><th>까닭</th></tr></thead><tbody><tr><td>2027-01-01</td><td>처음 만듦. 조사와 기획을 함께 담고, 시안은 네이버지도의 화면 습관을 참고함</td><td>신규 앱 기획 요청과 디자인 말씀</td></tr></tbody></table>
+<table class="stack"><thead><tr><th>날짜</th><th>바뀐 내용</th><th>까닭</th></tr></thead><tbody><tr><td>2027-01-01</td><td>“네이버지도의 교통정보를 가져올 수 있나”를 더함. 추천은 그대로이고, 나중에 넣을 것에 네이버지도로 길찾기 단추를 더함</td><td>네이버지도 자료를 쓸 수 있는지 물으심</td></tr><tr><td>2027-01-01</td><td>처음 만듦. 조사와 기획을 함께 담고, 시안은 네이버지도의 화면 습관을 참고함</td><td>신규 앱 기획 요청과 디자인 말씀</td></tr></tbody></table>
 <p class="s">처음 만든 날 2027-01-01, 마지막으로 고친 날 2027-01-01</p>
 </div></footer>
 
