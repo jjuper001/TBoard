@@ -1,6 +1,6 @@
 {
-  "versionCode": 202,
-  "versionName": "0.2.2",
+  "versionCode": 203,
+  "versionName": "0.2.3",
   "apkUrl": "J-Squat.apk",
-  "notes": "빈 화면을 고치고 촬영하기를 더했어요"
+  "notes": "영상 비율대로 보기, 한국어 음성, 갤러리 저장, 머리·목·허리, 수평 맞추기, 장면 사진"
 }
