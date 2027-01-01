@@ -1,0 +1,18 @@
+/* 1945 FFR: 1945 FF의 화면(strike/style.css) 위에 덧입힌다. 모두 .ffr 안에서만 */
+.strike.ffr { background: #07090c; } .strike.ffr .view { image-rendering: auto; }
+.strike.ffr button, .strike.ffr .round { border: 1px solid #ffffff38; border-radius: 10px; background: #12171dcc; }
+.strike.ffr .hud { text-shadow: 0 1px 3px #000c, 0 0 8px #0008; } .strike.ffr .lives { color: #e8eef2; } .strike.ffr .score { letter-spacing: .04em; }
+.strike.ffr .bar { height: 7px; border: 1px solid #ffffff55; border-radius: 2px; background: #0009; } .strike.ffr .bar i { background: linear-gradient(#ff8a5c, #c8261a); }
+.strike.ffr .say { color: #ffe6bc; letter-spacing: .06em; text-shadow: 0 2px 14px #000b, 0 0 3px #000c; } .strike.ffr .say.bad { color: #ff9478; } .strike.ffr .say.good { color: #b4ffd0; }
+.strike.ffr .power i { border-radius: 1px; height: 5px; background: #0009; } .strike.ffr .power i.on { background: #ffc46a; border-color: #ffe9c4; }
+.strike.ffr .keys button { border: 0; border-radius: 50%; } .strike.ffr .keys [data-a="bomb"] { background: radial-gradient(#171d23ee 60%, #0000 61%), conic-gradient(#ffffff44 100%, #0000 0); } .strike.ffr .keys [data-a="bomb"].hot { background: radial-gradient(#5a2a12f2 60%, #0000 61%), conic-gradient(#ffc57a 100%, #0000 0); }
+.strike.ffr .keys [data-a="evade"] { background: radial-gradient(#171d23ee 57%, #0000 58%), conic-gradient(#ffc93c calc(var(--k, 1) * 360deg), #ffffff30 0); } .strike.ffr .keys [data-a="evade"].hot { background: radial-gradient(#1c4a46f2 57%, #0000 58%), conic-gradient(#ffc93c 360deg, #0000 0); } .strike.ffr .keys [data-a="evade"].now { background: radial-gradient(#b0241af5 57%, #0000 58%), conic-gradient(#ffc93c 360deg, #0000 0); }
+.strike.ffr .combo { color: #ffd9a0; }
+/* 첫 화면 */
+.strike.ffr .menu { background: linear-gradient(#05080cb8, #05080c10 26%, #05080c00 48%, #05080cd0); text-shadow: 0 2px 10px #000c; } .strike.ffr h1 { color: #fff; font-weight: 800; letter-spacing: .16em; margin-right: -.16em; text-shadow: 0 4px 30px #000c; } .strike.ffr .best { color: #ffd9a0; }
+.strike.ffr .cta { background: #b8351f; border-color: #ffb89a66; } .strike.ffr .craft, .strike.ffr details, .strike.ffr .panel { border: 1px solid #ffffff2e; background: #0d1217e0; } .strike.ffr .shade { background: #04070ab0; } .strike.ffr dl div, .strike.ffr .jets button { background: #ffffff0d; } .strike.ffr dl .sum { background: #b8351f55; } .strike.ffr .jets button[aria-pressed="true"] { border-color: #ffc46a; background: #ffc46a26; } .strike.ffr .craft span { background: #b8351f; } .strike.ffr .mate { border: 1px solid #ffffff40; background: #12171dcc; color: #e8eef2; border-radius: 10px; }
+.strike.ffr .loading { background: #07090c; } .strike.ffr .load { height: 4px; border: 0; border-radius: 2px; background: #ffffff22; } .strike.ffr .load i { background: #ffc46a; } .strike.ffr .quality { font-size: .85rem; }
+.strike.ffr .coin .count { color: #ffd9a0; text-shadow: 0 6px 24px #000c; }
+/* 영화 장면: 위아래 검은 띠 */
+.strike.ffr::before, .strike.ffr::after { content: ""; position: absolute; left: 0; right: 0; height: 8.5%; background: #000; z-index: 1; pointer-events: none; transition: transform .5s ease; } .strike.ffr::before { top: 0; transform: translateY(-101%); } .strike.ffr::after { bottom: 0; transform: translateY(101%); } .strike.ffr.cine::before, .strike.ffr.cine::after { transform: none; } .strike.ffr .hud, .strike.ffr .screen { z-index: 2; }
+@media (prefers-reduced-motion: reduce) { .strike.ffr::before, .strike.ffr::after { transition: none; } }

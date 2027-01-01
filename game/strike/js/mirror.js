@@ -2,9 +2,9 @@
 // - 총알·적·보스는 움직이는 법이 정해져 있어서, 소식이 1초에 몇 번뿐이어도 같은 규칙으로 이어 그리면 부드럽다
 // - 내 비행기는 내 기기에서 바로 움직이고, 내가 맞았는지도 내 화면으로 본다(늦은 소식 때문에 억울하게 맞지 않게) → out에 담아 여는 사람에게 알린다
 // - 우리 총알은 모든 기기가 저마다 그린다. 피해는 여는 사람 기기의 것만 친다
-import { ME, GRAZE, FOES, DODGE, BOMB, AGAIN, SPECIALS } from './data.js?v=9b343815';
-import { Stage, clamp } from './rules.js?v=9b343815';
-import { BOSSES } from './boss.js?v=9b343815';
+import { ME, GRAZE, FOES, DODGE, BOMB, AGAIN, SPECIALS } from './data.js?v=b15cab59';
+import { Stage, clamp } from './rules.js?v=b15cab59';
+import { BOSSES } from './boss.js?v=b15cab59';
 
 const STEP = 1 / 60; const KINDS = Object.keys(FOES); const PATHS = ['dive', 'side', 'hover', 'ground', 'dart', 'breach']; const THREATS = ['missile', 'wall', 'bar']; const RAYS = ['cyan', 'green', 'violet', 'red']; const MODES = ['fly', 'boss', 'dodge', 'win']; const COLORS = ['red', 'blue', 'amber']; const KITS = Object.keys(SPECIALS); const ITEMS = ['power', 'bomb', 'evade'];
 const r1 = (n) => Math.round((n ?? 0) * 10) / 10; const r2 = (n) => Math.round((n ?? 0) * 100) / 100; const r3 = (n) => Math.round((n ?? 0) * 1000) / 1000;

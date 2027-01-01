@@ -1,7 +1,7 @@
 // 같이 하기의 준비·결과 규칙 (네트워크·DOM 없음). 판 자체는 여는 사람(host) 기기에서 rules.js의 Stage가 돈다
 // phase: 'pick' 준비 → 'run' 싸우는 중 → 'over' 결과 → (한 판 더) 'pick'
-import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=9b343815';
-import { CREW, JETS, STAGES } from './data.js?v=9b343815';
+import { MAX_PLAYERS, COLORS, cleanName, isId, isValidPlayer } from '../../common/util.js?v=b15cab59';
+import { CREW, JETS, STAGES } from './data.js?v=b15cab59';
 
 export const MAX_SQUAD = CREW.max; const WHY = ['win', 'over', 'lost'];
 const isInt = (n, max = 1e9) => Number.isInteger(n) && n >= 0 && n <= max; const isPlan = (n) => STAGES.some((s) => s.id === n);

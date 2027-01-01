@@ -1,5 +1,5 @@
 // 2~11판: 땅·색·풍경·편대. 1판은 data.js. 편대는 판의 번호와 어려움(grade)으로 저절로 짠다(compose) → 숫자 하나만 바꾸면 된다. DOM 없음
-import { random } from '../../skies/js/land.js?v=9b343815';
+import { random } from '../../skies/js/land.js?v=b15cab59';
 /** 판마다의 어려움 0~1. 1판 = 0. 적과 보스의 총알 수·빠르기, 큰 적의 체력, 떼의 크기가 이 값을 따른다 (rules.js) */
 export const gradeOf = (n) => (n - 1) / 10;
 /** heavy = 떼 사이에 섞이는 큰 적의 차례 [어떻게, 무엇, 자리나 수…]. rain = 하늘이나 땅에서 터지는 것(판의 burst) */

@@ -1,10 +1,10 @@
 // 새 비행기 슈팅 게임의 규칙: 위에서 보며 싸우다가 보스전 중에 3D로 바뀌어 피한다. DOM·WebGL 없음, 시드가 같으면 같은 판
 // 위에서 볼 때의 자리 u(오른쪽)·v(위)는 화면 기준. 3D에서는 x(오른쪽)·y(위)와 나까지의 거리 d
-import { random } from '../../skies/js/land.js?v=9b343815';
-import { EYE3, CREW, FIELD, SCROLL, RUSH, GRAZE, HELP, EXTEND, ALT, EYE, ME, JETS, ROCKET, SPECIAL, BOMB, EVADE, LOCK, AGAIN, GROW, TEMPO, FOES, STAGE1, DODGE, STRAFE, SWING, TORPEDO, RESPAWN, BARS, GRADE, SPOUT, ARMS, INBOUND, GAZE, VOLLEY, DRILL, HAIL, SPECIALS, DEEP, MORTAR, BELLY } from './data.js?v=9b343815';
-import { BOSSES, homeOf } from './boss.js?v=9b343815';
-import { bend } from './stages.js?v=9b343815';
-import { GIANTS, seen } from './bosses.js?v=9b343815'; import { offBy, placeAt } from './navel.js?v=9b343815';
+import { random } from '../../skies/js/land.js?v=b15cab59';
+import { EYE3, CREW, FIELD, SCROLL, RUSH, GRAZE, HELP, EXTEND, ALT, EYE, ME, JETS, ROCKET, SPECIAL, BOMB, EVADE, LOCK, AGAIN, GROW, TEMPO, FOES, STAGE1, DODGE, STRAFE, SWING, TORPEDO, RESPAWN, BARS, GRADE, SPOUT, ARMS, INBOUND, GAZE, VOLLEY, DRILL, HAIL, SPECIALS, DEEP, MORTAR, BELLY } from './data.js?v=b15cab59';
+import { BOSSES, homeOf } from './boss.js?v=b15cab59';
+import { bend } from './stages.js?v=b15cab59';
+import { GIANTS, seen } from './bosses.js?v=b15cab59'; import { offBy, placeAt } from './navel.js?v=b15cab59';
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)); const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)); const W = FIELD.w; const SURFACE = EYE / (EYE + ALT); // 바다에 있는 것이 화면에서 보이는 배율
 
 export class Stage {

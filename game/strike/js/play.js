@@ -1,21 +1,22 @@
 // 새 비행기 슈팅 게임의 화면 부품: 조작·글자·소리·모형 받기. 혼자(app.js)와 같이(room-view.js)가 같이 쓴다
-import { makeLand } from '../../skies/js/land.js?v=9b343815';
-import { Renderer } from '../../skies/js/render.js?v=9b343815';
-import * as sound from './audio.js?v=9b343815';
-import { Rig } from './rig.js?v=9b343815';
-import { GIANTS } from './bosses.js?v=9b343815';
-import { CRAFT } from './skins.js?v=9b343815';
-import { drawFilm } from './film.js?v=9b343815';
-import { FX_SIZES } from '../../survivor3d/js/fxsheet.js?v=9b343815';
-import { esc, isTypingTarget } from '../../common/util.js?v=9b343815';
-import { Scene, light } from './scene.js?v=9b343815';
-import { Cabin } from './cabin.js?v=9b343815';
-import { readGlb, picture } from './glb.js?v=9b343815';
-import { Flick, Pair } from './flick.js?v=9b343815';
-import { STAGE1, IRONWING, SIZE, DODGE, FIELD, JETS, SPECIALS } from './data.js?v=9b343815';
-import * as store from './store.js?v=9b343815';
+import { makeLand } from '../../skies/js/land.js?v=b15cab59';
+import { Renderer } from '../../skies/js/render.js?v=b15cab59';
+import * as sound from './audio.js?v=b15cab59';
+import { Rig } from './rig.js?v=b15cab59';
+import { GIANTS } from './bosses.js?v=b15cab59';
+import { CRAFT } from './skins.js?v=b15cab59';
+import { drawFilm } from './film.js?v=b15cab59';
+import { FX_SIZES } from '../../survivor3d/js/fxsheet.js?v=b15cab59';
+import { esc, isTypingTarget } from '../../common/util.js?v=b15cab59';
+import { Scene, light } from './scene.js?v=b15cab59';
+import { Cabin } from './cabin.js?v=b15cab59';
+import { readGlb, picture } from './glb.js?v=b15cab59';
+import { Flick, Pair } from './flick.js?v=b15cab59';
+import { STAGE1, IRONWING, SIZE, DODGE, FIELD, JETS, SPECIALS } from './data.js?v=b15cab59';
+import * as store from './store.js?v=b15cab59';
 
-export const NAME = '새 비행기 슈팅';
+/** 무대: 이름·기록·그리기. 1945 FFR(../ffr/js/kit.js)은 이것만 바꿔 끼우고 나머지는 모두 같이 쓴다. art = 그림 이펙트를 쓰나, quality = 고를 수 있는 화질 */
+export const KIT = { key: 'tgame-strike', name: '1945 FF', icon: '🛩️', tag: '', Renderer, Scene, Cabin, drawFilm, art: true, quality: null };
 export const TEST = new URLSearchParams(location.search).has('local'); export const isOpen = (p) => TEST || p.ready !== false;
 /** 샛별의 날개 끝까지(모형 칸) */
 const SPAN = 16.5;
@@ -24,8 +25,10 @@ export const HOW = `<ul><li><b>휴대폰</b>: 화면을 누른 채 끌면 비행
 export const jetPicker = (now, off = false) => `<div class="jets" role="group" aria-label="비행기 고르기">${CRAFT.map((n, i) => `<button data-jet="${n}" aria-pressed="${n === now}" ${off ? 'disabled' : ''}>${jetIcon(i)}<small>${JETS[n].name}</small></button>`).join('')}</div>`;
 export const jetIcon = (i) => `<i class="jet-pic" style="--i:${i}" aria-hidden="true"></i>`;
 /** 소리·음악 단추와 누르기 */
-export const sounds = () => { const s = store.load(); return `<button data-a="music" aria-pressed="${s.music}" aria-label="배경음악">${s.music ? '🎵' : '🔇'}</button><button data-a="sound" aria-pressed="${s.sound}" aria-label="효과음">${s.sound ? '🔊' : '🔈'}</button>`; };
+export const sounds = (kit = KIT) => { const s = store.load(); return `${kit.quality ? `<button data-a="quality" class="quality">화질 ${kit.quality.name()}</button>` : ''}<button data-a="music" aria-pressed="${s.music}" aria-label="배경음악">${s.music ? '🎵' : '🔇'}</button><button data-a="sound" aria-pressed="${s.sound}" aria-label="효과음">${s.sound ? '🔊' : '🔈'}</button>`; };
 export function soundClick(root, a) { if (a !== 'sound' && a !== 'music') return false; const v = !store.load()[a]; store.save({ [a]: v }); (a === 'sound' ? sound.setSound : sound.setMusic)(v); for (const b of root.querySelectorAll(`[data-a="${a}"]`)) { b.textContent = a === 'sound' ? (v ? '🔊' : '🔈') : v ? '🎵' : '🔇'; b.setAttribute('aria-pressed', v); } return true; }
+/** 화질 단추 (고를 수 있는 무대에서만) */
+export function qualityClick(root, a, kit, renderer) { if (a !== 'quality' || !kit.quality) return false; kit.quality.next(renderer); for (const o of root.querySelectorAll('[data-a="quality"]')) o.textContent = `화질 ${kit.quality.name()}`; return true; }
 const LOAD_MS = 45000; /** 받는 동안의 화면 */
 export const loadingHTML = (p) => `<div class="menu loading"><h1>${p.id}판</h1><p class="best">${p.name}</p><p>출격 준비 중…</p><div class="load" role="progressbar" aria-label="준비"><i></i></div></div>`;
 const lands = new Map(); export const landReady = (p) => lands.has(p.id); export const landOf = (p) => { if (!lands.has(p.id)) lands.set(p.id, makeLand(p.land.seed, undefined, p.land)); return lands.get(p.id); };
@@ -33,9 +36,9 @@ const lands = new Map(); export const landReady = (p) => lands.has(p.id); export
  * @param {HTMLElement} root .strike 상자
  * @param {{ stage: () => Stage, active: () => boolean, onMenu(), least?: number }} o least = 화면 높이의 절반이 적어도 몇 칸(여럿이면 모두 같은 넓이)
  */
-export function makeView(root, { stage, active, onMenu, least = 150, menu = '⏸', menuName = '멈춤' }) {
+export function makeView(root, { stage, active, onMenu, least = 150, menu = '⏸', menuName = '멈춤', kit = KIT }) {
 root.innerHTML = `<canvas class="view"></canvas><canvas class="over"></canvas><div class="touch"></div><div class="hud" hidden><div class="top"><span class="lives"></span><span class="score">0</span><button data-a="pause" aria-label="${menuName}">${menu}</button></div><div class="mates"></div><div class="combo" hidden><b></b><small>연속 격추</small></div><div class="boss" hidden><span></span><small></small><div class="bar"><i></i></div></div><div class="say" role="status"></div><div class="power"></div><div class="keys"><button data-a="bomb">💣<small></small></button><button data-a="evade">🌀<small></small></button></div></div><div class="screen"></div>`;
-const $ = (s) => root.querySelector(s); const over = $('.over'); const pen = over.getContext('2d'); const renderer = new Renderer($('.view'), 'top'); const settings = store.load(); sound.setSound(settings.sound); sound.setMusic(settings.music); let scene = null; let said = 0; let drums = 0; /* 보스 음악까지 남은 시간 */ let fallen = false; let full = 1; let flash = 0; let alarm = 0; let white = 0; let told = 0; let dives = 0; let pops = []; let names = []; let fx = '기다림'; let wing = '기다림'; let closed = false;
+const $ = (s) => root.querySelector(s); const over = $('.over'); const pen = over.getContext('2d'); store.use(kit.key); const renderer = new kit.Renderer($('.view'), 'top'); kit.quality?.start(renderer); const settings = store.load(); sound.setSound(settings.sound); sound.setMusic(settings.music); let scene = null; let said = 0; let drums = 0; /* 보스 음악까지 남은 시간 */ let fallen = false; let full = 1; let flash = 0; let alarm = 0; let white = 0; let told = 0; let dives = 0; let pops = []; let names = []; let fx = '기다림'; let wing = '기다림'; let closed = false;
 const push = { du: 0, dv: 0, bomb: false, evade: false }; const keys = new Set(); let finger = null; let mouse = null; const quit = new AbortController(); const on = (t, type, f) => t.addEventListener(type, f, { signal: quit.signal });
 
 // ───── 조작: 끄는 만큼 움직인다 ─────
@@ -90,7 +93,7 @@ function ink(dt, playing = true) {
   if (st.p.hurt > 0 && playing) { const g = pen.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.62); g.addColorStop(0, 'rgba(232,50,40,0)'); g.addColorStop(1, `rgba(232,50,40,${st.p.hurt})`); pen.fillStyle = g; pen.fillRect(0, 0, w, h); }
   if (white > 0 && playing) { pen.fillStyle = `rgba(255,246,220,${Math.min(0.85, white * 3.2)})`; pen.fillRect(0, 0, w, h); white -= dt; }
   if (alarm > 0 && playing) { alarm -= dt; const g = pen.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.6); g.addColorStop(0, 'rgba(255,40,30,0)'); g.addColorStop(1, `rgba(255,40,30,${0.25 + 0.25 * Math.sin(alarm * 9)})`); pen.fillStyle = g; pen.fillRect(0, 0, w, h); }
-  if (playing && st.three && st.k3 === 1 && !st.over) for (const m of st.threats) if (m.kind === 'bar' && !m.dead && m.t < m.all) drawFilm(pen, (n) => { const l = scene.strip(m, n).map((q) => scene.r.camera.project(...q)); return l.every((q) => q.w > 1) ? l.map((q) => [(q.x * 0.5 + 0.5) * w, (0.5 - q.y * 0.5) * h]) : null; }, m.t / m.all, scene.time, st.round.how === 'belly' ? 24 : 1);
+  if (playing && st.three && st.k3 === 1 && !st.over) for (const m of st.threats) if (m.kind === 'bar' && !m.dead && m.t < m.all) kit.drawFilm(pen, (n) => { const l = scene.strip(m, n).map((q) => scene.r.camera.project(...q)); return l.every((q) => q.w > 1) ? l.map((q) => [(q.x * 0.5 + 0.5) * w, (0.5 - q.y * 0.5) * h]) : null; }, m.t / m.all, scene.time, st.round.how === 'belly' ? 24 : 1);
   const inside = Math.max(scene.eye, smooth(scene.cab)); if (inside > 0 && playing) cabin.draw(pen, st, scene, w, h, inside); if (!playing) return; pen.textAlign = 'center'; pen.lineJoin = 'round'; if (st.intro > 0) { pops = []; return; } if (st.players.length > 1) tags(st, w, h, k, spot); const top = gauge(st, w, h, dt); if (top !== null && chased(st) && st.p.fill >= 1 && st.k3 < 0.05) { pen.font = '900 20px system-ui, sans-serif'; pen.lineWidth = 5; pen.strokeStyle = '#1c1430'; const x = free > 1.5 ? w / 2 : (spot(st.p.u, st.p.v) ?? [w / 2])[0]; const y = top - 10; pen.strokeText('회피!', x, y); pen.fillStyle = '#ff6a55'; pen.fillText('회피!', x, y); } for (const o of pops) { o.t += dt; if (st.k3 > 0.1) continue; pen.globalAlpha = Math.min(1, (1.1 - o.t) * 3); pen.font = `800 ${o.big ? 15 : 12}px system-ui, sans-serif`; const at = spot(o.u, o.v); if (!at) continue; const x = Math.max(60, Math.min(w - 60, at[0])); const y = at[1] - 16 - o.t * 26; pen.lineWidth = 4; pen.strokeStyle = '#1c1430'; pen.strokeText(o.text, x, y); pen.fillStyle = o.big ? '#ffe07a' : '#ffffff'; pen.fillText(o.text, x, y); } pen.globalAlpha = 1; pops = pops.filter((o) => o.t < 1.1).slice(-14);
 }
 /** 유도 미사일이 회피로 따돌릴 만큼 가까운가 */
@@ -111,7 +114,7 @@ function tags(st, w, h, k, spot) {
 
 /** 이펙트 그림과 보스 모형은 뒤에서 받는다. 못 받으면 이펙트 그림 없이, 보스는 간단한 모형으로 */
 function fetchArt() {
-  const pic = new Image(); pic.onload = () => { if (closed) return; if (pic.width === FX_SIZES[0][0]) renderer.sheet(pic); fx = '받음'; }; pic.onerror = () => { fx = '못 받음'; }; pic.src = new URL('../../survivor3d/img/fx.webp', import.meta.url).href;
+  if (!kit.art) fx = '안 씀'; else { const pic = new Image(); pic.onload = () => { if (closed) return; if (pic.width === FX_SIZES[0][0]) renderer.sheet(pic); fx = '받음'; }; pic.onerror = () => { fx = '못 받음'; }; pic.src = new URL('../../survivor3d/img/fx.webp', import.meta.url).href; }
   const get = async (left) => { try { const r = await fetch(new URL(`../${IRONWING.file}`, import.meta.url)); if (!r.ok) throw new Error(String(r.status)); const m = await readGlb(await r.arrayBuffer(), picture, { scale: SIZE, art: true }); if (closed) return; scene.setBoss('ironwing', m); wing = '받음'; } catch (e) { if (closed) return; if (left) setTimeout(() => get(left - 1), 3000); else { wing = '못 받음'; console.error(e); } } }; get(3);
 }
 /** 판의 모형(쫄·미사일·풍경·보스)을 한꺼번에 받아 올린다. 몇 번 다시 해 보고, 끝내 못 받으면 그 모형 없이 한다 */
@@ -122,7 +125,7 @@ async function fetchKit(f) {
 }
 function fetchStage(plan) { const files = filesOf(plan); scene.want = new Set(files); for (const f of files) fetchKit(f); }
 /** 이어하기: 9부터 세는 숫자와 단추. n이 null이면 닫는다. 숫자가 바뀔 때만 고친다 */
-const cabin = new Cabin(); let coin = null; function again(n, stop = '그만하기') { if (n === coin) return; if (n === null) { coin = null; screenOf().innerHTML = ''; return; } const first = coin === null; coin = n; if (first) screenOf().innerHTML = `<div class="shade"><div class="panel coin"><h2>이어하기?</h2><b class="count" role="timer"></b><button class="cta" data-a="revive">이어하기</button><p>그 자리에서 바로 이어져요. 점수는 0부터 다시 세요</p><button data-a="give">${stop}</button></div></div>`; const b = $('.count'); b.textContent = n; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; sound.play({ type: 'button' }); } const screenOf = () => $('.screen');
+const cabin = new kit.Cabin(); let coin = null; function again(n, stop = '그만하기') { if (n === coin) return; if (n === null) { coin = null; screenOf().innerHTML = ''; return; } const first = coin === null; coin = n; if (first) screenOf().innerHTML = `<div class="shade"><div class="panel coin"><h2>이어하기?</h2><b class="count" role="timer"></b><button class="cta" data-a="revive">이어하기</button><p>그 자리에서 바로 이어져요. 점수는 0부터 다시 세요</p><button data-a="give">${stop}</button></div></div>`; const b = $('.count'); b.textContent = n; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; sound.play({ type: 'button' }); } const screenOf = () => $('.screen');
 /** 비행기 모형을 받는다. 못 받으면 코드로 만든 샛별로 */
 const jetsGot = new Set(); function fetchJets(list) { for (const n of list) { if (jetsGot.has(n)) continue; jetsGot.add(n); (async () => { const r = await fetch(new URL(`../img/mdl/jet_${n}.mdl`, import.meta.url)); if (!r.ok) throw new Error(String(r.status)); const rig = new Rig(await r.arrayBuffer()); const pic = await createImageBitmap(new Blob([rig.pic], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); if (!closed) scene.setJet(n, rig, pic); })().catch((e) => { jetsGot.delete(n); console.error(e); }); } }
 /** 판에 쓰는 것을 모두 받아 그래픽 장치에까지 올려 둔다: 게임 도중에 받거나 올리면 화면이 끊긴다 (사용자 의견 2026-12-31). step(받은 수, 모두) · 인터넷이 나쁘면 LOAD_MS까지만 기다리고 나머지는 하면서 받는다 */
@@ -140,7 +143,7 @@ const view = {
   craft(n) { scene.craft = n; fetchJets([n]); },
   H: least, tapped: false, stop: 0, /* 큰 것이 터질 때 잠깐 멈칫하는 시간(혼자 할 때만) */ renderer, screen: $('.screen'), hud: $('.hud'), say, hear, board, again, ink, read, $, get scene() { return scene; }, get ready() { return { fx, wing, kits }; },
   /** WebGL을 켠다 (안 되면 오류를 던진다) */
-  open() { renderer.load(landOf(STAGE1)); scene = new Scene(renderer); renderer.camera.least = least; resize(); fetchArt(); setTimeout(() => { if (!closed) sound.load(); }, 1200); },
+  open() { renderer.load(landOf(STAGE1)); scene = new kit.Scene(renderer); renderer.camera.least = least; resize(); fetchArt(); setTimeout(() => { if (!closed) sound.load(); }, 1200); },
   /** 새 판. crew = [{ name, color }] 자리 순서대로 */
   begin(plan, crew = [], intro = false) { names = crew; mates = shown = ''; $('.mates').innerHTML = ''; scene.setStage(plan, landOf(plan)); fetchStage(plan); scene.setCrew(crew.map((c) => c.color), crew.map((c) => c.jet)); fetchJets(crew.length ? crew.map((c) => c.jet) : [scene.craft]); scene.reset(); pops = []; full = 1; flash = 0; alarm = 0; white = 0; drums = 0; fallen = false; view.stop = 0; view.hud.hidden = false; $('.boss').hidden = true; view.drop(); if (!intro) say(`${plan.id}판`, plan.name); view.hud.classList.toggle('intro', intro); },
   /** 쌓인 조작을 버린다 */

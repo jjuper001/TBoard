@@ -1,19 +1,19 @@
 // 규칙(rules.js)을 1945 FF의 그리기(skies/js/render.js)에 맞춰 옮긴다: 화면 자리 → 세상 자리, 보스 부품, 이펙트, 3D로 바뀌는 카메라. 규칙은 읽기만 한다
-import { Camera, basis } from '../../skies/js/camera.js?v=9b343815';
-import { RAMP } from '../../skies/js/gl.js?v=9b343815';
-import { FX } from '../../survivor3d/js/fxsheet.js?v=9b343815';
-import { ALT, EYE, FIELD, FOES, IRONWING, DODGE, SPOUT, TORPEDO, RESPAWN, BOMB, EVADE, LOCK, INTRO, BARS, GAZE, MORTAR, WHIP, BELLY, DRILL, HAIL, SPECIALS, EYE3, RAM } from './data.js?v=9b343815';
-import { placeAt, lookAt, navelAt, offBy } from './navel.js?v=9b343815';
-import { cloudMesh, hubMesh, scenery } from './scenery.js?v=9b343815';
-import { rotate } from './boss.js?v=9b343815';
-import { ironwing, raider, tank, kingfisher, moon } from './jets.js?v=9b343815';
-import { Mesh } from '../../skies/js/models.js?v=9b343815';
-import { starfighter, STAR_JETS } from './star.js?v=9b343815';
-import { GIANTS, seen } from './bosses.js?v=9b343815';
-import { slope } from './stages.js?v=9b343815';
-import { SIZES } from './forms.js?v=9b343815';
-import { Flight, reach, depth, height } from './flight.js?v=9b343815';
-import { skinOf, coatOf, REACH, spinOf, CRAFT, bake, spun, outline } from './skins.js?v=9b343815';
+import { Camera, basis } from '../../skies/js/camera.js?v=b15cab59';
+import { RAMP } from '../../skies/js/gl.js?v=b15cab59';
+import { FX } from '../../survivor3d/js/fxsheet.js?v=b15cab59';
+import { ALT, EYE, FIELD, FOES, IRONWING, DODGE, SPOUT, TORPEDO, RESPAWN, BOMB, EVADE, LOCK, INTRO, BARS, GAZE, MORTAR, WHIP, BELLY, DRILL, HAIL, SPECIALS, EYE3, RAM } from './data.js?v=b15cab59';
+import { placeAt, lookAt, navelAt, offBy } from './navel.js?v=b15cab59';
+import { cloudMesh, hubMesh, scenery } from './scenery.js?v=b15cab59';
+import { rotate } from './boss.js?v=b15cab59';
+import { ironwing, raider, tank, kingfisher, moon } from './jets.js?v=b15cab59';
+import { Mesh } from '../../skies/js/models.js?v=b15cab59';
+import { starfighter, STAR_JETS } from './star.js?v=b15cab59';
+import { GIANTS, seen } from './bosses.js?v=b15cab59';
+import { slope } from './stages.js?v=b15cab59';
+import { SIZES } from './forms.js?v=b15cab59';
+import { Flight, reach, depth, height } from './flight.js?v=b15cab59';
+import { skinOf, coatOf, REACH, spinOf, CRAFT, bake, spun, outline } from './skins.js?v=b15cab59';
 export const light = (hex, k) => `#${[1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(v + (255 - v) * k).toString(16).padStart(2, '0'); }).join('')}`;
 const mix = (a, b, k) => a + (b - a) * k; const smooth = (k) => k * k * (3 - 2 * k); const COLOR = { red: [1, 0.32, 0.42], blue: [0.3, 0.72, 1], amber: [0.86, 0.42, 1] }; /** 위에서 볼 때 배경이 번지는 폭(화면의 점). 사용자가 고른 '살짝' (2026-12-31, docs/design/strike/blur.webp) */ const SOFT = 1.2; const SMALL = 0.72; const NEAR = 1; /* 우리 비행기의 크기: 위에서 볼 때 · 3D에서 (사용자 요청 2026-12-30 "1/2 로", 전에는 1.45) */ const BACK = 150; // 3D에서 카메라와 나 사이
 /** 위에서 보다가 나의 뒤로 내려가는 카메라 */

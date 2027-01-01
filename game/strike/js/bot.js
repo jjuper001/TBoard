@@ -1,5 +1,5 @@
 // 저절로 하는 조종: 처음 화면의 인트로와 시험에서 쓴다. DOM 없음
-import { FIELD, DODGE, ME, SPOUT, EVADE } from './data.js?v=9b343815'; import { bestY, offBy } from './navel.js?v=9b343815';
+import { FIELD, DODGE, ME, SPOUT, EVADE } from './data.js?v=b15cab59'; import { bestY, offBy } from './navel.js?v=b15cab59';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)); const WAYS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
 /** p = 누구의 비행기를 (여럿이면 저마다) */
 export function drive(s, p = s.p) {
