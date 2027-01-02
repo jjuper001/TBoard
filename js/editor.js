@@ -103,8 +103,11 @@ function blockItems(ui) {
   const chain = (editor) => editor.chain().focus();
   // 순서는 도구 막대와 똑같다 (2026-12-13 사용자 요청: 막대와 넣기 메뉴의 순서를 같게). 사진·이모지가 맨 앞 (작업 로그 79장)
   // cmd: 도구 막대 단추 이름 (막대의 같은 단추가 이 목록에서 만들어진다)
+  // 카메라로 바로 찍기는 손가락으로 쓰는 기기(휴대폰·태블릿)에서만 (PC에서는 파일 고르기와 같아서 뺀다)
+  const touch = globalThis.matchMedia?.('(pointer: coarse)').matches;
   return [
     { cmd: 'image', icon: '🖼', label: '사진', hint: '사진 올리기', keywords: 'image photo picture 사진 이미지 그림', run: () => ui.pickImages() },
+    ...(touch ? [{ cmd: 'camera', icon: '📷', label: '카메라', hint: '찍어서 올리기', keywords: 'camera shot 카메라 촬영 사진 찍기', run: () => ui.takePhoto() }] : []),
     { cmd: 'emoji', icon: '😀', label: '이모지', hint: '', keywords: 'emoji 이모지 이모티콘', run: () => ui.openEmoji() },
     { cmd: 'paragraph', icon: '¶', label: '본문', hint: '보통 글', keywords: 'text paragraph 본문 문단 글', run: (e) => chain(e).setParagraph().run() },
     { cmd: 'h1', icon: 'H1', label: '제목 1', hint: '큰 제목', keywords: 'h1 heading 제목1 제목 큰', run: (e) => chain(e).setHeading({ level: 1 }).run() },
@@ -214,13 +217,14 @@ export function createPostEditor({
   const bubble = el('div', { class: 'jb-bubble', hidden: true });
   const handle = el('button', { type: 'button', class: 'jb-handle', draggable: 'true', title: '끌어서 옮기기 · 눌러서 메뉴', 'aria-label': '블록 메뉴', hidden: true, text: '⋮⋮' });
   const fileInput = el('input', { type: 'file', accept: IMAGE_RULES.accept, multiple: true, hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
+  const cameraInput = el('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'jb-camera-input', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
   // 도구 막대와 그 아래 콜아웃·표 도구 줄을 한 묶음으로 화면 위에 붙인다 (예전에는 도구 막대만 따라와
   // 아래로 내리면 콜아웃 줄이 사라졌다, 2026-12-13 사용자 신고)
   const top = el('div', { class: 'jb-ed-top' });
   top.append(toolbar, context);
   root.append(top, body, status, fileInput);
   body.append(handle);
-  mount.replaceChildren(root);
+  mount.replaceChildren(root, cameraInput); // 촬영 입력은 편집기 밖에 둔다
   document.body.appendChild(bubble);
 
   let editor;
@@ -319,7 +323,7 @@ export function createPostEditor({
       }
     }
   }
-  on(fileInput, 'change', () => { addImages(fileInput.files); fileInput.value = ''; });
+  for (const input of [fileInput, cameraInput]) on(input, 'change', () => { addImages(input.files); input.value = ''; });
 
   // 사진 ⚙️ → 그리기 → 저장하면 그린 사진을 새로 올려 바꾼다 (되돌리기(Ctrl+Z)로 앞 사진으로)
   let drawing = false;
@@ -365,6 +369,7 @@ export function createPostEditor({
   // ── 넣기 동작들 ──
   const ui = {
     pickImages: () => fileInput.click(),
+    takePhoto: () => cameraInput.click(),
     insertToggle() {
       const { from } = editor.state.selection;
       editor.chain().focus().insertContent({
@@ -635,7 +640,7 @@ export function createPostEditor({
   // 사진·이모지는 '넣기' 바로 다음 (2026-12-12 사용자 요청, 작업 로그 79장), 글자 서식 단추는 그 뒤
   const items = blockItems(ui);
   const itemButton = (it) => button(it.cmd, it.icon, it.label, it.cmd === 'emoji' ? { 'data-popover': '' } : {});
-  const [picks, blocks] = [items.filter((it) => ['image', 'emoji'].includes(it.cmd)), items.filter((it) => !['image', 'emoji'].includes(it.cmd))];
+  const [picks, blocks] = [items.filter((it) => ['image', 'camera', 'emoji'].includes(it.cmd)), items.filter((it) => !['image', 'camera', 'emoji'].includes(it.cmd))];
   toolbar.append(
     button('undo', '↶', '실행 취소 (Ctrl+Z)'), button('redo', '↷', '다시 실행 (Ctrl+Shift+Z)'), sep(),
     button('insert', '＋ 넣기', '블록 넣기 (본문에서 / 를 눌러도 돼요)', { 'data-popover': '' }),
@@ -684,6 +689,7 @@ export function createPostEditor({
     indent: () => editor.chain().focus().sinkListItem(listItemType()).run(),
     quote: () => editor.chain().focus().toggleBlockquote().run(),
     image: () => ui.pickImages(),
+    camera: () => ui.takePhoto(),
     emoji: (btn) => ui.openEmoji(btn),
     up: () => editor.chain().focus().moveBlock(-1).run(),
     down: () => editor.chain().focus().moveBlock(1).run(),

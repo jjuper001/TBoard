@@ -36,4 +36,6 @@ export const LAB_GAMES = [
   { name: 'TGame_Race', url: gameApk('TGame_Race') },
   { name: 'TGame_Rhythm', url: gameApk('TGame_Rhythm') },
   { name: '판타지아크', version: gameVersion('TGame_MMORPG') },
+  // 게임이 아닌 앱: 버스·지하철 도착 앱 (2027-01-01 TTransit 요청, 사용자 "연구실에 J-Transit 등록해줘"). TTransit이 개발 서버 Transit/release/에 올린다
+  { name: 'J-Transit', icon: 'bus', version: 'https://jjuper001.github.io/TBoard/Transit/release/version.json' },
 ];

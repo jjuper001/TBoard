@@ -218,9 +218,12 @@ html.jb-draw-on, html.jb-draw-on body { overflow: hidden; }
 .jb-draw { position: fixed; inset: 0; z-index: 2100; display: flex; flex-direction: column; background: #15181d; }
 .jb-draw-head { display: flex; justify-content: space-between; gap: 8px; padding: max(8px, env(safe-area-inset-top, 0px)) 10px 8px; }
 .jb-draw-head .btn { min-height: 44px; height: auto; }
-.jb-draw-stage { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 4px; }
+.jb-draw-stage { flex: 1 1 auto; min-height: 0; overflow: hidden; touch-action: none; display: flex; align-items: center; justify-content: center; padding: 4px; }
 .jb-draw-stage canvas { max-width: 100%; max-height: 100%; touch-action: none; cursor: crosshair; }
 .jb-draw-bar { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 8px max(10px, env(safe-area-inset-bottom, 0px)); }
+.jb-draw-bar > div[hidden] { display: none; }
+.jb-draw-crop { align-items: center; color: #fff; font-size: 13px; }
+.jb-draw-crop .btn { min-height: 44px; height: auto; }
 .jb-draw-bar > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .jb-draw-tool, .jb-draw-width { min-height: 44px; padding: 0 10px; border: 1px solid #555e6b; border-radius: 10px; background: #22272e; color: #fff; font-size: 13px; cursor: pointer; }
 .jb-draw-color { width: 40px; height: 40px; border: 2px solid #555e6b; border-radius: 50%; cursor: pointer; }

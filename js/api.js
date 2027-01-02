@@ -762,6 +762,15 @@ export function createApi(client, { now = () => new Date() } = {}) {
     return unwrap(await client.rpc(name, args));
   }
 
+  // 로그인 잠금 (R0048, TDba D0047): 함수가 없거나 실패해도 로그인은 막지 않는다
+  async function loginGuard(name, args) {
+    try {
+      const { data, error } = await client.rpc(name, args);
+      return error ? null : data;
+    } catch { return null; }
+  }
+  const lockedText = (r) => `비밀번호를 5번 틀려 로그인이 잠겼어요. ${Number(r.wait_minutes) || 30}분 뒤에 다시 하거나 관리자에게 풀어 달라고 해 주세요.`;
+
   const api = {
     // 현재 로그인한 회원 { id, email, name } 또는 null
     async currentUser({ refresh = false } = {}) {
@@ -836,11 +845,27 @@ export function createApi(client, { now = () => new Date() } = {}) {
       } catch {
         throw new Error('이메일 또는 비밀번호가 맞지 않습니다.');
       }
-      const data = unwrap(
-        await client.auth.signInWithPassword({ email: normalized, password: String(password ?? '') })
-      );
+      const lock = await loginGuard('login_check', { p_email: normalized });
+      if (lock?.locked) throw new Error(lockedText(lock));
+      const res = await client.auth.signInWithPassword({ email: normalized, password: String(password ?? '') });
+      // 비밀번호가 틀린 것만 센다 (연결 오류 등은 세지 않는다)
+      if (res.error && (res.error.code === 'invalid_credentials' || /invalid login credentials/i.test(String(res.error.message)))) {
+        const fail = await loginGuard('login_failed', { p_email: normalized });
+        if (fail?.locked) throw new Error(lockedText(fail));
+        if (Number.isInteger(fail?.left)) throw new Error(`이메일 또는 비밀번호가 맞지 않습니다. ${fail.left}번 더 틀리면 30분 동안 잠겨요.`);
+      }
+      const data = unwrap(res);
+      await loginGuard('login_succeeded');
       cachedUser = await loadProfile(data.user);
       return cachedUser;
+    },
+
+    // 관리자: 잠긴 계정과 최근 기록 { locks, events } (함수가 없으면 null), 잠금 풀기
+    async adminLoginGuard() {
+      try { return (await adminRpc('admin_login_guard')) ?? null; } catch { return null; }
+    },
+    async adminUnlockLogin(email) {
+      return adminRpc('admin_unlock_login', { p_email: email });
     },
 
     // 비밀번호 바꾸기 (회원만, 2026-12-16 사용자 요청): 기존 비밀번호를 지금 로그인 방식으로 다시 확인한 뒤 새 비밀번호로 바꾼다.

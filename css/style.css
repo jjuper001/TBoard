@@ -1004,3 +1004,16 @@ html.reader-on, html.reader-on body { overflow: hidden; }
   .reader-bar .btn { padding: 0 6px; }
   .reader-count { display: none; }
 }
+
+/* 글쓰기 임시 저장 (js/draft.js) */
+.draft-note { margin: 0 0 12px; padding: 12px 14px; border: 1px solid #f3d9a4; border-radius: var(--radius); background: #fff7e6; }
+.draft-note p { margin: 0 0 8px; }
+.draft-note .btn { min-height: 44px; height: auto; }
+.draft-status { margin-right: auto; align-self: center; font-size: 12px; color: var(--text-sub); }
+
+/* 관리자 → 회원 관리: 로그인 잠금 */
+.login-guard { margin-top: 24px; }
+.login-guard h2 { font-size: 17px; }
+.login-guard ul { padding-left: 18px; font-size: 13px; overflow-wrap: anywhere; }
+.login-lock { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.login-lock .btn { min-height: 44px; height: auto; }

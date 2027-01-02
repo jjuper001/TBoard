@@ -344,7 +344,7 @@ const imageNode = ({ isOwnImage, onEdit }) => Node.create({
       badge.className = 'jb-image-uploading';
       badge.textContent = '올리는 중…';
       dom.append(img, badge);
-      // 오른쪽 아래 ⚙️: 사진에 그리기 (js/image-draw.js)
+      // 오른쪽 아래 ⚙️: 사진 수정 (js/image-draw.js)
       let gear = null;
       if (onEdit) {
         gear = document.createElement('button');
@@ -352,7 +352,7 @@ const imageNode = ({ isOwnImage, onEdit }) => Node.create({
         gear.className = 'jb-image-tool';
         gear.textContent = '⚙️';
         gear.title = '사진 수정';
-        gear.setAttribute('aria-label', '사진 수정 (그리기)');
+        gear.setAttribute('aria-label', '사진 수정 (그리기·자르기·돌리기)');
         gear.contentEditable = 'false';
         gear.addEventListener('click', (e) => { e.preventDefault(); onEdit({ node: shown, pos: getPos() }); });
         dom.append(gear);

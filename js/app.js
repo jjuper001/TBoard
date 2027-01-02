@@ -9,6 +9,7 @@ import { renderDocsBoard, openDocsPicker, closeDocFullscreen, docLink, docReadLi
 import { takeDocScroll, rememberDocScroll } from './doc-back.js';
 import { closeReader, unlockSpeech } from './read-view.js';
 import { PRIVATE_ROUTE, PRIVATE_SHELL, renderPrivateDocs } from './private-docs.js';
+import { clearDrafts, draftKey, mountDraft } from './draft.js';
 import { docsFullPath, cleanDocsPath, listDocs, cachedDocDates, fetchDocDates, DOC_KINDS, docExt, docTitle } from './docs-board.js';
 import { SUPABASE_URL, SUPABASE_KEY, DOCS_CHAT_ID, NAVER_MAP_CLIENT_ID, TSUMMON_URL, LAB_GAMES, PROD_HOST } from './config.js';
 import { renderRich } from './rich-view.js';
@@ -267,6 +268,7 @@ function renderAuthNav(user) {
     try {
       // 로그아웃하면 이 기기 알림도 끈다 (같은 폰을 다른 회원이 쓰면 남의 알림이 가지 않게, 기획 v1.7)
       await withBusy(e.currentTarget, async () => { if (api.calendarReady()) await disablePush(api).catch(() => {}); await api.logout(); });
+      clearDrafts(); // 임시 저장한 글도 지운다
       toast('로그아웃했어요.');
     } catch (err) {
       toast(err.message);
@@ -362,7 +364,7 @@ function labItemsHtml(depth) {
   const item = (id, href, icon, name, attrs = '') => `<li class="depth-${depth} app-item"><a${id ? ` id="${id}"` : ' data-lab-game'} href="${esc(href)}"${attrs}><span class="mi-icon">${icon}</span><span class="mi-name">${esc(name)}</span><span class="count"></span></a></li>`;
   return (hasFitness ? item('fitness-link', 'fitness/', LINE_ICONS.fitness, 'J-Fitness') : '')
     + (currentIsAdmin && TSUMMON_URL ? item('summon-link', TSUMMON_URL, LINE_ICONS.summon, 'TGame_Summon', newTab) : '')
-    + (currentIsAdmin ? LAB_GAMES.map((g) => (g.version ? item('', g.version, LINE_ICONS.arcade, g.name, ' data-lab-apk') : item('', g.url, LINE_ICONS.arcade, g.name, newTab))).join('') : '');
+    + (currentIsAdmin ? LAB_GAMES.map((g) => (g.version ? item('', g.version, LINE_ICONS[g.icon] ?? LINE_ICONS.arcade, g.name, ' data-lab-apk') : item('', g.url, LINE_ICONS.arcade, g.name, newTab))).join('') : '');
 }
 
 // 새 앱 받기: version.json을 읽은 뒤 새 창이 아니라 지금 창에서 받는다 (읽고 나서 새 창을 열면 휴대폰이 막는다. 설치 파일은 내려받기라 화면은 그대로 남는다)
@@ -1970,27 +1972,64 @@ async function renderForm({ editId, board }, isCurrent) {
   // 편집기는 글쓰기 화면에서만 불러온다 (파일이 커서 다른 화면에서는 받지 않는다)
   // 옛 글(text)은 문단으로 바꿔 편집기에 열고, 저장하면 html 형식이 된다
   let postEditor = null;
+  let makeEditor = null; // 임시 저장한 글을 이어 쓸 때 다시 만든다
+  let draft = null;
   // HTML 원문 글을 고칠 때는 편집기를 부르지 않는다 (원문 칸만)
   if (!(editing && post.isPage)) try {
     const { createPostEditor } = await import('./editor.js');
     if (!isCurrent()) return selected;
     // 첫 줄 = 제목 ("제목 1"로 시작). 수정할 때는 지금 제목을 첫 줄에 넣고 그 아래에 본문을 연다
-    postEditor = createPostEditor({
+    makeEditor = (content, format, title) => createPostEditor({
       mount: view.querySelector('#f-editor'),
-      content: post?.content ?? '',
-      format: post ? post.content_format : 'html',
+      content,
+      format,
       titleLine: true,
-      title: post?.title ?? '',
+      title,
       uploadImage: (blob) => api.uploadImage(blob),
       searchPosts: (q) => api.searchPostTitles(q),
       limits: { chars: LIMITS.content, images: LIMITS.images },
       toast,
     });
+    postEditor = makeEditor(post?.content ?? '', post ? post.content_format : 'html', post?.title ?? '');
     const pageCleanup = editorCleanup;
     editorCleanup = () => { postEditor.destroy(); pageCleanup?.(); };
   } catch (err) {
     console.error(err);
     view.querySelector('#f-editor').innerHTML = '<p class="error">편집기를 불러오지 못했어요. 새로고침해 주세요.</p>';
+  }
+
+  // 임시 저장 (회원만, js/draft.js). 일정 상자·채팅방 이름은 저장하지 않는다
+  if (mode === 'member' && user && isCurrent()) {
+    const actions = view.querySelector('.form-actions');
+    actions.insertAdjacentHTML('afterbegin', '<span class="draft-status" id="draft-status" aria-live="polite"></span>');
+    draft = mountDraft({
+      key: draftKey(user.id, { editId: editing ? post.id : undefined, board: selected }),
+      before: form,
+      status: view.querySelector('#draft-status'),
+      updatedAt: post?.updated_at ?? null,
+      read: () => {
+        if (pickedHtml()) return { title: view.querySelector('#f-page-title').value, body: view.querySelector('#f-page').value, page: true };
+        return postEditor ? { title: postEditor.getTitle(), body: postEditor.getBodyHTML(), page: false } : null;
+      },
+      apply: (d) => {
+        if (d.page) {
+          const radioHtml = view.querySelector('#post-type input[value="html"]');
+          if (radioHtml) { radioHtml.checked = true; onPick(); }
+          if (!view.querySelector('#f-page')) return;
+          view.querySelector('#f-page-title').value = d.title;
+          view.querySelector('#f-page').value = d.body;
+        } else if (makeEditor) {
+          postEditor.destroy();
+          postEditor = makeEditor(d.body, 'html', d.title);
+        }
+      },
+    });
+    const beforeDraft = editorCleanup;
+    editorCleanup = () => { draft.stop(); beforeDraft?.(); };
+    actions.querySelector('a').addEventListener('click', () => {
+      draft.save();
+      if (draft.hasDraft() && confirm('임시 저장한 글도 지울까요?\n취소를 누르면 남겨 두고 나갑니다.')) draft.discard();
+    });
   }
 
   form.addEventListener('submit', async (e) => {
@@ -2021,10 +2060,12 @@ async function renderForm({ editId, board }, isCurrent) {
         await withBusy(form.querySelector('button[type=submit]'), async () => {
           if (editing) {
             await api.updatePost(post.id, data);
+            draft?.finish();
             toast('글을 수정했어요.');
             location.hash = `#/post/${post.id}`;
           } else {
             const id = await api.createPost(data);
+            draft?.finish();
             toast('글을 등록했어요.');
             location.hash = `#/post/${id}`;
           }
@@ -2073,6 +2114,7 @@ async function renderForm({ editId, board }, isCurrent) {
         }
         await withBusy(form.querySelector('button[type=submit]'), async () => {
           const id = await api.saveEvent({ post: plan.newPost ? postData : { ...postData, id: post.id }, event: plan.event, parent: plan.parent });
+          draft?.finish();
           toast(editing ? '일정을 고쳤어요.' : '일정을 등록했어요.');
           location.hash = `#/post/${id}?on=${plan.event.startDate}`;
         });
@@ -2094,10 +2136,12 @@ async function renderForm({ editId, board }, isCurrent) {
           const id = mode === 'member'
             ? await api.createPost(data)
             : await api.guestCreatePost({ ...data, name: guest, guestToken: guestToken() });
+          draft?.finish();
           toast('글을 등록했어요.');
           location.hash = `#/post/${id}`;
           return;
         }
+        draft?.finish();
         toast('글을 수정했어요.');
         location.hash = `#/post/${post.id}`;
       });
@@ -2787,6 +2831,22 @@ function askBoardDelete(board, count) {
   });
 }
 
+// 관리자 → 회원 관리 아래 "로그인 잠금" (R0048). 이메일은 로그인하지 않은 사람이 넣은 글자일 수 있어 모두 esc
+const LOGIN_EVENTS = { fail: '틀림', locked: '잠김', unlock: '풀어 줌' };
+function loginGuardHtml(guard) {
+  if (!guard) return '';
+  const time = (v) => esc(new Date(v).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
+  return `
+    <section class="login-guard" aria-label="로그인 잠금">
+      <h2>🔐 로그인 잠금</h2>
+      <p class="admin-help">비밀번호를 5번 틀리면 30분 동안 로그인 화면에서 막아요.</p>
+      ${(guard.locks ?? []).map((l) => `<div class="login-lock"><span>${esc(l.email)} · ${time(l.locked_at)}에 잠김</span><button class="btn btn-small" type="button" data-unlock="${esc(l.email)}">잠금 풀기</button></div>`).join('') || '<p>지금 잠긴 계정이 없어요.</p>'}
+      <details><summary>최근 기록 ${(guard.events ?? []).length}개</summary>
+        <ul>${(guard.events ?? []).map((e) => `<li>${time(e.at)} · ${esc(LOGIN_EVENTS[e.event] ?? e.event)} · ${esc(e.email)}${e.ip ? ` · ${esc(e.ip)}` : ''}</li>`).join('')}</ul>
+      </details>
+    </section>`;
+}
+
 async function renderAdmin(params, isCurrent) {
   const user = await api.currentUser();
   if (!isCurrent()) return 'admin';
@@ -2802,7 +2862,7 @@ async function renderAdmin(params, isCurrent) {
   let bind = () => {};
 
   if (tab === 'members') {
-    const members = await api.adminListMembers();
+    const [members, guard] = await Promise.all([api.adminListMembers(), api.adminLoginGuard()]);
     if (!isCurrent()) return 'admin';
     body = `
       <p class="admin-help">회원 ${members.length}명. 탈퇴시키면 계정은 지워지고, 쓴 글·댓글은 '탈퇴한 회원'으로 남아요.</p>
@@ -2821,8 +2881,15 @@ async function renderAdmin(params, isCurrent) {
             </div></td>
           </tr>`).join('') || '<tr><td colspan="6" class="empty">회원이 없어요.</td></tr>'}
         </tbody>
-      </table></div>`;
+      </table></div>${loginGuardHtml(guard)}`;
     bind = () => {
+      view.querySelectorAll('[data-unlock]').forEach((btn) => btn.addEventListener('click', async () => {
+        try {
+          await withBusy(btn, () => api.adminUnlockLogin(btn.dataset.unlock));
+          toast('잠금을 풀었어요.');
+          render();
+        } catch (err) { toast(err.message); }
+      }));
       view.querySelectorAll('[data-set-admin]').forEach((btn) => btn.addEventListener('click', async () => {
         const on = btn.dataset.value === '1';
         if (!confirm(`${btn.dataset.name}님을 관리자${on ? '로 지정' : '에서 해제'}할까요?`)) return;
