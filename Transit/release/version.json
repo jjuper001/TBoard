@@ -1,7 +1,7 @@
 {
-  "versionCode": 1012,
-  "versionName": "0.1.12",
+  "versionCode": 1013,
+  "versionName": "0.1.13",
   "apkUrl": "J-Transit.apk",
-  "notes": "키 설정 없이 바로 사용",
-  "sha256": "d324afb02f072e19e56e3294dfa8868d5e8e424c0716301b5be76cfc373b327f"
+  "notes": "1~9호선 시간표를 앱에 넣음, 버스 길 만들기 고침",
+  "sha256": "81ee8c65c6cdd952ff481ad2264b737971540a0d3c87d45380a656009185d8b5"
 }
